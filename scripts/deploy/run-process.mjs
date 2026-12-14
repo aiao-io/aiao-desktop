@@ -19,7 +19,7 @@ function signalGroup(child, signal) {
 /**
  * 跑一个子进程并等它结束；超过 `timeoutMs` 就终止它，并以明确的信息失败。仅支持 POSIX（发布在发布者的 macOS 本机跑）。
  *
- * - **终止整个进程组**：`pnpm dlx wrangler` 会再拉起 node 与 wrangler，只结束最外层会留下孤儿继续上传，
+ * - **终止整个进程组**：`pnpm exec wrangler` 会再拉起 node 与 wrangler，只结束最外层会留下孤儿继续上传，
  *   而失败之后它还可能在线上产生一个部署。所以子进程自己做组长（`detached`），超时先发 SIGTERM，
  *   `killGraceMs` 之后还没退出就 SIGKILL，确认子进程结束之后才返回失败。
  * - **转发信号**：独立进程组收不到终端的 Ctrl-C，所以收到 SIGINT / SIGTERM 时转给它，等它退出后以「被信号终止」失败；

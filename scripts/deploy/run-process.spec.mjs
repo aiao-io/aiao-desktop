@@ -17,7 +17,7 @@ const SELF_DESTRUCT = 'setTimeout(() => process.exit(0), 20000);';
 const run = (script, options) =>
   runProcess(process.execPath, ['-e', script], { label: 'fake wrangler', timeoutMs: 15_000, ...options });
 
-/** 子进程把它拉起的孙进程的 pid 写进文件（超时要连孙进程一起终止：pnpm dlx 之下还有 node 与 wrangler）。 */
+/** 子进程把它拉起的孙进程的 pid 写进文件（超时要连孙进程一起终止：pnpm exec 之下还有 node 与 wrangler）。 */
 const TREE = `
   const { spawn } = require('node:child_process');
   const grandchild = spawn(process.execPath, ['-e', '${SELF_DESTRUCT}'], { stdio: 'ignore' });
