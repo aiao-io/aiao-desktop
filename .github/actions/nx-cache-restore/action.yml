@@ -20,8 +20,7 @@ description: 固定 Nx 缓存位置，并只读恢复 main 上一轮写入的 Nx
 # 只有默认分支写的缓存对所有 PR 可见。PR 回写只会把配额塞满，把 main 那份挤出 LRU。
 #
 # key 用 github.sha：同一 commit 重跑时精确命中；跨 commit 由 restore-keys 回退到 main 最近一份。
-# Nx 的 hash 保证陈旧条目只会 miss，不会用错产物。
-# 前缀里的 v2 是为了不恢复修复前那份没有索引、Nx 也不读的旧缓存。
+# Nx 的 hash 保证陈旧条目只会 miss，不会用错产物。只有 Linux 的 main job 写入，所以只在 ubuntu runner 上用。
 # 改 path 或环境变量时，ci.yml 里 Save Nx cache 的 path / key 必须同步改。
 
 runs:
@@ -43,6 +42,6 @@ runs:
         path: |
           .nx/cache
           .nx/workspace-data/ci-*.db
-        key: nx-cache-v2-${{ runner.os }}-${{ github.sha }}
+        key: nx-cache-${{ runner.os }}-${{ github.sha }}
         restore-keys: |
-          nx-cache-v2-${{ runner.os }}-
+          nx-cache-${{ runner.os }}-

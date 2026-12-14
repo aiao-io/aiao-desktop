@@ -3,33 +3,38 @@ name: CI
 # Aiao Desktop 的 PR / main 门禁。2026-12-14 从 aiao-io/rxdb 拆出后独立运行。
 #
 # 覆盖面（ubuntu runner 上能自动化的都在这里跑）：
-#   main          格式、需求门禁、lint / typecheck / test / build、正式网页的密钥审计
-#   e2e           桌面冒烟（默认检查组）、fixtures 组、初始工作区校验；整组重试关掉（--retries=0）
-#   gateway       gateway/browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟
-#   aiao-code     需要 aiao-vscode 正式构建的两组：e2e-aiao-code-files 与 overlay-host 用例
+#   main          格式、需求门禁、lint / typecheck / test / build、正式网页的密钥审计、PWA 图标与 desktop.svg 一致
+#   e2e           桌面冒烟（默认检查组）、fixtures 组、初始工作区校验、双来源数据隔离（verify-domains --local）
+#   gateway       gateway/browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟与 npm pack
+#   aiao-code     需要 aiao-vscode 正式构建的：e2e-aiao-code-files、overlay-host 用例、verify-aiao-code 本地模式
 #   tauri-native  安装版宿主的 Rust 单测与发布清单验签（cargo）
-# WebView2 / WKWebView 的引擎能力由 aiao-desktop-engine-check.yml 在 windows / macos runner 上验证。
+# 冒烟与各检查组一律不重试（apps/e2e/src/harness/cli.mjs 默认 --retries=0）。
+# 另外两个 workflow：aiao-desktop-engine-check.yml 在 windows / macos runner 上打 Tauri 隔离候选，跑引擎能力自检、
+# 包内网页核对（verify-embedded-web）与 WKWebView 探针（probe-macos-webview）；live-check.yml 每天对线上站点跑
+# verify-domains 与 verify-aiao-code，不进 PR 门禁。
 #
 # 不在 CI 跑的目标，按原因分：
 #   要真机、GPU 或真人操作：
-#     aiao-desktop:probe-macos-webview（macOS WKWebView）、gateway-lan-latency / gateway-lan-echo（局域网第二台设备）；
+#     aiao-desktop:gateway-lan-latency / gateway-lan-echo（局域网里的第二台设备）；
 #     aiao-desktop-e2e:verify-local-chat-webgpu、verify-saltline（GPU）、verify-keyboard（用手按真实键盘）、
 #     measure-window-input / measure-window-recovery / measure-launch-latency（验收报告记录的是指定真机上的帧时与冷启动）；
 #     aiao-desktop-tauri:macos-*、verify-mac-cross-schema、verify-macos-distribution、verify-windows-distribution、
 #     verify-windows-transfer、verify-migration-workspace、verify-cross-schema-upgrade、check-offline-kit、
 #     verify-offline-evidence（核对的是实机安装、迁移与断网验收留下的工作区和回执）。
-#   要凭据或面向线上部署：
-#     aiao-desktop:deploy / preflight-production / verify-upload / inspect-live（Cloudflare Pages 生产环境）、
-#     aiao-desktop-tauri:tauri-package / release-manifest / verify-embedded-web / verify-live-release
-#     （核对发行签名的正式安装包与已发布的版本，见 apps/tauri/README.md）、
-#     aiao-desktop-e2e:verify-aiao-code / verify-domains（对已发布的线上域名验收，对象不是本次提交）。
-#   按产品决定不作门禁：
-#     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19 只验收桌面 Chrome，这两个是可选诊断，
-#     已知限制登记在 apps/e2e/src/baseline/limitations-*.json；runner 只装 chromium。
-#   不是检查：
-#     dev / dev-dashboard / dev-ports / serve（开发服务器）；generate-initial-workspace、stage-native-browser-backup、
-#     prepare-migration-fixtures、capture-cross-schema-source（生成夹具或取证，产物由对应的 verify 目标校验）；
-#     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）。
+#   要凭据：
+#     aiao-desktop:deploy / preflight-production / verify-upload / inspect-live（Cloudflare Pages 账号）、
+#     aiao-desktop-tauri:tauri-package / release-manifest / verify-live-release（发行签名证书与已签名的安装包）。
+#   按产品决策不作门禁：
+#     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19（requirements/decisions.md）决定只验收桌面 Chrome，
+#     这两个是可选诊断，已知限制登记在 apps/e2e/src/baseline/limitations-*.json；runner 只装 chromium。
+#   不是检查，或已被别的目标覆盖：
+#     dev / dev-dashboard / dev-ports、aiao-desktop-web:serve / serve-static（开发与预览服务器）；
+#     aiao-desktop-web:pwa-icons、generate-initial-workspace、stage-native-browser-backup、prepare-migration-fixtures、
+#     capture-cross-schema-source（生成器或取证脚本，产物由 pwa-icons-check、verify-initial-workspace 等校验）；
+#     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）；
+#     aiao-desktop:verify（本地聚合目标，各项在上面的 job 里分别跑）；gateway-shell/files/projects/restart-browser-test
+#     （gateway-browser-test 已覆盖同一批 gateway/browser/*.spec.mjs）；aiao-desktop-tauri:engine-check
+#     （engine-check workflow 直接调用 apps/tauri/engine-check.mjs）、tauri-candidate（同一 workflow 里构建）。
 
 on:
   push:
@@ -72,6 +77,8 @@ jobs:
         run: pnpm nx run-many -t lint typecheck test build --parallel=3 --output-style=static
       - name: Audit the production web build for secrets
         run: pnpm nx run aiao-desktop:audit-secrets --output-style=static
+      - name: PWA icons match desktop.svg
+        run: pnpm nx run aiao-desktop-web:pwa-icons-check --output-style=static
       # 只有 main 回写：分支上写的缓存只有该分支看得见，见 .github/actions/nx-cache-restore。
       - name: Save Nx cache
         if: ${{ success() && github.ref == 'refs/heads/main' }}
@@ -80,13 +87,13 @@ jobs:
           path: |
             .nx/cache
             .nx/workspace-data/ci-*.db
-          key: nx-cache-v2-${{ runner.os }}-${{ github.sha }}
+          key: nx-cache-${{ runner.os }}-${{ github.sha }}
 
   e2e:
     name: e2e (desktop smoke)
     needs: main
     runs-on: ubuntu-latest
-    # 默认检查组一次 ~35 分钟；再加 fixtures 组与初始工作区校验。
+    # 默认检查组一次 ~35 分钟；再加 fixtures 组、初始工作区与双来源隔离。
     timeout-minutes: 90
     env:
       # 慢的 CI 机器上真游戏以软件 WebGL ~1fps 渲染、主线程饱和，game 组的生命周期检查改用替身页
@@ -99,16 +106,25 @@ jobs:
           free-disk: 'true'
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
+      - name: Build the production web app
+        id: build
+        run: pnpm nx run aiao-desktop-web:build --output-style=static
+      # 冒烟与各组默认不重试（apps/e2e/src/harness/cli.mjs）。
       - name: Desktop smoke (chromium)
-        run: pnpm nx run aiao-desktop-e2e:e2e --output-style=static -- --report=test-output/smoke-chromium.json --retries=0
+        id: smoke
+        run: pnpm nx run aiao-desktop-e2e:e2e --excludeTaskDependencies --output-style=static -- --report=test-output/smoke-chromium.json
       - name: Fixtures group
-        if: ${{ !cancelled() }}
-        run: pnpm nx run aiao-desktop-e2e:e2e-fixtures --output-style=static -- --retries=0
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm nx run aiao-desktop-e2e:e2e-fixtures --excludeTaskDependencies --output-style=static
       - name: Initial workspace
-        if: ${{ !cancelled() }}
-        run: pnpm nx run aiao-desktop-e2e:verify-initial-workspace --output-style=static
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm nx run aiao-desktop-e2e:verify-initial-workspace --excludeTaskDependencies --output-style=static
+      # 本地模式：两个隔离回环来源托管同一份正式构建，不接触生产域名；线上模式由 live-check.yml 每天巡检。
+      - name: Two-origin data isolation (local)
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: pnpm nx run aiao-desktop-e2e:verify-domains --output-style=static -- --local
       - name: Upload e2e reports
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.smoke.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-desktop-smoke
@@ -125,12 +141,12 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
-      # 远程终端的真实 PTY 用例要 Docker 与一个带 /bin/sh 的 Linux 镜像；镜像按 digest 钉住，
-      # 镜像 ID 在 runner 上按本机存储格式现取（gateway/README.md「远程终端」）。
+      # 远程终端的真实 PTY 用例要 Docker 与一个带 /bin/sh 的 Linux 镜像。镜像按 digest 钉在
+      # gateway/test-support/shell-image/Dockerfile（Dependabot 跟踪），镜像 ID 在 runner 上按本机存储格式现取。
       - name: Pull the remote-shell image
         run: |
           set -euo pipefail
-          image=alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          image=$(sed -n 's/^FROM //p' gateway/test-support/shell-image/Dockerfile)
           docker pull -q "$image"
           {
             echo "AIAO_SHELL_DOCKER_SOCKET=/var/run/docker.sock"
@@ -142,6 +158,8 @@ jobs:
           --parallel=1 --output-style=static
       - name: Gateway install-package smoke (browser)
         run: pnpm nx run aiao-desktop-gateway:browser-test --output-style=static
+      - name: Gateway npm package
+        run: pnpm nx run aiao-desktop-gateway:pack --output-style=static
 
   aiao-code:
     name: e2e (aiao code)
@@ -149,13 +167,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      # aiao-vscode 在独立仓库 aiao-io/aiao-vscode（公开），这两组要它的正式构建 dist/browser。
+      # aiao-vscode 在独立仓库 aiao-io/aiao-vscode（公开），这几步要它的正式构建 dist/browser。
       # 钉在提交 SHA 而不是 main：对方仓库的任何推送都不该让本仓库的 PR 门禁在没有改动时变红，
       # 升级时把这里换成 aiao-vscode 上 CI 通过的新提交，并在同一个 PR 里跑过本 job。
-      # 当前指向 aiao-io/aiao-vscode#1（依赖升到 @aiao/* 0.0.29）CI 全绿的头提交：aiao-vscode 的 main
-      # （bea1f62）还停在 0.0.28、缺 @eslint/js 等依赖，nx 起不来。aiao-vscode#1 合并后改为 main 上对应的 squash 提交。
+      # 当前是 aiao-io/aiao-vscode#1 的分支头（依赖升到 @aiao/* 0.0.29，CI run 49343996300 全绿）；
+      # 那个 PR 合并后改成 aiao-vscode main 上对应的 squash 提交。
       AIAO_VSCODE_REPOSITORY: https://github.com/aiao-io/aiao-vscode.git
-      AIAO_VSCODE_SHA: 0c1e5de532d90545250af7870c3e0ca001240371
+      AIAO_VSCODE_SHA: 1fda42b29cacf2f2f62f42835c0fd86eec30a927
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
@@ -165,6 +183,7 @@ jobs:
       - uses: ./.github/actions/playwright-chromium
       # 检出到工作区之外：放在本仓库目录里会被 Nx 当成本工作区的项目扫描进来。
       - name: Build aiao-vscode at the pinned commit
+        id: vscode
         run: |
           set -euo pipefail
           root="$RUNNER_TEMP/aiao-vscode"
@@ -175,13 +194,24 @@ jobs:
           pnpm install --frozen-lockfile --prefer-offline --fetch-timeout=30000
           pnpm nx run aiao-vscode:build --output-style=static
           echo "AIAO_VSCODE_DIST=$root/apps/aiao-vscode/dist/browser" >> "$GITHUB_ENV"
+      - name: Build the production web app
+        id: build
+        run: pnpm nx run aiao-desktop-web:build --output-style=static
       - name: Desktop × Aiao Code files group
-        run: pnpm nx run aiao-desktop-e2e:e2e-aiao-code-files --output-style=static -- --retries=0
+        id: files
+        run: pnpm nx run aiao-desktop-e2e:e2e-aiao-code-files --excludeTaskDependencies --output-style=static
       - name: Overlay host with the real workbench
-        if: ${{ !cancelled() }}
-        run: pnpm nx run aiao-desktop:gateway-overlay-host-test --output-style=static
+        if: ${{ !cancelled() && steps.vscode.outcome == 'success' && steps.build.outcome == 'success' }}
+        run: pnpm nx run aiao-desktop:gateway-overlay-host-test --excludeTaskDependencies --output-style=static
+      # 本地模式：桌面正式构建本地托管，vscode.aiao.io 的请求由钉住提交的 aiao-vscode 产物应答；
+      # 对线上 https://vscode.aiao.io 的验收由 live-check.yml 每天巡检。
+      - name: Aiao Code in the desktop (local build)
+        if: ${{ !cancelled() && steps.vscode.outcome == 'success' && steps.build.outcome == 'success' }}
+        run: >-
+          pnpm nx run aiao-desktop-e2e:verify-aiao-code --excludeTaskDependencies --output-style=static --
+          "--vscode-dist=$AIAO_VSCODE_DIST" --output=test-output/verify-aiao-code.json
       - name: Upload Aiao Code evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.files.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-aiao-code
@@ -207,10 +237,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev
-      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
-        with:
-          toolchain: stable
-      # key 只由两份 Cargo.lock 决定：依赖没动就精确命中，不随每轮 run 新写一份。
+      # Rust 工具链由仓库根的 rust-toolchain.toml 钉版本，runner 自带的 rustup 在首次调用 cargo 时安装。
+      - name: Install the pinned Rust toolchain
+        run: rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)" --profile minimal
+      # key 由两份 Cargo.lock 与工具链文件决定：依赖没动就精确命中，不随每轮 run 新写一份。
       - name: Restore cargo cache
         id: cargo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -221,9 +251,7 @@ jobs:
             ~/.cargo/git/db
             apps/tauri/src-tauri/target
             apps/tauri/release-verifier/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('apps/tauri/src-tauri/Cargo.lock', 'apps/tauri/release-verifier/Cargo.lock') }}
-          restore-keys: |
-            cargo-${{ runner.os }}-
+          key: cargo-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'apps/tauri/src-tauri/Cargo.lock', 'apps/tauri/release-verifier/Cargo.lock') }}
       # test-native 先跑 test-release（release-verifier 验签）并建正式网页（tauri.conf.json 的 frontendDist）。
       - name: Rust unit tests and release manifest verification
         run: pnpm nx run aiao-desktop-tauri:test-native --output-style=static
