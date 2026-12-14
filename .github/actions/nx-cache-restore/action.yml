@@ -17,14 +17,14 @@ description: 固定 Nx 缓存位置，并只读恢复 main 上一轮写入的 Nx
 # 固定叫 `ci-v<schema>.db`，再把这两样一起恢复。写进 $GITHUB_ENV，本 job 后续所有 nx 调用都生效。
 # 只缓存索引库这一个文件，不缓存整个 workspace-data（project graph 缓存跨 job 复用有陈旧风险）。
 #
-# 只读：全仓只有 ci-template.yml 的 build job 在 main 上回写（见那边的 Save Nx cache）。
+# 只读：全仓只有 ci.yml 的 main job 在 main 分支上回写（见那边的 Save Nx cache）。
 # PR 上不回写是 Actions cache 的作用域使然：分支上写的缓存只有该分支看得见，
 # 只有默认分支写的缓存对所有 PR 可见。PR 回写只会把配额塞满，把 main 那份挤出 LRU。
 #
 # key 用 github.sha：同一 commit 重跑时精确命中；跨 commit 由 restore-keys 回退到 main 最近一份。
 # Nx 的 hash 保证陈旧条目只会 miss，不会用错产物。
 # 前缀里的 v2 是为了不恢复修复前那份没有索引、Nx 也不读的旧缓存。
-# 改 path 或环境变量时，ci-template.yml 里 Save Nx cache 的 path / key 必须同步改。
+# 改 path 或环境变量时，ci.yml 里 Save Nx cache 的 path / key 必须同步改。
 
 runs:
   using: composite

@@ -29,7 +29,7 @@ env:
   CI: true
   NX_DAEMON: false
   NX_TUI: false
-  # Nx Cloud 因免费额度用尽而被硬关，详见 ci-template.yml 里的长注释。
+  # 本仓库不接 Nx Cloud（ci.yml 同样关掉）；任务缓存只走 nx-cache-restore 恢复的本地缓存。
   NX_NO_CLOUD: true
   NODE_OPTIONS: '--max-old-space-size=6144'
 
@@ -62,7 +62,7 @@ jobs:
 
       # 按平台打隔离标识的调试候选：macOS 出 ad-hoc 封存的 .app，Windows 出 NSIS 安装器与同一份
       # target/debug/aiao-desktop.exe。--excludeTaskDependencies 跳过 tauri-candidate 前置的
-      # 打包工具单测（它们随 PR 门禁的 affected test 运行），这里只要产物；网页已在上一步建好。
+      # 打包工具单测（它们随 ci.yml 的 test 运行），这里只要产物；网页已在上一步建好。
       - name: Build the isolated candidate
         shell: bash
         run: pnpm exec nx run aiao-desktop-tauri:tauri-candidate --excludeTaskDependencies --output-style=stream -- --isolated
