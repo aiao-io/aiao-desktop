@@ -51,7 +51,7 @@ jobs:
           save-metadata-cache: 'true'
       - uses: ./.github/actions/nx-cache-restore
       - name: Format
-        run: pnpm nx format:check
+        run: pnpm nx format:check --all
       # 需求门禁也挂在 aiao-desktop:test 之下；单列一步，失败时一眼能看出是需求文档的问题。
       - name: Requirements gate
         run: pnpm nx run-many -p aiao-desktop -t requirements-check requirements-test --parallel=1 --output-style=static

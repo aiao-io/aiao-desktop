@@ -228,12 +228,26 @@ const present = path =>
   );
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
+/** 卷是否大小写不敏感（macOS、Windows 默认如此，Linux 默认区分）：网关新建与改名按磁盘规则判重。 */
+async function caseInsensitiveVolume(t) {
+  const probe = await mkdtemp(join(tmpdir(), 'files-case-'));
+  t.after(() => rm(probe, { recursive: true, force: true }));
+  await writeFile(join(probe, 'Case'), '');
+  return present(join(probe, 'CASE'));
+}
+
 test('新建文件夹、重命名与移动都不覆盖已有条目，名字仍按浏览范围裁决', async t => {
   const root = await tree(t);
   const index = await open(t, root);
   assert.deepEqual(await index.mkdir('r0', 'docs', 'archive'), { root: 'r0', path: 'docs/archive' });
   assert.ok((await stat(join(root, 'docs/archive'))).isDirectory());
-  await assert.rejects(index.mkdir('r0', 'docs', 'ARCHIVE'), { code: /exists/u });
+  if (await caseInsensitiveVolume(t)) await assert.rejects(index.mkdir('r0', 'docs', 'ARCHIVE'), { code: /exists/u });
+  else {
+    // 区分大小写的卷上 ARCHIVE 是另一个条目：照常新建，已有的 archive 不受影响。
+    assert.deepEqual(await index.mkdir('r0', 'docs', 'ARCHIVE'), { root: 'r0', path: 'docs/ARCHIVE' });
+    assert.ok((await stat(join(root, 'docs/archive'))).isDirectory());
+    await rm(join(root, 'docs/ARCHIVE'), { recursive: true });
+  }
   for (const name of ['.git', '.env.prod', 'a/b', '..', '.aiao-copy-x'])
     await assert.rejects(index.mkdir('r0', 'docs', name), { code: 'refused' }, name);
   await assert.rejects(index.mkdir('r0', 'docs/readme-link', 'x'), { code: 'refused' });
