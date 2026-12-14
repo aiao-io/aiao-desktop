@@ -173,6 +173,15 @@ test('Cargo 目录里一个候选都没有时直接说明扫描结果为空', t 
   t.after(() => rmSync(empty, { recursive: true, force: true }));
   assert.throws(
     () => verifyEmbeddedWeb(web, empty, [binary]),
-    /扫描 0 个 aiao-desktop-\*\/out\/tauri-codegen-assets\/\*\.html/
+    /扫描 0 个 aiao-desktop-\*\/out\/tauri-codegen-assets\/\*\.html（aiao-desktop-\* 目录 0 个，其中带 out\/tauri-codegen-assets 的 0 个）/
   );
+});
+
+test('不依赖 glob：只认 aiao-desktop-* 构建目录下的 tauri-codegen-assets，路径末尾带分隔符也行', t => {
+  const { web, build, binary } = fixture(t);
+  mkdirSync(join(build, 'aiao-desktop-0123abcd', 'out'), { recursive: true });
+  mkdirSync(join(build, 'other-crate-1', 'out', 'tauri-codegen-assets'), { recursive: true });
+  writeFileSync(join(build, 'other-crate-1', 'out', 'tauri-codegen-assets', 'decoy.html'), 'not ours');
+  const report = verifyEmbeddedWeb(`${web}/`, `${build}/`, [binary]);
+  assert.equal(report.executables[0].assets.index.encoding, 'br');
 });
