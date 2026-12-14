@@ -16,4 +16,6 @@ node scripts/audit/rxdb-platform-stories.mjs ~/path/to/rxdb [40 位提交 SHA]
 
 ## 跨仓库链接
 
-需求文档里指向其他仓库文件（aiao-vscode、orbit、rxdb 演示应用等）的链接，统一写成钉在提交 SHA 上的 GitHub 地址，例如 `https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/README.md`。门禁会拒绝 `blob/main` 这类分支链接，因为对方仓库演进后它们会悄悄指向别的内容或失效。
+需求文档（`requirements/`）与规格（`specs/`）里指向其他仓库文件（aiao-vscode、orbit、rxdb 演示应用等）的链接，统一写成钉在提交 SHA 上的 GitHub 地址，例如 `https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/README.md`。门禁会拒绝 `blob/main` 这类分支链接，因为对方仓库演进后它们会悄悄指向别的内容或失效。
+
+指向 aiao-io/rxdb 的链接还要满足两条：提交必须正好是上面的 `3e75ddd35`；路径必须登记在 `rxdb-linked-paths.json` 里。这份登记表由同一个生成脚本写出：它收集 `requirements/` 与 `specs/` 里全部 rxdb 链接，逐条用 `git cat-file` 确认路径在该提交里存在，有一条不存在就报错、不写文件。新增或修改这类链接后重新跑一次生成脚本。

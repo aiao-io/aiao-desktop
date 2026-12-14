@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { buildPlatformStoryIndex } from './audit/rxdb-platform-stories.mjs';
+import { buildPlatformStoryIndex, rxdbLinkedPaths } from './audit/rxdb-platform-stories.mjs';
 import { checkRequirements } from './check-requirements.mjs';
 
 const STORY = 'stories/desktop/ADESK-US-101-shell.md';
@@ -12,6 +12,12 @@ const RXDB_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
 function platformStory(id, relative, title = id) {
   const file = `requirements/stories/${relative}`;
   return { id, title, path: file, url: `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/${file}` };
+}
+
+async function writeLinkedPaths(root, paths) {
+  const dir = path.join(root, 'requirements/external');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'rxdb-linked-paths.json'), `${JSON.stringify(paths, null, 2)}\n`);
 }
 
 async function writePlatformIndex(root, stories) {
@@ -97,10 +103,12 @@ owner: jimmy
 `
   );
   await put('roadmap.md', `# 路线\n\n- [ADESK-US-101](${STORY})\n`);
-  if (!withWorkspace) return { appRoot, put, edit };
+  if (!withWorkspace) return { appRoot, linkRoots: [], put, edit };
   // 平台故事留在 aiao-io/rxdb，本仓库只镜像一份按固定提交生成的 ID 索引。
   await writePlatformIndex(root, [platformStory('US-301', 'collaboration/US-301-version-control.md')]);
-  return { appRoot, workspaceRoot: root, put, edit };
+  await writeLinkedPaths(root, ['apps/aiao-vscode/README.md']);
+  // 夹具没有 specs/；需要时单个用例自己建目录并传 linkRoots。
+  return { appRoot, workspaceRoot: root, linkRoots: [], put, edit };
 }
 
 const errorsOf = async options => (await checkRequirements(options)).errors.join('\n');
@@ -117,8 +125,8 @@ test('ADESK 前缀的需求树通过', async t => {
 });
 
 test('默认按仓库根解析平台故事引用', async t => {
-  const { appRoot } = await fixture(t, { withWorkspace: false });
-  assert.deepEqual((await checkRequirements({ appRoot })).errors, []);
+  const { appRoot, linkRoots } = await fixture(t, { withWorkspace: false });
+  assert.deepEqual((await checkRequirements({ appRoot, linkRoots })).errors, []);
 });
 
 test('Web Desktop 的 DESKTOP 前缀故事被拒绝', async t => {
@@ -147,7 +155,7 @@ test('指向不存在文件的链接被拒绝', async t => {
 
 test('跨仓库链接指向固定提交的 GitHub 地址时通过', async t => {
   const options = await fixture(t);
-  const url = `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/aiao-vscode/README.md`;
+  const url = `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/apps/aiao-vscode/README.md`;
   await options.edit('README.md', text => `${text}\n见 [aiao-vscode](${url})。\n`);
   assert.deepEqual((await checkRequirements(options)).errors, []);
 });
@@ -200,4 +208,47 @@ test('平台故事索引只收录带 US-XXX id 的故事，并按固定提交生
     platformStory('US-101', 'core/US-101-entity.md', '实体'),
     platformStory('US-102', 'core/US-102-query.md', '查询: 响应式')
   ]);
+});
+
+test('平台故事索引读不了（不是缺失）时原样报出原始错误', async t => {
+  const options = await fixture(t);
+  const index = path.join(options.workspaceRoot, 'requirements/external/rxdb-platform-stories.json');
+  await rm(index);
+  await mkdir(index);
+  await assert.rejects(checkRequirements(options), { code: 'EISDIR' });
+});
+
+test('钉住的 rxdb 链接必须用平台索引那个提交，不能是别的 SHA', async t => {
+  const options = await fixture(t);
+  const url = `https://github.com/aiao-io/rxdb/blob/${'a'.repeat(40)}/apps/aiao-vscode/README.md`;
+  await options.edit('README.md', text => `${text}\n见 [aiao-vscode](${url})。\n`);
+  assert.match(await errorsOf(options), new RegExp(`aiao-io/rxdb 链接必须钉在 ${RXDB_COMMIT}`));
+});
+
+test('钉住的 rxdb 链接路径必须登记在核实过的 rxdb-linked-paths.json 里', async t => {
+  const options = await fixture(t);
+  const url = `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/aiao-vscode/README.md`;
+  await options.edit('README.md', text => `${text}\n见 [aiao-vscode](${url})。\n`);
+  assert.match(
+    await errorsOf(options),
+    /aiao-vscode\/README\.md 未在 requirements\/external\/rxdb-linked-paths\.json 登记/
+  );
+});
+
+test('specs/ 下的文档同样检查链接', async t => {
+  const options = await fixture(t);
+  const file = path.join(options.appRoot, 'specs/001-demo/spec.md');
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, '# 规格\n\n见 [orbit](../../../packages/orbit/README.md)。\n');
+  assert.match(await errorsOf({ ...options, linkRoots: ['specs'] }), /specs\/001-demo\/spec\.md: 链接目标不存在/);
+});
+
+test('rxdb 固定链接登记表从文档里收集被引用的路径', () => {
+  const text = [
+    `[a](https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/packages/orbit/README.md#桌面能力)`,
+    `[b](https://github.com/aiao-io/rxdb/tree/${RXDB_COMMIT}/requirements/stories)`,
+    '[c](https://github.com/aiao-io/aiao-media/blob/main/README.md)',
+    `[d](https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/packages/orbit/README.md)`
+  ].join('\n');
+  assert.deepEqual(rxdbLinkedPaths([text]), ['packages/orbit/README.md', 'requirements/stories']);
 });

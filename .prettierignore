@@ -49,3 +49,4 @@ scripts/vivari/python-lock.json
 
 # rxdb 平台故事镜像索引由 scripts/audit/rxdb-platform-stories.mjs 生成，按生成结果原样入库。
 requirements/external/rxdb-platform-stories.json
+requirements/external/rxdb-linked-paths.json

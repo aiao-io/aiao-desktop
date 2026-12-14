@@ -102,7 +102,7 @@ files 段的授权目录默认就是第 1 步的回显工作树（`edit.txt` 所
 因此跨机验收时网关必须走 TLS（第 1 步已在 B 机生成含 `subjectAltName=IP:<LAN_IP>` 的证书并以 TLS 启动），A 机对网关证书做一次性钉扎：
 
 1. 把 B 机的 `/tmp/adesk-cert.pem` 复制到 A 机（路径记为 `LAN_CERT`）。
-2. 在 A 机仓库根目录执行以下命令。脚本从证书计算 SPKI 指纹，以 `--ignore-certificate-errors-spki-list` 只钉住 B 机证书，不修改系统信任；测试浏览器单独关闭 LNA 检查，不能证明真实浏览器的一次性授权流程。工作台默认使用发布页 `https://vscode.aiao.io`；未发布所需代码时，先运行 `pnpm nx run aiao-vscode:build:production`，再加 `LAN_VSCODE_DIST="$PWD/apps/aiao-vscode/dist/browser"` 用本地构建替换该来源。先执行 `pnpm nx run aiao-desktop-web:build:production` 并准备上述工作台构建，再向 B 机获取有 60 秒时限的新配对码，避免构建期间过期。
+2. 在 A 机仓库根目录执行以下命令。脚本从证书计算 SPKI 指纹，以 `--ignore-certificate-errors-spki-list` 只钉住 B 机证书，不修改系统信任；测试浏览器单独关闭 LNA 检查，不能证明真实浏览器的一次性授权流程。工作台默认使用发布页 `https://vscode.aiao.io`；未发布所需代码时，先在 aiao-io/aiao-vscode 的检出里运行 `pnpm nx run aiao-vscode:build:production`，再加 `LAN_VSCODE_DIST="<aiao-vscode 检出的绝对路径>/apps/aiao-vscode/dist/browser"` 用本地构建替换该来源。先执行 `pnpm nx run aiao-desktop-web:build:production` 并准备上述工作台构建，再向 B 机获取有 60 秒时限的新配对码，避免构建期间过期。
 
    ```bash
    LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_TS_URL="http://$LAN_IP:4601" \

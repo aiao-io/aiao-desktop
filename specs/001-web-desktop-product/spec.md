@@ -1,6 +1,7 @@
 # Feature Specification: 双交互模式 Web 桌面产品
 
 > 本规格记录已退役的 Web Desktop 项目。当前产品的需求与验收见 [Aiao Desktop 需求](../../requirements/README.md)。
+> 文中的 `DESKTOP-*` 是改名前的历史编号，对应的故事文件在拆分前就已不存在，这里只保留编号文字。
 
 **Feature Branch**: `012-web-desktop-product`
 
@@ -10,7 +11,7 @@
 
 **Input**: 参考 awesome-web-desktops，建设同时支持 macOS 与 Windows 交互的 Web 桌面；所有软件为 Web 应用，使用无界式隔离；无界必须重构到本仓库并为产品优化；本轮完成产品用户故事编写。
 
-应用需求目录为 [apps/web-desktop/requirements](../../apps/web-desktop/requirements/README.md)。本规格描述用户旅程与产品约束；原子故事、数字 AC、硬依赖和状态唯一维护在该目录。共有 42 条故事、8 个 Epic，当前 7 条 In Progress、35 条 Backlog。运行内核来源与重构约束属于用户明确要求，已开始的实现及取舍见 [运行基础实施记录](runtime-implementation.md)。
+应用需求目录为 [apps/web-desktop/requirements](../../requirements/README.md)。本规格描述用户旅程与产品约束；原子故事、数字 AC、硬依赖和状态唯一维护在该目录。共有 42 条故事、8 个 Epic，当前 7 条 In Progress、35 条 Backlog。运行内核来源与重构约束属于用户明确要求，已开始的实现及取舍见 [运行基础实施记录](runtime-implementation.md)。
 
 ## User Scenarios & Testing
 
@@ -28,7 +29,7 @@
 2. **Given** 已保存的文档和布局，**When** 关闭窗口并重新打开，**Then** 已保存内容正确，关闭与退出的行为符合所选模式。
 3. **Given** 文档尚未保存，**When** 请求关闭并取消，**Then** 编辑内容、窗口和焦点仍可继续使用。
 
-责任故事：[DESKTOP-US-001](../../apps/web-desktop/requirements/stories/shell/DESKTOP-US-001-first-run.md)、[002](../../apps/web-desktop/requirements/stories/shell/DESKTOP-US-002-macos-interaction.md)、[003](../../apps/web-desktop/requirements/stories/shell/DESKTOP-US-003-windows-interaction.md)、[104](../../apps/web-desktop/requirements/stories/window/DESKTOP-US-104-close-quit-dirty.md)、[601](../../apps/web-desktop/requirements/stories/files/DESKTOP-US-601-file-manager.md)、[602](../../apps/web-desktop/requirements/stories/files/DESKTOP-US-602-text-editor.md)。
+责任故事：DESKTOP-US-001、002、003、104、601、602。
 
 ### User Story 2 - 多任务与双模式切换（Priority: P1）
 
@@ -44,7 +45,7 @@
 2. **Given** 未保存文档、最小化窗口和活动对话框，**When** 切换交互模式，**Then** 实例与内容不重载，按钮和入口按新模式变化。
 3. **Given** 只使用键盘，**When** 启动、切换、移动和关闭窗口，**Then** 能完成任务且没有焦点陷阱。
 
-责任故事：[窗口 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-002.md)、[DESKTOP-US-004](../../apps/web-desktop/requirements/stories/shell/DESKTOP-US-004-switch-mode.md)。
+责任故事：窗口 Epic（DESKTOP-EPIC-002）、DESKTOP-US-004。
 
 ### User Story 3 - 安装并运行受信 Web 应用（Priority: P1）
 
@@ -60,7 +61,7 @@
 2. **Given** 同一多实例应用的两个文档，**When** 分别输入和导航，**Then** 状态与路由独立，桌面能力调用绑定正确实例。
 3. **Given** 应用未获文件授权，**When** 请求读取托管文件，**Then** 先征求对应范围的授权，拒绝没有副作用。
 
-责任故事：[应用 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-003.md)、[运行内核 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-004.md)、[协作 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-005.md)。
+责任故事：应用 Epic（DESKTOP-EPIC-003）、运行内核 Epic（DESKTOP-EPIC-004）、协作 Epic（DESKTOP-EPIC-005）。
 
 ### User Story 4 - 断网、更新与数据带出（Priority: P2）
 
@@ -76,7 +77,7 @@
 2. **Given** 新应用版本下载中断，**When** 继续打开旧版本，**Then** 使用完整旧版本而不是混合资源。
 3. **Given** 有效或损坏备份，**When** 导入，**Then** 有效备份经确认完整恢复，损坏备份不改变当前数据。
 
-责任故事：[本地连续性 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-006.md)、[文件 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-007.md)。
+责任故事：本地连续性 Epic（DESKTOP-EPIC-006）、文件 Epic（DESKTOP-EPIC-007）。
 
 ### User Story 5 - 接入和维护自己的桌面运行内核（Priority: P1）
 
@@ -92,7 +93,7 @@
 2. **Given** 三个不同框架的等价样例，**When** 执行同一套接入与生命周期任务，**Then** 可用能力、结果与错误保持对称。
 3. **Given** 应用反复启动和退出，**When** 核对资源，**Then** 已登记监听、实例与动态节点回到基线，不产生幽灵实例。
 
-责任故事：[DESKTOP-US-301](../../apps/web-desktop/requirements/stories/runtime/DESKTOP-US-301-in-repository-runtime.md)、[303](../../apps/web-desktop/requirements/stories/runtime/DESKTOP-US-303-lifecycle-cleanup.md)、[308](../../apps/web-desktop/requirements/stories/runtime/DESKTOP-US-308-framework-parity.md)、[质量 Epic](../../apps/web-desktop/requirements/epics/DESKTOP-EPIC-008.md)。
+责任故事：DESKTOP-US-301、303、308、质量 Epic（DESKTOP-EPIC-008）。
 
 ### Edge Cases
 
@@ -170,7 +171,7 @@
 | SC-008 | 对宣布离线可用的标准应用，完整准备后断网重开及编辑保存旅程全部成功，未准备应用全部准确报告不可用原因       | DESKTOP-US-502、702                |
 | SC-009 | 当前发布范围全部故事有对应 AC 证据，缺真实环境、正式产物或失败分支证据时不发布为已支持                     | DESKTOP-US-702、703                |
 
-测量环境、标准样例、采样和实机证据要求见 [分层验收台账](../../apps/web-desktop/requirements/verification-report.md)。这些是待实现的目标，不是已有测量结果。
+测量环境、标准样例、采样和实机证据要求见 [分层验收台账](../../requirements/verification-report.md)。这些是待实现的目标，不是已有测量结果。
 
 ## Assumptions
 
@@ -181,4 +182,4 @@
 - 首版面向桌面浏览器。支持环境、视口、浏览器版本与真实宿主验收按 DESKTOP-US-701 执行，不承诺操作系统快捷键一定可被网页拦截。
 - 不强制三个框架重写完整桌面；公共接入能力与演示保持三框架对称，宿主框架在实施设计确定，运行主包为 `@aiao/orbit`。
 - 应用保存协议决定可恢复内容；会话布局恢复不是任意内存备份。浏览器站点数据可能被用户清理，产品提供显式数据带出路径。
-- 各阶段边界、默认决策与未来准入分别见 [roadmap](../../apps/web-desktop/requirements/roadmap.md)、[decisions](../../apps/web-desktop/requirements/decisions.md) 和 [future-requirements](../../apps/web-desktop/requirements/future-requirements.md)。
+- 各阶段边界、默认决策与未来准入分别见 [roadmap](../../requirements/roadmap.md)、[decisions](../../requirements/decisions.md) 和 [future-requirements](../../requirements/future-requirements.md)。
