@@ -1,0 +1,9 @@
+{
+  "compilerOptions": {
+    "outDir": "../../../dist/out-tsc/aiao-desktop-web/spec",
+    "types": ["node"]
+  },
+  "extends": "./tsconfig.json",
+  "include": ["vitest.config.mts", "src/**/*.ts", "src/app/apps/podcasts/anyway-episodes.json"],
+  "references": []
+}

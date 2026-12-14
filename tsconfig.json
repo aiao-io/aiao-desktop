@@ -1,0 +1,16 @@
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "ignoreDeprecations": "6.0"
+  },
+  "extends": "./tsconfig.base.json",
+  "files": [],
+  "references": [
+    {
+      "path": "./aiao-desktop/apps/web"
+    },
+    {
+      "path": "./aiao-desktop/apps/gateway"
+    }
+    ]
+}
