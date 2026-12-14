@@ -195,6 +195,18 @@
       "options": {
         "command": "node scripts/vivari/cli.mjs"
       }
+    },
+    "pwa-icons-check": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": [
+        "{projectRoot}/tools/generate-pwa-icons*.mjs",
+        "{projectRoot}/public/icons/*",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
+      "options": {
+        "command": "node --test apps/web/tools/generate-pwa-icons.spec.mjs && node apps/web/tools/generate-pwa-icons.mjs --check"
+      }
     }
   }
 }
