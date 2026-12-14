@@ -164,77 +164,31 @@ settings:
 
 overrides:
   '@babel/core@7': ^7.29.7
-  '@electric-sql/pglite': 0.5.12
   '@angular/cdk': 22.3.3
   '@angular/common': 22.3.3
   '@angular/core': 22.3.3
   '@angular/forms': 22.3.3
   '@angular/platform-browser': 22.3.3
-  '@codemirror/language': ^6.13.1
-  '@codemirror/state': ^6.7.6
-  '@codecov/bundler-plugin-core>zod': 4.6.6
-  '@codemirror/view': 6.44.3
-  app-builder-lib>tar: 8.1.8
-  '@jimp/core>mkdirp': ^0.5.6
-  '@jimp/core>phin': ^3.7.1
-  '@jimp/jpeg>jpeg-js': ^0.4.4
-  miniprogram-automator>debug: ^4.4.3
-  node-gyp>tar: 8.1.8
   '@lucide/angular': 1.91.0
-  '@prisma/config@6>deepmerge-ts': ^8.0.0
-  trigger.dev>zod: ^4.6.7
-  '@tarojs/helper>esbuild': ^0.25.12
-  '@tarojs/plugin-doctor>glob': ^10.5.0
-  '@tarojs/plugin-framework-react>vite': 6.4.4
-  '@tarojs/vite-runner>vite': 6.4.4
-  '@tarojs/vite-runner>vite-plugin-static-copy': ^2.3.2
-  '@visactor/vtable>lodash': ^4.18.1
-  '@vitejs/plugin-legacy>vite': 6.4.4
-  adm-zip: ^0.6.1
-  axios@1: ^1.20.0
   brace-expansion@1: ^1.1.21
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
-  cacheable-request@2>http-cache-semantics: ^4.2.0
-  compression@1: ^1.8.2
-  dev-rxdb-miniprogram>react: ^18.3.1
-  dev-rxdb-miniprogram>react-dom: ^18.3.1
-  dompurify@3: ^3.4.16
-  effect: 3.22.4
-  engine.io-client>ws: ^8.23.2
   fast-uri@3: ^3.1.8
   follow-redirects: ^1.16.2
-  geojson-flatten>minimist: ^1.2.8
-  giget@1>tar: ^7.5.22
-  handlebars@4: ^4.7.10
-  image-size@2: ^2.0.3
-  joi@17: ^17.13.8
-  js-yaml@4: ^4.3.2
-  katex@0.16: 0.18.11
-  lodash-es: ^4.18.1
   points-on-path@0.2.1>points-on-curve: 1.0.1
   roughjs@4.6.6>points-on-curve: 1.0.1
-  postcss-selector-parser@6: ^7.1.6
-  postman-collection>uuid: ^11.1.1
-  query-string>decode-uri-component: 0.5.1
   proxy-addr@2: ^2.0.8
   qs: ^6.16.0
   react: ^19.3.0
   react-dom: ^19.3.0
   sass-embedded: 1.104.1
-  serialize-javascript: ^7.1.2
   sharp: ^0.35.6
-  shell-quote@1: ^1.11.0
   smol-toml: ^1.9.0
-  sockjs>uuid: ^11.1.1
   source-map-js@1: ^1.2.2
-  swiper: ^12.2.0
-  tinypool@1: 2.2.0
   typescript: 6.0.3
   undici@7: ^7.29.1
   vitest: 4.1.11
   vitest>@opentelemetry/api: '-'
-  '@supabase/supabase-js>@opentelemetry/api': '-'
   vue: ^3.5.47
   yaml@1: ^1.10.3
 
@@ -275,6 +229,9 @@ importers:
       '@aiao/rxdb-i18n-angular':
         specifier: 0.0.29
         version: 0.0.29(@aiao/rxdb-i18n@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11)))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2)
+      '@aiao/rxdb-plugin-graph':
+        specifier: 0.0.29
+        version: 0.0.29(@aiao/rxdb-plugin-history@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11)))(@aiao/rxdb-plugin-tree@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11)))(@aiao/rxdb@0.0.29(vitest@4.1.11))(vitest@4.1.11)
       '@aiao/rxdb-plugin-storage':
         specifier: 0.0.29
         version: 0.0.29(@aiao/rxdb-adapter-sqlite-core@0.0.29(@aiao/rxdb-plugin-history@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11)))(@aiao/rxdb-plugin-tree@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11)))(@aiao/rxdb@0.0.29(vitest@4.1.11))(vitest@4.1.11))(@aiao/rxdb-devtools@0.0.29(@aiao/rxdb@0.0.29(vitest@4.1.11))(vitest@4.1.11))(@aiao/rxdb@0.0.29(vitest@4.1.11))(vitest@4.1.11)
@@ -299,6 +256,9 @@ importers:
       '@angular/core':
         specifier: 22.3.3
         version: 22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)
+      '@angular/forms':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(@angular/platform-browser@22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)))(rxjs@7.8.2)
       '@angular/platform-browser':
         specifier: 22.3.3
         version: 22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))
@@ -308,6 +268,9 @@ importers:
       '@anthropic-ai/claude-agent-sdk':
         specifier: 0.3.346
         version: 0.3.346(@anthropic-ai/sdk@1.20.0(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(zod@4.6.7)
+      '@anthropic-ai/sdk':
+        specifier: ^1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@lezer/highlight':
         specifier: 1.2.5
         version: 1.2.5
@@ -326,6 +289,9 @@ importers:
       '@mlc-ai/web-llm':
         specifier: 0.2.89
         version: 0.2.89
+      '@modelcontextprotocol/sdk':
+        specifier: ^1.32.2
+        version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
       '@plait/angular-board':
         specifier: 0.94.1
         version: 0.94.1(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(debug@4.4.3(supports-color@10.2.2))(direction@2.0.1)(immer@10.2.0)(is-hotkey@0.2.1)(scroll-into-view-if-needed@2.2.31)(slate-dom@0.116.0(slate@0.117.2))(slate-history@0.115.0(slate@0.117.2))(slate@0.117.2)
@@ -348,8 +314,8 @@ importers:
         specifier: 1.3.1
         version: 1.3.1
       '@tauri-apps/api':
-        specifier: ^2.13.0
-        version: 2.13.0
+        specifier: ~2.12.5
+        version: 2.12.5
       '@tiptap/core':
         specifier: 3.35.2
         version: 3.35.2(@tiptap/pm@3.35.2)
@@ -365,6 +331,9 @@ importers:
       '@tiptap/extension-text-style':
         specifier: 3.35.2
         version: 3.35.2(@tiptap/core@3.35.2(@tiptap/pm@3.35.2))
+      '@tiptap/pm':
+        specifier: 3.35.2
+        version: 3.35.2
       '@tiptap/starter-kit':
         specifier: 3.35.2
         version: 3.35.2
@@ -389,6 +358,12 @@ importers:
       comlink:
         specifier: ^4.4.2
         version: 4.4.2
+      debug:
+        specifier: ^4.4.3
+        version: 4.4.3(supports-color@10.2.2)
+      direction:
+        specifier: ^2.0.1
+        version: 2.0.1
       fflate:
         specifier: 0.8.3
         version: 0.8.3
@@ -398,12 +373,21 @@ importers:
       hls.js:
         specifier: 1.7.5
         version: 1.7.5
+      immer:
+        specifier: ^10.2.0
+        version: 10.2.0
+      is-hotkey:
+        specifier: ^0.2.1
+        version: 0.2.1
       marked:
         specifier: 16.4.2
         version: 16.4.2
       ms:
         specifier: ^2.1.3
         version: 2.1.3
+      ngxtension:
+        specifier: ^7.3.1
+        version: 7.3.1(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2)
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
@@ -419,6 +403,21 @@ importers:
       rxjs:
         specifier: ^7.8.2
         version: 7.8.2
+      scroll-into-view-if-needed:
+        specifier: ^2.2.31
+        version: 2.2.31
+      slate:
+        specifier: 0.117.2
+        version: 0.117.2
+      slate-angular:
+        specifier: 22.0.2
+        version: 22.0.2(debug@4.4.3(supports-color@10.2.2))(direction@2.0.1)(is-hotkey@0.2.1)(scroll-into-view-if-needed@2.2.31)(slate-dom@0.116.0(slate@0.117.2))(slate-history@0.115.0(slate@0.117.2))(slate@0.117.2)
+      slate-dom:
+        specifier: 0.116.0
+        version: 0.116.0(slate@0.117.2)
+      slate-history:
+        specifier: 0.115.0
+        version: 0.115.0(slate@0.117.2)
       three:
         specifier: 0.187.0
         version: 0.187.0
@@ -435,9 +434,18 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@angular-devkit/core':
+        specifier: 22.3.1
+        version: 22.3.1(chokidar@6.0.0)
+      '@angular-devkit/schematics':
+        specifier: 22.3.1
+        version: 22.3.1(chokidar@6.0.0)
       '@angular/build':
         specifier: 22.3.1
         version: 22.3.1(@angular/compiler-cli@22.3.3(@angular/compiler@22.3.3)(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb)))(@angular/compiler@22.3.3)(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(@angular/platform-browser@22.3.3(@angular/common@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2)))(@angular/service-worker@22.3.3(@angular/core@22.3.3(@angular/compiler@22.3.3)(rxjs@7.8.2))(rxjs@7.8.2))(@types/node@26.6.12)(jiti@2.7.0)(oxc-resolver@11.25.0)(postcss@8.5.35)(supports-color@10.2.2)(tslib@2.9.1)(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb))(vitest@4.1.11)(yaml@2.9.0)
+      '@angular/compiler-cli':
+        specifier: 22.3.3
+        version: 22.3.3(@angular/compiler@22.3.3)(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb))
       '@axe-core/playwright':
         specifier: ^4.14.1
         version: 4.14.1(playwright-core@1.66.0)
@@ -471,6 +479,9 @@ importers:
       '@playwright/test':
         specifier: ^1.66.0
         version: 1.66.0
+      '@schematics/angular':
+        specifier: 22.3.1
+        version: 22.3.1(chokidar@6.0.0)
       '@swc-node/register':
         specifier: 1.12.1
         version: 1.12.1(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@10.2.2)(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb))
@@ -514,6 +525,9 @@ importers:
         specifier: 24.1.1
         version: 24.1.1(@swc-node/register@1.12.1(@swc/core@1.16.30(@swc/helpers@0.5.24))(@swc/types@0.1.28)(supports-color@10.2.2)(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb)))(@swc/core@1.16.30(@swc/helpers@0.5.24))(typescript@6.0.3(patch_hash=ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb))
       playwright:
+        specifier: ^1.66.0
+        version: 1.66.0
+      playwright-core:
         specifier: ^1.66.0
         version: 1.66.0
       prettier:
@@ -3623,8 +3637,8 @@ packages:
   '@swc/types@0.1.28':
     resolution: {integrity: sha512-V6Mnml8v09QALx6K0elJ7o9K/MkVDtW3t6L+7Ou/JcWtb3xwId2AH4FeOceySd2JaO87IMw4+6vSZxLm34LPbw==}
 
-  '@tauri-apps/api@2.13.0':
-    resolution: {integrity: sha512-O0uLpOZcFxbHMtkSv8sE6WNTuoUu4pOHtKQn0R6GPAFNJaOgaFa+LrR3emw1jRWA9ebVC8PZUS3Q2p881yFNrA==}
+  '@tauri-apps/api@2.12.5':
+    resolution: {integrity: sha512-G9QIMt5fzED+aS4QhVK3w1HWLKpLIwH/MnpCr9z1ugGEHnS2ORmqrLkc0uALOjRK4qXJy+4Yiw8LDl/KicC1Hg==}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     resolution: {integrity: sha512-tO1ccskWjKL93g2o4Qw6NxWQ8zV9EnVMzhjmGQ5neW/H7++sZxYIac3ZhHEVyMtxTrmWZVh+oH+m1xYFDrY7sg==}
@@ -9884,7 +9898,7 @@ snapshots:
     dependencies:
       '@swc/counter': 0.1.3
 
-  '@tauri-apps/api@2.13.0': {}
+  '@tauri-apps/api@2.12.5': {}
 
   '@tauri-apps/cli-darwin-arm64@2.13.1':
     optional: true
