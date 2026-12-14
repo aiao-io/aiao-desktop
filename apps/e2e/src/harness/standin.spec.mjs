@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 
 import { runInNewContext } from 'node:vm';
 
-import { installAiaoCodeStandin, prepareOfflineFailure, STANDIN_ORIGIN } from './standin.mjs';
+import { installAiaoCodeStandin, orbitDist, prepareOfflineFailure, STANDIN_ORIGIN } from './standin.mjs';
 
 /** 记下被调用的方法的假页面：只实现 `prepareOfflineFailure` 用到的 `clock` 与 `locator`。 */
 function fakePage() {
@@ -82,4 +84,10 @@ test('远端结果的属性名不会修改结果表的原型', async () => {
   assert.equal(Object.getPrototypeOf(results), null);
   assert.equal(results.polluted, undefined);
   assert.deepEqual(results.__proto__, { polluted: true });
+});
+
+test('替身握手用的 Orbit 客户端来自已安装的 @aiao/orbit 正式构建', () => {
+  assert.match(orbitDist, /@aiao[\\/]orbit[\\/]dist$/);
+  for (const entry of ['index.js', 'client.js', 'desktop.js', 'window.js'])
+    assert.ok(existsSync(join(orbitDist, entry)), entry);
 });

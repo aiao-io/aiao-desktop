@@ -9,7 +9,7 @@
  *
  *   --desktop-url=<地址>  不起本地服务器，直接验收已发布的桌面（例如 https://aiao-desktop.pages.dev），
  *                         即桌面与 Aiao Code 都是线上版本的真实组合；发布后用它做浏览器级验收。
- *   --vscode-dist=<目录>  vscode.aiao.io 的请求改由本地构建产物应答（Aiao Code 发布前验证），响应头照
+ *   --vscode-dist=<目录>  vscode.aiao.io 的请求改由本地构建产物应答（Aiao Code 发布前验证），响应头照 aiao-io/aiao-vscode 的
  *                         apps/aiao-vscode/public/_headers 补齐；这时屏蔽 Service Worker，免得它缓存本地产物。
  *   --expected-index-sha256=<摘要>  要求浏览器收到的桌面入口与指定发布产物逐字节相同。
  *   --output=<文件>       保存带环境、产物摘要与页面错误的 JSON 报告。
