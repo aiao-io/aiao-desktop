@@ -125,10 +125,10 @@ jobs:
       # aiao-vscode 在独立仓库 aiao-io/aiao-vscode（公开），这两组要它的正式构建 dist/browser。
       # 钉在提交 SHA 而不是 main：对方仓库的任何推送都不该让本仓库的 PR 门禁在没有改动时变红，
       # 升级时把这里换成 aiao-vscode 上 CI 通过的新提交，并在同一个 PR 里跑过本 job。
-      # 当前指向 aiao-io/aiao-vscode PR #1（依赖升到 @aiao/* 0.0.29）的头提交：在它之前的 main 依赖
-      # 不全、nx 起不来。那个 PR 合并后改成 main 上的合并提交。
+      # 当前指向 aiao-io/aiao-vscode#1（依赖升到 @aiao/* 0.0.29）CI 全绿的头提交：aiao-vscode 的 main
+      # （bea1f62）还停在 0.0.28、缺 @eslint/js 等依赖，nx 起不来。aiao-vscode#1 合并后改为 main 上对应的 squash 提交。
       AIAO_VSCODE_REPOSITORY: https://github.com/aiao-io/aiao-vscode.git
-      AIAO_VSCODE_SHA: 746f3cf42debc947b2315b28661aefd4627519b1
+      AIAO_VSCODE_SHA: 0c1e5de532d90545250af7870c3e0ca001240371
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-workspace
