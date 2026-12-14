@@ -1,29 +1,17 @@
 {
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
-  "implicitDependencies": [
-    "aiao-desktop-web",
-    "aiao-desktop-tauri"
-  ],
+  "implicitDependencies": ["aiao-desktop-web", "aiao-desktop-tauri"],
   "name": "aiao-desktop-e2e",
   "projectType": "application",
   "sourceRoot": "apps/e2e/src",
-  "tags": [
-    "scope:aiao-desktop",
-    "type:e2e"
-  ],
+  "tags": ["scope:aiao-desktop", "type:e2e"],
   "targets": {
     "e2e": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/scripts/artifact-inventory.mjs"
-      ],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/artifact-inventory.mjs"],
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -39,16 +27,10 @@
     },
     "e2e-firefox": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/scripts/artifact-inventory.mjs"
-      ],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/artifact-inventory.mjs"],
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -59,16 +41,10 @@
     },
     "e2e-webkit": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/scripts/artifact-inventory.mjs"
-      ],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/artifact-inventory.mjs"],
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -79,16 +55,10 @@
     },
     "e2e-fixtures": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/scripts/artifact-inventory.mjs"
-      ],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/artifact-inventory.mjs"],
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -118,9 +88,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -134,9 +102,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -150,9 +116,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -166,9 +130,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -182,9 +144,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -198,9 +158,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -214,9 +172,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -230,9 +186,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -246,9 +200,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -262,9 +214,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -278,9 +228,7 @@
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],
@@ -309,17 +257,11 @@
     },
     "e2e-aiao-code-files": {
       "executor": "nx:run-commands",
-      "inputs": [
-        "production",
-        "^production",
-        "{workspaceRoot}/scripts/artifact-inventory.mjs"
-      ],
+      "inputs": ["production", "^production", "{workspaceRoot}/scripts/artifact-inventory.mjs"],
       "cache": false,
       "dependsOn": [
         {
-          "projects": [
-            "aiao-desktop-web"
-          ],
+          "projects": ["aiao-desktop-web"],
           "target": "build"
         }
       ],

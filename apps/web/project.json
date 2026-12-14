@@ -5,18 +5,10 @@
   "prefix": "app",
   "projectType": "application",
   "sourceRoot": "apps/web/src",
-  "tags": [
-    "scope:aiao-desktop",
-    "type:app",
-    "layer:ui",
-    "angular-app"
-  ],
+  "tags": ["scope:aiao-desktop", "type:app", "layer:ui", "angular-app"],
   "targets": {
     "build": {
-      "dependsOn": [
-        "^build",
-        "prepare-vendor"
-      ],
+      "dependsOn": ["^build", "prepare-vendor"],
       "inputs": [
         "production",
         "^production",
@@ -24,18 +16,10 @@
         "{workspaceRoot}/patches/@vivari__core@1.4.0.patch"
       ],
       "executor": "@angular/build:application",
-      "outputs": [
-        "{options.outputPath}"
-      ],
+      "outputs": ["{options.outputPath}"],
       "defaultConfiguration": "production",
       "options": {
-        "allowedCommonJsDependencies": [
-          "ms",
-          "direction",
-          "is-hotkey",
-          "lodash",
-          "roughjs"
-        ],
+        "allowedCommonJsDependencies": ["ms", "direction", "is-hotkey", "lodash", "roughjs"],
         "assets": [
           {
             "glob": "**/*",
@@ -60,9 +44,7 @@
             "glob": "**/*",
             "input": "node_modules/.cache/aiao-desktop/vivari/vendor",
             "output": "vendor",
-            "ignore": [
-              "**/*.tmp"
-            ]
+            "ignore": ["**/*.tmp"]
           }
         ],
         "browser": "apps/web/src/main.ts",
@@ -170,9 +152,7 @@
       "dependsOn": [
         "^build",
         {
-          "projects": [
-            "aiao-desktop"
-          ],
+          "projects": ["aiao-desktop"],
           "target": "dev-ports"
         },
         "prepare-vendor"
@@ -184,9 +164,7 @@
     "serve-static": {
       "continuous": true,
       "executor": "nx:run-commands",
-      "dependsOn": [
-        "build"
-      ],
+      "dependsOn": ["build"],
       "options": {
         "command": "node apps/web/tools/serve-static.mjs",
         "parallel": false,
@@ -213,9 +191,7 @@
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/pnpm-lock.yaml"
       ],
-      "outputs": [
-        "{workspaceRoot}/node_modules/.cache/aiao-desktop/vivari/vendor"
-      ],
+      "outputs": ["{workspaceRoot}/node_modules/.cache/aiao-desktop/vivari/vendor"],
       "options": {
         "command": "node scripts/vivari/cli.mjs"
       }
