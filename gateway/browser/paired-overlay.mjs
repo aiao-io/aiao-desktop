@@ -173,3 +173,17 @@ export async function pairedOverlay(
     sampleClock
   };
 }
+
+/**
+ * 在编码窗口的 Target 下拉（ui-sdk select，不是原生 `<select>`）里按选项文字选中目标，等触发器显示所选项。
+ *
+ * @param page 桌面页
+ * @param coding 编码窗口
+ * @param text 选项文字里的片段：登记目标用网关地址，本机网关用「Local gateway port」
+ */
+export async function chooseTarget(page, coding, text) {
+  const trigger = coding.getByRole('combobox', { name: 'Target', exact: true });
+  await trigger.click();
+  await page.getByRole('option').filter({ hasText: text }).click();
+  await expect(trigger).toContainText(text);
+}
