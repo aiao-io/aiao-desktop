@@ -5,7 +5,8 @@
       language: document.documentElement.lang,
       ...details
     });
-  const deadline = performance.now() + 20000;
+  // 20 秒从 Finder 出现才开始计时，桌面开机的时间不算在里面。
+  let deadline = null;
   const zh = navigator.language.startsWith('zh');
   const params = new URL(location.href).searchParams;
   const restoreFrom = params.get('restoreFrom');
@@ -41,7 +42,8 @@
   }
 
   globalThis.__aiaoNativeDesktopProbe = () => {
-    if (performance.now() >= deadline) {
+    if (deadline === null && finderReady()) deadline = performance.now() + 20000;
+    if (deadline !== null && performance.now() >= deadline) {
       report({ completed: false, step, status: document.querySelector(`${panel} [role="status"]`)?.textContent });
       return;
     }
