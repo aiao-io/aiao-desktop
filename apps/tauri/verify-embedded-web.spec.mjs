@@ -152,3 +152,27 @@ test('初始工作区归档必须与路径中的摘要相符并实际嵌入每�
   writeFileSync(join(web, name), volumeBody);
   assert.throws(() => verifyEmbeddedWeb(web, build, [archiveBinary], [name]), /archive gzip/u);
 });
+
+test('入口 HTML 对不上时说明扫了几个候选、每个候选解出了什么', t => {
+  const other = `<link rel="stylesheet" href="styles-OLD999.css"><script src="main-OLD999.js" type="module"></script>`;
+  const { web, build, binary } = fixture(t, { index: other });
+  assert.throws(
+    () => verifyEmbeddedWeb(web, build, [binary]),
+    error =>
+      /index\.html: no matching Web asset/.test(error.message) &&
+      /扫描 1 个/.test(error.message) &&
+      /main-OLD999\.js/.test(error.message) &&
+      /styles-OLD999\.css/.test(error.message) &&
+      /期望 main-WEB123\.js \+ styles-ABC123\.css/.test(error.message)
+  );
+});
+
+test('Cargo 目录里一个候选都没有时直接说明扫描结果为空', t => {
+  const { web, binary } = fixture(t);
+  const empty = mkdtempSync(join(tmpdir(), 'adesk-empty-build-'));
+  t.after(() => rmSync(empty, { recursive: true, force: true }));
+  assert.throws(
+    () => verifyEmbeddedWeb(web, empty, [binary]),
+    /扫描 0 个 aiao-desktop-\*\/out\/tauri-codegen-assets\/\*\.html/
+  );
+});

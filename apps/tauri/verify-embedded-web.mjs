@@ -37,15 +37,37 @@ function matchAsset(packed, { maxBytes, matches }) {
 
 function candidates(cargoBuild, spec) {
   const type = spec.name.split('.').at(-1);
-  const paths = globSync(`aiao-desktop-*/out/tauri-codegen-assets/*.${type}`, { cwd: cargoBuild });
+  const pattern = `aiao-desktop-*/out/tauri-codegen-assets/*.${type}`;
+  const paths = globSync(pattern, { cwd: cargoBuild });
   const unique = new Map();
+  const misses = [];
   for (const path of paths) {
     const packed = readFileSync(join(cargoBuild, path));
     const match = matchAsset(packed, spec);
     if (match) unique.set(sha256(packed), { packed, ...match });
+    else if (spec.describe) misses.push(`${path}: ${describeMiss(packed, spec)}`);
   }
-  assert(unique.size > 0, `${spec.name}: no matching Web asset in the Cargo build directory.`);
+  if (unique.size === 0)
+    throw new assert.AssertionError({
+      message: [
+        `${spec.name}: no matching Web asset in the Cargo build directory（扫描 ${paths.length} 个 ${pattern}）`,
+        ...(spec.expected ? [`期望 ${spec.expected}`] : []),
+        ...misses.slice(0, 10)
+      ].join('\n  ')
+    });
   return unique;
+}
+
+/** 对不上的候选解出了什么：原样或 brotli 解压后交给 `spec.describe`，解不开就说明原因。 */
+function describeMiss(packed, spec) {
+  let decoded;
+  try {
+    decoded = brotliDecompressSync(packed, { maxOutputLength: spec.maxBytes });
+  } catch (error) {
+    if (spec.describe(packed) !== null) return `原样：${spec.describe(packed)}`;
+    return `brotli 解不开（${error.code ?? error.message}），${packed.length} 字节`;
+  }
+  return `brotli 解压 ${decoded.length} 字节：${spec.describe(decoded) ?? '没有唯一的入口脚本与样式表引用'}`;
 }
 
 function describeLinkedAsset(binary, candidates, label) {
@@ -103,9 +125,14 @@ export function verifyEmbeddedWeb(web, cargoBuild, binaries, assetNames = []) {
   const indexes = candidates(cargoBuild, {
     name: indexName,
     maxBytes: index.length + 16 * 1024,
+    expected: `${entry} + ${stylesheet}`,
     matches: value => {
       const linked = indexReferences(value);
       return linked?.entry === entry && linked?.stylesheet === stylesheet;
+    },
+    describe: value => {
+      const linked = indexReferences(value);
+      return linked && `${linked.entry} + ${linked.stylesheet}`;
     }
   });
   const assets = [
