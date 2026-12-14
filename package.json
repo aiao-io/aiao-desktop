@@ -30,6 +30,7 @@
     "@angular/core": "22.3.3",
     "@angular/platform-browser": "22.3.3",
     "@angular/service-worker": "22.3.3",
+    "@anthropic-ai/claude-agent-sdk": "0.3.346",
     "@lezer/highlight": "1.2.5",
     "@lezer/javascript": "1.5.8",
     "@lezer/json": "1.0.3",
@@ -68,6 +69,7 @@
     "three": "0.187.0",
     "uuid": "^14.0.3",
     "vue": "^3.5.44",
+    "ws": "8.23.2",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -111,7 +113,11 @@
     "pnpm": ">=10"
   },
   "workspaces": [
-    "aiao-desktop"
+    "apps/*",
+    "packages/*"
   ],
+  "nx": {
+    "includedScripts": []
+  },
   "packageManager": "pnpm@12.16.1"
 }

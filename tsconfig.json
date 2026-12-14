@@ -7,10 +7,10 @@
   "files": [],
   "references": [
     {
-      "path": "./aiao-desktop/apps/web"
+      "path": "./apps/web"
     },
     {
-      "path": "./aiao-desktop/apps/gateway"
+      "path": "./apps/gateway"
     }
     ]
 }

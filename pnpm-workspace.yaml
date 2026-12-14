@@ -1,5 +1,6 @@
 packages:
-  - 'aiao-desktop'
+  - 'apps/*'
+  - 'packages/*'
 allowBuilds:
   '@depot/cli': false
   '@parcel/watcher': true

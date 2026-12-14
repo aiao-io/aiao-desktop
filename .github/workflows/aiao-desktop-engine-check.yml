@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/aiao-desktop-engine-check.yml'
-      - 'aiao-desktop/apps/tauri/**'
+      - 'apps/tauri/**'
 
 permissions:
   contents: read
@@ -73,11 +73,11 @@ jobs:
           set -euo pipefail
           mkdir -p engine-check
           if [ "$RUNNER_OS" = "macOS" ]; then
-            candidate="aiao-desktop/apps/tauri/src-tauri/target/debug/bundle/macos/Aiao Desktop Workspace Test.app"
+            candidate="apps/tauri/src-tauri/target/debug/bundle/macos/Aiao Desktop Workspace Test.app"
           else
-            candidate="aiao-desktop/apps/tauri/src-tauri/target/debug/aiao-desktop.exe"
+            candidate="apps/tauri/src-tauri/target/debug/aiao-desktop.exe"
           fi
-          node aiao-desktop/apps/tauri/engine-check.mjs run "$candidate" "$PWD/engine-check/${{ matrix.os }}.json"
+          node apps/tauri/engine-check.mjs run "$candidate" "$PWD/engine-check/${{ matrix.os }}.json"
 
       - name: Upload the engine check evidence
         if: always()
