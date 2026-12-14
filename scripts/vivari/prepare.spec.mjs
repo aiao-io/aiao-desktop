@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
-import { packDirectory, prepareVendor, validateVendorPack } from './prepare.mjs';
+import { packDirectory, prepareVendor, validateVendorPack, vendorExtraction } from './prepare.mjs';
 
 const TOOL = {
   name: 'npm',
@@ -282,4 +282,12 @@ test('sqlite 引擎下载不符或缓存损坏时失败，不覆盖合格产物'
     }),
     /SHA-256/
   );
+});
+
+test('解包命令只用相对路径：Windows 上 Git 自带的 GNU tar 会把 C:\\… 当成远程主机', () => {
+  const scratch = join('C:\\Users', 'runner', 'aiao-vivari-vendor-x');
+  const { args, cwd } = vendorExtraction(scratch);
+  assert.equal(cwd, scratch);
+  assert.deepEqual(args, ['-xzf', 'package.tgz', '-C', 'package', '--strip-components=1']);
+  assert.ok(args.every(arg => !arg.includes(':')));
 });

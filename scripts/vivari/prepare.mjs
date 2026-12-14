@@ -72,6 +72,16 @@ export async function fetchVendorBytes(url, label, fetchAsset) {
   }
 }
 
+/**
+ * 在临时目录里解包发布包的 tar 参数：工作目录设成临时目录、只传相对路径。
+ * Windows runner 的 bash 里 `tar` 是 Git 自带的 GNU tar，它把 `C:\…` 里的冒号当成远程主机（「Cannot connect to C」）。
+ *
+ * @param scratch 放着 `package.tgz` 与空目录 `package/` 的临时目录
+ */
+export function vendorExtraction(scratch) {
+  return { args: ['-xzf', 'package.tgz', '-C', 'package', '--strip-components=1'], cwd: scratch };
+}
+
 /** 校验固定发布包的完整性，在临时目录中解包，使用完立即删除。 */
 export async function withVendorArchive(tool, fetchAsset, consume) {
   const archive = await fetchVendorBytes(tool.tarball, tool.name, fetchAsset);
@@ -81,13 +91,8 @@ export async function withVendorArchive(tool, fetchAsset, consume) {
   try {
     await writeFile(join(scratch, 'package.tgz'), archive);
     await mkdir(join(scratch, 'package'));
-    await execute('tar', [
-      '-xzf',
-      join(scratch, 'package.tgz'),
-      '-C',
-      join(scratch, 'package'),
-      '--strip-components=1'
-    ]);
+    const { args, cwd } = vendorExtraction(scratch);
+    await execute('tar', args, { cwd });
     return await consume(join(scratch, 'package'));
   } finally {
     await rm(scratch, { recursive: true, force: true });
