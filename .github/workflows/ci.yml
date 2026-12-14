@@ -2,21 +2,33 @@ name: CI
 
 # Aiao Desktop 的 PR / main 门禁。2026-12-14 从 aiao-io/rxdb 拆出后独立运行。
 #
-# 覆盖面（能在 ubuntu runner 上自动化的都在这里跑）：
+# 覆盖面（ubuntu runner 上能自动化的都在这里跑）：
 #   main          格式、需求门禁、lint / typecheck / test / build、正式网页的密钥审计
-#   e2e           桌面冒烟（默认检查组）、fixtures 组、初始工作区校验
-#   gateway       网关的浏览器级用例与安装包冒烟（gateway-browser-test、overlay-*.check、gateway browser-test）
+#   e2e           桌面冒烟（默认检查组）、fixtures 组、初始工作区校验；整组重试关掉（--retries=0）
+#   gateway       gateway/browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟
 #   aiao-code     需要 aiao-vscode 正式构建的两组：e2e-aiao-code-files 与 overlay-host 用例
 #   tauri-native  安装版宿主的 Rust 单测与发布清单验签（cargo）
+# WebView2 / WKWebView 的引擎能力与包内 Web 入口由 aiao-desktop-engine-check.yml 在 windows / macos runner 上验证。
 #
-# 刻意不在这里跑的（只能在 GUI、真机或线上环境验证）：
-#   - aiao-desktop:probe-macos-webview、aiao-desktop-tauri:macos-*、verify-*-distribution、
-#     verify-windows-transfer、tauri-package：要 macOS / Windows 真机、签名证书或安装后的系统环境。
-#     WebView2 / WKWebView 的引擎能力由 aiao-desktop-engine-check.yml 在 windows/macos runner 上验证。
-#   - aiao-desktop-e2e:e2e-firefox / e2e-webkit：按 D-19 是可选诊断、不是支持承诺，已知限制清单
-#     （apps/e2e/src/baseline/limitations-*.json）在本地按需复核；runner 只装 chromium。
-#   - verify-aiao-code、verify-domains、verify-live-release、inspect-live、deploy：对线上域名验收或发布，需要凭据。
-#   - verify-local-chat-webgpu、measure-*、benchmark-smoke、gateway-lan-*：要 GPU、局域网第二台设备或强机计时。
+# 不在 CI 跑的目标，按原因分：
+#   要真机、GPU 或真人操作：
+#     aiao-desktop:probe-macos-webview（macOS WKWebView）、gateway-lan-latency / gateway-lan-echo（局域网第二台设备）；
+#     aiao-desktop-e2e:verify-local-chat-webgpu、verify-saltline（GPU）、verify-keyboard（用手按真实键盘）、
+#     measure-window-input / measure-window-recovery / measure-launch-latency（验收报告记录的是指定真机上的帧时与冷启动）；
+#     aiao-desktop-tauri:macos-*、verify-mac-cross-schema、verify-macos-distribution、verify-windows-distribution、
+#     verify-windows-transfer、verify-migration-workspace、verify-cross-schema-upgrade、check-offline-kit、
+#     verify-offline-evidence（核对的是实机安装、迁移与断网验收留下的工作区和回执）。
+#   要凭据或面向线上部署：
+#     aiao-desktop:deploy / preflight-production / verify-upload / inspect-live（Cloudflare Pages 生产环境）、
+#     aiao-desktop-tauri:tauri-package / release-manifest / verify-live-release（发行签名与已发布的安装包）、
+#     aiao-desktop-e2e:verify-aiao-code / verify-domains（对已发布的线上域名验收，对象不是本次提交）。
+#   按产品决定不作门禁：
+#     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19 只验收桌面 Chrome，这两个是可选诊断，
+#     已知限制登记在 apps/e2e/src/baseline/limitations-*.json；runner 只装 chromium。
+#   不是检查：
+#     dev / dev-dashboard / dev-ports / serve（开发服务器）；generate-initial-workspace、stage-native-browser-backup、
+#     prepare-migration-fixtures、capture-cross-schema-source（生成夹具或取证，产物由对应的 verify 目标校验）；
+#     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）。
 
 on:
   push:
@@ -87,17 +99,20 @@ jobs:
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
       - name: Desktop smoke (chromium)
-        run: pnpm nx run aiao-desktop-e2e:e2e --output-style=static -- --report=test-output/smoke-chromium.json
-      - name: Fixtures group and initial workspace
+        run: pnpm nx run aiao-desktop-e2e:e2e --output-style=static -- --report=test-output/smoke-chromium.json --retries=0
+      - name: Fixtures group
         if: ${{ !cancelled() }}
-        run: pnpm nx run-many -p aiao-desktop-e2e -t e2e-fixtures verify-initial-workspace --parallel=1 --output-style=static
+        run: pnpm nx run aiao-desktop-e2e:e2e-fixtures --output-style=static -- --retries=0
+      - name: Initial workspace
+        if: ${{ !cancelled() }}
+        run: pnpm nx run aiao-desktop-e2e:verify-initial-workspace --output-style=static
       - name: Upload e2e reports
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: e2e-desktop-smoke
           path: apps/e2e/test-output/**
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   gateway:
     name: gateway (browser)
@@ -109,9 +124,20 @@ jobs:
       - uses: ./.github/actions/setup-workspace
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
-      - name: Gateway browser tests
+      # 远程终端的真实 PTY 用例要 Docker 与一个带 /bin/sh 的 Linux 镜像；镜像按 digest 钉住，
+      # 镜像 ID 在 runner 上按本机存储格式现取（gateway/README.md「远程终端」）。
+      - name: Pull the remote-shell image
+        run: |
+          set -euo pipefail
+          image=alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+          docker pull -q "$image"
+          {
+            echo "AIAO_SHELL_DOCKER_SOCKET=/var/run/docker.sock"
+            echo "AIAO_SHELL_IMAGE_ID=$(docker image inspect --format '{{.Id}}' "$image")"
+          } >> "$GITHUB_ENV"
+      - name: Gateway browser tests and Docker shell probe
         run: >-
-          pnpm nx run-many -p aiao-desktop -t gateway-browser-test gateway-overlay-recovery-test
+          pnpm nx run-many -p aiao-desktop -t gateway-browser-test gateway-overlay-recovery-test gateway-shell-verify
           --parallel=1 --output-style=static
       - name: Gateway install-package smoke (browser)
         run: pnpm nx run aiao-desktop-gateway:browser-test --output-style=static
@@ -149,7 +175,7 @@ jobs:
           pnpm nx run aiao-vscode:build --output-style=static
           echo "AIAO_VSCODE_DIST=$root/apps/aiao-vscode/dist/browser" >> "$GITHUB_ENV"
       - name: Desktop × Aiao Code files group
-        run: pnpm nx run aiao-desktop-e2e:e2e-aiao-code-files --output-style=static
+        run: pnpm nx run aiao-desktop-e2e:e2e-aiao-code-files --output-style=static -- --retries=0
       - name: Overlay host with the real workbench
         if: ${{ !cancelled() }}
         run: pnpm nx run aiao-desktop:gateway-overlay-host-test --output-style=static
@@ -159,7 +185,7 @@ jobs:
         with:
           name: e2e-aiao-code
           path: apps/e2e/test-output/**
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   tauri-native:
     name: tauri (rust)

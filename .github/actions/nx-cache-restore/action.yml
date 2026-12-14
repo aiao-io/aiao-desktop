@@ -6,9 +6,7 @@ description: 固定 Nx 缓存位置，并只读恢复 main 上一轮写入的 Nx
 #   2. workspace-data 里的 SQLite 索引（`cache_outputs` 表）。查缓存时只查这张表，
 #      表里没有的 hash 一律当 miss，哪怕产物目录里就躺着那份产物。
 #
-# 2026-12 之前这里只恢复 `.nx/cache`，跨 run 命中率实测为 0（main run 47043026314、
-# PR run 47469511524 的 test lane：首次出现的任务 108/108、115/115 全部 miss，
-# 日志里的 `[local cache]` 全是同一 job 里前一步刚建过的）。原因有两层：
+# 只恢复 `.nx/cache` 的话跨 run 命中率为 0，原因有两层：
 #   - Nx 24 默认把缓存放在 `~/.nx/<workspace-id>/cache`，`.nx/cache` 根本不是它读的目录；
 #   - 索引库按机器 ID 命名（`<machine-id>-v6.db`），在 workspace-data 里，
 #     每个 runner 的机器 ID 都不同，恢复了也对不上名字。
@@ -36,7 +34,7 @@ runs:
           echo "NX_CACHE_DIRECTORY=.nx/cache"
           echo "NX_DB_NAME=ci"
           # main 每次回写都是「上一份 + 本轮新产物」，靠这个上限让 Nx 按最近访问时间淘汰
-          # （Nx 自己也会删 7 天没访问的条目）。全量 build 产物约 1.5GB，留出 typecheck 与一轮增量的余量。
+          # （Nx 自己也会删 7 天没访问的条目）。
           echo "NX_MAX_CACHE_SIZE=3GB"
         } >> "$GITHUB_ENV"
 
