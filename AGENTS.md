@@ -64,7 +64,7 @@ apps/gateway ──（构建时收录运行时文件）──> gateway/
 
 ## 常用命令
 
-在仓库根执行，先切 Node 26。CI 跑的是各项目的 `lint`、`test`、`build` 与默认的 Chromium 冒烟 `e2e`；Firefox / WebKit 冒烟，以及各个 `verify-*`、`compare-initial`、`benchmark-smoke`、`inspect-live`，都是按需在本机跑的诊断或验收脚本，不进 CI（浏览器范围的决定见 [D-19](requirements/decisions.md#d-19只验收桌面-chrome)）：
+在仓库根执行，先切 Node 26。CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）跑各项目的 `format` / `lint` / `typecheck` / `test` / `build`、默认的 Chromium 冒烟 `e2e` 与 fixtures 组、初始工作区校验、网关浏览器用例与 Docker 终端实测、Aiao Code 组和 Tauri 的 Rust 单测；要真机、GPU、真人操作或凭据的验收脚本，以及 Firefox / WebKit 冒烟，按需在本机跑，不进 CI，逐项原因见 ci.yml 头注释（浏览器范围的决定见 [D-19](requirements/decisions.md#d-19只验收桌面-chrome)）：
 
 ```bash
 pnpm nx dev aiao-desktop                    # 本地开发：开发服务器 http://localhost:4410 + 开发导航 http://127.0.0.1:4412/
