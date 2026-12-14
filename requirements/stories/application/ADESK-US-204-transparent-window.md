@@ -28,7 +28,7 @@ capabilities: []
 - 窗口接口 `@aiao/orbit/window`，对齐 Tauri 的 `getCurrentWindow()`：`state`（平台、外观、桌面是否在画标题栏、是否在前台、是否缩放）、`onStateChange`、`minimize()`、`toggleMaximize()`、`close()`、`setTitle()`、`setDecorations()`；只作用于应用自己的窗口，参数不合法由桌面拒绝。宿主没有提供窗口时 `getCurrentWindow()` 返回空，相当于 Tauri 的 `isTauri()` 为假。
 - 拖动区对齐 `data-tauri-drag-region`：应用给元素加 `data-orbit-drag-region`，其中的按钮、链接、输入框与 `data-orbit-no-drag` 元素挖空。SDK 跟踪布局，把区域形状上报给桌面；桌面在 iframe 上方盖同形状的拖动层，拖动与双击缩放沿用桌面标题栏的手感，后台窗口也能直接拖。
 - 桌面把前台与缩放状态推给应用，应用据此把红黄绿置灰、切换缩放提示。
-- 冒烟：替身应用分标准与透明两种，透明的替身自绘红黄绿与拖动区。Aiao Code 一侧由它的 [US-411](../../../apps/aiao-vscode/requirements/stories/US-411-desktop-transparent-window.md) 承接。
+- 冒烟：替身应用分标准与透明两种，透明的替身自绘红黄绿与拖动区。Aiao Code 一侧由它的 [US-411](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-411-desktop-transparent-window.md) 承接。
 
 ### Out of Scope
 
@@ -53,7 +53,7 @@ capabilities: []
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
-验收证据：#1～#6 是冒烟 [smoke.mjs](../../../apps/e2e/src/smoke.mjs)（`aiao-desktop-e2e:e2e`）：#1 `transparentWindow.chromeWhileLoading`、`chromeHiddenWhenReady` 与 `appKnowsDecorations`，#2 `dragMovesWindow` 与 `buttonsAreNotDragArea`，#3 `doubleClickZooms` 与 `maximizeButtonToggles`，#4 `focusStateReachesApp`，#5 `minimizeButtonMinimizes` 与 `closeButtonCloses`，#6 `integratedApp.standardKeepsChrome`。#7 是 `packages/orbit` 的单测 [window.spec.ts](../../../packages/orbit/src/__tests__/window.spec.ts)，#8 是它的浏览器测试 [window.browser.spec.ts](../../../packages/orbit/src/__tests__/window.browser.spec.ts)；拖动层形状另有 web 单测 [web-app-drag.spec.ts](../../../apps/web/src/app/apps/web-app/web-app-drag.spec.ts)。#9、#10 是线上验收 `aiao-desktop-e2e:verify-aiao-code` 的 `ownTitleBar`、`titleBarDragsWindow`、`maximizeButtonZooms`、`restoreKeepsWorkbench` 与 `reopenKeepsProject`（最小化与关闭都点 Aiao Code 自绘的按钮）。2026-11-13 先用 `--vscode-dist` 指向带透明窗口支持的本地产物，9 项全过；同日 Aiao Code 发布这一版（Pages 部署 `22477575`）后对线上重跑，9 项全过：就绪 2.9 s，终端 4.5 s 进入运行中，关闭后重开 1.9 s，桌面与应用都没有错误。结论见[验收台账](../../verification-report.md#应用体系与集成应用)。
+验收证据：#1～#6 是冒烟 [smoke.mjs](../../../apps/e2e/src/smoke.mjs)（`aiao-desktop-e2e:e2e`）：#1 `transparentWindow.chromeWhileLoading`、`chromeHiddenWhenReady` 与 `appKnowsDecorations`，#2 `dragMovesWindow` 与 `buttonsAreNotDragArea`，#3 `doubleClickZooms` 与 `maximizeButtonToggles`，#4 `focusStateReachesApp`，#5 `minimizeButtonMinimizes` 与 `closeButtonCloses`，#6 `integratedApp.standardKeepsChrome`。#7 是 `packages/orbit` 的单测 [window.spec.ts](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/src/__tests__/window.spec.ts)，#8 是它的浏览器测试 [window.browser.spec.ts](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/src/__tests__/window.browser.spec.ts)；拖动层形状另有 web 单测 [web-app-drag.spec.ts](../../../apps/web/src/app/apps/web-app/web-app-drag.spec.ts)。#9、#10 是线上验收 `aiao-desktop-e2e:verify-aiao-code` 的 `ownTitleBar`、`titleBarDragsWindow`、`maximizeButtonZooms`、`restoreKeepsWorkbench` 与 `reopenKeepsProject`（最小化与关闭都点 Aiao Code 自绘的按钮）。2026-11-13 先用 `--vscode-dist` 指向带透明窗口支持的本地产物，9 项全过；同日 Aiao Code 发布这一版（Pages 部署 `22477575`）后对线上重跑，9 项全过：就绪 2.9 s，终端 4.5 s 进入运行中，关闭后重开 1.9 s，桌面与应用都没有错误。结论见[验收台账](../../verification-report.md#应用体系与集成应用)。
 
 ## 技术笔记
 

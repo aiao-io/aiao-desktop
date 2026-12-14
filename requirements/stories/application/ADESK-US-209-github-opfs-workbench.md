@@ -83,9 +83,9 @@ capabilities: []
 
 ## 技术笔记
 
-- 视觉参考使用 [`working-tree.page.ts`](../../../apps/dev-rxdb-angular/src/app/pages/working-tree/working-tree.page.ts)、其拆分组件和 [`styles.scss`](../../../apps/dev-rxdb-angular/src/styles.scss) 中的 `.gd-*` 规则。复制视觉语言和交互信息架构，不复制 RxDB working-tree 的业务模型。
-- Git 核心优先复用 [`session.ts`](../../../apps/aiao-vscode/src/workbench/session.ts) 的 `WorkbenchBackend` 契约、[`git-worker.ts`](../../../apps/aiao-vscode/src/workbench/git/git-worker.ts) 的 Worker 调度、[`git-runtime.ts`](../../../apps/aiao-vscode/src/workbench/git/git-runtime.ts) 的 OPFS 持久化与仓库锁，以及 [`git-archive.ts`](../../../apps/aiao-vscode/src/workbench/git/git-archive.ts) 的导入导出约束。
-- GitHub 连接参考 [`github-api.ts`](../../../apps/aiao-vscode/src/workbench/git/github/github-api.ts)、[`github-auth.ts`](../../../apps/aiao-vscode/src/workbench/git/github/github-auth.ts)、[`github-backend.ts`](../../../apps/aiao-vscode/src/workbench/git/github/github-backend.ts)、[`github-login.ts`](../../../apps/aiao-vscode/src/workbench/git/github/github-login.ts) 和 [`github-session-store.ts`](../../../apps/aiao-vscode/src/workbench/git/github/github-session-store.ts)。远端操作通过 GitHub API 完成，不把 Git Smart HTTP 当作浏览器直连能力。
+- 视觉参考使用 [`working-tree.page.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/dev-rxdb-angular/src/app/pages/working-tree/working-tree.page.ts)、其拆分组件和 [`styles.scss`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/dev-rxdb-angular/src/styles.scss) 中的 `.gd-*` 规则。复制视觉语言和交互信息架构，不复制 RxDB working-tree 的业务模型。
+- Git 核心优先复用 [`session.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/session.ts) 的 `WorkbenchBackend` 契约、[`git-worker.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/git-worker.ts) 的 Worker 调度、[`git-runtime.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/git-runtime.ts) 的 OPFS 持久化与仓库锁，以及 [`git-archive.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/git-archive.ts) 的导入导出约束。
+- GitHub 连接参考 [`github-api.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-api.ts)、[`github-auth.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-auth.ts)、[`github-backend.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-backend.ts)、[`github-login.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-login.ts) 和 [`github-session-store.ts`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-session-store.ts)。远端操作通过 GitHub API 完成，不把 Git Smart HTTP 当作浏览器直连能力。
 - 现有 [`github-oauth.ts`](../../../apps/web/src/app/services/github-oauth.ts) 只允许预装的 Aiao Code 发起授权。GitHub 应用接入时要扩展应用来源校验和授权桥接，并保持 state、nonce、code verifier、用户手势、前台窗口和取消语义。
 - 仓库目录、工作区文件和 Git 对象的存储边界必须与 Aiao Desktop 的虚拟磁盘保持独立。OPFS 根清除、配额失败和安全上下文缺失必须成为可见的错误状态，不能静默回退到内存或 RxDB 文件体。
 - 首版不承诺完整 Git 客户端兼容性。实现前先用同一份小仓库 fixture 固定 `init → edit → status → stage → commit → log → branch / checkout` 与刷新重开，再接入 GitHub API 的打开、拉取和推送。
@@ -104,9 +104,9 @@ capabilities: []
 
 ## References
 
-- [GitHub Desktop 形态参考：dev-rxdb-angular working-tree](../../../apps/dev-rxdb-angular/src/app/pages/working-tree/working-tree.page.ts)
-- [Git Worker 与 OPFS 参考：aiao-vscode](../../../apps/aiao-vscode/src/workbench/git/git-runtime.ts)
-- [GitHub API 与登录参考：aiao-vscode](../../../apps/aiao-vscode/src/workbench/git/github/github-service.ts)
-- [浏览器代码工作区：Git + OPFS](https://github.com/aiao-io/rxdb/blob/main/requirements/domain-research/browser-git-opfs.md)
-- [vscode.dev 的 GitHub 连接、克隆与推送机制](https://github.com/aiao-io/rxdb/blob/main/requirements/domain-research/vscode-dev-github-integration.md)
+- [GitHub Desktop 形态参考：dev-rxdb-angular working-tree](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/dev-rxdb-angular/src/app/pages/working-tree/working-tree.page.ts)
+- [Git Worker 与 OPFS 参考：aiao-vscode](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/git-runtime.ts)
+- [GitHub API 与登录参考：aiao-vscode](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-service.ts)
+- [浏览器代码工作区：Git + OPFS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/domain-research/browser-git-opfs.md)
+- [vscode.dev 的 GitHub 连接、克隆与推送机制](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/domain-research/vscode-dev-github-integration.md)
 - [ADESK-US-206 应用懒加载与统一系统能力](ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)

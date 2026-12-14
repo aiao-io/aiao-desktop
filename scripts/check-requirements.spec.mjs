@@ -3,9 +3,22 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
+import { buildPlatformStoryIndex } from './audit/rxdb-platform-stories.mjs';
 import { checkRequirements } from './check-requirements.mjs';
 
 const STORY = 'stories/desktop/ADESK-US-101-shell.md';
+const RXDB_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
+
+function platformStory(id, relative, title = id) {
+  const file = `requirements/stories/${relative}`;
+  return { id, title, path: file, url: `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/${file}` };
+}
+
+async function writePlatformIndex(root, stories) {
+  const dir = path.join(root, 'requirements/external');
+  await mkdir(dir, { recursive: true });
+  await writeFile(path.join(dir, 'rxdb-platform-stories.json'), `${JSON.stringify(stories, null, 2)}\n`);
+}
 const EPIC = 'epics/ADESK-EPIC-002.md';
 
 async function fixture(t, { withWorkspace = true } = {}) {
@@ -85,9 +98,8 @@ owner: jimmy
   );
   await put('roadmap.md', `# 路线\n\n- [ADESK-US-101](${STORY})\n`);
   if (!withWorkspace) return { appRoot, put, edit };
-  const platform = path.join(root, 'requirements/stories/collaboration');
-  await mkdir(platform, { recursive: true });
-  await writeFile(path.join(platform, 'US-301-version-control.md'), '---\nid: US-301\nstatus: Done\n---\n');
+  // 平台故事留在 aiao-io/rxdb，本仓库只镜像一份按固定提交生成的 ID 索引。
+  await writePlatformIndex(root, [platformStory('US-301', 'collaboration/US-301-version-control.md')]);
   return { appRoot, workspaceRoot: root, put, edit };
 }
 
@@ -131,4 +143,61 @@ test('指向不存在文件的链接被拒绝', async t => {
   const options = await fixture(t);
   await options.edit('README.md', text => `${text}\n见 [旧位置](../../apps/aiao-desktop/README.md)。\n`);
   assert.match(await errorsOf(options), /链接目标不存在/);
+});
+
+test('跨仓库链接指向固定提交的 GitHub 地址时通过', async t => {
+  const options = await fixture(t);
+  const url = `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/aiao-vscode/README.md`;
+  await options.edit('README.md', text => `${text}\n见 [aiao-vscode](${url})。\n`);
+  assert.deepEqual((await checkRequirements(options)).errors, []);
+});
+
+test('指向 aiao-io 仓库分支而不是固定提交的链接被拒绝', async t => {
+  const options = await fixture(t);
+  await options.edit(
+    'README.md',
+    text => `${text}\n见 [orbit](https://github.com/aiao-io/rxdb/blob/main/packages/orbit/README.md)。\n`
+  );
+  assert.match(await errorsOf(options), /必须固定到 40 位提交 SHA/);
+});
+
+test('镜像索引里没有的平台故事被拒绝', async t => {
+  const options = await fixture(t);
+  await options.edit(STORY, text => text.replace('capabilities: [rxdb:US-301]', 'capabilities: [rxdb:US-999]'));
+  assert.match(await errorsOf(options), /capabilities rxdb:US-999 必须引用存在的 rxdb:US-XXX 平台故事/);
+});
+
+test('平台故事索引缺失时明确报错，不退回扫描本仓库故事', async t => {
+  const options = await fixture(t);
+  await rm(path.join(options.workspaceRoot, 'requirements/external'), { recursive: true });
+  assert.match(await errorsOf(options), /缺少平台故事索引 requirements\/external\/rxdb-platform-stories\.json/);
+});
+
+test('仓库内的平台故事索引按固定提交生成且条目完整', async () => {
+  const file = path.resolve(import.meta.dirname, '../requirements/external/rxdb-platform-stories.json');
+  const stories = JSON.parse(await readFile(file, 'utf8'));
+  assert.ok(stories.length > 0);
+  for (const story of stories) {
+    assert.match(story.id, /^US-\d+$/);
+    assert.ok(story.title, `${story.id} 缺少 title`);
+    assert.match(story.path, /^requirements\/stories\/.+\.md$/);
+    assert.equal(story.url, `https://github.com/aiao-io/rxdb/blob/${RXDB_COMMIT}/${story.path}`);
+  }
+  assert.equal(new Set(stories.map(story => story.id)).size, stories.length);
+});
+
+test('平台故事索引只收录带 US-XXX id 的故事，并按固定提交生成地址', () => {
+  const index = buildPlatformStoryIndex(
+    [
+      { path: 'requirements/stories/core/US-102-query.md', text: '---\nid: US-102\ntitle: "查询: 响应式"\n---\n' },
+      { path: 'requirements/stories/core/US-101-entity.md', text: '---\nid: US-101\ntitle: 实体\n---\n' },
+      { path: 'requirements/stories/story.template.md', text: '---\nid: US-XXX\ntitle: 模板\n---\n' },
+      { path: 'requirements/stories/adapter/feasibility.md', text: '# 调研\n' }
+    ],
+    RXDB_COMMIT
+  );
+  assert.deepEqual(index, [
+    platformStory('US-101', 'core/US-101-entity.md', '实体'),
+    platformStory('US-102', 'core/US-102-query.md', '查询: 响应式')
+  ]);
 });

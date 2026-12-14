@@ -72,5 +72,5 @@ INVEST 检查清单:
 ---
 
 > 写作规范（证据锚点 / 结论复验 / 大故事分阶段 / 价值待证）见 rxdb 仓库根
-> [CONVENTIONS.md](https://github.com/aiao-io/rxdb/blob/main/requirements/CONVENTIONS.md)；命名、状态与验收证据的写法见本产品的
+> [CONVENTIONS.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/CONVENTIONS.md)；命名、状态与验收证据的写法见本产品的
 > [CONVENTIONS.md](../CONVENTIONS.md)。新建 story 时先读一遍，然后删除本提示。

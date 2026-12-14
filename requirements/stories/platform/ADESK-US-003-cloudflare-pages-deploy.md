@@ -81,5 +81,5 @@ capabilities: []
 
 - [D-16](../../decisions.md#d-16发布到-cloudflare-pages一键发布命令)
 - [ADESK-EPIC-001](../../epics/ADESK-EPIC-001.md)
-- aiao-vscode 的 Cloudflare Pages 部署：[apps/aiao-vscode/deploy/README.md](../../../apps/aiao-vscode/deploy/README.md)
+- aiao-vscode 的 Cloudflare Pages 部署：[apps/aiao-vscode/deploy/README.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/deploy/README.md)
 - Cloudflare Pages 的 `_headers` 与 `_redirects`：<https://developers.cloudflare.com/pages/configuration/headers/>、<https://developers.cloudflare.com/pages/configuration/redirects/>

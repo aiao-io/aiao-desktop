@@ -84,4 +84,4 @@ INVEST 检查清单:
 
 - [ADESK-EPIC-005](../../epics/ADESK-EPIC-005.md)
 - [ADESK-US-111 完整备份恢复与存储健康](../desktop/ADESK-US-111-backup-and-storage-health.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/main/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)

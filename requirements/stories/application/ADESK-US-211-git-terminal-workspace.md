@@ -61,8 +61,8 @@ capabilities: []
 - [普通目录工作区](../../../apps/web/src/app/services/desktop-folder-workspace.ts)
 - [GitHub Desktop](../../../apps/web/src/app/apps/github/github.ts)
 - [终端虚拟机](../../../apps/web/src/app/vm/virtual-machine.ts)
-- [Orbit 桌面协议](../../../packages/orbit/src/desktop.ts)
-- [Aiao Code 工作台入口](../../../apps/aiao-vscode/src/app/app.component.ts)
+- [Orbit 桌面协议](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/src/desktop.ts)
+- [Aiao Code 工作台入口](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/app/app.component.ts)
 
 ## 验收证据
 

@@ -10,7 +10,7 @@ AC#4、#5、#8 已用两个网关进程和重载后的正式桌面验证。核�
 
 AC#10 已用正式 Chromium 验证文本预览。64 KiB 区间可拼接还原跨边界的 UTF-8 字符，512 KiB 完整返回。大一字节的文件保留元数据，并显示预览上限。[边界实测](../evidence/2026-12-02/overlay-pairing.txt)
 
-2026-12-03 已用真实网关宿主页完成 AC#9 与 AC#10 的端到端验收（`nx run aiao-desktop:gateway-overlay-host-test`，2/2 通过）：桌面编码窗口按配对项目换发一次性宿主票据并经 Orbit 推给工作台；工作台嵌网关宿主页（iframe + MessagePort，跨源嵌入所需的 CORP + COEP credentialless 头与 LNA 放行均实测验证）；宿主页凭票据接入网关 WS，拉取快照并经 watch 增量把远程未提交改动注入 Aiao Code 文件树与编辑器（edit.txt 出现于树与第二编辑器组，远端改写「remote draft v2」经 watch 增量递送，不重开窗口）。超 512 KiB 的 big.bin 在桌面行显示「This file exceeds the 512 KiB overlay limit. Its contents were not synchronized; the metadata stays visible.」，工作台问题面板提示「远程文件超过 512 KiB 传输上限，未注入」，文件不进树、无截断内容。验收中修复的真实缺陷：宿主页端口缺 `await wire.ready`（把 Promise 当 ready 对象比较来源，票据全部误拒）、宿主页 readBytes 误用 Node Buffer（浏览器无 Buffer）、票据被拒后工作台无限重试同一张已消费票据（现改为等桌面推新票据）、网关在 ready 前关闭时宿主页永久挂起（现转明确失败）。[端到端用例](../../gateway/browser/overlay-host/echo.spec.mjs) · [工作台回显源](../../apps/aiao-vscode/src/workbench/gateway-overlay-source.ts)
+2026-12-03 已用真实网关宿主页完成 AC#9 与 AC#10 的端到端验收（`nx run aiao-desktop:gateway-overlay-host-test`，2/2 通过）：桌面编码窗口按配对项目换发一次性宿主票据并经 Orbit 推给工作台；工作台嵌网关宿主页（iframe + MessagePort，跨源嵌入所需的 CORP + COEP credentialless 头与 LNA 放行均实测验证）；宿主页凭票据接入网关 WS，拉取快照并经 watch 增量把远程未提交改动注入 Aiao Code 文件树与编辑器（edit.txt 出现于树与第二编辑器组，远端改写「remote draft v2」经 watch 增量递送，不重开窗口）。超 512 KiB 的 big.bin 在桌面行显示「This file exceeds the 512 KiB overlay limit. Its contents were not synchronized; the metadata stays visible.」，工作台问题面板提示「远程文件超过 512 KiB 传输上限，未注入」，文件不进树、无截断内容。验收中修复的真实缺陷：宿主页端口缺 `await wire.ready`（把 Promise 当 ready 对象比较来源，票据全部误拒）、宿主页 readBytes 误用 Node Buffer（浏览器无 Buffer）、票据被拒后工作台无限重试同一张已消费票据（现改为等桌面推新票据）、网关在 ready 前关闭时宿主页永久挂起（现转明确失败）。[端到端用例](../../gateway/browser/overlay-host/echo.spec.mjs) · [工作台回显源](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/gateway-overlay-source.ts)
 
 AC#11 本机档先前本机 30 次采样的 P95 为 103 ms。与全仓门禁同跑的一组 P95 为 836 ms，高于 500 ms 门槛。另取本机 30 次样本测得 P95 为 138 ms。最近一次在浏览器前后分别采集网关时钟，30 次样本的 P95 保守上界为 130 ms。AC#12 局域网档的采样脚本按生产拓扑通过 2026-12-04 本机冒烟（30 次样本 P95 74.48 ms，阈值 1 s），脚本本身已就绪；两机真实局域网采样待按套件执行。[延迟记录](../evidence/2026-12-02/overlay-pairing.txt) · [校时原始样本](../evidence/2026-12-02/overlay-clock-calibration.json) · [采样冒烟](../evidence/2026-12-04/lan-latency-smoke.txt)
 
@@ -18,9 +18,9 @@ AC#16 已用真实 Git 工作树和本机 Chromium 验证 HTTPS 与 SSH origin �
 
 AC#17 已验证本地工作树入口、克隆窗口和两个登记分支的离线读取。真实 Claude SDK 使用回环模型夹具，在选定空目录实际克隆后创建未推送提交。正式 Chromium 登记新的仓库、分支和 HEAD，并预填克隆窗口。真实授权设备及编辑器注入仍待验收。[工作台入口实测](../evidence/2026-12-02/overlay-pairing.txt)
 
-提交清理以真实 git 提交与重启场景验证。AC#9 与 [US-413](../../apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) 同一交付批次（214 阶段 C）联合关闭：US-413 侧用假 overlay 通道独立验收，真实端到端证据只在本故事的 AC#9。
+提交清理以真实 git 提交与重启场景验证。AC#9 与 [US-413](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) 同一交付批次（214 阶段 C）联合关闭：US-413 侧用假 overlay 通道独立验收，真实端到端证据只在本故事的 AC#9。
 
-2026-12-02 已在 Aiao Code 的 Chromium 假通道验证 AC#6 的编辑器裁决和 AC#9 的文件树与编辑器更新。真实 OPFS 工作区保留本地草稿和远程候选，采纳远程版后可以重载读回。工作台接收事件到编辑器显示的本机 P95 为 253.57 ms，共 30 次。桌面网关、仓库身份传递、工作树写入范围和跨机仍待联合验收。[工作台验收](../../apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) · [原始采样](../evidence/2026-12-02/editor-remote-loopback.json)
+2026-12-02 已在 Aiao Code 的 Chromium 假通道验证 AC#6 的编辑器裁决和 AC#9 的文件树与编辑器更新。真实 OPFS 工作区保留本地草稿和远程候选，采纳远程版后可以重载读回。工作台接收事件到编辑器显示的本机 P95 为 253.57 ms，共 30 次。桌面网关、仓库身份传递、工作树写入范围和跨机仍待联合验收。[工作台验收](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) · [原始采样](../evidence/2026-12-02/editor-remote-loopback.json)
 
 同一假通道已复验重载后补齐断线期间的新版本，保存记录不包含远程文件体。更换配对或出现本地修订和暂存改动时，远程候选不会自动覆盖本地文件。2026-12-03 经真实网关宿主页链（`gateway-overlay-host-test` 的 AC#6 用例）完成桌面接线验收：工作台本地缓冲改为「local draft」后，远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。[重连采样](../evidence/2026-12-02/editor-remote-reconnect.json)
 

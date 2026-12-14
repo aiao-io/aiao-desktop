@@ -190,15 +190,26 @@ function checkDependencies(stories, ids, errors) {
   for (const id of byId.keys()) visit(id);
 }
 
+/** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/rxdb-platform-stories.mjs 按固定提交生成。 */
+export const PLATFORM_STORY_INDEX = 'requirements/external/rxdb-platform-stories.json';
+
+async function platformStoryIds(workspaceRoot, errors) {
+  let text;
+  try {
+    text = await readFile(path.join(workspaceRoot, PLATFORM_STORY_INDEX), 'utf8');
+  } catch {
+    errors.push(`缺少平台故事索引 ${PLATFORM_STORY_INDEX}（生成方法见 requirements/external/README.md）`);
+    return null;
+  }
+  return new Set(JSON.parse(text).map(story => story.id));
+}
+
 async function checkCapabilities(stories, workspaceRoot, errors) {
   const references = stories.flatMap(story => story.capabilities.map(id => ({ story, id })));
   if (!references.length) return;
-  const files = await markdownFiles(path.join(workspaceRoot, 'requirements/stories'));
-  const known = new Set();
-  for (const file of files) {
-    const id = parseFrontmatter(await readFile(file, 'utf8'))?.id;
-    if (id) known.add(id);
-  }
+  // 平台故事留在 aiao-io/rxdb；只对照镜像索引校验，不扫描本仓库的故事目录。
+  const known = await platformStoryIds(workspaceRoot, errors);
+  if (!known) return;
   for (const { story, id } of references) {
     if (!/^rxdb:US-\d+$/.test(id) || !known.has(id.slice(5)))
       errors.push(`${story.rel}: capabilities ${id} 必须引用存在的 rxdb:US-XXX 平台故事`);
@@ -270,7 +281,13 @@ function headings(text) {
   return slugs;
 }
 
+/** aiao-io 组织内的 GitHub 文件链接必须钉在 40 位提交 SHA 上，分支名会随对方仓库演进而失效。 */
+const AIAO_GITHUB_FILE = /^https:\/\/github\.com\/aiao-io\/[\w.-]+\/(?:blob|tree)\/([^/#]+)/;
+
 async function checkLink(doc, raw, errors) {
+  const ref = AIAO_GITHUB_FILE.exec(raw)?.[1];
+  if (ref !== undefined && !/^[0-9a-f]{40}$/.test(ref))
+    errors.push(`${doc.rel}: aiao-io 仓库链接必须固定到 40 位提交 SHA → ${raw}`);
   if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(raw)) return;
   const [target, anchor] = decodeURI(raw).split('#');
   const file = target ? path.resolve(path.dirname(doc.file), target) : doc.file;

@@ -25,7 +25,7 @@ capabilities: []
 
 - 登记为集成应用 `vscode`：显示名 Aiao Code，图标与 Aiao Code 自己的应用图标一致，入口 `https://vscode.aiao.io/`，单窗口，授予跨源隔离与剪贴板读写，就绪时限 60 秒（冷启动要下载整个工作台）。
 - 用线上发布版本（[D-13](../../decisions.md#d-13aiao-code-用线上发布版本)）：桌面不打包、不固定 Aiao Code 的版本，vscode.aiao.io 发布即生效。
-- Aiao Code 一侧的配合由它自己的 [US-410](../../../apps/aiao-vscode/requirements/stories/US-410-desktop-embedding.md) 承接：启动前与桌面握手、工作台挂载后报告就绪、启动失败报告原因、托管响应头补 `Cross-Origin-Resource-Policy: cross-origin`；独立打开时行为不变。
+- Aiao Code 一侧的配合由它自己的 [US-410](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-410-desktop-embedding.md) 承接：启动前与桌面握手、工作台挂载后报告就绪、启动失败报告原因、托管响应头补 `Cross-Origin-Resource-Policy: cross-origin`；独立打开时行为不变。
 - 线上验收脚本：本地起桌面的正式构建，对真实的 vscode.aiao.io 跑（要外网，不进 CI）；也能把 vscode.aiao.io 指到本地构建的产物，用于 Aiao Code 发布前的验证。
 - 嵌入 GitHub 登录：仅为前台的预装 Aiao Code 代开 GitHub 授权窗口。授权结果回到原工作台，桌面不保存令牌，不放宽 iframe sandbox。取消、超时或关窗后可重新登录；PAT 与独立页面不变。
 
@@ -62,17 +62,17 @@ Chromium 冒烟的 `shell.fileBackedIcons` 验证 Dock 能加载并解码本机 
 - 联网打开预装 Aiao Code 时，Orbit 的入口导航带 `ngsw-bypass`，避免工作台的旧版 Service Worker 返回仍会在 iframe 内开弹窗的应用外壳。只绕过该次文档请求；离线入口、独立页、资源缓存与本地数据不变。冒烟校验入口参数、沙箱与授权链路。
 - 桌面经专用 Orbit 请求打开指定 GitHub 地址；现有 `/redirect` 只向受信桌面的固定回跳页转交 PKCE 授权码。回跳页不依赖 `window.opener` 或与 iframe 共享存储；工作台自己完成换码、保存会话。
 - 就绪的定义：Aiao Code 的工作台已经挂载到页面上（与它自己的 `ready` 信号同一时刻），不是 iframe 的 `load`。
-- Aiao Code 的发布流程（[deploy/README](../../../apps/aiao-vscode/deploy/README.md)）发布后要跑一次本故事的线上验收，握手或响应头被改坏时桌面会第一个发现。
+- Aiao Code 的发布流程（[deploy/README](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/deploy/README.md)）发布后要跑一次本故事的线上验收，握手或响应头被改坏时桌面会第一个发现。
 
 ## 实现文件
 
 - `apps/web/src/app/apps/registry.ts` — Aiao Code 登记项。
 - `apps/web/public/icons/desktop/app-aiao-code.webp` — Aiao Code 图标。
 - `apps/e2e/src/verify-aiao-code.mjs` — 线上验收脚本。
-- `apps/aiao-vscode/src/main.ts`、`src/app/orbit-embedding.ts`、`public/_headers` — Aiao Code 一侧的握手、就绪与响应头（[US-410](../../../apps/aiao-vscode/requirements/stories/US-410-desktop-embedding.md)）。
+- `apps/aiao-vscode/src/main.ts`、`src/app/orbit-embedding.ts`、`public/_headers` — Aiao Code 一侧的握手、就绪与响应头（[US-410](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-410-desktop-embedding.md)）。
 
 ## References
 
 - [ADESK-EPIC-003](../../epics/ADESK-EPIC-003.md)
 - [D-13](../../decisions.md#d-13aiao-code-用线上发布版本)
-- [Aiao Code（apps/aiao-vscode）](../../../apps/aiao-vscode/README.md)
+- [Aiao Code（apps/aiao-vscode）](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/README.md)

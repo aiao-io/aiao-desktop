@@ -124,5 +124,5 @@ AC13 已接：菜单栏时钟、锁屏日期与时间、Dock 日历角标、桌�
 ## References
 
 - 方案：[plans/2026-11-24-desktop-i18n.md](../../plans/2026-11-24-desktop-i18n.md)
-- 平台能力：[rxdb:US-911](https://github.com/aiao-io/rxdb/blob/main/requirements/stories/future/US-911-client-i18n.md)
+- 平台能力：[rxdb:US-911](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/future/US-911-client-i18n.md)
 - 决策：[D-29](../../decisions.md#d-29界面多语言中英双语与切换方式)

@@ -87,4 +87,4 @@ INVEST 检查清单:
 - [ADESK-US-010 Tauri 安装版与首次启动](ADESK-US-010-tauri-install-and-launch.md)
 - [ADESK-US-011 Tauri 本地工作区与显式迁移](ADESK-US-011-tauri-local-workspace-migration.md)
 - [ADESK-US-109 文档保存、冲突与未保存内容保护](../desktop/ADESK-US-109-document-workflow.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/main/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)

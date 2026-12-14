@@ -1,6 +1,6 @@
 # 产品级约定（Conventions）
 
-沿用 aiao-io/rxdb 仓库根的 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/main/requirements/CONVENTIONS.md) 与[需求管理说明](https://github.com/aiao-io/rxdb/blob/main/requirements/README.md)，本文件只定义 Aiao Desktop 的增量规则。目录结构来自 [app-template](https://github.com/aiao-io/rxdb/blob/main/requirements/app-template/README.md)。本目录是产品根（本仓库根）的需求目录：按[治理办法](application-governance.md)的多应用结构，web 与 e2e 两个应用共用 `ADESK` 前缀；只属于一个子应用的行为，在故事的范围或实现文件里标明归属。
+沿用 aiao-io/rxdb 仓库根的 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/CONVENTIONS.md) 与[需求管理说明](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/README.md)，本文件只定义 Aiao Desktop 的增量规则。目录结构来自 [app-template](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/app-template/README.md)。本目录是产品根（本仓库根）的需求目录：按[治理办法](application-governance.md)的多应用结构，web 与 e2e 两个应用共用 `ADESK` 前缀；只属于一个子应用的行为，在故事的范围或实现文件里标明归属。
 
 ## 文档类型与编号段
 
@@ -21,7 +21,7 @@
 
 ## 命名规范
 
-文件名与上表的 ID 一致，不使用字母后缀的子故事。大故事在正文内用 `## 交付阶段` 表分阶段（规则见 rxdb 仓库根 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/main/requirements/CONVENTIONS.md) 的「大故事分阶段」）；计划、调研与验收记录放 `plans/`；辅助文件不带 story frontmatter，不计入状态统计。
+文件名与上表的 ID 一致，不使用字母后缀的子故事。大故事在正文内用 `## 交付阶段` 表分阶段（规则见 rxdb 仓库根 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/CONVENTIONS.md) 的「大故事分阶段」）；计划、调研与验收记录放 `plans/`；辅助文件不带 story frontmatter，不计入状态统计。
 
 ## 状态定义
 
@@ -103,9 +103,9 @@ pnpm nx run aiao-desktop:requirements-check
 
 ## 模板位置
 
-| 类型          | 模板                                                                                                                |
-| ------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Story         | [story.template.md](stories/story.template.md)                                                                      |
-| Epic          | [epic.template.md](epics/epic.template.md)                                                                          |
-| Review        | rxdb 仓库根 [review.template.md](https://github.com/aiao-io/rxdb/blob/main/requirements/reviews/review.template.md) |
-| Code scanning | [code-scanning.template.md](code-scanning/code-scanning.template.md)                                                |
+| 类型          | 模板                                                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Story         | [story.template.md](stories/story.template.md)                                                                                                          |
+| Epic          | [epic.template.md](epics/epic.template.md)                                                                                                              |
+| Review        | rxdb 仓库根 [review.template.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/reviews/review.template.md) |
+| Code scanning | [code-scanning.template.md](code-scanning/code-scanning.template.md)                                                                                    |
