@@ -56,6 +56,8 @@ test('本地先提交时压制相同远程内容，重启网关与桌面后补�
   await chooseTarget(page, coding, gateway.url);
   await coding.locator('input[type="password"]').fill(next.code);
   await coding.getByRole('button', { name: 'Connect', exact: true }).click();
+  /* 连上之前打开的工作区面板没有配对检查按钮；等状态变成已连接再打开。 */
+  await expect(coding.locator('.endpoint').getByRole('status')).toHaveText('Connected');
   await coding.getByRole('button', { name: 'Workspace', exact: true }).click();
   await inspect.click();
   await sync.click();
