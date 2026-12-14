@@ -176,4 +176,18 @@ describe('BrowserSessionRestore', () => {
     await ctx.restore.close();
     expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({ released: true });
   });
+
+  it('准备完成前就获得焦点的标签页，准备好后照样成为活跃来源，可以发布快照', async () => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    vi.setSystemTime(NOW + 1000);
+    ctx.lifecycle.fire('focus');
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ canPublish: true });
+    await ctx.restore.saveResume([record('calculator')]);
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      sourceTabId: TAB,
+      windows: [{ appId: 'calculator' }]
+    });
+  });
 });

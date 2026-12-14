@@ -73,6 +73,8 @@ export class BrowserSessionRestore {
   private closed = false;
   private publishAllowed = false;
   private activeAt = 0;
+  /** 准备完成之前就收到的焦点：开机期间的焦点事件不能丢，准备好后照样把本页标为活跃来源。 */
+  private activatedBeforePrepare = false;
 
   /** 本标签页的会话标识；会话存储不可用时为 `null`。 */
   get tabId(): string | null {
@@ -102,7 +104,11 @@ export class BrowserSessionRestore {
 
   /** 页面重新获得焦点后更新活跃来源，后续保存可以成为最近工作区。 */
   markActive(): void {
-    if (!this.prepared || this.closing || this.tabIdValue === null) return;
+    if (this.closing || this.tabIdValue === null) return;
+    if (!this.prepared) {
+      this.activatedBeforePrepare = true;
+      return;
+    }
     this.activeAt = Date.now();
     this.publishAllowed = true;
     void this.enqueue(() => this.touchLease(true));
@@ -139,14 +145,14 @@ export class BrowserSessionRestore {
           .filter((lease): lease is ActiveTabLease => lease !== null && this.isLeaseActive(lease, now));
         const own = leases.find(lease => lease.tabId === tabId);
         const otherActive = leases.some(lease => lease.tabId !== tabId);
-        this.activeAt = own?.lastActiveAt ?? now;
+        this.activeAt = this.activatedBeforePrepare ? now : (own?.lastActiveAt ?? now);
         await this.writeLease(repository, {
           version: ACTIVE_TAB_LEASE_VERSION,
           tabId,
           updatedAt: now,
           lastActiveAt: this.activeAt
         });
-        this.publishAllowed = hasOwnLayout || !otherActive;
+        this.publishAllowed = hasOwnLayout || !otherActive || this.activatedBeforePrepare;
         this.startHeartbeat();
         const resume =
           !hasOwnLayout && !otherActive ? rows.find(row => row.key === WINDOW_RESUME_KEY)?.value : undefined;
