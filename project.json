@@ -385,7 +385,7 @@
       "executor": "nx:run-commands",
       "options": {
         "cwd": ".",
-        "command": "eslint . --ignore-pattern \"apps/**\" --ignore-pattern \"packages/**\" --ignore-pattern \".nx/**\" --ignore-pattern \".angular/**\""
+        "command": "eslint . --max-warnings=0 --ignore-pattern \"apps/**\" --ignore-pattern \".nx/**\" --ignore-pattern \".angular/**\""
       }
     }
   }

@@ -12,7 +12,6 @@ allowBuilds:
   sharp: true
   workerd: false
 autoInstallPeers: true
-enablePrePostScripts: true
 minimumReleaseAge: 0
 gitShallowHosts:
   - github.com
@@ -20,12 +19,6 @@ gitShallowHosts:
   - bitbucket.org
 overrides:
   '@babel/core@7': ^7.29.7
-  '@angular/cdk': 22.3.3
-  '@angular/common': 22.3.3
-  '@angular/core': 22.3.3
-  '@angular/forms': 22.3.3
-  '@angular/platform-browser': 22.3.3
-  '@lucide/angular': 1.91.0
   brace-expansion@1: ^1.1.21
   brace-expansion@2: ^2.1.7
   brace-expansion@5: ^5.0.12
@@ -36,17 +29,12 @@ overrides:
   'roughjs@4.6.6>points-on-curve': 1.0.1
   proxy-addr@2: ^2.0.8
   qs: ^6.16.0
-  react: ^19.3.0
-  react-dom: ^19.3.0
   sass-embedded: 1.104.1
-  sharp: ^0.35.6
   smol-toml: ^1.9.0
   source-map-js@1: ^1.2.2
   typescript: 6.0.3
   undici@7: ^7.29.1
-  vitest: 4.1.11
   vitest>@opentelemetry/api: '-'
-  vue: ^3.5.47
   yaml@1: ^1.10.3
 patchedDependencies:
   '@vivari/core@1.4.0': patches/@vivari__core@1.4.0.patch

@@ -48,19 +48,6 @@
     },
     {
       "options": {
-        "buildDepsTargetName": "build-deps",
-        "buildTargetName": "build",
-        "devTargetName": "dev",
-        "previewTargetName": "preview",
-        "serveStaticTargetName": "serve-static",
-        "serveTargetName": "serve",
-        "typecheckTargetName": "typecheck",
-        "watchDepsTargetName": "watch-deps"
-      },
-      "plugin": "@nx/vite/plugin"
-    },
-    {
-      "options": {
         "targetName": "lint"
       },
       "plugin": "@nx/eslint/plugin"
@@ -70,12 +57,6 @@
         "testTargetName": "test"
       },
       "plugin": "@nx/vitest"
-    },
-    {
-      "options": {
-        "targetName": "e2e"
-      },
-      "plugin": "@nx/playwright/plugin"
     }
   ],
   "targetDefaults": {
