@@ -70,7 +70,12 @@
     "test": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": [],
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web"],
+          "target": "build"
+        }
+      ],
       "options": {
         "cwd": "apps/e2e",
         "command": "node --test \"src/**/*.spec.mjs\""

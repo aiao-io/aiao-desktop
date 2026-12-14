@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { filePanel, traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -124,7 +125,7 @@ export const contentActions = {
     await expect(page.getByRole('menuitem', { name: 'Copy Text', exact: true })).toBeFocused();
     const accessibility = await new AxeBuilder({ page }).include('app-menu-list').analyze();
     result.noViolations = accessibility.violations;
-    await page.screenshot({ path: '/tmp/aiao-content-actions-menu.png' });
+    await page.screenshot({ path: screenshotPath('aiao-content-actions-menu.png') });
     await page.keyboard.press('Enter');
     await expect.poll(clipboard).toMatch(/^Interface Guidelines\.pdf/);
     const expectedText = await clipboard();
@@ -145,7 +146,7 @@ export const contentActions = {
     expect(await preview.getByRole('alert').evaluate(element => getComputedStyle(element).backgroundColor)).toBe(
       'rgb(255, 255, 255)'
     );
-    await page.screenshot({ path: '/tmp/aiao-content-actions-error.png' });
+    await page.screenshot({ path: screenshotPath('aiao-content-actions-error.png') });
     expect(await clipboard()).toBe(expectedText);
     await page.evaluate(() => {
       navigator.clipboard.writeText = window.__originalContentCopy;

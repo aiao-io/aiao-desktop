@@ -1,9 +1,12 @@
-/** HTTPS 双域名数据隔离（US-004 #3）；--local 用隔离回环来源验证同一份候选，不接触生产数据。 */
+/**
+ * HTTPS 双域名数据隔离（US-004 #3）；--local 用隔离回环来源验证同一份候选，不接触生产数据。
+ * PR 的 CI 跑 --local；对生产域名的巡检见 .github/workflows/live-check.yml。
+ */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { platform, release } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { expect as playwrightExpect } from 'playwright/test';
@@ -187,6 +190,9 @@ report.passed =
   Object.keys(report.storage).length === 2 &&
   Object.values(report.storage).every(state => Object.values(state.checks).every(Boolean));
 const json = `${JSON.stringify(report, null, 2)}\n`;
-if (values.output) writeFileSync(resolve(values.output), json);
+if (values.output) {
+  mkdirSync(dirname(resolve(values.output)), { recursive: true });
+  writeFileSync(resolve(values.output), json);
+}
 console.log(json);
 if (!report.passed) process.exitCode = 1;

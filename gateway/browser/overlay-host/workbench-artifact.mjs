@@ -37,8 +37,7 @@ const MIME = {
 };
 
 /** 本地构建产物顶替 vscode.aiao.io；响应头与 Pages 的 _headers 一致（跨源隔离 + CORP）。 */
-export function serveLocalVscode(route) {
-  const vscodeDist = workbenchDist();
+function serveLocalVscode(vscodeDist, route) {
   const request = route.request();
   const pathname = decodeURIComponent(new URL(request.url()).pathname);
   const candidate = normalize(join(vscodeDist, pathname.endsWith('/') ? `${pathname}index.html` : pathname));
@@ -57,4 +56,15 @@ export function serveLocalVscode(route) {
       ...(shared ? { 'Access-Control-Allow-Origin': '*' } : {})
     }
   });
+}
+
+/**
+ * 顶替 vscode.aiao.io 的 Playwright 路由处理器。取处理器时就校验 `AIAO_VSCODE_DIST`，缺产物在用例开头报错，
+ * 而不是等到第一个请求进路由回调。
+ *
+ * @param env 读取 `AIAO_VSCODE_DIST` 的环境变量表
+ */
+export function localVscodeRoute(env = process.env) {
+  const vscodeDist = workbenchDist(env);
+  return route => serveLocalVscode(vscodeDist, route);
 }

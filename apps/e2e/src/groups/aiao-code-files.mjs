@@ -8,6 +8,7 @@ import { isolationHeaders, startArtifactServer } from '../fixtures/artifact-serv
 import { installGitHubOAuth } from '../fixtures/github-oauth.mjs';
 import { aiaoVscodeDist } from '../harness/aiao-vscode-dist.mjs';
 import { grantCapabilities } from '../harness/capabilities.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { diskCount, diskRow, diskText, filePanel, traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 30_000 });
@@ -262,7 +263,7 @@ export const aiaoCodeFiles = {
       await expect(frame.locator('[data-action="new-file"]')).toBeEnabled();
       await frame.locator('[data-action="title-menu"]').click();
       await expect(frame.locator('[data-menu-id="desktop-export-file"]')).toBeEnabled();
-      await page.screenshot({ path: '/tmp/aiao-code-copy-enabled-ui.png' });
+      await page.screenshot({ path: screenshotPath('aiao-code-copy-enabled-ui.png') });
       await frame.locator('[data-action="title-menu"]').press('Escape');
       const before = await frame.evaluate(() => window.workbench.session.state.projectId);
       await menu('desktop-import-project');

@@ -1,7 +1,8 @@
 /**
  * Aiao Code 的线上验收（ADESK-US-203）：本地托管桌面的正式构建，从 Dock 打开集成应用 Aiao Code，
  * 对真实的 https://vscode.aiao.io/ 验证就绪、跨源隔离、新建项目与终端、最小化还原与关闭重开；以及透明窗口
- * （ADESK-US-204）：桌面收起自己的标题栏，Aiao Code 自绘红黄绿与可拖动的标题栏。要外网，不进 CI。
+ * （ADESK-US-204）：桌面收起自己的标题栏，Aiao Code 自绘红黄绿与可拖动的标题栏。对线上 Aiao Code 的验收要外网，由
+ * .github/workflows/live-check.yml 每天巡检；PR 的 CI 用 `--vscode-dist` 跑本地模式，验证本次提交。
  *
  * 通过的条件（`harness/aiao-code-report.mjs`）：9 项检查全真，应用没有页面错误，也没有控制台错误。桌面自己来源的控制台错误
  * （含资源加载失败）记进 `desktopErrors`，由检查项 `noDesktopErrors` 判定；其余来源的记进 `appConsoleErrors`，非空即失败。
@@ -17,15 +18,16 @@
  *   --screenshot=<文件>   终端跑通后截一张整页图。
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, statSync, writeFileSync } from 'node:fs';
 import { arch, cpus, platform, release } from 'node:os';
-import { extname, join, normalize, resolve } from 'node:path';
+import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { startDesktopServer } from './desktop-server.mjs';
 import { failureReasons, isPassed, recordConsoleError } from './harness/aiao-code-report.mjs';
 import { expectedIndexDigest, observeEntrypoint } from './harness/desktop-entrypoint.mjs';
+import { screenshotPath } from './harness/evidence.mjs';
 
 const VSCODE = 'https://vscode.aiao.io';
 const expect = playwrightExpect.configure({ timeout: 30_000 });
@@ -252,7 +254,7 @@ try {
   report.checks.noDesktopErrors = report.desktopErrors.length === 0;
 } catch (error) {
   report.error = error instanceof Error ? error.message.split('\n')[0] : String(error);
-  await page?.screenshot({ path: '/tmp/aiao-desktop-verify-aiao-code.png' }).catch(() => undefined);
+  await page?.screenshot({ path: screenshotPath('aiao-desktop-verify-aiao-code.png') }).catch(() => undefined);
 } finally {
   await browser?.close().catch(() => undefined);
   desktop?.close();
@@ -260,7 +262,10 @@ try {
 
 const passed = isPassed(report);
 report.status = passed ? 'passed' : 'failed';
-if (argument('output')) writeFileSync(resolve(argument('output')), `${JSON.stringify(report, null, 2)}\n`);
+if (argument('output')) {
+  mkdirSync(dirname(resolve(argument('output'))), { recursive: true });
+  writeFileSync(resolve(argument('output')), `${JSON.stringify(report, null, 2)}\n`);
+}
 console.log(JSON.stringify(report, null, 2));
 if (!passed) {
   for (const reason of failureReasons(report)) console.error(`❌ ${reason}`);

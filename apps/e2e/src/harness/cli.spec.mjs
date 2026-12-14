@@ -6,7 +6,7 @@ import { parseArguments, selectGroups } from './cli.mjs';
 
 const groups = [{ name: 'shell' }, { name: 'game' }, { name: 'fixtures', default: false }];
 
-test('默认参数：全部默认检查组、chromium、并行 3、重试 2', () => {
+test('默认参数：全部默认检查组、chromium、并行 3、不重试', () => {
   const options = parseArguments([]);
   assert.deepEqual(options, {
     list: false,
@@ -15,7 +15,7 @@ test('默认参数：全部默认检查组、chromium、并行 3、重试 2', ()
     engine: 'chromium',
     channel: undefined,
     parallel: 3,
-    retries: 2,
+    retries: 0,
     dist: undefined,
     virtualAudioOutput: false,
     headed: false,
@@ -48,7 +48,8 @@ test('未知的检查组、引擎和非法的并行数、重试数直接报错',
 
 test('--retries=0 关闭整组重试', () => {
   assert.equal(parseArguments(['--retries=0']).retries, 0);
-  assert.equal(parseArguments([]).retries, 2);
+  assert.equal(parseArguments([]).retries, 0);
+  assert.equal(parseArguments(['--retries=2']).retries, 2);
 });
 
 test('引擎、并行数与产物目录', () => {
@@ -121,7 +122,7 @@ test('聚合门禁串行跑全部默认组，使用完整无头 Chromium 与虚�
       groups: null,
       parallel: 1,
       virtualAudioOutput: true,
-      retries: 2
+      retries: 0
     }
   );
 });
