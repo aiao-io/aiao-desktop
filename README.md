@@ -47,7 +47,7 @@ pnpm nx dev aiao-desktop
 
 Bun 可在终端执行 `bun app.ts`、`bun run <script>`、`bun add <package>` 和 `bun repl`，`bunx` 复用 npm/npx。Python 可执行 `python app.py`、`python -c "..."`、`python3` 与交互式 `python`；`pip` 安装的包在同一项目目录的脚本和 REPL 中都可导入。REPL 退出后文件回写到共享磁盘，脚本里的 `input()` 等待完整一行。Bun 由 Vivari 提供兼容实现，Python 使用 CPython WASM，兼容范围见终端资源说明。
 
-本地开发自动连接 `@aiao/rxdb-devtools`，安装仓库的 [RxDB DevTools 浏览器扩展](https://github.com/aiao-io/rxdb/blob/main/apps/rxdb-devtools-extension/README.md) 后即可检查桌面数据库与实体。仅 `development` 构建启用；正式构建与正式构建预览均不加载连接器，冒烟会检查生产 JavaScript 里没有 DevTools 代码、页面没有 DevTools 全局入口。
+本地开发自动连接 `@aiao/rxdb-devtools`，安装仓库的 [RxDB DevTools 浏览器扩展](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/rxdb-devtools-extension/README.md) 后即可检查桌面数据库与实体。仅 `development` 构建启用；正式构建与正式构建预览均不加载连接器，冒烟会检查生产 JavaScript 里没有 DevTools 代码、页面没有 DevTools 全局入口。
 
 ## 验证
 
@@ -56,6 +56,8 @@ pnpm nx run aiao-desktop:verify
 ```
 
 它会跑需求门禁及其测试、密钥扫描及其测试、web 的 lint / typecheck / build / 逐文件覆盖率，以及 e2e 的 lint / 脚本测试 / 夹具自检 / Chromium 冒烟。单独跑冒烟用 `pnpm nx run aiao-desktop-e2e:e2e`。首次运行前用 `pnpm exec playwright install chromium` 安装完整浏览器和无头 Shell，不要只装 Shell。冒烟覆盖的行为见 [ADESK-US-101](requirements/stories/desktop/ADESK-US-101-desktop-shell-baseline.md)。
+
+`verify` 里的 `aiao-desktop-e2e:e2e-aiao-code-files` 与 `aiao-desktop:gateway-overlay-host-test` 要 Aiao Code 的正式构建。Aiao Code 在独立仓库 [aiao-io/aiao-vscode](https://github.com/aiao-io/aiao-vscode)：在那边 `pnpm nx run aiao-vscode:build`，再用 `AIAO_VSCODE_DIST=<aiao-vscode 检出>/apps/aiao-vscode/dist/browser` 指过来；没设置时这两组直接报错，不跳过。CI 的 `e2e (aiao code)` job 按 [ci.yml](.github/workflows/ci.yml) 里钉住的提交现检出现构建。
 
 默认自动门禁串行使用完整的无头 Chromium 和虚拟音频输出，仍跑全部默认检查组，包括播放进度、波形、录音编码和工作区读回。直接运行默认使用真实游戏；CI 仍通过 `E2E_GAME_STANDIN=1` 走原有的生命周期替身，不算真帧验收。虚拟音频输出不验证扬声器发声或物理麦克风。要用无头 Shell 对照，或打开本机 Chrome 检查真实设备，使用 `diagnostic` 配置：
 
@@ -100,7 +102,7 @@ pnpm nx run aiao-desktop-web:serve-static
 
 ## 接入集成应用
 
-桌面里的应用分三类：系统入口（启动台、废纸篓）、内置应用（本目录的 Angular 组件）与集成应用（独立部署的 B/S 应用），都登记在 [registry.ts](apps/web/src/app/apps/registry.ts) 里（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)）。集成应用经 [`@aiao/orbit`](https://github.com/aiao-io/rxdb/blob/main/packages/orbit/README.md) 在窗口的 iframe 里运行，每个窗口一个实例（[D-11](requirements/decisions.md#d-11集成应用经-orbit-隔离运行)）。
+桌面里的应用分三类：系统入口（启动台、废纸篓）、内置应用（本目录的 Angular 组件）与集成应用（独立部署的 B/S 应用），都登记在 [registry.ts](apps/web/src/app/apps/registry.ts) 里（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)）。集成应用经 [`@aiao/orbit`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md) 在窗口的 iframe 里运行，每个窗口一个实例（[D-11](requirements/decisions.md#d-11集成应用经-orbit-隔离运行)）。
 
 一个 B/S 应用要接入桌面，应用这一侧要做三件事（[D-12](requirements/decisions.md#d-12集成应用的接入契约)）：
 
@@ -135,7 +137,7 @@ orbit?.ready();
 
 桌面在加载中与失败时始终画自己的标题栏；应用不调用 `setDecorations(false)` 就保持标准窗口。窗口状态（是否在前台、是否缩放）经 `appWindow.state` 与 `onStateChange` 获得。
 
-应用还可以经 `@aiao/orbit/desktop` 使用桌面的统一系统能力（窗口、菜单、打开应用、外观……，[ADESK-US-206](requirements/stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）：`getDesktop(orbit)` 拿到能力，失败时抛带稳定错误码的 `DesktopError`；请求、错误码表、协议版本与限额见 [Orbit 的协议文档](https://github.com/aiao-io/rxdb/blob/main/packages/orbit/README.md#桌面能力)。能力**默认拒绝**，逐项在清单的 `capabilities` 里声明；应用声明的协议版本高于桌面支持的版本时，窗口显示不兼容的原因，应用也收到明确的错误。
+应用还可以经 `@aiao/orbit/desktop` 使用桌面的统一系统能力（窗口、菜单、打开应用、外观……，[ADESK-US-206](requirements/stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）：`getDesktop(orbit)` 拿到能力，失败时抛带稳定错误码的 `DesktopError`；请求、错误码表、协议版本与限额见 [Orbit 的协议文档](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md#桌面能力)。能力**默认拒绝**，逐项在清单的 `capabilities` 里声明；应用声明的协议版本高于桌面支持的版本时，窗口显示不兼容的原因，应用也收到明确的错误。
 
 桌面这一侧在登记表加一项 `kind: 'web'` 的应用：名称、图标、窗口尺寸，以及入口地址、版本标识、要授予的浏览器权限（例如 `cross-origin-isolated; clipboard-write`）、授予的系统能力 `capabilities` 与就绪时限。浏览器权限（`allow`）与系统能力（`capabilities`）是两层，对 clipboard 的声明必须一致（只授一层，桌面启动即失败）。Orbit 的允许来源从登记表推导；登记项不合规时桌面启动即报错。冒烟拦截全部外网请求，用替身应用验证桌面这一侧；集成应用本身用它自己的线上验收脚本，Aiao Code 的是 `pnpm nx run aiao-desktop-e2e:verify-aiao-code`（要外网，不进 CI）。
 
@@ -222,15 +224,13 @@ pnpm nx run-many -t lint test build
 
 ### 拆分后的已知问题（English）
 
-The code was moved as-is; fixing the build in the new home is a follow-up.
+The product was split out of aiao-io/rxdb on 2026-12-14. Status after the `chore/deps-0.0.29-ci` follow-up:
 
-- `@aiao/*` packages that stayed in aiao-io/rxdb are consumed from npm at `0.0.28`:
-  `@aiao/rxdb`, `@aiao/rxdb-angular`, `@aiao/rxdb-devtools`, `@aiao/rxdb-adapter-sqlite-core`, `@aiao/rxdb-adapter-sqlite-wasm`, `@aiao/rxdb-adapter-tauri`, `@aiao/rxdb-plugin-storage`, `@aiao/rxdb-plugin-working-tree`, `@aiao/rxdb-plugin-tree`, `@aiao/utils`.
-  The moved code was written against rxdb main, so APIs newer than 0.0.28 will not resolve yet.
-- Not published to npm yet (imports currently unresolved): `@aiao/orbit`, `@aiao/rxdb-i18n`, `@aiao/rxdb-i18n-angular`.
-- Root scripts copied from rxdb: scripts/audit/app-requirements.mjs, scripts/audit/requirements-consistency.mjs, scripts/ci/test-prereq-tasks.mjs
-- apps/e2e/project.json: dropped implicitDependencies orbit-protocol, aiao-vscode
-- apps/web/project.json: dropped implicitDependencies orbit-protocol
-- Paths that still point at code of the old monorepo, which is not part of this repository: `apps/aiao-vscode/dist/browser` (read by the `aiao-code-files` e2e group and by `gateway/browser/overlay-host`, the latter also honours `AIAO_VSCODE_DIST`), `packages/orbit/dist` (`apps/e2e/src/harness/standin.mjs`) and `packages/rxdb-adapter-tauri/rust` (path dependency of `apps/tauri/src-tauri/Cargo.toml`).
-- `pnpm nx run aiao-desktop:requirements-check` fails: `capabilities: [rxdb:US-XXX]` refers to platform stories that stay in aiao-io/rxdb (US-210, US-217, US-911), and requirement docs link to files of other repositories (`apps/aiao-vscode`, `packages/orbit`, `apps/dev-rxdb-angular`).
-- `@eslint/js`, `angular-eslint` and `@types/node` are missing from `package.json`: Nx cannot load `eslint.config.mjs` (`Cannot find module '@eslint/js'`), `aiao-desktop-web:lint` fails and `tsc` cannot compile `apps/gateway`.
+- Resolved: all `@aiao/*` packages (including `@aiao/orbit`, `@aiao/rxdb-i18n`, `@aiao/rxdb-i18n-angular`) are consumed from npm at `0.0.29`; the missing toolchain packages (`@eslint/js`, `angular-eslint`, `@types/node`, `jsdom`) and the packages that `project.json` reads by `node_modules` path (`@plait/angular-text`, `@subframe7536/sqlite-wasm`) are declared in `package.json`.
+- Resolved: `apps/e2e/src/harness/standin.mjs` and `benchmark-smoke.mjs` read the Orbit client from the installed `@aiao/orbit` package; `apps/tauri/src-tauri/Cargo.toml` takes `aiao-rxdb-tauri` from `https://github.com/aiao-io/rxdb` at tag `v0.0.29`.
+- Resolved: the requirements gate checks `capabilities: [rxdb:US-XXX]` against a mirrored index of rxdb's platform stories ([requirements/external](requirements/external/README.md)), and links to files of other repositories point at aiao-io/rxdb commit `3e75ddd35` (the 0.0.29 release, which still contains every product). Unpinned `aiao-io/*` branch links are rejected.
+- Aiao Code (`aiao-io/aiao-vscode`) is a separate repository. The `aiao-code-files` e2e group and `gateway/browser/overlay-host` need its production build through `AIAO_VSCODE_DIST` and fail without it. CI checks out and builds aiao-vscode at the commit pinned in `.github/workflows/ci.yml` (`AIAO_VSCODE_SHA`), currently the head of aiao-io/aiao-vscode PR #1; move the pin to aiao-vscode `main` once that PR is merged.
+- The Tauri crate `aiao-rxdb-tauri` is versioned by hand next to `@aiao/rxdb-adapter-tauri`; bump the git tag in `Cargo.toml` (and the `source` line in `Cargo.lock`) together with the npm package.
+- No installer / Tauri release workflow was migrated: rxdb's `release-desktop.yml` only packaged rxdb's own `dev-rxdb-tauri` / `dev-rxdb-electron` demos and desktop adapters, never Aiao Desktop. Packaging (`aiao-desktop-tauri:tauri-package`) and the distribution checks remain manual on macOS / Windows machines; `aiao-desktop-engine-check.yml` covers the WebView engines on CI.
+- Not run on CI (GUI, real devices, live domains or credentials): see the header of `.github/workflows/ci.yml`.
+- Root scripts copied from rxdb: scripts/audit/app-requirements.mjs, scripts/audit/requirements-consistency.mjs.
