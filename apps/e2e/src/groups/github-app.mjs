@@ -1318,6 +1318,8 @@ export const githubApp = {
     await expect(openedNotice(remoteGithub)).toHaveCount(0);
     await showRepositoryFiles(remoteGithub);
     await remoteGithub.locator('[data-file-path="README.md"]').click();
+    /* 先等编辑器载入原文：载入还没完成就改写，原文会接在改写内容前面一起保存。 */
+    await expect(remoteGithub.locator('[data-github-editor]')).toHaveValue('# Public fixture\\n');
     await remoteGithub.locator('[data-github-editor]').fill('# remote change\n');
     await remoteGithub.locator('[data-github-save]').click();
     await remoteGithub.getByRole('status').filter({ hasText: 'Saved to OPFS' }).waitFor();
