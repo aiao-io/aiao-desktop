@@ -17,12 +17,17 @@ const webIndex = `<link rel="stylesheet" href="${stylesheet}"><script src="${ent
 const nativeIndex = `<!DOCTYPE html><style nonce="__TAURI_STYLE_NONCE__"></style>${webIndex}`;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function fixture(t, { index = nativeIndex, script = javascript, styles = css, compress = true, chunk = music } = {}) {
+function fixture(
+  t,
+  { index = nativeIndex, script = javascript, styles = css, compress = true, chunk = music, layout = 'v1' } = {}
+) {
   const root = mkdtempSync(join(tmpdir(), 'adesk-embedded-web-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const web = join(root, 'browser');
   const build = join(root, 'build');
-  const assets = join(build, 'aiao-desktop-fixture/out/tauri-codegen-assets');
+  // Cargo 1.100 起 build-dir 默认用新布局：`build/<包名>/<哈希>/out`；此前是 `build/<包名>-<哈希>/out`。
+  const unit = layout === 'v2' ? 'aiao-desktop/0f1e2d3c4b5a6978' : 'aiao-desktop-fixture';
+  const assets = join(build, unit, 'out/tauri-codegen-assets');
   mkdirSync(web);
   mkdirSync(assets, { recursive: true });
   writeFileSync(join(web, entry), javascript);
@@ -173,7 +178,7 @@ test('Cargo 目录里一个候选都没有时直接说明扫描结果为空', t 
   t.after(() => rmSync(empty, { recursive: true, force: true }));
   assert.throws(
     () => verifyEmbeddedWeb(web, empty, [binary]),
-    /扫描 0 个 aiao-desktop-\*\/out\/tauri-codegen-assets\/\*\.html（aiao-desktop-\* 目录 0 个，其中带 out\/tauri-codegen-assets 的 0 个）/
+    /扫描 0 个 \.html（构建单元目录 0 个，其中带 out\/tauri-codegen-assets 的 0 个；Cargo build 目录下的条目：无）/
   );
 });
 
@@ -184,4 +189,11 @@ test('不依赖 glob：只认 aiao-desktop-* 构建目录下的 tauri-codegen-as
   writeFileSync(join(build, 'other-crate-1', 'out', 'tauri-codegen-assets', 'decoy.html'), 'not ours');
   const report = verifyEmbeddedWeb(`${web}/`, `${build}/`, [binary]);
   assert.equal(report.executables[0].assets.index.encoding, 'br');
+});
+
+test('Cargo 新的 build-dir 布局（build/aiao-desktop/<哈希>/out）下同样找得到内嵌资产', t => {
+  const { web, build, binary } = fixture(t, { layout: 'v2' });
+  const report = verifyEmbeddedWeb(web, build, [binary]);
+  assert.equal(report.executables[0].assets.index.decodedSha256, hash(nativeIndex));
+  assert.equal(report.executables[0].assets.entry.decodedSha256, hash(javascript));
 });

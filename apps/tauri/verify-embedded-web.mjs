@@ -36,29 +36,40 @@ function matchAsset(packed, { maxBytes, matches }) {
 }
 
 /**
- * Cargo build 目录里本 crate 的 tauri-codegen 资产：`aiao-desktop-<hash>/out/tauri-codegen-assets/<摘要>.<扩展名>`。
- * 逐层 readdir 而不用 `fs.globSync`：Windows runner 上 glob 扫到 0 个文件（run 49350887379），逐层列目录还能在报错里
- * 说清缺的是构建目录还是资产目录。
+ * Cargo build 目录里本 crate 每个构建单元的目录。两种布局都认：
+ * - Cargo 新的 build-dir 布局（1.100 起默认）：`<包名>/<构建单元哈希>/out`。run 49353668359 的 Windows 候选
+ *   下没有任何 `<包名>-<哈希>` 目录；
+ * - 此前的布局：`<包名>-<哈希>/out`。
  */
+function buildUnits(cargoBuild) {
+  const entries = readdirSync(cargoBuild, { withFileTypes: true }).filter(entry => entry.isDirectory());
+  const legacy = entries.filter(entry => entry.name.startsWith('aiao-desktop-')).map(entry => entry.name);
+  const current =
+    entries.some(entry => entry.name === 'aiao-desktop') ?
+      readdirSync(join(cargoBuild, 'aiao-desktop'), { withFileTypes: true })
+        .filter(entry => entry.isDirectory())
+        .map(entry => join('aiao-desktop', entry.name))
+    : [];
+  return { units: [...legacy, ...current], names: entries.map(entry => entry.name) };
+}
+
+/** 本 crate 的 tauri-codegen 资产：`<构建单元>/out/tauri-codegen-assets/<摘要>.<扩展名>`，逐层 readdir 列出。 */
 function codegenAssets(cargoBuild, type) {
-  const crates = readdirSync(cargoBuild, { withFileTypes: true }).filter(
-    entry => entry.isDirectory() && entry.name.startsWith('aiao-desktop-')
-  );
-  const assetDirs = crates
-    .map(entry => join(entry.name, 'out', 'tauri-codegen-assets'))
+  const { units, names } = buildUnits(cargoBuild);
+  const assetDirs = units
+    .map(unit => join(unit, 'out', 'tauri-codegen-assets'))
     .filter(dir => existsSync(join(cargoBuild, dir)));
   const paths = assetDirs.flatMap(dir =>
     readdirSync(join(cargoBuild, dir), { withFileTypes: true })
       .filter(entry => entry.isFile() && entry.name.endsWith(`.${type}`))
       .map(entry => join(dir, entry.name))
   );
-  return { paths, crates: crates.length, assetDirs: assetDirs.length };
+  return { paths, units: units.length, assetDirs: assetDirs.length, names };
 }
 
 function candidates(cargoBuild, spec) {
   const type = spec.name.split('.').at(-1);
-  const pattern = `aiao-desktop-*/out/tauri-codegen-assets/*.${type}`;
-  const { paths, crates, assetDirs } = codegenAssets(cargoBuild, type);
+  const { paths, units, assetDirs, names } = codegenAssets(cargoBuild, type);
   const unique = new Map();
   const misses = [];
   for (const path of paths) {
@@ -70,7 +81,7 @@ function candidates(cargoBuild, spec) {
   if (unique.size === 0)
     throw new assert.AssertionError({
       message: [
-        `${spec.name}: no matching Web asset in the Cargo build directory（扫描 ${paths.length} 个 ${pattern}（aiao-desktop-* 目录 ${crates} 个，其中带 out/tauri-codegen-assets 的 ${assetDirs} 个））`,
+        `${spec.name}: no matching Web asset in the Cargo build directory（扫描 ${paths.length} 个 .${type}（构建单元目录 ${units} 个，其中带 out/tauri-codegen-assets 的 ${assetDirs} 个；Cargo build 目录下的条目：${names.slice(0, 20).join('、') || '无'}））`,
         ...(spec.expected ? [`期望 ${spec.expected}`] : []),
         ...misses.slice(0, 10)
       ].join('\n  ')
