@@ -81,6 +81,8 @@ export const codingSidebarResize = {
     await session.openDesktop();
     await session.helpers.launch('cladue');
     const coding = session.helpers.win('coding');
+    /* 打开动画还在缩放窗口时量出的分隔条位置是错的，拖拽会落空（同 finder-sidebar-resize）。 */
+    await expect(coding).not.toHaveClass(/\bopening\b/);
     await checkSidebarDrag(session.page, coding);
     return { codingSidebarResize: { dragAndCollapse: true } };
   }
