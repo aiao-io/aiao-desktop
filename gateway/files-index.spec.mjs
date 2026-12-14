@@ -409,3 +409,20 @@ test('监听到文件变化后推进游标并通知订阅者', async t => {
   assert.notEqual(cursor, first.cursor);
   assert.deepEqual(paths(await index.changes(first.cursor)), ['docs/watched.txt']);
 });
+
+test('扫描进行中再请求刷新：不复用那次可能早于改动的扫描，等它结束后再扫一次', async t => {
+  const root = await tree(t);
+  const index = await open(t, root);
+  const first = index.refresh();
+  await writeFile(join(root, 'docs/late.txt'), 'late');
+  const second = index.refresh();
+  assert.notEqual(second, first, 'the second request must not reuse the scan already in flight');
+  await second;
+  assert.ok((await index.changes(undefined, 1000)).upserts.some(entry => entry.path === 'docs/late.txt'));
+  const inFlight = index.refresh();
+  const queuedA = index.refresh();
+  const queuedB = index.refresh();
+  assert.equal(queuedA, queuedB, 'requests queued behind one scan share the next scan');
+  assert.notEqual(queuedA, inFlight);
+  await Promise.all([inFlight, queuedA]);
+});
