@@ -8,7 +8,7 @@ name: CI
 #   gateway       gateway/browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟
 #   aiao-code     需要 aiao-vscode 正式构建的两组：e2e-aiao-code-files 与 overlay-host 用例
 #   tauri-native  安装版宿主的 Rust 单测与发布清单验签（cargo）
-# WebView2 / WKWebView 的引擎能力与包内 Web 入口由 aiao-desktop-engine-check.yml 在 windows / macos runner 上验证。
+# WebView2 / WKWebView 的引擎能力由 aiao-desktop-engine-check.yml 在 windows / macos runner 上验证。
 #
 # 不在 CI 跑的目标，按原因分：
 #   要真机、GPU 或真人操作：
@@ -20,7 +20,8 @@ name: CI
 #     verify-offline-evidence（核对的是实机安装、迁移与断网验收留下的工作区和回执）。
 #   要凭据或面向线上部署：
 #     aiao-desktop:deploy / preflight-production / verify-upload / inspect-live（Cloudflare Pages 生产环境）、
-#     aiao-desktop-tauri:tauri-package / release-manifest / verify-live-release（发行签名与已发布的安装包）、
+#     aiao-desktop-tauri:tauri-package / release-manifest / verify-embedded-web / verify-live-release
+#     （核对发行签名的正式安装包与已发布的版本，见 apps/tauri/README.md）、
 #     aiao-desktop-e2e:verify-aiao-code / verify-domains（对已发布的线上域名验收，对象不是本次提交）。
 #   按产品决定不作门禁：
 #     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19 只验收桌面 Chrome，这两个是可选诊断，
