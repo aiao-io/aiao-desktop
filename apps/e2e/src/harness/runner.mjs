@@ -45,6 +45,7 @@ export async function runGroup(group, { browser, origin, serve, distRoot, engine
     extraKeys: [],
     crashed: null,
     pageErrors: [],
+    pageErrorStacks: [],
     seconds: 0
   };
   const session = await createSession({
@@ -100,6 +101,7 @@ export async function runGroup(group, { browser, origin, serve, distRoot, engine
     outcome.problems.push(`检查组异常：${outcome.crashed}`);
   } finally {
     outcome.pageErrors.push(...session.errors);
+    outcome.pageErrorStacks.push(...(session.errorStacks ?? []));
     if (session.errors.length) outcome.problems.push(`页面错误：${session.errors.join(' | ')}`);
     await session.close().catch(() => undefined);
     server?.close();

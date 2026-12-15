@@ -76,10 +76,13 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
   const aiaoCode = standins.includes('aiao-code') ? await installAiaoCodeStandin(context) : null;
   const game = standins.includes('game') ? await installGameStandin(context, origin) : null;
   const errors = [];
+  /** 未捕获页面错误的完整堆栈，随运行报告输出（pageErrorStacks）。 */
+  const errorStacks = [];
   /** 测试主动让它加载失败的同源资源（完整地址）：这些地址上的「资源加载失败」控制台信息不算页面错误。 */
   const expectedLoadFailures = [];
   /** 页面错误一律记进本检查组的 errors；主动拦截外网产生的网络控制台信息只忽略确认是外部来源的。 */
-  const observePage = opened => collectPageErrors(opened, { errors, origin, engine, expected: expectedLoadFailures });
+  const observePage = opened =>
+    collectPageErrors(opened, { errors, stacks: errorStacks, origin, engine, expected: expectedLoadFailures });
   const openPage = async () => observePage(await context.newPage());
   const page = await openPage();
   const helpers = createHelpers(page);
@@ -93,6 +96,7 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
     resourceUrl: artifact.resourceUrl,
     distRoot,
     errors,
+    errorStacks,
     aiaoCode,
     game,
     helpers,
