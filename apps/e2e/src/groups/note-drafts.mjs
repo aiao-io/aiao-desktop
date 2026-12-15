@@ -113,6 +113,8 @@ export const noteDrafts = {
       win()
         .locator('.nt-doc')
         .evaluate(element => element.getBoundingClientRect().top);
+    /* 刷新后重开的窗口还在打开动画里时量到的是过渡中的位置（CI 上见过 149.96 对动画结束后的 113）：等动画结束再量基准。 */
+    await expect(win()).not.toHaveClass(/\bopening\b/);
     const initialTop = await editorTop();
     await page.evaluate(
       lockName =>
