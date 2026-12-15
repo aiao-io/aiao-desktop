@@ -1,10 +1,13 @@
 name: Live check
 
 # 每天对线上站点巡检一次（不进 PR 门禁）：
-#   verify-domains     生产与 Preview 两个 HTTPS 域名的数据隔离（ADESK-US-004 #3）
+#   verify-domains     Pages 默认域名（aiao-desktop.pages.dev）与自定义域名（desktop.aiao.io）两个生产地址的数据隔离（ADESK-US-004 #3）
 #   verify-aiao-code   线上桌面里打开线上 Aiao Code（https://vscode.aiao.io）的就绪、隔离、终端与透明窗口（ADESK-US-203/204）
 # PR 的 CI 跑这两个脚本的本地模式（verify-domains --local、verify-aiao-code --vscode-dist），验证提交本身；
-# 这里验的是已经发布出去的组合。失败时 job 标红即可，不开 issue。
+# 这里验的是已经发布出去的组合。巡检失败时 report job 打开（或在已打开的上面评论）同一个带 live-check 标签的
+# 跟踪 issue，恢复后评论并关闭它，失败不会只停在 Actions 页面上。
+# schedule 与 workflow_dispatch 只在默认分支上可用：合并到 main 后要手动跑一次（Actions → Live check → Run workflow），
+# 验证线上模式的两条命令在 CI 上能跑通。
 
 on:
   schedule:
@@ -55,3 +58,38 @@ jobs:
           name: live-${{ matrix.check }}
           path: apps/e2e/test-output/**
           if-no-files-found: error
+
+  report:
+    name: report
+    needs: live
+    if: ${{ always() && needs.live.result != 'cancelled' && needs.live.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RESULT: ${{ needs.live.result }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      # 按 live-check 标签去重：失败时打开一个跟踪 issue，已经开着就在上面评论；恢复后评论并关闭。
+      - name: Track the live check in an issue
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh label create live-check --color B60205 --description 'Daily live check of the published sites' 2>/dev/null || true
+          open=$(gh issue list --label live-check --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --body "Live check recovered: $RUN_URL"
+              gh issue close "$open" --reason completed
+            fi
+            exit 0
+          fi
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Live check failed again ($RESULT): $RUN_URL"
+          else
+            gh issue create --label live-check --title 'Live check failing' \
+              --body "The daily live check of the published desktop failed ($RESULT): $RUN_URL. The run's artifacts hold the verify-domains / verify-aiao-code reports. This issue is closed automatically once a later run passes."
+          fi

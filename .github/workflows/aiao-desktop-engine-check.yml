@@ -6,7 +6,8 @@ name: Aiao Desktop Engine Check
 # 再核对候选可执行文件内嵌的网页与本次正式构建一致（verify-embedded-web）。macOS 上另跑 WKWebView 存储探针。
 #
 # 这是唯一在 Windows / macOS 上构建 Tauri 候选的 CI。下面的 paths 覆盖会影响候选构建的全部输入：
-# 安装版宿主、正式网页（apps/web 与它的构建脚本 scripts/vivari）、依赖清单与锁文件、Rust 工具链、
+# 安装版宿主、正式网页（apps/web 与它的构建脚本 scripts/vivari）、依赖清单与锁文件、Rust 与 Node 版本、
+# WKWebView 探针（scripts/dev/wkwebview、它用的 desktop-server 与 artifact-server、定义 probe-macos-webview 的根 project.json）、
 # 本文件与它用到的 composite action。main 上每次推送也跑一遍。
 #
 # 不代替安装包的实机安装验收，也不代替人工点击：runner 上没有用户，需要用户激活的三项
@@ -26,6 +27,9 @@ on:
       - 'scripts/vivari/**'
       - 'scripts/dev/wkwebview/**'
       - 'apps/e2e/src/desktop-server.mjs'
+      - 'apps/e2e/src/fixtures/artifact-server.mjs'
+      - 'project.json'
+      - '.nvmrc'
       - 'patches/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
