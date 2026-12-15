@@ -13,15 +13,30 @@ import { probeSchema } from './schema-probe';
 import { DESKTOP_SCHEMA_VERSION, planSchema } from './schema-version';
 import { SystemPreference } from './system-preference.entity';
 
-/** 校验后写入独立代际，读回数据库、目录和文件体；不切换活动工作区。 */
+/** 恢复准备的阶段，按发生顺序：读归档、写库、核对库结构、核对目录、写文件体、读回校验。 */
+export type DesktopRestorePhase =
+  | 'archive-decoded'
+  | 'database-restored'
+  | 'schema-checked'
+  | 'catalog-audited'
+  | 'bodies-written'
+  | 'contents-verified';
+
+/**
+ * 校验后写入独立代际，读回数据库、目录和文件体；不切换活动工作区。
+ *
+ * @param mark 每完成一个阶段调用一次（恢复 Worker 用它给各阶段计时，随结果回给页面）
+ */
 export async function prepareDesktopGeneration(
   database: RxDB,
   found: IRxDBAdapter,
   filesystem: StorageFilesystem,
-  archive: Blob
+  archive: Blob,
+  mark: (phase: DesktopRestorePhase) => void = () => undefined
 ): Promise<void> {
   const adapter = requireSqliteAdapter(found, 'The restore adapter is unavailable.');
   const backup = await decodeDesktopBackup(archive, DESKTOP_SCHEMA_VERSION);
+  mark('archive-decoded');
   const backend = desktopBackendOf(database);
   const fromNative = isNativeDesktop(backup.manifest.sourceOrigin);
   const sourceAdapterName =
@@ -30,10 +45,12 @@ export async function prepareDesktopGeneration(
       : DESKTOP_ADAPTER
     : undefined;
   await adapter.restore(backup.database.stream(), { sourceAdapterName });
+  mark('database-restored');
   await adapter.connect();
   const plan = planSchema(await probeSchema(adapterInspector(adapter), DESKTOP_ENTITIES));
   if (plan.kind !== 'current') throw new Error('The restored database does not have the expected desktop schema.');
   await database.connect(backend.name);
+  mark('schema-checked');
   assertCompletedDiskState(
     await adapter.getRepository(SystemPreference).find({ where: { combinator: 'and', rules: [] } })
   );
@@ -46,10 +63,13 @@ export async function prepareDesktopGeneration(
     backup.files.map(file => ({ path: file.path.join('/'), size: file.blob.size }))
   );
   if (audit.issues.length) throw new Error(audit.issues.join('\n'));
+  mark('catalog-audited');
   await filesystem.ensureRoot();
   await writeDesktopBodies(filesystem, backup.files);
+  mark('bodies-written');
   const restored = await collectDesktopBodies(database.storage, MAX_DESKTOP_BACKUP_BYTES);
   await verifyContents(backup.files, restored.files);
+  mark('contents-verified');
 }
 
 async function verifyContents(

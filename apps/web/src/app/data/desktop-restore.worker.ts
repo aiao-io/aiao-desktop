@@ -13,10 +13,22 @@ export interface DesktopRestoreRequest {
   readonly archive?: Blob;
 }
 
-export type DesktopRestoreReply =
-  { readonly ok: true } | { readonly ok: false; readonly message: string; readonly code?: 'storage_full' };
+/** 恢复成功时附带各阶段完成时刻（毫秒，从 Worker 收到请求算起），供 WKWebView 备份探针定位慢在哪一步。 */
+export type DesktopRestoreTimings = Readonly<Record<string, number>>;
 
-async function execute(scope: DedicatedWorkerGlobalScope, data: unknown): Promise<void> {
+export type DesktopRestoreReply =
+  | { readonly ok: true; readonly timings?: DesktopRestoreTimings }
+  | { readonly ok: false; readonly message: string; readonly code?: 'storage_full' };
+
+async function execute(
+  scope: DedicatedWorkerGlobalScope,
+  data: unknown,
+  timings: Record<string, number>
+): Promise<void> {
+  const started = performance.now();
+  const mark = (phase: string): void => {
+    timings[phase] = Math.round(performance.now() - started);
+  };
   const discard = scope.name === 'aiao-desktop-restore-discard';
   if (!discard && scope.name !== 'aiao-desktop-restore') throw new Error('Unknown restore worker.');
   if (!data || typeof data !== 'object') throw new Error('Invalid restore request.');
@@ -33,6 +45,7 @@ async function execute(scope: DedicatedWorkerGlobalScope, data: unknown): Promis
   try {
     const adapter = await database.getAdapter(DESKTOP_ADAPTER);
     if (!(adapter instanceof RxDBAdapterSqlite)) throw new Error('The restore adapter is unavailable.');
+    mark('adapter-opened');
     if (discard) {
       await retryOnLockContention(
         () => adapter.cleanupIncompleteRestore(),
@@ -45,10 +58,11 @@ async function execute(scope: DedicatedWorkerGlobalScope, data: unknown): Promis
       return;
     }
     if (!(archive instanceof Blob)) throw new Error('No backup was selected.');
-    await prepareDesktopGeneration(database, adapter, filesystem, archive);
+    await prepareDesktopGeneration(database, adapter, filesystem, archive, mark);
   } finally {
     filesystem.dispose();
     await database.destroy();
+    mark('closed');
   }
 }
 
@@ -67,8 +81,9 @@ if (self instanceof DedicatedWorkerGlobalScope) {
     // 专用 Worker 只从创建者持有的端口接收消息，浏览器投递时 origin 为空、source 为 null。
     if (!event.isTrusted || event.origin !== '' || event.source !== null) return;
     scope.onmessage = null;
-    void execute(scope, event.data).then(
-      () => scope.postMessage({ ok: true } satisfies DesktopRestoreReply),
+    const timings: Record<string, number> = {};
+    void execute(scope, event.data, timings).then(
+      () => scope.postMessage({ ok: true, timings } satisfies DesktopRestoreReply),
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         const storageFull =

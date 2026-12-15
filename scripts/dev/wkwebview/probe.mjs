@@ -209,15 +209,18 @@ async function backupProbe(run, temp) {
 const temp = await mkdtemp(join(tmpdir(), 'adesk-webview-'));
 const binary = join(temp, 'probe');
 const id = randomUUID();
-/**
- * 外层兜底：页面脚本自己都没报告时才杀进程。页面脚本各有期限——开机（到 Finder 出现）30 秒，之后的流程最多 45 秒
- * （desktop.js 三步各 15 秒，backup.js 20 秒），每次页面加载各算一次；恢复会重载一次页面，按两次加载算，再留 10 秒。
- * 兜底比页面期限短时，慢的 runner 上进程被这里直接杀掉、没有任何输出，看不出卡在哪一步。
- */
-const RUN_BACKSTOP_MS = 2 * (30000 + 45000) + 10000;
+/** 每次运行的耗时（毫秒），随结果输出，和 runner 的整体速度（同一 run 里 cargo 等步骤的耗时）对照。 */
+const durations = [];
 const run = async (url, ...scripts) => {
-  const { stdout } = await execute(binary, [url, id, html, ...scripts], { timeout: RUN_BACKSTOP_MS });
-  return JSON.parse(stdout);
+  const started = Date.now();
+  // 进程开始时刻随 URL 传给页面脚本：恢复后的重载页据此在外层 30 秒时限之前报告（URL 在重载时保留）。
+  const probed = `${url}${url.includes('?') ? '&' : '?'}probeStart=${started}`;
+  try {
+    const { stdout } = await execute(binary, [probed, id, html, ...scripts], { timeout: 30000 });
+    return JSON.parse(stdout);
+  } finally {
+    durations.push({ url: url.replace(/^[a-z]+:\/\/[^/]+/, ''), ms: Date.now() - started });
+  }
 };
 try {
   await execute('xcrun', ['swiftc', join(root, 'main.swift'), '-o', binary], { timeout: 120000 });
@@ -232,7 +235,8 @@ try {
       JSON.stringify({
         date: new Date().toISOString(),
         system: execFileSync('sw_vers', ['-productVersion'], { encoding: 'utf8' }).trim(),
-        ...result
+        ...result,
+        durations
       })
     );
   } finally {

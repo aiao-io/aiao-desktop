@@ -6,16 +6,10 @@
   const errors = [];
   const finder = '.win[data-app="finder"]';
   const entries = () => [...document.querySelectorAll(`${finder} [role="option"] [data-rename-anchor]`)];
-  // 每一步（新建、改名、读回）各有 15 秒；从 Finder 出现才开始计时，桌面开机的时间不算在里面。
-  const STEP_MS = 15000;
-  // 开机（到 Finder 出现）另有 30 秒，从页面加载算起；到时还没出现就报告卡在开机。
-  const BOOT_MS = 30000;
-  let deadline = null;
+  // 期限与 360cc87 相同：整页 15 秒，从页面加载算起（含开机）。到时报告是否还卡在开机（Finder 没出现）与 Finder 出现的时刻。
+  const deadline = performance.now() + 15000;
+  let finderAt = null;
   let state = phase === 'write' ? 'create' : 'verify';
-  const advance = next => {
-    state = next;
-    deadline = performance.now() + STEP_MS;
-  };
   const report = details =>
     window.webkit.messageHandlers.probe.postMessage({
       phase,
@@ -54,28 +48,21 @@
 
   globalThis.__aiaoNativeDesktopProbe = () => {
     if (state === 'done') return;
-    if (deadline !== null && performance.now() >= deadline) {
+    const ready = entries().length > 0 && document.querySelector('#dock .di[data-app="finder"]') !== null;
+    if (ready) finderAt ??= Math.round(performance.now());
+    if (performance.now() >= deadline) {
       report({
         ok: false,
+        booting: !ready && finderAt === null,
+        finderAt,
         visibleEntries: entries().map(node => node.textContent.trim()),
         toast: document.querySelector('#toast')?.textContent.trim() || null
       });
       return;
     }
-    const ready = entries().length > 0 && document.querySelector('#dock .di[data-app="finder"]') !== null;
-    if (!ready && deadline === null && performance.now() >= BOOT_MS) {
-      report({
-        ok: false,
-        booting: true,
-        title: document.title,
-        toast: document.querySelector('#toast')?.textContent.trim() || null
-      });
-      return;
-    }
     if (!ready) return;
-    deadline ??= performance.now() + STEP_MS;
     if (state === 'create') {
-      advance('rename');
+      state = 'rename';
       document.body.dispatchEvent(
         new KeyboardEvent('keydown', {
           key: 'N',
@@ -91,7 +78,7 @@
     if (state === 'rename') {
       const editor = document.querySelector(`${finder} [data-rename-input]`);
       if (!editor) return;
-      advance('verify');
+      state = 'verify';
       editor.value = folder;
       editor.dispatchEvent(new InputEvent('input', { data: folder, bubbles: true }));
       editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));

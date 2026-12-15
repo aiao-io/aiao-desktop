@@ -77,12 +77,13 @@ async function fixture() {
     writer,
     phases,
     written: () => written,
-    run: (input = archive, found: RxDBAdapterSqlite = adapter) =>
+    run: (input = archive, found: RxDBAdapterSqlite = adapter, mark?: (phase: string) => void) =>
       prepareDesktopGeneration(
         database as unknown as RxDB,
         found,
         fs as unknown as Parameters<typeof prepareDesktopGeneration>[2],
-        input
+        input,
+        mark
       )
   };
 }
@@ -103,6 +104,20 @@ describe('恢复代际的共同准备阶段', () => {
     ]);
     expect(test.fs.openWrite).toHaveBeenCalledWith('blobs/stored');
     expect(await test.written()?.text()).toBe('body');
+  });
+
+  it('按阶段报告进度（读归档、写库、核对目录、写文件体、校验），供恢复计时', async () => {
+    const test = await fixture();
+    const marks: string[] = [];
+    await test.run(test.archive, undefined, phase => marks.push(`${phase}@${test.phases.length}`));
+    expect(marks).toEqual([
+      'archive-decoded@0',
+      'database-restored@1',
+      'schema-checked@4',
+      'catalog-audited@4',
+      'bodies-written@7',
+      'contents-verified@8'
+    ]);
   });
 
   it('损坏归档和非 SQLite 适配器都不写入临时库', async () => {
