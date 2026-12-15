@@ -8,6 +8,8 @@
   const entries = () => [...document.querySelectorAll(`${finder} [role="option"] [data-rename-anchor]`)];
   // 每一步（新建、改名、读回）各有 15 秒；从 Finder 出现才开始计时，桌面开机的时间不算在里面。
   const STEP_MS = 15000;
+  // 开机（到 Finder 出现）另有 30 秒，从页面加载算起；到时还没出现就报告卡在开机。
+  const BOOT_MS = 30000;
   let deadline = null;
   let state = phase === 'write' ? 'create' : 'verify';
   const advance = next => {
@@ -60,7 +62,17 @@
       });
       return;
     }
-    if (!entries().length || !document.querySelector('#dock .di[data-app="finder"]')) return;
+    const ready = entries().length > 0 && document.querySelector('#dock .di[data-app="finder"]') !== null;
+    if (!ready && deadline === null && performance.now() >= BOOT_MS) {
+      report({
+        ok: false,
+        booting: true,
+        title: document.title,
+        toast: document.querySelector('#toast')?.textContent.trim() || null
+      });
+      return;
+    }
+    if (!ready) return;
     deadline ??= performance.now() + STEP_MS;
     if (state === 'create') {
       advance('rename');

@@ -7,6 +7,8 @@
     });
   // 20 秒从 Finder 出现才开始计时，桌面开机的时间不算在里面。
   let deadline = null;
+  // 开机（到 Finder 出现）另有 30 秒，从这次页面加载算起（恢复后的重载重新计）；到时还没出现就报告卡在开机。
+  const BOOT_MS = 30000;
   const zh = navigator.language.startsWith('zh');
   const params = new URL(location.href).searchParams;
   const restoreFrom = params.get('restoreFrom');
@@ -43,6 +45,10 @@
 
   globalThis.__aiaoNativeDesktopProbe = () => {
     if (deadline === null && finderReady()) deadline = performance.now() + 20000;
+    if (deadline === null && performance.now() >= BOOT_MS) {
+      report({ completed: false, step, booting: true, reload, title: document.title });
+      return;
+    }
     if (deadline !== null && performance.now() >= deadline) {
       report({ completed: false, step, status: document.querySelector(`${panel} [role="status"]`)?.textContent });
       return;
