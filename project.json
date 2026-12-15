@@ -28,7 +28,7 @@
       "cache": false,
       "options": {
         "cwd": ".",
-        "command": "node --test scripts/check-requirements.spec.mjs"
+        "command": "node --test scripts/check-requirements.spec.mjs scripts/audit/aiao-github-references.spec.mjs"
       }
     },
     "security-test": {

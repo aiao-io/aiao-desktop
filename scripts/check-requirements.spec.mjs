@@ -252,3 +252,43 @@ test('rxdb 固定链接登记表从文档里收集被引用的路径', () => {
   ].join('\n');
   assert.deepEqual(rxdbLinkedPaths([text]), ['packages/orbit/README.md', 'requirements/stories']);
 });
+
+test('模板文件也逐处扫描 aiao-io 地址，只允许占位符', async t => {
+  const options = await fixture(t);
+  await options.put(
+    'stories/story.template.md',
+    [
+      '---',
+      'id: ADESK-US-XXX',
+      '---',
+      '见 https://github.com/aiao-io/rxdb/blob/<sha>/README.md',
+      '和 https://github.com/aiao-io/rxdb/blob/main/README.md'
+    ].join('\n')
+  );
+  const errors = (await checkRequirements(options)).errors;
+  assert.equal(errors.length, 1, errors.join('\n'));
+  assert.match(errors[0], /^stories\/story\.template\.md:5: .*必须固定到 40 位提交 SHA/);
+});
+
+test('frontmatter、代码块与裸地址里的 rxdb 地址同样受检，报错带行号', async t => {
+  const options = await fixture(t);
+  await options.edit(STORY, text =>
+    text
+      .replace('tags: [desktop]', 'tags: [desktop]\nsource: https://github.com/aiao-io/rxdb/blob/main/a.md')
+      .concat('\n```\nhttps://github.com/aiao-io/rxdb/tree/main\n```\n裸地址 github.com/aiao-io/rxdb/raw/main/b.md\n')
+  );
+  const errors = (await checkRequirements(options)).errors.filter(error => error.includes('aiao-io/rxdb'));
+  assert.equal(errors.length, 3, errors.join('\n'));
+  assert.match(errors[0], new RegExp(`^${STORY}:10: `));
+});
+
+test('specs/ 下的模板同样扫描', async t => {
+  const options = await fixture(t);
+  const file = path.join(options.appRoot, 'specs/spec.template.md');
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, '# 规格模板\n\n<https://github.com/aiao-io/rxdb/blob/main/README.md>\n');
+  assert.match(
+    await errorsOf({ ...options, linkRoots: ['specs'] }),
+    /specs\/spec\.template\.md:3: .*必须固定到 40 位提交 SHA/
+  );
+});

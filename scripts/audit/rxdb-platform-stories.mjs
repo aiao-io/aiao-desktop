@@ -2,16 +2,18 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { rxdbReferencedPaths } from './aiao-github-references.mjs';
 import { PLATFORM_STORY_INDEX, RXDB_LINKED_PATHS, RXDB_PLATFORM_COMMIT } from './app-requirements.mjs';
 import { parseFrontmatter } from './requirements-consistency.mjs';
 
 export { RXDB_PLATFORM_COMMIT };
 
-/** 文档里钉在 {@link RXDB_PLATFORM_COMMIT} 的 rxdb Markdown 链接所指的路径（只认 `](…)`，去掉锚点、去重、排序）。 */
+/**
+ * 文档里钉在 {@link RXDB_PLATFORM_COMMIT} 的 aiao-io/rxdb 文件引用所指的路径：和需求门禁用同一套逐处扫描，
+ * 引用式、自动链接、裸地址、HTML、frontmatter、行内代码与代码块里的写法都收（去掉锚点与查询、去重、排序）。
+ */
 export function rxdbLinkedPaths(texts, commit = RXDB_PLATFORM_COMMIT) {
-  const pattern = new RegExp(`\\]\\(<?https://github\\.com/aiao-io/rxdb/(?:blob|tree)/${commit}/([^)>\\s#]+)`, 'g');
-  const paths = texts.flatMap(text => [...text.matchAll(pattern)].map(match => decodeURIComponent(match[1])));
-  return [...new Set(paths)].sort();
+  return rxdbReferencedPaths(texts, commit);
 }
 
 async function markdownUnder(dir) {
