@@ -73,8 +73,13 @@ export class BrowserSessionRestore {
   private closed = false;
   private publishAllowed = false;
   private activeAt = 0;
-  /** 准备完成之前就收到的焦点：开机期间的焦点事件不能丢，准备好后照样把本页标为活跃来源。 */
-  private activatedBeforePrepare = false;
+  /** 能否发布已经定下来（`prepareOnce` 写完租约、算出 `publishAllowed` 之后）；之前收到的焦点先记下来。 */
+  private ready = false;
+  /**
+   * 能否发布定下来之前最近一次获得焦点的时间：`prepare` 调用前和执行中途的焦点都不能丢，也不能被准备结果覆盖。
+   * 准备好后照样把本页标为活跃来源，租约记的是获得焦点的时间而不是准备完成的时间。
+   */
+  private pendingActivationAt: number | null = null;
 
   /** 本标签页的会话标识；会话存储不可用时为 `null`。 */
   get tabId(): string | null {
@@ -105,8 +110,8 @@ export class BrowserSessionRestore {
   /** 页面重新获得焦点后更新活跃来源，后续保存可以成为最近工作区。 */
   markActive(): void {
     if (this.closing || this.tabIdValue === null) return;
-    if (!this.prepared) {
-      this.activatedBeforePrepare = true;
+    if (!this.ready) {
+      this.pendingActivationAt = Date.now();
       return;
     }
     this.activeAt = Date.now();
@@ -145,14 +150,22 @@ export class BrowserSessionRestore {
           .filter((lease): lease is ActiveTabLease => lease !== null && this.isLeaseActive(lease, now));
         const own = leases.find(lease => lease.tabId === tabId);
         const otherActive = leases.some(lease => lease.tabId !== tabId);
-        this.activeAt = this.activatedBeforePrepare ? now : (own?.lastActiveAt ?? now);
+        const activatedAt = this.pendingActivationAt;
+        this.activeAt = activatedAt ?? own?.lastActiveAt ?? now;
         await this.writeLease(repository, {
           version: ACTIVE_TAB_LEASE_VERSION,
           tabId,
           updatedAt: now,
           lastActiveAt: this.activeAt
         });
-        this.publishAllowed = hasOwnLayout || !otherActive || this.activatedBeforePrepare;
+        // 写租约期间也可能收到焦点：在同一个同步段里读取它并结束「准备中」，之后的焦点走 markActive 的正常路径。
+        const latest = this.pendingActivationAt;
+        this.ready = true;
+        this.publishAllowed = hasOwnLayout || !otherActive || latest !== null;
+        if (latest !== null && latest !== activatedAt) {
+          this.activeAt = latest;
+          void this.enqueue(() => this.touchLease(true));
+        }
         this.startHeartbeat();
         const resume =
           !hasOwnLayout && !otherActive ? rows.find(row => row.key === WINDOW_RESUME_KEY)?.value : undefined;
@@ -161,6 +174,8 @@ export class BrowserSessionRestore {
       return { available: true, tabId, resume: result.resume, canPublish: result.canPublish };
     } catch {
       return { available: false, tabId: this.tabIdValue, resume: undefined, canPublish: false };
+    } finally {
+      this.ready = true;
     }
   }
 

@@ -191,3 +191,35 @@ describe('BrowserSessionRestore', () => {
     });
   });
 });
+
+describe('BrowserSessionRestore 准备进行中收到的焦点', () => {
+  function deferred() {
+    let resolve!: () => void;
+    const promise = new Promise<void>(done => (resolve = done));
+    return { promise, resolve };
+  }
+
+  it('prepare 已经开始、还没决定能否发布时获得焦点，准备好后照样是活跃来源，租约记的是获得焦点的时间', async () => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    const ready = deferred();
+    Object.defineProperty(TestBed.inject(Preferences), 'ready', { value: ready.promise });
+    const prepared = ctx.restore.prepare(false);
+    vi.setSystemTime(NOW + 1000);
+    ctx.lifecycle.fire('focus');
+    vi.setSystemTime(NOW + 5000);
+    ready.resolve();
+
+    await expect(prepared).resolves.toMatchObject({ canPublish: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({
+      lastActiveAt: NOW + 1000
+    });
+    await ctx.restore.saveResume([record('calculator')]);
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      sourceTabId: TAB,
+      windows: [{ appId: 'calculator' }]
+    });
+  });
+});
