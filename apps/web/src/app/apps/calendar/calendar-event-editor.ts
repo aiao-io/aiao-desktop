@@ -1,4 +1,4 @@
-import { Component, afterNextRender, inject, input } from '@angular/core';
+import { Component, ElementRef, afterNextRender, inject, input } from '@angular/core';
 
 import { useI18n } from '@aiao/rxdb-i18n-angular';
 
@@ -7,6 +7,7 @@ import { Toast } from '../../services/toast';
 import { MONS3 } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { CalendarDraftEditor, parseCalendarInput } from './calendar-draft';
+import { focusTitleUnlessEditing } from './calendar-event-editor-focus';
 import { EventDate } from './calendar-model';
 
 /** 编辑器收尾后回给日历窗口的结果：保存时是事件的新日期，删除时是 `null`。 */
@@ -193,6 +194,7 @@ export type EditorResult = (saved: EventDate | null) => void;
   `
 })
 export class CalendarEventEditor {
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly popover = inject(PopoverService);
   private readonly toast = inject(Toast);
   protected readonly i18n = useI18n();
@@ -202,7 +204,7 @@ export class CalendarEventEditor {
 
   constructor() {
     afterNextRender(() => {
-      setTimeout(() => document.querySelector<HTMLElement>('.ce-name')?.focus(), 60);
+      setTimeout(() => focusTitleUnlessEditing(this.host.nativeElement), 60);
     });
   }
 

@@ -228,12 +228,26 @@ const present = path =>
   );
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
+/** 卷是否大小写不敏感（macOS、Windows 默认如此，Linux 默认区分）：网关新建与改名按磁盘规则判重。 */
+async function caseInsensitiveVolume(t) {
+  const probe = await mkdtemp(join(tmpdir(), 'files-case-'));
+  t.after(() => rm(probe, { recursive: true, force: true }));
+  await writeFile(join(probe, 'Case'), '');
+  return present(join(probe, 'CASE'));
+}
+
 test('新建文件夹、重命名与移动都不覆盖已有条目，名字仍按浏览范围裁决', async t => {
   const root = await tree(t);
   const index = await open(t, root);
   assert.deepEqual(await index.mkdir('r0', 'docs', 'archive'), { root: 'r0', path: 'docs/archive' });
   assert.ok((await stat(join(root, 'docs/archive'))).isDirectory());
-  await assert.rejects(index.mkdir('r0', 'docs', 'ARCHIVE'), { code: /exists/u });
+  if (await caseInsensitiveVolume(t)) await assert.rejects(index.mkdir('r0', 'docs', 'ARCHIVE'), { code: /exists/u });
+  else {
+    // 区分大小写的卷上 ARCHIVE 是另一个条目：照常新建，已有的 archive 不受影响。
+    assert.deepEqual(await index.mkdir('r0', 'docs', 'ARCHIVE'), { root: 'r0', path: 'docs/ARCHIVE' });
+    assert.ok((await stat(join(root, 'docs/archive'))).isDirectory());
+    await rm(join(root, 'docs/ARCHIVE'), { recursive: true });
+  }
   for (const name of ['.git', '.env.prod', 'a/b', '..', '.aiao-copy-x'])
     await assert.rejects(index.mkdir('r0', 'docs', name), { code: 'refused' }, name);
   await assert.rejects(index.mkdir('r0', 'docs/readme-link', 'x'), { code: 'refused' });
@@ -394,4 +408,21 @@ test('监听到文件变化后推进游标并通知订阅者', async t => {
   ]);
   assert.notEqual(cursor, first.cursor);
   assert.deepEqual(paths(await index.changes(first.cursor)), ['docs/watched.txt']);
+});
+
+test('扫描进行中再请求刷新：不复用那次可能早于改动的扫描，等它结束后再扫一次', async t => {
+  const root = await tree(t);
+  const index = await open(t, root);
+  const first = index.refresh();
+  await writeFile(join(root, 'docs/late.txt'), 'late');
+  const second = index.refresh();
+  assert.notEqual(second, first, 'the second request must not reuse the scan already in flight');
+  await second;
+  assert.ok((await index.changes(undefined, 1000)).upserts.some(entry => entry.path === 'docs/late.txt'));
+  const inFlight = index.refresh();
+  const queuedA = index.refresh();
+  const queuedB = index.refresh();
+  assert.equal(queuedA, queuedB, 'requests queued behind one scan share the next scan');
+  assert.notEqual(queuedA, inFlight);
+  await Promise.all([inFlight, queuedA]);
 });

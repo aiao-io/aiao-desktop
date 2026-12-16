@@ -9,7 +9,7 @@ export const USAGE = `用法：node src/smoke.mjs [选项]
   --engine=<引擎>       chromium（默认）| firefox | webkit
   --channel=<通道>      仅限 chromium 引擎：chromium 用 Playwright 完整浏览器，chrome 用本机 Chrome；不传时保持默认
   --parallel=<数>       同时跑几个检查组（每组各自的浏览器上下文），默认 3；独占的检查组（真游戏）总是单独跑
-  --retries=<数>        整组失败后自动重跑的次数（共 1+retries 次尝试），默认 2；慢机轮换式漂移用，真实回归会稳定失败
+  --retries=<数>        整组失败后自动重跑的次数（共 1+retries 次尝试），默认 0；只在本机诊断慢机漂移时手动打开，门禁一律不重试
   --dist=<目录>         托管另一份 web 产物（默认 dist/apps/web/browser；也可用环境变量 AIAO_DESKTOP_DIST）
   --report=<文件>       保存环境、产物摘要、逐项结果与已知限制的 JSON 报告
   --virtual-audio-output 无头 Chromium 使用虚拟音频输出，不验证实际扬声器
@@ -30,7 +30,7 @@ export function parseArguments(argv) {
       engine: { type: 'string', default: 'chromium' },
       channel: { type: 'string' },
       parallel: { type: 'string', default: '3' },
-      retries: { type: 'string', default: '2' },
+      retries: { type: 'string', default: '0' },
       dist: { type: 'string' },
       report: { type: 'string' },
       'virtual-audio-output': { type: 'boolean', default: false },

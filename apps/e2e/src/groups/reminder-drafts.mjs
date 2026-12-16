@@ -3,6 +3,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
 import { surgery } from '../harness/database.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -87,7 +88,7 @@ export const reminderDrafts = {
       'Local storage could not complete this change. Try again.'
     );
     await expect(draft(id).getByRole('alert')).not.toContainText('desktop$reminder');
-    await page.screenshot({ path: '/tmp/aiao-reminder-failure.png' });
+    await page.screenshot({ path: screenshotPath('aiao-reminder-failure.png') });
     await sql('DROP TRIGGER fail_reminder_insert');
     await draft(id).getByRole('button', { name: 'Retry Save', exact: true }).click();
     await expect(saved(id)).toContainText('failed-draft 🌏');

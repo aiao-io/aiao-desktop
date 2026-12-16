@@ -19,14 +19,14 @@ capabilities: []
 **我想要** 在桌面的客户端应用里连接远程目标上的 agent 网关，用聊天式界面提交任务，实时看到思考、工具调用、token 用量与完成结果，在权限询问时亲自确认，并能取消、查看和恢复会话
 **以便** 像在本地用 Claude Code 一样远程编程，同时对执行过程、权限和结果保持可见与掌控。
 
-立项时桌面只有终端与本地开发工作台（[US-408](../../../apps/aiao-vscode/requirements/stories/US-408-browser-terminal.md)、[ADESK-US-211](ADESK-US-211-git-terminal-workspace.md)），没有连接远程 Claude Code 的产品界面；[ADESK-US-210](ADESK-US-210-remote-app-simulation-and-scheduling.md) 已收窄为远程目标登记、能力声明与连接会话底座；Claude 客户端体验由本故事承接。可行性研究见 [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)。
+立项时桌面只有终端与本地开发工作台（[US-408](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-408-browser-terminal.md)、[ADESK-US-211](ADESK-US-211-git-terminal-workspace.md)），没有连接远程 Claude Code 的产品界面；[ADESK-US-210](ADESK-US-210-remote-app-simulation-and-scheduling.md) 已收窄为远程目标登记、能力声明与连接会话底座；Claude 客户端体验由本故事承接。可行性研究见 [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)。
 
 ## 范围边界
 
 ### In Scope
 
 - **客户端应用**：登记为桌面内置应用（builtin 组件，[D-30](../../decisions.md#d-30远程编码客户端的目标形态)），从 Dock 与启动台打开，单窗口；窗口行为遵守桌面窗口规则（最小化、关闭重开不丢状态）。
-- **与现有软件的协同**：远程主机编程的控制面由桌面现有软件组合承载，不新建独立站点——本客户端承载 Claude 会话，[ADESK-US-215](ADESK-US-215-remote-terminal.md) 远程终端承载命令执行，Aiao Code 承载编辑与回显（[US-413](../../../apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md)），GitHub 工作台承载版本同步（[ADESK-US-209](ADESK-US-209-github-opfs-workbench.md)、[ADESK-US-211](ADESK-US-211-git-terminal-workspace.md)）；各自独立窗口，共用同一远程目标登记。
+- **与现有软件的协同**：远程主机编程的控制面由桌面现有软件组合承载，不新建独立站点——本客户端承载 Claude 会话，[ADESK-US-215](ADESK-US-215-remote-terminal.md) 远程终端承载命令执行，Aiao Code 承载编辑与回显（[US-413](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md)），GitHub 工作台承载版本同步（[ADESK-US-209](ADESK-US-209-github-opfs-workbench.md)、[ADESK-US-211](ADESK-US-211-git-terminal-workspace.md)）；各自独立窗口，共用同一远程目标登记。
 - **会话列表与连接状态**：显示已知会话与当前连接的 agent 网关；网关不可连接时显示原因与重试入口，不把远程会话伪装为可用。
 - **新会话与工作文件夹**：参考 Claude Desktop Code，把环境和文件夹选择放在输入区。只能选择网关已授权的目录；按已配对网关记住最近成功打开的文件夹，仍被授权才在重连后恢复。不新建仓库，不更改 Agent 的隔离和写入许可。
 - **会话查找**：完成后自动刷新当前文件夹的历史。侧栏按当前文件夹展示；独立搜索面板显示最近记录与更新时间，支持 `⌘/Ctrl+K`、按标题搜索完整项目历史、打开后续聊。项目间的草稿和对话仍相互隔离。
@@ -45,7 +45,7 @@ capabilities: []
 - 终端（PTY）嵌入客户端；远程 Finder 与远程网络浏览场景（由 [ADESK-US-210](ADESK-US-210-remote-app-simulation-and-scheduling.md) 承接）。
 - 多引擎（Codex 等）：事件模型按引擎无关的超集 schema 设计，候选阶段 C 再插第二个引擎。
 - 账号与多用户隔离：阶段 A 为单用户本机使用；多用户与每用户凭据隔离另行立项。
-- 文件回显联动（远程代码变更进入 Aiao Code，由 [ADESK-US-214](ADESK-US-214-working-tree-overlay-sync.md) 与 [US-413](../../../apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) 承接）；本故事不承诺把远程修改写入任何本地文件。
+- 文件回显联动（远程代码变更进入 Aiao Code，由 [ADESK-US-214](ADESK-US-214-working-tree-overlay-sync.md) 与 [US-413](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) 承接）；本故事不承诺把远程修改写入任何本地文件。
 - 移动端专门设计；本地网络之外的公开监听与外部访问。
 
 ## 交付阶段
@@ -112,4 +112,4 @@ capabilities: []
 - [ADESK-US-210 远程目标登记、能力声明与连接会话](ADESK-US-210-remote-app-simulation-and-scheduling.md)
 - [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)
 - [ADESK-US-211 终端、GitHub Desktop 与 Aiao Code 共用仓库](ADESK-US-211-git-terminal-workspace.md)
-- [Aiao Code 工作台（apps/aiao-vscode）](../../../apps/aiao-vscode/README.md)
+- [Aiao Code 工作台（apps/aiao-vscode）](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/README.md)

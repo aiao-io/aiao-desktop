@@ -167,3 +167,15 @@ test('collectPageErrors：登记过的同源失败不记，登记在收集之后
   page.emit('console', abort(`${ORIGIN}/chunk.js`));
   assert.equal(errors.length, 1);
 });
+
+test('collectPageErrors：未捕获页面错误的完整堆栈另记进 stacks，便于定位到具体文件与行号', () => {
+  const page = new EventEmitter();
+  const errors = [];
+  const stacks = [];
+  collectPageErrors(page, { errors, stacks, origin: ORIGIN, engine: 'chromium', expected: [] });
+  const error = new Error('Access Handles cannot be created');
+  error.stack = 'Error: Access Handles cannot be created\n    at open (opfs.js:12:3)';
+  page.emit('pageerror', error);
+  assert.deepEqual(errors, ['Access Handles cannot be created']);
+  assert.deepEqual(stacks, ['Error: Access Handles cannot be created\n    at open (opfs.js:12:3)']);
+});

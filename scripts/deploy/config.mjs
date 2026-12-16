@@ -16,11 +16,9 @@ export const deployConfig = Object.freeze({
   productionBranch: 'main',
   /** `--preview` 发布到的分支，地址是 `https://preview.<项目名>.pages.dev`。 */
   previewBranch: 'preview',
-  /** 固定 wrangler 版本（经 `pnpm dlx` 取用，不进依赖），不同机器、不同时间发布的行为一致。 */
-  wranglerVersion: '4.158.0',
   /**
    * wrangler 子进程的时限（毫秒），超时就终止它并让发布失败，免得网络停滞时无限期挂着。
-   * `query` 是项目查询与新建（一次几秒的 API 调用，首次还包含 `pnpm dlx` 下载 wrangler）；`upload` 是上传整个产物目录（约 13 MB、上百个文件），给足慢网络的余量。
+   * `query` 是项目查询与新建（一次几秒的 API 调用，wrangler 来自根 package.json 钉住的开发依赖）；`upload` 是上传整个产物目录（约 13 MB、上百个文件），给足慢网络的余量。
    */
   wranglerTimeoutMs: Object.freeze({ query: 300_000, upload: 600_000 }),
   /**

@@ -68,7 +68,7 @@ capabilities: []
 
 - 网关的 shell 通道与聊天通道共用同一条 WebSocket（[ADESK-US-213](ADESK-US-213-remote-coding-client.md) 的网关设计），输出用结构化信封 + 原始输出流承载；Terminal 复用现有 xterm 组件与本地终端的交互框架（键盘、粘贴、缩放），只替换执行后端。
 - 借鉴 cc-web（MIT）的 PTY 管理经验：每会话一个 shell、scrollback 回放、设备应答去重；但经网关协议承载，不解析终端序列拿状态（状态一律来自结构化事件）。
-- 与 [ADESK-US-214](ADESK-US-214-working-tree-overlay-sync.md) 的衔接：远程 shell 里改的文件由 overlay 捕获（git 为真相源），与本地终端 → 工作区同步（[US-408](../../../apps/aiao-vscode/requirements/stories/US-408-browser-terminal.md)）是同构的「外部变更」来源。
+- 与 [ADESK-US-214](ADESK-US-214-working-tree-overlay-sync.md) 的衔接：远程 shell 里改的文件由 overlay 捕获（git 为真相源），与本地终端 → 工作区同步（[US-408](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-408-browser-terminal.md)）是同构的「外部变更」来源。
 
 ## 实现文件
 

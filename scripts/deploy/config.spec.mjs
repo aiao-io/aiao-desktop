@@ -79,7 +79,12 @@ test('集成应用的冒烟服务器只带跨源隔离：桌面要嵌入它，�
 test('发布到哪个 Pages 项目与分支写在配置里，生产分支和 Preview 分支不同', () => {
   assert.match(deployConfig.projectName, /^[a-z0-9-]+$/);
   assert.notEqual(deployConfig.productionBranch, deployConfig.previewBranch);
-  assert.match(deployConfig.wranglerVersion, /^\d+\.\d+\.\d+$/);
+});
+
+test('wrangler 作为开发依赖钉成精确版本，发布不再临时下载另一个版本', async () => {
+  const pkg = JSON.parse(await readFile(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.match(pkg.devDependencies.wrangler, /^\d+\.\d+\.\d+$/);
+  assert.equal('wranglerVersion' in deployConfig, false);
 });
 
 test('时限、传播等待与自定义域名登记在配置里，取值合理', () => {

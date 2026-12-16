@@ -3,6 +3,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
 import { surgery } from '../harness/database.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -94,7 +95,7 @@ export const noteDrafts = {
     result.failedNavigationAndClose = true;
     const axe = await new AxeBuilder({ page }).include('.win[data-app="notes"]').analyze();
     result.noViolations = axe.violations;
-    await page.screenshot({ path: '/tmp/aiao-note-failure.png' });
+    await page.screenshot({ path: screenshotPath('aiao-note-failure.png') });
     await sql('DROP TRIGGER fail_note_edit');
     const reached = await pressUntil(page, focus => focus.app === 'notes' && focus.name === 'Retry Save');
     expect(reached.found).toBe(true);
@@ -112,6 +113,8 @@ export const noteDrafts = {
       win()
         .locator('.nt-doc')
         .evaluate(element => element.getBoundingClientRect().top);
+    /* 刷新后重开的窗口还在打开动画里时量到的是过渡中的位置（CI 上见过 149.96 对动画结束后的 113）：等动画结束再量基准。 */
+    await expect(win()).not.toHaveClass(/\bopening\b/);
     const initialTop = await editorTop();
     await page.evaluate(
       lockName =>

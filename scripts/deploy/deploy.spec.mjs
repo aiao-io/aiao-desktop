@@ -27,7 +27,6 @@ const CONFIG = {
   customDomains: [],
   productionBranch: 'main',
   previewBranch: 'preview',
-  wranglerVersion: '4.158.0',
   workDir: '/repo',
   distDir: '/repo/dist/apps/web/browser',
   requiredHeaders: { 'Cross-Origin-Opener-Policy': 'same-origin' },
@@ -262,15 +261,15 @@ test('parseDeployOutput 遇到非 JSON 行：报出行号与内容摘要，并�
   for (const line of ['null', '42', '"text"']) assert.throws(() => parseDeployOutput(line), /第 1 行不是 JSON 对象/);
 });
 
-test('wranglerCommand：经 pnpm dlx 跑固定版本；上传用长时限并提醒核对部署，查询用短时限', () => {
+test('wranglerCommand：经 pnpm exec 跑根 package.json 钉住的 wrangler；上传用长时限并提醒核对部署，查询用短时限', () => {
   const query = wranglerCommand(CONFIG, ['pages', 'project', 'list', '--json'], { capture: true });
   assert.equal(query.command, 'pnpm');
-  assert.deepEqual(query.args, ['--reporter=silent', 'dlx', 'wrangler@4.158.0', 'pages', 'project', 'list', '--json']);
+  assert.deepEqual(query.args, ['--reporter=silent', 'exec', 'wrangler', 'pages', 'project', 'list', '--json']);
   assert.equal(query.options.cwd, CONFIG.workDir);
   assert.equal(query.options.capture, true);
   assert.equal(query.options.label, 'wrangler pages project list');
   assert.equal(query.options.timeoutMs, CONFIG.wranglerTimeoutMs.query);
-  assert.match(query.options.failureHint, /pnpm dlx wrangler@4\.158\.0 login/);
+  assert.match(query.options.failureHint, /pnpm exec wrangler login/);
   assert.match(query.options.timeoutHint, /网络/);
 
   const upload = wranglerCommand(CONFIG, deployArgs({ ...CONFIG, branch: 'main', dirty: false }), {

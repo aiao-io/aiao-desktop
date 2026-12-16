@@ -490,7 +490,7 @@ const uploadTimeoutHint = projectName =>
   `；上传可能已经部分或全部完成：先到 Pages 面板 → ${projectName} → Deployments 核对有没有新部署，确认后再决定要不要重新发布`;
 
 /**
- * 经 `pnpm dlx` 跑固定版本的 wrangler 的命令行与 {@link runProcess} 选项（时限、失败提示）。
+ * 经 `pnpm exec` 跑根 package.json 钉住版本的 wrangler 的命令行与 {@link runProcess} 选项（时限、失败提示）。
  *
  * @param options.capture 返回 stdout（查询）；否则整个输出原样显示（上传）
  * @param options.upload 上传整个产物目录，用长时限并在超时时提醒核对是否已经产生部署；其余是几秒的查询
@@ -499,15 +499,15 @@ const uploadTimeoutHint = projectName =>
 export function wranglerCommand(config, args, { capture = false, upload = false, env = {} } = {}) {
   return {
     command: 'pnpm',
-    // silent 只去掉 pnpm 自己的「Done in」行；dlx 解析失败等错误仍会显示
-    args: ['--reporter=silent', 'dlx', `wrangler@${config.wranglerVersion}`, ...args],
+    // silent 只去掉 pnpm 自己的「Done in」行；找不到 wrangler 等错误仍会显示
+    args: ['--reporter=silent', 'exec', 'wrangler', ...args],
     options: {
       cwd: config.workDir,
       env: { ...wranglerEnv(process.env), ...env },
       capture,
       label: `wrangler ${args.slice(0, 3).join(' ')}`,
       timeoutMs: upload ? config.wranglerTimeoutMs.upload : config.wranglerTimeoutMs.query,
-      failureHint: `；若提示未登录，先执行 pnpm dlx wrangler@${config.wranglerVersion} login`,
+      failureHint: '；若提示未登录，先执行 pnpm exec wrangler login',
       timeoutHint: upload ? uploadTimeoutHint(config.projectName) : QUERY_TIMEOUT_HINT
     }
   };

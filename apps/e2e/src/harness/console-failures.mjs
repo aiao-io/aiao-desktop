@@ -73,10 +73,14 @@ export function isExpectedLoadFailure({ text, url = '', origin, engine, expected
  * @param {string} options.origin 桌面自己的来源
  * @param {string} options.engine 浏览器引擎
  * @param {string[]} options.expected 测试主动让它失败的同源资源地址；传同一个数组，之后登记的也生效
+ * @param {string[]} [options.stacks] 另收未捕获页面错误的完整堆栈（进运行报告，定位用；判定仍只看 `errors`）
  * @returns 传入的页面
  */
-export function collectPageErrors(page, { errors, origin, engine, expected }) {
-  page.on('pageerror', error => errors.push(error.message));
+export function collectPageErrors(page, { errors, origin, engine, expected, stacks }) {
+  page.on('pageerror', error => {
+    errors.push(error.message);
+    stacks?.push(error.stack ?? error.message);
+  });
   page.on('console', message => {
     if (message.type() !== 'error') return;
     const { url, lineNumber } = message.location();

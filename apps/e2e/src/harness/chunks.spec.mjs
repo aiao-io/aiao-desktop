@@ -266,37 +266,33 @@ test('boot 体积含 sqlite 适配器、工作线程、zh 目录闭包与 sqlite
   }
 });
 
-// 真实构建产物的只读断言：dist 未构建（如干净 CI 检出）时跳过，本地跑 build 后生效。
+// 真实构建产物的只读断言：aiao-desktop-e2e:test 依赖 aiao-desktop-web:build，缺产物直接失败，不跳过。
 const distRoot = outputRoot;
-const distPresent = existsSync(join(distRoot, 'index.html'));
 
-test(
-  'boot 体积覆盖当前构建产物：两个 wasm、zh 目录 chunk、sqlite 适配器及其专用 worker 闭包',
-  { skip: distPresent ? false : `dist 未构建（${distRoot} 不存在，先跑 aiao-desktop-web:build）` },
-  () => {
-    const boot = bootFootprint(distRoot);
-    const names = new Set(boot.files.map(file => file.name));
-    assert.ok(names.has('sqlite-wasm/wa-sqlite.wasm'), 'boot 应包含 wa-sqlite.wasm');
-    assert.ok(names.has('sqlite-wasm/wa-sqlite-async.wasm'), 'boot 应包含 wa-sqlite-async.wasm');
-    const zhScripts = zhCatalogScripts(distRoot);
-    assert.ok(zhScripts.size > 0, '构建里应能定位到 zh 目录 chunk（DESKTOP_MESSAGES_ZH 导出）');
-    for (const name of zhScripts) {
-      assert.ok(names.has(name), `boot 应包含 zh 目录脚本 ${name}`);
-    }
-    const sqliteScripts = sqliteAdapterScripts(distRoot);
-    assert.ok(sqliteScripts.size > 0, '构建里应能定位到 sqlite 适配器边界（DesktopSqliteAdapter 导出）');
-    for (const name of sqliteScripts) {
-      assert.ok(names.has(name), `boot 应包含 sqlite 适配器脚本 ${name}`);
-    }
-    const workers = sqliteWorkerScripts(distRoot);
-    assert.ok(workers.size > 0, 'boot 链应有工作线程脚本');
-    for (const name of workers) {
-      assert.ok(names.has(name), `boot 应包含 SQLite worker 依赖 ${name}`);
-    }
-    assert.ok(boot.files.every(file => file.bytes > 0 && file.gzipBytes > 0 && /^[a-f0-9]{64}$/.test(file.sha256)));
-    assert.equal(
-      boot.rawBytes,
-      boot.files.reduce((sum, file) => sum + file.bytes, 0)
-    );
+test('boot 体积覆盖当前构建产物：两个 wasm、zh 目录 chunk、sqlite 适配器及其专用 worker 闭包', () => {
+  assert.ok(existsSync(join(distRoot, 'index.html')), `dist 未构建（${distRoot} 不存在，先跑 aiao-desktop-web:build）`);
+  const boot = bootFootprint(distRoot);
+  const names = new Set(boot.files.map(file => file.name));
+  assert.ok(names.has('sqlite-wasm/wa-sqlite.wasm'), 'boot 应包含 wa-sqlite.wasm');
+  assert.ok(names.has('sqlite-wasm/wa-sqlite-async.wasm'), 'boot 应包含 wa-sqlite-async.wasm');
+  const zhScripts = zhCatalogScripts(distRoot);
+  assert.ok(zhScripts.size > 0, '构建里应能定位到 zh 目录 chunk（DESKTOP_MESSAGES_ZH 导出）');
+  for (const name of zhScripts) {
+    assert.ok(names.has(name), `boot 应包含 zh 目录脚本 ${name}`);
   }
-);
+  const sqliteScripts = sqliteAdapterScripts(distRoot);
+  assert.ok(sqliteScripts.size > 0, '构建里应能定位到 sqlite 适配器边界（DesktopSqliteAdapter 导出）');
+  for (const name of sqliteScripts) {
+    assert.ok(names.has(name), `boot 应包含 sqlite 适配器脚本 ${name}`);
+  }
+  const workers = sqliteWorkerScripts(distRoot);
+  assert.ok(workers.size > 0, 'boot 链应有工作线程脚本');
+  for (const name of workers) {
+    assert.ok(names.has(name), `boot 应包含 SQLite worker 依赖 ${name}`);
+  }
+  assert.ok(boot.files.every(file => file.bytes > 0 && file.gzipBytes > 0 && /^[a-f0-9]{64}$/.test(file.sha256)));
+  assert.equal(
+    boot.rawBytes,
+    boot.files.reduce((sum, file) => sum + file.bytes, 0)
+  );
+});

@@ -84,4 +84,4 @@ INVEST 检查清单:
 ## References
 
 - [ADESK-EPIC-005](../../epics/ADESK-EPIC-005.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/main/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)

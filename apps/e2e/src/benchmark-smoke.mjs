@@ -1,8 +1,9 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { arch, cpus, platform, release } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 
@@ -39,6 +40,8 @@ const fingerprint = (root, relative = '') => {
   visit(relative);
   return hash.digest('hex');
 };
+/** 各检出里桌面实际装到的 `@aiao/orbit` 正式构建目录（npm 包或工作区包都按包解析）。 */
+const orbitDistOf = root => dirname(createRequire(join(root, 'package.json')).resolve('@aiao/orbit'));
 const identities = Object.fromEntries(
   Object.entries(roots).map(([name, root]) => {
     execFileSync('git', ['diff', '--quiet', 'HEAD', '--', 'apps/e2e'], { cwd: root });
@@ -47,7 +50,7 @@ const identities = Object.fromEntries(
       {
         sha: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim(),
         artifactSha256: fingerprint(join(root, 'dist/apps/web/browser')),
-        orbitSha256: fingerprint(join(root, 'packages/orbit/dist'))
+        orbitSha256: fingerprint(orbitDistOf(root))
       }
     ];
   })

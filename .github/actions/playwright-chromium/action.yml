@@ -1,19 +1,12 @@
 name: Playwright chromium
 description: 装 Playwright chromium（含系统依赖），带缓存。
 
-# 只装 chromium，不装全套。
-# 理由：全仓 16 处 `browser:` 声明里，firefox / webkit 那 3 处都是注释掉的
-# （packages/rxdb、rxdb-plugin-graph、rxdb-adapter-wa-sqlite），四个 e2e config 同理。
-# 旧 CI 在 test job 里 `playwright install --with-deps` 装全套、e2e job 只装 chromium，
-# 两边被迫用不同的 cache key 才不会互相污染。现在统一成一个 key，缓存复用率也上来了。
-# 将来若真放开 firefox/webkit：改这里的安装参数**和** key，两者必须同时改。
+# 只装 chromium：Aiao Desktop 按 D-19 只验收桌面 Chrome，CI 里所有浏览器级检查都跑 chromium。
+# Firefox / WebKit 冒烟是本地可选诊断，要放开时改这里的安装参数**和**缓存 key，两者必须同时改。
 #
-# 系统依赖不走 `--with-deps`，改成「探测缺库才装」，见下方两个 Linux-only 步骤。
-# 背景：run 里 `install-deps` 单步跑了 31 分钟（job timeout 才 40 分钟）。不是 apt
-# 装得慢，是 GitHub runner 默认的 azure.archive.ubuntu.com 那会儿不可达，日志里
-# 一片 `Ign:` 就是证据；apt 默认 Timeout 120s / Retries 3，六个 repo 条目轮着超时
-# 重试才回落到 archive.ubuntu.com。这个 action 一轮 CI 被引用 5 处（test lane × N /
-# test-browser / acceptance / e2e / benchmark），等于每轮都要赌好几次。
+# 系统依赖不走 `--with-deps`，改成「探测缺库才装」，见下方两个 Linux-only 步骤：
+# GitHub runner 默认的 azure.archive.ubuntu.com 偶发不可达，apt 默认 Timeout 120s / Retries 3，
+# 无条件 `install-deps` 曾经单步跑掉半小时。
 
 runs:
   using: composite
@@ -42,7 +35,7 @@ runs:
         echo "Playwright versions: $version_key"
 
     # restore + 只在 main 上 save，不用会在每个分支回写的 actions/cache：PR 作用域写的那份只有该 PR
-    # 看得见（2026-12-05 缓存列表里 3 份 PR 作用域的副本、main 上一份都没有，后者已被 LRU 挤掉）。
+    # 看得见，还会把所有 PR 共用的 main 缓存挤出 LRU。
     - name: Restore Playwright browsers
       id: cache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -103,7 +96,7 @@ runs:
           fi
         done < "$cli_file"
 
-    # 一轮 CI 里有十几个 job 用这个 action，同 key 只有第一个写入成功，其余打一条 warning，无害。
+    # 一轮 CI 里有几个 job 用这个 action，同 key 只有第一个写入成功，其余打一条 warning，无害。
     - name: Save Playwright browsers
       if: steps.cache.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

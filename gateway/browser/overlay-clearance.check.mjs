@@ -3,11 +3,13 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
-import { pairedOverlay } from './paired-overlay.mjs';
+import { chooseTarget, pairedOverlay } from './paired-overlay.mjs';
 
 test('本地先提交时压制相同远程内容，重启网关与桌面后补齐离线改动', async t => {
-  const { root, git, gateway, page, win, openTerminal, runInShell, xtermText, targetId, coding, inspect } =
-    await pairedOverlay(t, { restartable: true });
+  const { root, git, gateway, page, win, openTerminal, runInShell, xtermText, coding, inspect } = await pairedOverlay(
+    t,
+    { restartable: true }
+  );
   const path = join(root, 'local-first.txt');
   const visible = coding.locator('[data-overlay-path="local-first.txt"]');
   const sync = coding.getByRole('button', { name: 'Refresh remote changes' });
@@ -44,16 +46,19 @@ test('本地先提交时压制相同远程内容，重启网关与桌面后补�
   await expect(sync).toBeEnabled();
   assert.equal(await readFile(path, 'utf8'), 'echoed\n');
   await gateway.stop();
-  await expect(coding.getByRole('status')).toHaveText('Disconnected');
+  await expect(coding.locator('.endpoint').getByRole('status')).toHaveText('Disconnected');
   await writeFile(marker, 'obsolete');
   await writeFile(marker, 'reconnected');
   const next = await gateway.restart();
   assert.notEqual(next.pid, gateway.pid);
   assert.equal(next.url, gateway.url);
   await page.reload();
-  await coding.getByRole('combobox').selectOption(targetId);
+  await chooseTarget(page, coding, gateway.url);
   await coding.locator('input[type="password"]').fill(next.code);
   await coding.getByRole('button', { name: 'Connect', exact: true }).click();
+  /* 连上之前打开的工作区面板没有配对检查按钮；等状态变成已连接再打开。 */
+  await expect(coding.locator('.endpoint').getByRole('status')).toHaveText('Connected');
+  await coding.getByRole('button', { name: 'Workspace', exact: true }).click();
   await inspect.click();
   await sync.click();
   await expect(checkpoint).toHaveCount(1);

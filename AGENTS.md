@@ -1,6 +1,6 @@
 # aiao-desktop 产品约定
 
-遵循 [aiao-io/rxdb 的 AGENTS.md](https://github.com/aiao-io/rxdb/blob/main/AGENTS.md)（本仓库拆出前的仓库根）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
+遵循 [aiao-io/rxdb 的 AGENTS.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/AGENTS.md)（本仓库拆出前的仓库根）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
 
 ## 产品组成
 
@@ -26,20 +26,20 @@ apps/e2e ──（native-csp 只读取内容安全策略）──> apps/tauri
 apps/web ──> 平台包（@aiao/rxdb、@aiao/rxdb-angular、@aiao/rxdb-adapter-sqlite-wasm（浏览器）、@aiao/rxdb-adapter-tauri（安装版）、@aiao/rxdb-plugin-tree、@aiao/rxdb-plugin-storage、@aiao/utils、@aiao/orbit）
 apps/web ──（用户加载模型时）──> WebLLM 模型与编译程序下载源
 apps/web ──（运行时，经 Orbit 的 iframe）──> 集成应用的线上地址（https://vscode.aiao.io）
-apps/e2e ──（只读构建产物 packages/orbit/dist，拼替身应用）──> @aiao/orbit（在 aiao-io/rxdb 仓库，本仓库不含 packages/orbit）
-apps/e2e ──（仅 e2e-aiao-code-files，只读正式产物 apps/aiao-vscode/dist/browser）──> Aiao Code（在 aiao-io/aiao-vscode 仓库，本仓库不含 apps/aiao-vscode）
+apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/rxdb）
+apps/e2e、gateway/browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
-apps/tauri ──（原生 SQLite 与文件体）──> packages/rxdb-adapter-tauri/rust（在 aiao-io/rxdb 仓库，本仓库不含）
+apps/tauri ──（原生 SQLite 与文件体）──> aiao-rxdb-tauri crate（aiao-io/rxdb 的 v0.0.29 tag，Cargo git 依赖）
 apps/gateway ──（构建时收录运行时文件）──> gateway/
 产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway
 ```
 
 - e2e 不 import web 的源码，只对 web 的正式构建跑冒烟：`e2e` 目标依赖 `aiao-desktop-web:build`。改 web 时 `nx affected` 会带上 e2e 与产品根（需求文档链接到 web 的源码，产品根的需求门禁也要跑）。
-- 系统数据存在本地 SQLite（[D-07](requirements/decisions.md#d-07系统数据存在本地-sqlite)）：web 经 `tsconfig.base.json` 的 paths 直接用根平台包的源码，`nx sync` 维护 tsconfig 的项目引用。实体只能经 RxDB 写入；新增实体登记在 `src/app/data/entities.ts`，初始数据登记在 `src/app/data/seeds.ts`。
-- 目前没有产品私有包。出现跨应用共用的代码时，建 `packages/<name>`（`@aiao-desktop/<name>`，`private: true`），`pnpm-workspace.yaml` 与 `package.json` 的 `workspaces` 已含 `packages/*`，只需在 `tsconfig.base.json` 加 paths，并按治理办法给 `layer:domain` 补依赖约束。
-- 集成应用（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)～[D-13](requirements/decisions.md#d-13aiao-code-用线上发布版本)）只经 Orbit 协议与桌面往来，web 不 import 集成应用的源码；入口登记在 `src/app/apps/registry.ts`，Orbit 的允许来源从登记表推导，不另写。冒烟不访问外网，集成应用用替身页面验证；真实的线上验收是单独的脚本，不进 CI。
-- 网页构建包含 Maps 的 CARTO 底图 key，敏感密钥不得进入构建产物（[D-03](requirements/decisions.md#d-03只有前端敏感密钥不进产物)）。`aiao-desktop:audit-secrets` 扫描 web 的构建产物，CI 的 extras job 会跑它。
+- 系统数据存在本地 SQLite（[D-07](requirements/decisions.md#d-07系统数据存在本地-sqlite)）：web 从 npm 安装的平台包取用，类型检查读包里的 `dist/*.d.ts`（`tsconfig.base.json` 不设 paths 或 customConditions），`nx sync` 维护 tsconfig 的项目引用。实体只能经 RxDB 写入；新增实体登记在 `src/app/data/entities.ts`，初始数据登记在 `src/app/data/seeds.ts`。
+- 目前没有产品私有包。出现跨应用共用的代码时，建 `packages/<name>`（`@aiao-desktop/<name>`，`private: true`），`pnpm-workspace.yaml` 与 `package.json` 的 `workspaces` 已含 `packages/*`，按治理办法在 `eslint.config.mjs` 补 `layer:domain` 的依赖约束。
+- 集成应用（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)～[D-13](requirements/decisions.md#d-13aiao-code-用线上发布版本)）只经 Orbit 协议与桌面往来，web 不 import 集成应用的源码；入口登记在 `src/app/apps/registry.ts`，Orbit 的允许来源从登记表推导，不另写。冒烟不访问外网，集成应用用替身页面验证；`verify-aiao-code` 与 `verify-domains` 在 PR 的 CI 里跑本地模式，对线上站点的验收由每天一次的 `live-check.yml` 巡检。
+- 网页构建包含 Maps 的 CARTO 底图 key，敏感密钥不得进入构建产物（[D-03](requirements/decisions.md#d-03只有前端敏感密钥不进产物)）。`aiao-desktop:audit-secrets` 扫描 web 的构建产物，CI 的 main job 会跑它。
 - 终端依赖跨源隔离：托管 web 产物时必须返回 COOP `same-origin` 与 COEP `require-corp`（[D-05](requirements/decisions.md#d-05终端依赖跨源隔离)）；同时返回 `X-Frame-Options: SAMEORIGIN`，禁止其他站点把桌面嵌进 iframe（[D-16](requirements/decisions.md#d-16发布到-cloudflare-pages一键发布命令)）。集成应用的夹具服务器只带跨源隔离，不带防嵌入：桌面要嵌入它们。
 - 本地开发的端口固定，统一登记在 [scripts/dev/services.mjs](scripts/dev/services.mjs)（[D-06](requirements/decisions.md#d-06本地开发用固定端口与开发导航)）。改端口时同步改 web 的 `serve`、`serve-static` 与产品根的 `dev`、`dev-dashboard`，`dev-test` 会校验它们一致。web 的 `serve` 先跑产品根的 `dev-ports`，这是唯一一条从子项目指向产品根的任务依赖，只用于开发时的端口检查。
 - 开发导航（`scripts/dev/dashboard.mjs`）只在本地开发时运行、只监听 `127.0.0.1`，不进入 web 的构建产物，页面里不放任何密钥。
@@ -64,7 +64,7 @@ apps/gateway ──（构建时收录运行时文件）──> gateway/
 
 ## 常用命令
 
-在仓库根执行，先切 Node 26。CI 跑的是各项目的 `lint`、`test`、`build` 与默认的 Chromium 冒烟 `e2e`；Firefox / WebKit 冒烟，以及各个 `verify-*`、`compare-initial`、`benchmark-smoke`、`inspect-live`，都是按需在本机跑的诊断或验收脚本，不进 CI（浏览器范围的决定见 [D-19](requirements/decisions.md#d-19只验收桌面-chrome)）：
+在仓库根执行，先切 Node 26。CI（[.github/workflows/ci.yml](.github/workflows/ci.yml)）跑各项目的 `format` / `lint` / `typecheck` / `test` / `build`、默认的 Chromium 冒烟 `e2e` 与 fixtures 组、初始工作区校验、网关浏览器用例与 Docker 终端实测、Aiao Code 组和 Tauri 的 Rust 单测；要真机、GPU、真人操作或凭据的验收脚本，以及 Firefox / WebKit 冒烟，按需在本机跑，不进 CI，逐项原因见 ci.yml 头注释（浏览器范围的决定见 [D-19](requirements/decisions.md#d-19只验收桌面-chrome)）：
 
 ```bash
 pnpm nx dev aiao-desktop                    # 本地开发：开发服务器 http://localhost:4410 + 开发导航 http://127.0.0.1:4412/

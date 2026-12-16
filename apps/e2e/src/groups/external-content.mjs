@@ -167,6 +167,8 @@ async function verifySafari(session) {
   await expect(page.locator('#toast')).toHaveText('Find works on the Start Page and local pages only.');
   await expect(safari.locator('[data-page] mark')).toHaveCount(0);
   await find.press('Escape');
+  /* 查找条在页面上方占一行：它收起前点表单，网页随布局上移，点击会落到按钮下方的空白处。 */
+  await expect(find).toHaveCount(0);
   result.findScope = true;
   await content.getByRole('textbox', { name: 'Search web' }).fill('aiao desktop');
   const submitted = page.waitForRequest(request => new URL(request.url()).searchParams.get('wd') === 'aiao desktop');

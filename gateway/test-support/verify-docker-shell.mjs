@@ -43,7 +43,10 @@ try {
   });
   assert.equal(pair.status, 200);
   send({ kind: 'auth', token: (await pair.json()).token });
-  assert.deepEqual(await next(), { kind: 'ready', isolatedShell: true });
+  /* ready 帧还带会话能力与模型设置（随协议增长），这里只核对隔离终端相关的两项。 */
+  const ready = await next();
+  assert.equal(ready.kind, 'ready');
+  assert.equal(ready.isolatedShell, true);
   send({ kind: 'shell_open', rows: 24, columns: 80 });
   const started = await next();
   assert.equal(started.kind, 'shell_started');

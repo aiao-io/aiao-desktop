@@ -1,0 +1,6 @@
+# Tauri 宿主（apps/tauri/src-tauri）与发布验签工具（apps/tauri/release-verifier）共用的 Rust 工具链。
+# 放在仓库根：rustup 按当前目录向上找这个文件，nx 目标从仓库根或 apps/tauri 下调用 cargo 都能读到。
+# CI 不再装浮动的 stable，runner 自带的 rustup 首次调用 cargo 时按这里装；Dependabot 的 rust-toolchain 生态负责升级。
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

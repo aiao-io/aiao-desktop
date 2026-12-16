@@ -4,7 +4,10 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { pairedOverlay } from '../paired-overlay.mjs';
-import { serveLocalVscode, VSCODE } from './workbench-artifact.mjs';
+import { localVscodeRoute, VSCODE } from './workbench-artifact.mjs';
+
+/* 缺 aiao-vscode 产物时在载入用例文件时就报错（AIAO_VSCODE_DIST）。 */
+const serveLocalVscode = localVscodeRoute();
 
 test('US-214 AC#9：远程未提交变更经宿主页回显进 Aiao Code 文件树与编辑器', async t => {
   /* 公共 https 工作台嵌回环宿主页受 Chrome 本地网络访问（LNA）检查约束：真实用户会看到一次

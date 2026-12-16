@@ -1,18 +1,18 @@
 name: Setup workspace
-description: pnpm + Node + 依赖安装。CI 里每个 job 的固定开销，抽出来避免十几处复制粘贴各自漂移。
+description: pnpm + Node + 依赖安装。CI 里每个 job 的固定开销，抽出来避免各处复制粘贴各自漂移。
 
 inputs:
   save-metadata-cache:
     description: >
       安装后保存 pnpm 元数据与 lockfile 校验记录；在 main 上还保存 pnpm store。
-      只由 CI setup job 写入（多个 job 用同一 key 写入只有第一个生效，其余打 warning）。
+      只由 ci.yml 的 main job 写入（多个 job 用同一 key 写入只有第一个生效，其余打 warning）。
     required: false
     default: 'false'
   free-disk:
     description: >
       根分区紧张时是否删除 runner 预装但本仓库用不到的工具链（约 16-19GB）。
-      只有会写大量产物的 job 需要：全量 build、Supabase lane、e2e。
-      普通 test lane 不开。删除本身不再是固定开销：先查空闲，
+      只有会写大量产物的 job 需要：e2e 与 Aiao Code（另检出并构建 aiao-vscode）。
+      删除本身不再是固定开销：先查空闲，
       低于阈值才动手（2026-09 实测新镜像删前 ~87G 空闲，多数 job 零成本）。
     required: false
     default: 'false'
@@ -23,8 +23,7 @@ runs:
     # 根分区写满曾导致两类事故：Chromium 因 /tmp 共享内存归零而崩溃、
     # rolldown 报 ENOSPC（os error 28）。删的都是 runner 预装、本仓库不碰的东西。
     # 但这只在真不够时才需要：旧 7GB runner 时代的无条件删除，在现在的
-    # 145G 镜像上每 job 白付 30-100s（run 96566026767 的 extras 甚至花了 276s，
-    # 而删前日志显示已有 87G 空闲）。阈值防御保留，常态下零成本。
+    # 145G 镜像上每 job 白付 30-100s，而删前通常已有 80G 以上空闲。阈值防御保留，常态下零成本。
     - name: Free disk space
       if: inputs.free-disk == 'true'
       shell: bash
@@ -51,8 +50,7 @@ runs:
         run_install: false
 
     # 不用 setup-node 的 `cache: 'pnpm'`：它在 job 结束时无条件回写，每个改了 lockfile 的 PR
-    # 都存一份只有自己看得见的 store（Actions cache 的分支作用域）。2026-12-05 时仓库缓存
-    # 10.74GB / 上限 10GB，其中 PR 作用域的 store 有 5 份共约 4.6GB（含 release-desktop 的 macOS / Windows），
+    # 都存一份只有自己看得见的 store（Actions cache 的分支作用域），很快把仓库 10GB 上限占满，
     # LRU 于是开始驱逐所有 PR 共用的 main 缓存。改成下面显式的 restore + 只在 main 上 save。
     - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
@@ -74,8 +72,8 @@ runs:
         restore-keys: |
           pnpm-store-${{ runner.os }}-${{ runner.arch }}-
 
-    # 上面只缓存 store，pnpm 12 的供应链校验记录与元数据另在 cacheDir。
-    # run 40650707113 全部 3322 个包复用，却在一次元数据请求上等了 565 秒。
+    # 上面只缓存 store，pnpm 12 的供应链校验记录与元数据另在 cacheDir；
+    # 不缓存时即使所有包都复用，也可能在一次元数据请求上等好几分钟。
     - name: Resolve pnpm metadata cache
       id: metadata-path
       shell: bash

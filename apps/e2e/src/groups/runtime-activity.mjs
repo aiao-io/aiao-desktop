@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { brief, pressUntil } from '../harness/a11y.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -52,7 +53,7 @@ async function verifyCompactLayout(session, monitor) {
   await expect(monitor.getByRole('table', { name: 'Network usage' })).toBeVisible();
   const axe = await new AxeBuilder({ page }).include('.win[data-app="activity"]').analyze();
   expect(axe.violations.map(item => item.id)).toEqual([]);
-  await monitor.screenshot({ path: '/tmp/aiao-runtime-activity-dark-ui.png' });
+  await monitor.screenshot({ path: screenshotPath('aiao-runtime-activity-dark-ui.png') });
 
   await helpers.spotlight('dark mode');
   await page.keyboard.press('Enter');
@@ -201,7 +202,7 @@ export const runtimeActivity = {
     await expect(row('vscode')).toContainText('Ready');
     result.reopenHasCurrentState = true;
     await expect(monitor).not.toHaveClass(/opening/);
-    await monitor.screenshot({ path: '/tmp/aiao-runtime-activity-ui.png' });
+    await monitor.screenshot({ path: screenshotPath('aiao-runtime-activity-ui.png') });
     await verifyCompactLayout(session, monitor);
     Object.assign(result, await checkActivityAccessibility(session));
     return { runtimeActivity: result };

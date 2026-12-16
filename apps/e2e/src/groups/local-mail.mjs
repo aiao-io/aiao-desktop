@@ -3,6 +3,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
 import { surgery } from '../harness/database.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -218,7 +219,7 @@ export const localMail = {
     result.failedSaveKeepsFields = true;
     const axe = await new AxeBuilder({ page }).include('app-mail-compose').analyze();
     result.noViolations = axe.violations;
-    await page.screenshot({ path: '/tmp/aiao-mail-failure.png' });
+    await page.screenshot({ path: screenshotPath('aiao-mail-failure.png') });
     expect(await page.evaluate(() => globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true })))).toBe(
       false
     );

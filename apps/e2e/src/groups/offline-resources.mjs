@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 import { CARTO_TILES, checkMapAccessibility, fulfillMapTile } from './maps-workflow.mjs';
 
@@ -153,7 +154,7 @@ export const offlineResources = {
     await expect(widget.getByRole('button')).toHaveCount(0);
     const staleAxe = await new AxeBuilder({ page }).include('.win[data-app="weather"]').analyze();
     expect(staleAxe.violations).toEqual([]);
-    await page.screenshot({ path: '/tmp/aiao-offline-weather-stale.png' });
+    await page.screenshot({ path: screenshotPath('aiao-offline-weather-stale.png') });
     result.staleReadingsPreserved = true;
     weatherMode = 'cool';
     await weather.getByRole('button', { name: 'Retry weather' }).click();

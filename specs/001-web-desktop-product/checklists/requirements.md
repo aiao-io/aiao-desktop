@@ -6,7 +6,7 @@
 
 **Created**: 2026-11-07
 
-**Feature**: [spec.md](../spec.md)，[应用需求目录](../../../apps/web-desktop/requirements/README.md)。
+**Feature**: [spec.md](../spec.md)，[应用需求目录](../../../requirements/README.md)。
 
 ## Content Quality
 

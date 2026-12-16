@@ -1,0 +1,97 @@
+# Dependabot 配置
+#
+# 第三方 action 都钉在 commit SHA 上，尾注 `# vX` 是 Dependabot 认得的写法，升级时 SHA 与尾注一起改。
+# Rust 工具链（rust-toolchain.toml）、两个 Cargo 工程与远程终端实测镜像也在这里跟踪。
+#
+# 没有配 labels：本仓库没有 dependencies / github-actions 标签，Dependabot 遇到不存在的标签会在 PR 上报错。
+
+version: 2
+
+updates:
+  # 必须逐个列出 composite action 的目录：`directory: "/"` 只覆盖 .github/workflows/，
+  # 不会去看 .github/actions/*/action.yml。新增 composite action 时在这里补一行。configure-apt 只有 shell 步骤。
+  - package-ecosystem: github-actions
+    directories:
+      - '/'
+      - '/.github/actions/setup-workspace'
+      - '/.github/actions/playwright-chromium'
+      - '/.github/actions/nx-cache-restore'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'chore(deps)'
+
+  # Dependabot 只改 package.json 与锁文件，不改 pnpm-workspace.yaml：被那里的 overrides 钉成精确版本的直接依赖，
+  # 升级不会生效。所以 overrides 不钉直接依赖；唯一的例外 typescript 在下面 ignore。
+  - package-ecosystem: npm
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+    open-pull-requests-limit: 5
+    ignore:
+      # typescript 由 overrides 统一成 6.0.3，并带 patchedDependencies 补丁（patches/typescript@6.0.3.patch）；
+      # 升级必须同时重做补丁并改 override，手工进行。
+      - dependency-name: typescript
+      # @tauri-apps/api 与 @tauri-apps/cli 必须与 Cargo.toml 里钉住的 tauri crate 同一个主次版本
+      # （apps/tauri/tauri-versions.spec.mjs 校验）；crate 受 drag 2.1.1 牵制，三者一起手工升级。
+      - dependency-name: '@tauri-apps/*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+      # @vivari/core 带 patchedDependencies 补丁（patches/@vivari__core@1.4.0.patch），升级要重做补丁。
+      - dependency-name: '@vivari/core'
+    groups:
+      # @aiao/* 由 aiao-io/rxdb 同批发版，彼此是精确版本的 peer，必须一起升。
+      aiao:
+        patterns: ['@aiao/*']
+      angular:
+        patterns: ['@angular/*', '@angular-devkit/*', '@schematics/angular', 'angular-eslint']
+      # nx 与它的插件必须严格同版本；构建 / 测试工具链一起看。
+      toolchain:
+        patterns: ['nx', '@nx/*', 'vite', 'vitest', '@vitest/*', '@playwright/*', 'playwright', 'playwright-core']
+      minor-and-patch:
+        patterns: ['*']
+        update-types: ['minor', 'patch']
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: cargo
+    directories:
+      - '/apps/tauri/src-tauri'
+      - '/apps/tauri/release-verifier'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+    ignore:
+      # tauri 受 drag 2.1.1（Linux 侧 gtk 0.18）牵制停在 2.12，并要与 @tauri-apps/api、@tauri-apps/cli 同步升级。
+      - dependency-name: 'tauri*'
+        update-types: ['version-update:semver-minor', 'version-update:semver-major']
+    groups:
+      cargo:
+        patterns: ['*']
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: rust-toolchain
+    directory: '/'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+    commit-message:
+      prefix: 'chore(deps)'
+
+  - package-ecosystem: docker
+    directory: '/gateway/test-support/shell-image'
+    schedule:
+      interval: weekly
+      day: monday
+      time: '05:00'
+    commit-message:
+      prefix: 'chore(deps)'

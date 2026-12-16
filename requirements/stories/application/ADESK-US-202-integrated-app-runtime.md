@@ -58,7 +58,7 @@ capabilities: []
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
-验收证据：冒烟 [smoke.mjs](../../../apps/e2e/src/smoke.mjs)（`aiao-desktop-e2e:e2e`）的 `integratedApp` 检查组。替身页面用 `packages/orbit` 的正式构建，冒烟按需路由，不改桌面的正式构建。各 AC 对应的检查项：#1 `showsLoading`、`becomesReady` 与 `standinRendered`，#2 `crossOriginIsolated` 与 `iframePolicy`，#3 `minimizeHides`、`restoreShows` 与 `restoreKeepsDocument`，#4 `shieldWhenBehind`、`clickActivates` 与 `keyboardReachesApp`，#5 `appClickClosesMenu`，#6 `resizeTracksPointer`，#7 `closeRemovesFrame` 与 `reopensFresh`，#8 `offlineShowsReason`、`desktopUnaffected` 与 `retryRecovers`，#9 `appFailureShowsReason`，#10 脚本收集的页面错误与控制台错误。#6 做过反证：去掉拖动缩放时的 `pointer-events: none`，指针一进 iframe 就丢了跟踪（目标约 600×350，实得 787×492）。#9 其余失败原因的文案在 [web-app-failure.spec.ts](../../../apps/web/src/app/apps/web-app/web-app-failure.spec.ts)；Orbit 的 `focus()` 与加载后未握手的快速失败在 `packages/orbit` 的浏览器测试里。结论见[验收台账](../../verification-report.md#应用体系与集成应用)。
+验收证据：冒烟 [smoke.mjs](../../../apps/e2e/src/smoke.mjs)（`aiao-desktop-e2e:e2e`）的 `integratedApp` 检查组。替身页面用已安装的 npm 包 `@aiao/orbit` 的正式构建，冒烟按需路由，不改桌面的正式构建。各 AC 对应的检查项：#1 `showsLoading`、`becomesReady` 与 `standinRendered`，#2 `crossOriginIsolated` 与 `iframePolicy`，#3 `minimizeHides`、`restoreShows` 与 `restoreKeepsDocument`，#4 `shieldWhenBehind`、`clickActivates` 与 `keyboardReachesApp`，#5 `appClickClosesMenu`，#6 `resizeTracksPointer`，#7 `closeRemovesFrame` 与 `reopensFresh`，#8 `offlineShowsReason`、`desktopUnaffected` 与 `retryRecovers`，#9 `appFailureShowsReason`，#10 脚本收集的页面错误与控制台错误。#6 做过反证：去掉拖动缩放时的 `pointer-events: none`，指针一进 iframe 就丢了跟踪（目标约 600×350，实得 787×492）。#9 其余失败原因的文案在 [web-app-failure.spec.ts](../../../apps/web/src/app/apps/web-app/web-app-failure.spec.ts)；Orbit 的 `focus()` 与加载后未握手的快速失败在 `packages/orbit` 的浏览器测试里。结论见[验收台账](../../verification-report.md#应用体系与集成应用)。
 
 ## 技术笔记
 
@@ -79,4 +79,4 @@ capabilities: []
 
 - [ADESK-EPIC-003](../../epics/ADESK-EPIC-003.md)
 - [D-11](../../decisions.md#d-11集成应用经-orbit-隔离运行)、[D-12](../../decisions.md#d-12集成应用的接入契约)
-- [Orbit README](../../../packages/orbit/README.md)、[来源与取舍](../../../packages/orbit/UPSTREAM.md)
+- [Orbit README](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md)、[来源与取舍](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/UPSTREAM.md)

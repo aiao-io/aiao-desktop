@@ -4,6 +4,7 @@ import { checkAppRequirements, reportAppRequirements } from './audit/app-require
 
 /** 产品根目录就是仓库根：需求目录与平台故事的查找根是同一个目录，两个根都显式给出。 */
 const APP = {
+  linkRoots: ['specs'],
   prefix: 'ADESK',
   appRoot: path.resolve(import.meta.dirname, '..'),
   workspaceRoot: path.resolve(import.meta.dirname, '..')

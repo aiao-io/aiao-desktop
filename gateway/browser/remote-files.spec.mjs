@@ -198,6 +198,8 @@ test('浏览授权目录、预览、复制到本机与去重、远程复制经�
   );
 
   /* AC#1 + AC#9：只用键盘进入目录树；敏感名不出现，链接、特殊文件与硬链接标为不可操作。 */
+  /* 「已连接」先于目录列表渲染出来；首行出现之前按 ↓ 没有可聚焦的行。 */
+  await expect(row(rootName)).toBeVisible();
   await window.getByRole('searchbox', { name: 'Filter by name' }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(row(rootName)).toBeFocused();

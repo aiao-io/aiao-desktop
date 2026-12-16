@@ -6,12 +6,13 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { isolationHeaders, startArtifactServer } from '../fixtures/artifact-server.mjs';
 import { installGitHubOAuth } from '../fixtures/github-oauth.mjs';
+import { aiaoVscodeDist } from '../harness/aiao-vscode-dist.mjs';
 import { grantCapabilities } from '../harness/capabilities.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { diskCount, diskRow, diskText, filePanel, traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 30_000 });
 const APP_ORIGIN = 'https://vscode.aiao.io';
-const codeRoot = resolve(import.meta.dirname, '../../../aiao-vscode/dist/browser');
 const outputRoot = resolve(import.meta.dirname, '../../test-output');
 const binary = Buffer.from([0, 255, 128, 1, 42]);
 
@@ -56,6 +57,8 @@ export const aiaoCodeFiles = {
   async run(session) {
     const { page, context, helpers } = session;
     const result = traced('aiao-code-files');
+    // aiao-vscode 在独立仓库：缺产物时这里直接失败（不跳过），由 AIAO_VSCODE_DIST 指向构建好的 dist/browser。
+    const codeRoot = aiaoVscodeDist();
     const temporary = await mkdtemp(join(tmpdir(), 'aiao-code-copy-'));
     const projectFolder = join(temporary, 'copied-project');
     const server = await startArtifactServer({
@@ -260,7 +263,7 @@ export const aiaoCodeFiles = {
       await expect(frame.locator('[data-action="new-file"]')).toBeEnabled();
       await frame.locator('[data-action="title-menu"]').click();
       await expect(frame.locator('[data-menu-id="desktop-export-file"]')).toBeEnabled();
-      await page.screenshot({ path: '/tmp/aiao-code-copy-enabled-ui.png' });
+      await page.screenshot({ path: screenshotPath('aiao-code-copy-enabled-ui.png') });
       await frame.locator('[data-action="title-menu"]').press('Escape');
       const before = await frame.evaluate(() => window.workbench.session.state.projectId);
       await menu('desktop-import-project');

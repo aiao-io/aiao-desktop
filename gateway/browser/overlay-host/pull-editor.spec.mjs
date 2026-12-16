@@ -6,7 +6,10 @@ import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { githubUpstream } from '../github-upstream.mjs';
 import { pairedOverlay } from '../paired-overlay.mjs';
-import { serveLocalVscode, VSCODE } from './workbench-artifact.mjs';
+import { localVscodeRoute, VSCODE } from './workbench-artifact.mjs';
+
+/* 缺 aiao-vscode 产物时在载入用例文件时就报错（AIAO_VSCODE_DIST）。 */
+const serveLocalVscode = localVscodeRoute();
 
 test('US-214 AC#14：手动 Pull 后才解除编辑器回显并保留无关本地草稿', async t => {
   const { root, git, page, launch, win, coding, external } = await pairedOverlay(t, {

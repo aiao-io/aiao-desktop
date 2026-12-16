@@ -1,5 +1,5 @@
 # AI Review 规则与记录
 
-Aiao Desktop 的新问题不在这里新建，统一写在 aiao-io/rxdb 仓库根的 `requirements/reviews/<projectKey>/`（按真实 Nx 项目名分目录，如 `aiao-desktop-web`），用仓库的 `ai-code-review` skill 评审与处理。规则、模板与状态转移只有根目录一份，见 rxdb 仓库的[根评审规则](https://github.com/aiao-io/rxdb/blob/main/requirements/reviews/README.md)。
+Aiao Desktop 的新问题不在这里新建，统一写在 aiao-io/rxdb 仓库根的 `requirements/reviews/<projectKey>/`（按真实 Nx 项目名分目录，如 `aiao-desktop-web`），用仓库的 `ai-code-review` skill 评审与处理。规则、模板与状态转移只有根目录一份，见 rxdb 仓库的[根评审规则](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/reviews/README.md)。
 
 本目录只保留产品早先写下的旧记录（目前没有）：按原 ID 就地处理，关闭后保留处置结果。

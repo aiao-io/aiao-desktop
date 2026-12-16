@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 import { showsIconAsset } from '../harness/apps.mjs';
 import { componentScripts } from '../harness/chunks.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { readUserData, userDataIntact, writeUserData } from '../harness/user-data.mjs';
 
 async function updatedBuild(distRoot) {
@@ -358,7 +359,7 @@ export const pwa = {
         return image.currentSrc === new URL('profile/steve-jobs.webp', document.baseURI).href;
       });
     result.noWallpaperNetwork = remoteWallpapers.length === 0;
-    await page.screenshot({ path: '/tmp/aiao-wallpapers-offline.png' });
+    await page.screenshot({ path: screenshotPath('aiao-wallpapers-offline.png') });
     await context.setOffline(false);
     result.onlineRecovery = await page.evaluate(
       async () => (await fetch('manifest.webmanifest?ngsw-bypass=true', { cache: 'no-store' })).ok

@@ -17,12 +17,17 @@ const webIndex = `<link rel="stylesheet" href="${stylesheet}"><script src="${ent
 const nativeIndex = `<!DOCTYPE html><style nonce="__TAURI_STYLE_NONCE__"></style>${webIndex}`;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
-function fixture(t, { index = nativeIndex, script = javascript, styles = css, compress = true, chunk = music } = {}) {
+function fixture(
+  t,
+  { index = nativeIndex, script = javascript, styles = css, compress = true, chunk = music, layout = 'v1' } = {}
+) {
   const root = mkdtempSync(join(tmpdir(), 'adesk-embedded-web-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const web = join(root, 'browser');
   const build = join(root, 'build');
-  const assets = join(build, 'aiao-desktop-fixture/out/tauri-codegen-assets');
+  // Cargo 1.100 起 build-dir 默认用新布局：`build/<包名>/<哈希>/out`；此前是 `build/<包名>-<哈希>/out`。
+  const unit = layout === 'v2' ? 'aiao-desktop/0f1e2d3c4b5a6978' : 'aiao-desktop-fixture';
+  const assets = join(build, unit, 'out/tauri-codegen-assets');
   mkdirSync(web);
   mkdirSync(assets, { recursive: true });
   writeFileSync(join(web, entry), javascript);
@@ -151,4 +156,44 @@ test('初始工作区归档必须与路径中的摘要相符并实际嵌入每�
   assert.throws(() => verifyEmbeddedWeb(web, build, [archiveBinary], [name]), /archive digest/u);
   writeFileSync(join(web, name), volumeBody);
   assert.throws(() => verifyEmbeddedWeb(web, build, [archiveBinary], [name]), /archive gzip/u);
+});
+
+test('入口 HTML 对不上时说明扫了几个候选、每个候选解出了什么', t => {
+  const other = `<link rel="stylesheet" href="styles-OLD999.css"><script src="main-OLD999.js" type="module"></script>`;
+  const { web, build, binary } = fixture(t, { index: other });
+  assert.throws(
+    () => verifyEmbeddedWeb(web, build, [binary]),
+    error =>
+      /index\.html: no matching Web asset/.test(error.message) &&
+      /扫描 1 个/.test(error.message) &&
+      /main-OLD999\.js/.test(error.message) &&
+      /styles-OLD999\.css/.test(error.message) &&
+      /期望 main-WEB123\.js \+ styles-ABC123\.css/.test(error.message)
+  );
+});
+
+test('Cargo 目录里一个候选都没有时直接说明扫描结果为空', t => {
+  const { web, binary } = fixture(t);
+  const empty = mkdtempSync(join(tmpdir(), 'adesk-empty-build-'));
+  t.after(() => rmSync(empty, { recursive: true, force: true }));
+  assert.throws(
+    () => verifyEmbeddedWeb(web, empty, [binary]),
+    /扫描 0 个 \.html（构建单元目录 0 个，其中带 out\/tauri-codegen-assets 的 0 个；Cargo build 目录下的条目：无）/
+  );
+});
+
+test('不依赖 glob：只认 aiao-desktop-* 构建目录下的 tauri-codegen-assets，路径末尾带分隔符也行', t => {
+  const { web, build, binary } = fixture(t);
+  mkdirSync(join(build, 'aiao-desktop-0123abcd', 'out'), { recursive: true });
+  mkdirSync(join(build, 'other-crate-1', 'out', 'tauri-codegen-assets'), { recursive: true });
+  writeFileSync(join(build, 'other-crate-1', 'out', 'tauri-codegen-assets', 'decoy.html'), 'not ours');
+  const report = verifyEmbeddedWeb(`${web}/`, `${build}/`, [binary]);
+  assert.equal(report.executables[0].assets.index.encoding, 'br');
+});
+
+test('Cargo 新的 build-dir 布局（build/aiao-desktop/<哈希>/out）下同样找得到内嵌资产', t => {
+  const { web, build, binary } = fixture(t, { layout: 'v2' });
+  const report = verifyEmbeddedWeb(web, build, [binary]);
+  assert.equal(report.executables[0].assets.index.decodedSha256, hash(nativeIndex));
+  assert.equal(report.executables[0].assets.entry.decodedSha256, hash(javascript));
 });

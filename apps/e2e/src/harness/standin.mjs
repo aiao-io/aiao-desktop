@@ -1,10 +1,11 @@
 import { existsSync } from 'node:fs';
-import { join, normalize, resolve } from 'node:path';
+import { dirname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { contentTypes } from '../fixtures/artifact-server.mjs';
 
-/** 替身应用用 Orbit 客户端的正式构建握手（e2e 目标先构建 orbit）。 */
-export const orbitDist = resolve(import.meta.dirname, '../../../../packages/orbit/dist');
+/** 替身应用用 Orbit 客户端的正式构建握手：取已安装的 npm 包 `@aiao/orbit` 的 `dist/`，与桌面依赖的是同一份。 */
+export const orbitDist = dirname(fileURLToPath(import.meta.resolve('@aiao/orbit')));
 export const STANDIN_ORIGIN = 'https://vscode.aiao.io';
 
 /**

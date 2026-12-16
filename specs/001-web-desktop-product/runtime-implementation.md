@@ -6,7 +6,7 @@
 
 ## 设计与位置
 
-主包：`@aiao/orbit`（`packages/orbit`），Nx 项目 `orbit`。核心与 client 不导入 UI 框架；Angular、React、Vue 为三个可选子路径，共用 `OrbitBinding`。代码参考固定无界提交 `c45932998c0602f34454df8d3e29f4d33a38446a` 后重写，采用原生 iframe 文档，不做跨文档 DOM 劫持。来源、MIT 与上游第三方声明、保留/删除能力及兼容结论见 [UPSTREAM.md](../../packages/orbit/UPSTREAM.md)。
+主包：`@aiao/orbit`（`packages/orbit`），Nx 项目 `orbit`。核心与 client 不导入 UI 框架；Angular、React、Vue 为三个可选子路径，共用 `OrbitBinding`。代码参考固定无界提交 `c45932998c0602f34454df8d3e29f4d33a38446a` 后重写，采用原生 iframe 文档，不做跨文档 DOM 劫持。来源、MIT 与上游第三方声明、保留/删除能力及兼容结论见 [UPSTREAM.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/UPSTREAM.md)。
 
 - `runtime.ts`：来源准入、实例登记、显式就绪、失败/取消/销毁、隐藏恢复。
 - `frame.ts`：Web Component 外壳、原生 iframe、文档断开回收。
@@ -27,7 +27,7 @@ Angular / React / Vue 演示和 benchmarks 的 main 先握手，再动态导入 
 
 运行内核通过 Nx 运行 Node 单元测试及真实 Chromium 集成测试。测试使用独立构建的静态 Web 应用，覆盖多实例、来源校验、相对资源/动态导入、显式 ready、属性、双向请求、超时、取消、启动中关闭、隐藏恢复、错误恢复及三框架生命周期。三框架各自真实渲染后报告 ready；React StrictMode 验证重复挂载释放。
 
-30 轮回收检查 iframe DOM 与实例登记均归零；不等价于浏览器 heap 或性能基准验证。实际测试数量、覆盖率与命令最终结果记录于 [验收台账](../../apps/web-desktop/requirements/verification-report.md)。
+30 轮回收检查 iframe DOM 与实例登记均归零；不等价于浏览器 heap 或性能基准验证。实际测试数量、覆盖率与命令最终结果记录于 [验收台账](../../requirements/verification-report.md)。
 
 ## 未关闭范围
 

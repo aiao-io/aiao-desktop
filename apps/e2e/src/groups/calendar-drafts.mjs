@@ -3,6 +3,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
 import { surgery } from '../harness/database.mjs';
+import { screenshotPath } from '../harness/evidence.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
@@ -97,7 +98,7 @@ export const calendarDrafts = {
     result.beforeUnloadGuard = true;
     const axe = await new AxeBuilder({ page }).include('app-calendar-event-editor').analyze();
     result.noViolations = axe.violations;
-    await page.screenshot({ path: '/tmp/aiao-calendar-failure.png' });
+    await page.screenshot({ path: screenshotPath('aiao-calendar-failure.png') });
     await panel().getByRole('button', { name: 'Close', exact: true }).click();
     await expect(panel()).toHaveCount(0);
     closeWindow();

@@ -104,6 +104,8 @@ export async function filesIndex(
   let floor = 0;
   let truncated = false;
   let scanning;
+  /** 排在进行中的扫描之后的下一次扫描。 */
+  let queued;
   let watchers = [];
   let timer;
   let poll;
@@ -174,11 +176,24 @@ export async function filesIndex(
     return changed;
   }
 
+  /**
+   * 重新扫描授权目录。已有扫描在跑时不直接复用它：那次扫描可能开始于调用方刚做的改动之前（例如上传写完前的
+   * 监听触发），复用会读到旧的摘要。改为等它结束后再扫一次，这期间的多个请求共用排队的这一次。
+   */
   function refresh() {
-    scanning ??= scan().finally(() => {
-      scanning = undefined;
-    });
-    return scanning;
+    if (!scanning) {
+      scanning = scan().finally(() => {
+        scanning = undefined;
+      });
+      return scanning;
+    }
+    queued ??= scanning
+      .catch(() => undefined)
+      .then(() => {
+        queued = undefined;
+        return refresh();
+      });
+    return queued;
   }
 
   const cursorOf = rev => `${epoch}:${rev}`;

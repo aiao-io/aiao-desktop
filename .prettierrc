@@ -4,12 +4,6 @@
   "experimentalTernaries": true,
   "overrides": [
     {
-      "files": "website/blog/**/*.md",
-      "options": {
-        "parser": "mdx"
-      }
-    },
-    {
       "files": ["*.html", "*.html.template"],
       "options": {
         "htmlWhitespaceSensitivity": "ignore",
@@ -17,33 +11,13 @@
       }
     },
     {
-      "files": "*.vue",
-      "options": {
-        "attributeGroups": ["$DEFAULT"],
-        "attributeSort": "NONE",
-        "htmlWhitespaceSensitivity": "strict",
-        "singleAttributePerLine": true
-      }
-    },
-    {
       "files": "*.yaml",
       "options": {
         "bracketSpacing": false
       }
-    },
-    {
-      "files": "*.tsx",
-      "options": {
-        "jsxSingleQuote": true
-      }
     }
   ],
-  "plugins": [
-    "prettier-plugin-organize-attributes",
-    "prettier-plugin-organize-imports",
-    "prettier-plugin-sort-json",
-    "prettier-plugin-tailwindcss"
-  ],
+  "plugins": ["prettier-plugin-organize-attributes", "prettier-plugin-organize-imports", "prettier-plugin-sort-json"],
   "printWidth": 120,
   "semi": true,
   "singleQuote": true,

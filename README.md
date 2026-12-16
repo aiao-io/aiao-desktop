@@ -47,7 +47,7 @@ pnpm nx dev aiao-desktop
 
 Bun 可在终端执行 `bun app.ts`、`bun run <script>`、`bun add <package>` 和 `bun repl`，`bunx` 复用 npm/npx。Python 可执行 `python app.py`、`python -c "..."`、`python3` 与交互式 `python`；`pip` 安装的包在同一项目目录的脚本和 REPL 中都可导入。REPL 退出后文件回写到共享磁盘，脚本里的 `input()` 等待完整一行。Bun 由 Vivari 提供兼容实现，Python 使用 CPython WASM，兼容范围见终端资源说明。
 
-本地开发自动连接 `@aiao/rxdb-devtools`，安装仓库的 [RxDB DevTools 浏览器扩展](https://github.com/aiao-io/rxdb/blob/main/apps/rxdb-devtools-extension/README.md) 后即可检查桌面数据库与实体。仅 `development` 构建启用；正式构建与正式构建预览均不加载连接器，冒烟会检查生产 JavaScript 里没有 DevTools 代码、页面没有 DevTools 全局入口。
+本地开发自动连接 `@aiao/rxdb-devtools`，安装仓库的 [RxDB DevTools 浏览器扩展](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/rxdb-devtools-extension/README.md) 后即可检查桌面数据库与实体。仅 `development` 构建启用；正式构建与正式构建预览均不加载连接器，冒烟会检查生产 JavaScript 里没有 DevTools 代码、页面没有 DevTools 全局入口。
 
 ## 验证
 
@@ -57,12 +57,14 @@ pnpm nx run aiao-desktop:verify
 
 它会跑需求门禁及其测试、密钥扫描及其测试、web 的 lint / typecheck / build / 逐文件覆盖率，以及 e2e 的 lint / 脚本测试 / 夹具自检 / Chromium 冒烟。单独跑冒烟用 `pnpm nx run aiao-desktop-e2e:e2e`。首次运行前用 `pnpm exec playwright install chromium` 安装完整浏览器和无头 Shell，不要只装 Shell。冒烟覆盖的行为见 [ADESK-US-101](requirements/stories/desktop/ADESK-US-101-desktop-shell-baseline.md)。
 
+`verify` 里的 `aiao-desktop-e2e:e2e-aiao-code-files` 与 `aiao-desktop:gateway-overlay-host-test` 要 Aiao Code 的正式构建。Aiao Code 在独立仓库 [aiao-io/aiao-vscode](https://github.com/aiao-io/aiao-vscode)：在那边 `pnpm nx run aiao-vscode:build`，再用 `AIAO_VSCODE_DIST=<aiao-vscode 检出>/apps/aiao-vscode/dist/browser` 指过来；没设置时这两组直接报错，不跳过。CI 的 `e2e (aiao code)` job 按 [ci.yml](.github/workflows/ci.yml) 里钉住的提交现检出现构建。
+
 默认自动门禁串行使用完整的无头 Chromium 和虚拟音频输出，仍跑全部默认检查组，包括播放进度、波形、录音编码和工作区读回。直接运行默认使用真实游戏；CI 仍通过 `E2E_GAME_STANDIN=1` 走原有的生命周期替身，不算真帧验收。虚拟音频输出不验证扬声器发声或物理麦克风。要用无头 Shell 对照，或打开本机 Chrome 检查真实设备，使用 `diagnostic` 配置：
 
 ```bash
-pnpm nx run aiao-desktop-e2e:e2e -- --group=music-playback,media-shelves,voice-recording --retries=0
-pnpm nx run aiao-desktop-e2e:e2e:diagnostic -- --group=music-playback --retries=0
-pnpm nx run aiao-desktop-e2e:e2e:diagnostic -- --headed --channel=chrome --group=music-playback --retries=0
+pnpm nx run aiao-desktop-e2e:e2e -- --group=music-playback,media-shelves,voice-recording
+pnpm nx run aiao-desktop-e2e:e2e:diagnostic -- --group=music-playback
+pnpm nx run aiao-desktop-e2e:e2e:diagnostic -- --headed --channel=chrome --group=music-playback
 ```
 
 已立项需求的验收结果见[状态总览](requirements/status-overview.md)和[原始证据](requirements/evidence/2026-11-14/README.md)。本轮按用户要求[只验收桌面 Chrome](requirements/decisions.md#d-19只验收桌面-chrome)；默认自动回归使用 Chromium，真实 Chrome 的高依赖能力记录单独归档。当前源码已包含应用目录与Dock管理、运行时懒加载、跨标签页同步、升级保护和布局恢复；真实物理键盘、VoiceOver、历史基线流程及正式发布仍按故事保留。Safari、Firefox与WebKit的已有结果保留为历史或可选诊断。
@@ -100,7 +102,7 @@ pnpm nx run aiao-desktop-web:serve-static
 
 ## 接入集成应用
 
-桌面里的应用分三类：系统入口（启动台、废纸篓）、内置应用（本目录的 Angular 组件）与集成应用（独立部署的 B/S 应用），都登记在 [registry.ts](apps/web/src/app/apps/registry.ts) 里（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)）。集成应用经 [`@aiao/orbit`](https://github.com/aiao-io/rxdb/blob/main/packages/orbit/README.md) 在窗口的 iframe 里运行，每个窗口一个实例（[D-11](requirements/decisions.md#d-11集成应用经-orbit-隔离运行)）。
+桌面里的应用分三类：系统入口（启动台、废纸篓）、内置应用（本目录的 Angular 组件）与集成应用（独立部署的 B/S 应用），都登记在 [registry.ts](apps/web/src/app/apps/registry.ts) 里（[D-10](requirements/decisions.md#d-10应用分三类登记在同一张表里)）。集成应用经 [`@aiao/orbit`](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md) 在窗口的 iframe 里运行，每个窗口一个实例（[D-11](requirements/decisions.md#d-11集成应用经-orbit-隔离运行)）。
 
 一个 B/S 应用要接入桌面，应用这一侧要做三件事（[D-12](requirements/decisions.md#d-12集成应用的接入契约)）：
 
@@ -135,7 +137,7 @@ orbit?.ready();
 
 桌面在加载中与失败时始终画自己的标题栏；应用不调用 `setDecorations(false)` 就保持标准窗口。窗口状态（是否在前台、是否缩放）经 `appWindow.state` 与 `onStateChange` 获得。
 
-应用还可以经 `@aiao/orbit/desktop` 使用桌面的统一系统能力（窗口、菜单、打开应用、外观……，[ADESK-US-206](requirements/stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）：`getDesktop(orbit)` 拿到能力，失败时抛带稳定错误码的 `DesktopError`；请求、错误码表、协议版本与限额见 [Orbit 的协议文档](https://github.com/aiao-io/rxdb/blob/main/packages/orbit/README.md#桌面能力)。能力**默认拒绝**，逐项在清单的 `capabilities` 里声明；应用声明的协议版本高于桌面支持的版本时，窗口显示不兼容的原因，应用也收到明确的错误。
+应用还可以经 `@aiao/orbit/desktop` 使用桌面的统一系统能力（窗口、菜单、打开应用、外观……，[ADESK-US-206](requirements/stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）：`getDesktop(orbit)` 拿到能力，失败时抛带稳定错误码的 `DesktopError`；请求、错误码表、协议版本与限额见 [Orbit 的协议文档](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md#桌面能力)。能力**默认拒绝**，逐项在清单的 `capabilities` 里声明；应用声明的协议版本高于桌面支持的版本时，窗口显示不兼容的原因，应用也收到明确的错误。
 
 桌面这一侧在登记表加一项 `kind: 'web'` 的应用：名称、图标、窗口尺寸，以及入口地址、版本标识、要授予的浏览器权限（例如 `cross-origin-isolated; clipboard-write`）、授予的系统能力 `capabilities` 与就绪时限。浏览器权限（`allow`）与系统能力（`capabilities`）是两层，对 clipboard 的声明必须一致（只授一层，桌面启动即失败）。Orbit 的允许来源从登记表推导；登记项不合规时桌面启动即报错。冒烟拦截全部外网请求，用替身应用验证桌面这一侧；集成应用本身用它自己的线上验收脚本，Aiao Code 的是 `pnpm nx run aiao-desktop-e2e:verify-aiao-code`（要外网，不进 CI）。
 
@@ -160,7 +162,7 @@ pnpm nx run aiao-desktop:deploy --dry-run   # 只构建并检查产物，打印�
 pnpm nx run aiao-desktop:deploy --preview   # 发布到 Preview 分支（https://preview.aiao-desktop.pages.dev），不动生产
 ```
 
-首次使用要在本机登录 Cloudflare：`pnpm dlx wrangler@4.158.0 login`（账号需要 Pages 权限）。凭据只在本机，不进仓库，也不进构建产物；项目还不存在时命令会自动新建。
+首次使用要在本机登录 Cloudflare：`pnpm exec wrangler login`（账号需要 Pages 权限）。凭据只在本机，不进仓库，也不进构建产物；项目还不存在时命令会自动新建。
 
 命令按顺序做这些事，任何一步失败就停下并以非零退出：
 
@@ -222,15 +224,16 @@ pnpm nx run-many -t lint test build
 
 ### 拆分后的已知问题（English）
 
-The code was moved as-is; fixing the build in the new home is a follow-up.
+The product was split out of aiao-io/rxdb on 2026-12-14. Status after the `chore/deps-0.0.29-ci` follow-up:
 
-- `@aiao/*` packages that stayed in aiao-io/rxdb are consumed from npm at `0.0.28`:
-  `@aiao/rxdb`, `@aiao/rxdb-angular`, `@aiao/rxdb-devtools`, `@aiao/rxdb-adapter-sqlite-core`, `@aiao/rxdb-adapter-sqlite-wasm`, `@aiao/rxdb-adapter-tauri`, `@aiao/rxdb-plugin-storage`, `@aiao/rxdb-plugin-working-tree`, `@aiao/rxdb-plugin-tree`, `@aiao/utils`.
-  The moved code was written against rxdb main, so APIs newer than 0.0.28 will not resolve yet.
-- Not published to npm yet (imports currently unresolved): `@aiao/orbit`, `@aiao/rxdb-i18n`, `@aiao/rxdb-i18n-angular`.
-- Root scripts copied from rxdb: scripts/audit/app-requirements.mjs, scripts/audit/requirements-consistency.mjs, scripts/ci/test-prereq-tasks.mjs
-- apps/e2e/project.json: dropped implicitDependencies orbit-protocol, aiao-vscode
-- apps/web/project.json: dropped implicitDependencies orbit-protocol
-- Paths that still point at code of the old monorepo, which is not part of this repository: `apps/aiao-vscode/dist/browser` (read by the `aiao-code-files` e2e group and by `gateway/browser/overlay-host`, the latter also honours `AIAO_VSCODE_DIST`), `packages/orbit/dist` (`apps/e2e/src/harness/standin.mjs`) and `packages/rxdb-adapter-tauri/rust` (path dependency of `apps/tauri/src-tauri/Cargo.toml`).
-- `pnpm nx run aiao-desktop:requirements-check` fails: `capabilities: [rxdb:US-XXX]` refers to platform stories that stay in aiao-io/rxdb (US-210, US-217, US-911), and requirement docs link to files of other repositories (`apps/aiao-vscode`, `packages/orbit`, `apps/dev-rxdb-angular`).
-- `@eslint/js`, `angular-eslint` and `@types/node` are missing from `package.json`: Nx cannot load `eslint.config.mjs` (`Cannot find module '@eslint/js'`), `aiao-desktop-web:lint` fails and `tsc` cannot compile `apps/gateway`.
+- Dependencies: all `@aiao/*` packages (including `@aiao/orbit`, `@aiao/rxdb-i18n`, `@aiao/rxdb-i18n-angular`) come from npm at `0.0.29`. `package.json` declares the toolchain that rxdb's root used to provide, every non-optional peer of a direct dependency, and the packages scripts read directly (`sharp` for the PWA icons, `wrangler` for deploys, `@plait/angular-text` and `@subframe7536/sqlite-wasm` read by path in `project.json`). Packages nothing imports were removed, and `pnpm-workspace.yaml` only keeps overrides for packages in this lockfile (none of them pins a direct dependency except `typescript`, which is patched).
+- Type checking reads the published `dist/*.d.ts` of the `@aiao/*` packages: `tsconfig.base.json` no longer sets the `@aiao/source` custom condition or `paths` into rxdb's `packages/`.
+- The e2e stand-in and `benchmark-smoke.mjs` read the Orbit client from the installed `@aiao/orbit` package. `apps/tauri/src-tauri/Cargo.toml` takes `aiao-rxdb-tauri` from `https://github.com/aiao-io/rxdb` at tag `v0.0.29`; bump the tag (and the `source` line in `Cargo.lock`) together with `@aiao/rxdb-adapter-tauri`.
+- `@tauri-apps/api` (`~2.12.5`) and `@tauri-apps/cli` (`~2.12.6`) stay on the `tauri` crate's minor version, which `drag 2.1.1` holds at `=2.12.5`: the CLI refuses to bundle when `@tauri-apps/api` differs, and from CLI 2.13 the NSIS template includes installer hooks before it defines `CheckIfAppIsRunning`, which `windows/setup.nsh` replaces. `apps/tauri/tauri-versions.spec.mjs` checks both; Dependabot ignores their minor updates.
+- Requirements gate: `capabilities: [rxdb:US-XXX]` is checked against a mirrored index of rxdb's platform stories, and links from `requirements/` and `specs/` to other repositories must point at aiao-io/rxdb commit `3e75ddd35` (the 0.0.29 release, which still contains every product) with a path registered in `requirements/external/rxdb-linked-paths.json` (see [requirements/external](requirements/external/README.md)). Historical `DESKTOP-*` story links in `specs/001-web-desktop-product/spec.md` pointed at files that no longer existed before the split; they are kept as plain text.
+- Aiao Code (`aiao-io/aiao-vscode`) is a separate repository. The `aiao-code-files` e2e group, `gateway/browser/overlay-host` and `verify-aiao-code --vscode-dist` need its production build through `AIAO_VSCODE_DIST` and fail at the start without it. CI checks out and builds aiao-vscode at the commit pinned in `.github/workflows/ci.yml` (`AIAO_VSCODE_SHA`), currently the squash commit of aiao-io/aiao-vscode#1 on aiao-vscode `main` (`4a85288`).
+- CI coverage and the targets that do not run on CI, with the reason for each, are listed in the header of `.github/workflows/ci.yml`. Firefox / WebKit smoke stays out of CI by product decision D-19 (only desktop Chrome is accepted). The live sites are checked daily by `.github/workflows/live-check.yml`.
+- Intermittent `multi-tab` page error, not reproduced since: `Failed to execute 'createSyncAccessHandle' on 'FileSystemFileHandle': Access Handles cannot be created if there is another open Access Handle or Writable stream associated with the same file.` It showed up once on CI after smoke retries were turned off (CI run 49386958743: every `multi-tab` check passed, only this uncaught page error failed the group; rxdb recorded the same signature in `aiao-desktop/requirements/evidence/2026-12-02/full-gates-followup.txt`). Attempts to reproduce it all passed: 6 more desktop smoke runs on CI, 24 `multi-tab`-only and 6 full smoke runs on a diagnostic CI branch, and 25 local `multi-tab` runs. Races fixed in the meantime (focus lost during browser session restore, the gateway files index reusing a scan already in flight, …) may have been the trigger, but nothing shows that, so it is not considered fixed. The smoke report now keeps the full stack of every uncaught page error (`pageErrorStacks` in `test-output/smoke-chromium.json`), so the next occurrence names the throwing file and line. A desktop-initiated call that does not go through `retryOnLockContention` (`apps/web/src/app/data/lock-retry.ts`) gets wired into it; an unhandled rejection inside `@aiao/rxdb-adapter-sqlite-wasm` or `@subframe7536/sqlite-wasm` goes to rxdb. A lead from reading the published code: `@aiao/rxdb-adapter-sqlite-wasm@0.0.29` pins `@subframe7536/sqlite-wasm@1.3.1`, whose `OPFSCoopSyncVFS` does not retry a sync access handle still held after the previous holder released its Web Lock (wa-sqlite #381, shipped in `@subframe7536/sqlite-wasm@1.4.1`; rxdb's PR #274 went back to 1.3.1).
+- Intermittent `applications-upgrade` failure inside `@vivari/core`, unresolved: once (CI run 49468883096, first attempt) the terminal command in `packageReturnsOnceTheNameIsFree` never returned, with the page error `RangeError: Offset is outside the bounds of the DataView`. The stack is entirely in the third-party file-system worker: `decodeRequest` (`@vivari/core/dist/assets/fs-worker-BjcAtdl6.js:615`) called from `FsServer.service` (line 839), which decodes the request outside its `try`, so the kernel's synchronous file-system call never gets a reply. Three reruns of the smoke job passed. Whether to extend the repository's `@vivari/core` patch or report it upstream is still open.
+- No installer release workflow was migrated: rxdb's `release-desktop.yml` only packaged rxdb's own `dev-rxdb-tauri` / `dev-rxdb-electron` demos and desktop adapters, never Aiao Desktop. Signed packaging (`aiao-desktop-tauri:tauri-package`) and the distribution checks stay manual on macOS / Windows machines with signing credentials. `aiao-desktop-engine-check.yml` builds an unsigned isolated candidate on Windows and macOS for every change that can affect it and on every push to `main`.
+- Scripts that came from rxdb's root: `scripts/audit/requirements-consistency.mjs` is unchanged; `scripts/audit/app-requirements.mjs` now validates platform stories against the mirrored index, checks `specs/` links and rejects unpinned or unregistered `aiao-io/*` links.
