@@ -144,7 +144,9 @@ if CommandLine.arguments[1] == "cleanup" {
     if script == nil {
         view.load(URLRequest(url: url))
     } else {
-        let rules = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("rules")
+        let rules = URL(fileURLWithPath: CommandLine.arguments[0])
+            .deletingLastPathComponent()
+            .appendingPathComponent("rules-\(UUID().uuidString)")
         try handler.loadDesktop(view, at: url, rulesDirectory: rules)
     }
     withExtendedLifetime((handler, view)) { app.run() }

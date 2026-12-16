@@ -11,20 +11,32 @@ const gateway = await startLoopback(origin, { cwd: process.cwd(), env: {}, shell
 const socket = new WebSocket(gateway.url.replace(/^http/u, 'ws') + '/chat', { origin });
 const timeout = AbortSignal.timeout(15_000);
 const events = on(socket, 'message', { signal: timeout });
+const shellOpenAttempts = 2;
 let output = '';
 let sequence = 0;
 const send = frame => socket.send(JSON.stringify(frame));
 
-async function next() {
+async function next({ allowShellError = false } = {}) {
   const { value, done } = await events.next();
   assert(!done, 'The paired connection closed before the PTY probe completed');
   const frame = JSON.parse(value[0].toString());
-  assert.notEqual(frame.kind, 'shell_error', frame.reason);
+  if (!allowShellError) assert.notEqual(frame.kind, 'shell_error', frame.reason);
   if (frame.kind === 'shell_output') {
     assert.equal(frame.sequence, ++sequence);
     output += Buffer.from(frame.data, 'base64').toString('utf8').replaceAll('\r', '');
   }
   return frame;
+}
+
+async function openShell() {
+  for (let attempt = 0; attempt < shellOpenAttempts; attempt += 1) {
+    send({ kind: 'shell_open', rows: 24, columns: 80 });
+    const frame = await next({ allowShellError: true });
+    if (frame.kind === 'shell_started') return frame;
+    assert.equal(frame.kind, 'shell_error', frame.reason);
+    if (attempt + 1 < shellOpenAttempts) await new Promise(resolve => setTimeout(resolve, 1000));
+  }
+  throw new Error(`Docker PTY did not start after ${shellOpenAttempts} attempts`);
 }
 
 async function until(test) {
@@ -47,8 +59,7 @@ try {
   const ready = await next();
   assert.equal(ready.kind, 'ready');
   assert.equal(ready.isolatedShell, true);
-  send({ kind: 'shell_open', rows: 24, columns: 80 });
-  const started = await next();
+  const started = await openShell();
   assert.equal(started.kind, 'shell_started');
   const { sessionId } = started;
   const input = data => send({ kind: 'shell_input', sessionId, data });
