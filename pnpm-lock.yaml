@@ -360,8 +360,8 @@ importers:
         specifier: ^0.2.1
         version: 0.2.1
       marked:
-        specifier: 16.4.2
-        version: 16.4.2
+        specifier: 18.4.1
+        version: 18.4.1
       ms:
         specifier: ^2.1.3
         version: 2.1.3
@@ -519,8 +519,8 @@ packages:
   '@aiao/orbit@0.0.29':
     resolution: {integrity: sha512-EmtitaSn2HlklJgs5rxw+hgErN5dUdXdbE74+X2QpmrxLROtmMk1gYk8ImJgQYKOnXMbM4obmYGcWWpb2/s2YQ==}
     peerDependencies:
-      '@angular/core': 22.3.3
-      react: ^19.3.0
+      '@angular/core': ^22.3.3
+      react: ^19.3.1
       vue: ^3.5.47
     peerDependenciesMeta:
       '@angular/core':
@@ -574,8 +574,8 @@ packages:
       '@aiao/rxdb': ^0.0.29
       '@aiao/rxdb-plugin-graph': ^0.0.29
       '@aiao/utils': ^0.0.29
-      '@angular/core': 22.3.3
-      '@angular/platform-browser': 22.3.3
+      '@angular/core': ^22.3.3
+      '@angular/platform-browser': ^22.3.3
       ngxtension: ^7.0.1
       rxjs: ^7.8.2
 
@@ -598,7 +598,7 @@ packages:
     resolution: {integrity: sha512-G6/SO+1IIlwpD7Zf6i6a7RZS2ofXmBTWOTaqcEL3mzshZ4K0tOy3AixeImBLj3ta6oC+RPg4Gltr/oVGxZvr/w==}
     peerDependencies:
       '@aiao/rxdb-i18n': ^0.0.29
-      '@angular/core': 22.3.3
+      '@angular/core': ^22.3.3
       rxjs: ^7.8.2
 
   '@aiao/rxdb-i18n@0.0.29':
@@ -716,9 +716,9 @@ packages:
     peerDependencies:
       '@angular/compiler': ^22.0.0
       '@angular/compiler-cli': ^22.0.0
-      '@angular/core': 22.3.3
+      '@angular/core': ^22.0.0
       '@angular/localize': ^22.0.0
-      '@angular/platform-browser': 22.3.3
+      '@angular/platform-browser': ^22.0.0
       '@angular/platform-server': ^22.0.0
       '@angular/service-worker': ^22.0.0
       '@angular/ssr': ^22.3.1
@@ -731,7 +731,7 @@ packages:
       tailwindcss: ^2.0.0 || ^3.0.0 || ^4.0.0
       tslib: ^2.3.0
       typescript: 6.0.3
-      vitest: 4.1.11
+      vitest: ^4.0.8 || ^5.0.0
     peerDependenciesMeta:
       '@angular/core':
         optional: true
@@ -2801,7 +2801,7 @@ packages:
       '@nx/eslint': 24.1.1
       typescript: 6.0.3
       vite: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
-      vitest: 4.1.11
+      vitest: ^3.0.0 || ^4.0.0 || ^5.0.0
     peerDependenciesMeta:
       '@nx/eslint':
         optional: true
@@ -3150,14 +3150,14 @@ packages:
   '@plait/angular-board@0.94.1':
     resolution: {integrity: sha512-vUmaL7AxR9OvRF/DKPp8HtAKkx2NxKLRgrU5SOpEy0+fPHbBA9S9KuvVcz232zs+cMYIwmCVLWEqZX9rmw1ILw==}
     peerDependencies:
-      '@angular/common': 22.3.3
-      '@angular/core': 22.3.3
+      '@angular/common': ^22.0.0
+      '@angular/core': ^22.0.0
 
   '@plait/angular-text@0.94.1':
     resolution: {integrity: sha512-kujr1Jh+41i+1ndE+gzWu0dCaYqqAGeKBVZzoEKQkxu4WuH+e1UDP4W6wpzEP6NbIAgAWKT20LCZSfvOvVEbxg==}
     peerDependencies:
-      '@angular/common': 22.3.3
-      '@angular/core': 22.3.3
+      '@angular/common': ^22.0.0
+      '@angular/core': ^22.0.0
       slate: ^0.117.2
       slate-angular: ^22.0.0-next.0
       slate-dom: ^0.116.0
@@ -4026,7 +4026,7 @@ packages:
   '@ui-sdk/angular@0.1.0-beta.25':
     resolution: {integrity: sha512-MilyoeCjNg6wM3WTGvlDRwNJ0UvYNcysV6l8HP6yEVuIJPT0Uf08nAQ3vY0K1k7ITifgA1UIOobf/is8cMo1Jw==}
     peerDependencies:
-      '@angular/core': 22.3.3
+      '@angular/core': ^21.0.0 || ^22.0.0
       '@ui-sdk/core': ^0.1.0-beta.25
 
   '@ui-sdk/core@0.1.0-beta.25':
@@ -5293,8 +5293,8 @@ packages:
     resolution: {integrity: sha512-hXdUTZYIVOt1Ex//jAQi+wTZZpUpwBj/0QsOzqegb3rGMMeJiSEu5xLHnYfBrRV4RH2+OCSOO95Is/7x1WJ4bw==}
     engines: {node: '>=10'}
 
-  marked@16.4.2:
-    resolution: {integrity: sha512-TI3V8YYWvkVf3KJe1dRkpnjs68JUPyEa5vjKrp1XEEJUAOaQc+Qj+L1qWbPd0SJuAdQkFU0h73sXXqwDYxsiDA==}
+  marked@18.4.1:
+    resolution: {integrity: sha512-t0LCLuEv9HH38OZDnLhwUQZ/bwCeg0tK8eY3ssZHKEtiYW0nS5CKWqwETSt/pP6OC46Zwa26S1m5bwbjKTJgPA==}
     engines: {node: '>= 20'}
     hasBin: true
 
@@ -5397,8 +5397,8 @@ packages:
     resolution: {integrity: sha512-QaJUdKvBQnuxqbRtOdMrh+nRj9fL/pA//glNjHytnUsshGbxEt4MUgHzGIY9WVArXe0dVSgHuQ5wq9IhKXoT4w==}
     engines: {node: '>=18'}
     peerDependencies:
-      '@angular/common': 22.3.3
-      '@angular/core': 22.3.3
+      '@angular/common': '>=19.0.0'
+      '@angular/core': '>=19.0.0'
       '@use-gesture/vanilla': ^10.0.0
       rxjs: ^6.0.0 || ^7.0.0
     peerDependenciesMeta:
@@ -11214,7 +11214,7 @@ snapshots:
     dependencies:
       semver: 7.8.6
 
-  marked@16.4.2: {}
+  marked@18.4.1: {}
 
   math-intrinsics@1.1.0: {}
 
