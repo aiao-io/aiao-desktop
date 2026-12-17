@@ -307,7 +307,7 @@ test('宿主只给本地桌面窗口最小的 SQLite、文件和事件权限', a
   assert.equal(capability.local, true);
   assert.equal(capability.remote, undefined);
   assert.deepEqual(capability.permissions, [
-    'allow-rxdb-desktop-request',
+    'allow-rx-desktop-request',
     'allow-desktop-workspace-path',
     'allow-desktop-workspace-metadata',
     'allow-desktop-update-workspace-metadata',
