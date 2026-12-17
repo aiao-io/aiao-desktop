@@ -2,7 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PINNED_REPOSITORIES, PLATFORM_COMMIT, PLATFORM_REPOSITORY, PLATFORM_STORY_INDEX } from './app-requirements.mjs';
+import {
+  PINNED_REPOSITORIES,
+  PLATFORM_COMMIT,
+  PLATFORM_REPOSITORY,
+  PLATFORM_STORY_INDEX
+} from './app-requirements.mjs';
 import { parseFrontmatter } from './requirements-consistency.mjs';
 
 export { PLATFORM_COMMIT };
@@ -95,7 +100,9 @@ async function registerLinks(root, texts, repository, checkout) {
     const known = new Set(JSON.parse(await readFile(path.join(root, registry), 'utf8')));
     const unknown = linked.filter(target => !known.has(target));
     if (unknown.length)
-      throw new Error(`这些 aiao-io/${repository} 路径未登记，传 --${repository} <本地检出> 核实：\n${unknown.join('\n')}`);
+      throw new Error(
+        `这些 aiao-io/${repository} 路径未登记，传 --${repository} <本地检出> 核实：\n${unknown.join('\n')}`
+      );
   } else {
     const missing = missingIn(checkout, commit, linked);
     if (missing.length)
@@ -105,7 +112,8 @@ async function registerLinks(root, texts, repository, checkout) {
   process.stdout.write(`✅ 登记 ${linked.length} 个被引用的 aiao-io/${repository} 路径 → ${registry}\n`);
 }
 
-const USAGE = '用法：node scripts/audit/platform-stories.mjs <aiao-io/aiao 本地检出> [提交 SHA] [--rxdb <aiao-io/rxdb 本地检出>]';
+const USAGE =
+  '用法：node scripts/audit/platform-stories.mjs <aiao-io/aiao 本地检出> [提交 SHA] [--rxdb <aiao-io/rxdb 本地检出>]';
 
 // 用法见 USAGE；提交缺省为 PLATFORM_COMMIT。
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

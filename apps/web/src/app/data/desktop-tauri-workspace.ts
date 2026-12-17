@@ -1,7 +1,7 @@
-import type { RxDB } from '@aiao/rxdb';
-import { RxDBAdapterTauri, TAURI_ADAPTER_NAME, createTauriHostTransport } from '@aiao/rxdb-adapter-tauri';
-import type { StorageFilesystem } from '@aiao/rxdb-plugin-storage';
-import { createDesktopStorageFilesystem } from '@aiao/rxdb-plugin-storage/desktop';
+import type { AiaoRx } from '@aiao/rx';
+import { AiaoRxAdapterTauri, TAURI_ADAPTER_NAME, createTauriHostTransport } from '@aiao/rx-adapter-tauri';
+import type { StorageFilesystem } from '@aiao/rx-plugin-storage';
+import { createDesktopStorageFilesystem } from '@aiao/rx-plugin-storage/desktop';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 
@@ -20,11 +20,11 @@ import type { SchemaGuard } from './schema-guard';
 import { probeSchema } from './schema-probe';
 import { type SchemaProbe, planSchema } from './schema-version';
 
-type Transaction = Parameters<RxDBAdapterTauri['transaction']>[0];
+type Transaction = Parameters<AiaoRxAdapterTauri['transaction']>[0];
 
-class GuardedTauriAdapter extends RxDBAdapterTauri {
+class GuardedTauriAdapter extends AiaoRxAdapterTauri {
   constructor(
-    db: RxDB,
+    db: AiaoRx,
     transport: ReturnType<typeof createTauriHostTransport>,
     private readonly guard: SchemaGuard,
     private readonly location: DesktopLocationGuard

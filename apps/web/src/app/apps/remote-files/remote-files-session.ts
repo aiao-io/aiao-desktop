@@ -31,7 +31,7 @@ export interface RemoteIndexState {
   readonly truncated: boolean;
 }
 
-/** 索引的本地存储（独立的本地 RxDB 库，不进桌面备份）；会话只经这个口子读写。 */
+/** 索引的本地存储（独立的本地 AiaoRx 库，不进桌面备份）；会话只经这个口子读写。 */
 export interface RemoteIndexStore {
   load(scope: string): Promise<RemoteIndexState>;
   apply(scope: string, page: RemoteIndexPage): Promise<RemoteIndexState>;

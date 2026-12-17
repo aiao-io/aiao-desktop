@@ -1,4 +1,4 @@
-import { Entity, EntityBase, PropertyType, RxDB, SyncType, type TransactionExecutor } from '@aiao/rxdb';
+import { AiaoRx, Entity, EntityBase, PropertyType, SyncType, type TransactionExecutor } from '@aiao/rx';
 
 import { DESKTOP_ADAPTER, loadDesktopSqlite, localOptions } from '../../data/desktop-database';
 import type { DesktopLocationGuard } from '../../data/desktop-location-guard';
@@ -113,15 +113,15 @@ const EMPTY: RemoteIndexState = { cursor: null, roots: [], entries: [], truncate
  * 索引在内存里留一份，按页落库后直接从内存给出新状态，不在每页之后整表回读。
  */
 export function remoteFilesDatabase(baseHref: string, location: DesktopLocationGuard) {
-  const db = new RxDB({
+  const db = new AiaoRx({
     dbName: `${location.location.databaseName}-remote-files-v1`,
     context: { userId: USER_PROFILE.shortName },
     entities: [RemoteFileRow, RemoteIndexMeta, RemoteTransferRow, RemoteBlobRow],
     sync: { local: { adapter: DESKTOP_ADAPTER }, type: SyncType.None }
   });
-  db.adapter(DESKTOP_ADAPTER, async rxdb => {
-    const [{ RxDBAdapterSqlite }, options] = await Promise.all([loadDesktopSqlite(), localOptions(baseHref, {})]);
-    return new RxDBAdapterSqlite(rxdb, options);
+  db.adapter(DESKTOP_ADAPTER, async rx => {
+    const [{ AiaoRxAdapterSqlite }, options] = await Promise.all([loadDesktopSqlite(), localOptions(baseHref, {})]);
+    return new AiaoRxAdapterSqlite(rx, options);
   });
   db.init();
   const cache = new Map<string, Map<string, RemoteFileEntry>>();
