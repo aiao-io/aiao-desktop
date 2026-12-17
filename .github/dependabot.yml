@@ -46,7 +46,7 @@ updates:
       # @vivari/core 带 patchedDependencies 补丁（patches/@vivari__core@1.4.0.patch），升级要重做补丁。
       - dependency-name: '@vivari/core'
     groups:
-      # @aiao/* 由 aiao-io/rxdb 同批发版，彼此是精确版本的 peer，必须一起升。
+      # @aiao/* 由 aiao-io/aiao 同批发版，彼此是精确版本的 peer，必须一起升（Tauri 的 aiao-rx-tauri crate tag 跟着手工改）。
       aiao:
         patterns: ['@aiao/*']
       angular:
