@@ -1,6 +1,6 @@
 # 产品级约定（Conventions）
 
-沿用 aiao-io/rxdb 仓库根的 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/CONVENTIONS.md) 与[需求管理说明](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/README.md)，本文件只定义 Aiao Desktop 的增量规则。目录结构来自 [app-template](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/app-template/README.md)。本目录是产品根（本仓库根）的需求目录：按[治理办法](application-governance.md)的多应用结构，web 与 e2e 两个应用共用 `ADESK` 前缀；只属于一个子应用的行为，在故事的范围或实现文件里标明归属。
+沿用 aiao-io/aiao 仓库根的 [CONVENTIONS](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/CONVENTIONS.md) 与[需求管理说明](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/README.md)，本文件只定义 Aiao Desktop 的增量规则。目录结构来自 [app-template](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/app-template/README.md)。本目录是产品根（本仓库根）的需求目录：按[治理办法](application-governance.md)的多应用结构，web 与 e2e 两个应用共用 `ADESK` 前缀；只属于一个子应用的行为，在故事的范围或实现文件里标明归属。
 
 ## 文档类型与编号段
 
@@ -8,7 +8,7 @@
 | ------------- | -------------------------------------- | ----------------------------------------------------------------------- |
 | 用户故事      | `ADESK-US-XXX-description.md`          | `stories/<domain>/`                                                     |
 | 史诗          | `ADESK-EPIC-XXX.md`                    | `epics/`                                                                |
-| Review        | `RV-<uuid>.md`，沿用根规范             | rxdb 仓库根 `requirements/reviews/<projectKey>/`；`reviews/` 只放旧记录 |
+| Review        | `RV-<uuid>.md`，沿用根规范             | aiao 仓库根 `requirements/reviews/<projectKey>/`；`reviews/` 只放旧记录 |
 | Code scanning | `CS-XXX-描述.md`，编号对应 GitHub 告警 | `code-scanning/`                                                        |
 
 | 领域           | 编号段            | 范围                                   |
@@ -21,7 +21,7 @@
 
 ## 命名规范
 
-文件名与上表的 ID 一致，不使用字母后缀的子故事。大故事在正文内用 `## 交付阶段` 表分阶段（规则见 rxdb 仓库根 [CONVENTIONS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/CONVENTIONS.md) 的「大故事分阶段」）；计划、调研与验收记录放 `plans/`；辅助文件不带 story frontmatter，不计入状态统计。
+文件名与上表的 ID 一致，不使用字母后缀的子故事。大故事在正文内用 `## 交付阶段` 表分阶段（规则见 aiao 仓库根 [CONVENTIONS](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/CONVENTIONS.md) 的「大故事分阶段」）；计划、调研与验收记录放 `plans/`；辅助文件不带 story frontmatter，不计入状态统计。
 
 ## 状态定义
 
@@ -73,7 +73,7 @@ Plans 与 Story 或 Decisions 冲突时，在同一次修改里改掉 Plans（�
 ## 工作流
 
 1. 从 [story.template.md](stories/story.template.md) 创建故事，填写 frontmatter、范围、连续编号的 AC 与实现入口。
-2. 产品内的硬依赖写 `dependsOn: [ADESK-US-101]`，平台能力写 `capabilities: [rxdb:US-301]`，没有依赖写空数组。平台故事的状态不能代替本产品的验收。`dependsOn` 管**关闭条件**（本故事 Done 要求被依赖的故事已 Done）；分阶段的故事在阶段表的「依赖」列写**启动时机**（例如依赖另一个故事的某个阶段），允许两个故事的阶段交错，两者不矛盾。
+2. 产品内的硬依赖写 `dependsOn: [ADESK-US-101]`，平台能力写 `capabilities: [rx:US-301]`，没有依赖写空数组。平台故事的状态不能代替本产品的验收。`dependsOn` 管**关闭条件**（本故事 Done 要求被依赖的故事已 Done）；分阶段的故事在阶段表的「依赖」列写**启动时机**（例如依赖另一个故事的某个阶段），允许两个故事的阶段交错，两者不矛盾。
 3. 改动可见行为时同步改冒烟（`apps/e2e/src/smoke.mjs`），故事的验收证据指向对应检查项。
 4. 改故事后同步所属 Epic 的故事清单、状态总览和验收台账，并更新 `updated`；行为边界变了同步能力矩阵，顺序或依赖变了同步路线图（路线图只写顺序与依赖，不复制故事状态）。
 5. 运行产品门禁与相关代码验证。状态在实现 PR 里直接改，合并即生效。
@@ -107,5 +107,5 @@ pnpm nx run aiao-desktop:requirements-check
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Story         | [story.template.md](stories/story.template.md)                                                                                                          |
 | Epic          | [epic.template.md](epics/epic.template.md)                                                                                                              |
-| Review        | rxdb 仓库根 [review.template.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/reviews/review.template.md) |
+| Review        | aiao 仓库根 [review.template.md](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/reviews/review.template.md) |
 | Code scanning | [code-scanning.template.md](code-scanning/code-scanning.template.md)                                                                                    |

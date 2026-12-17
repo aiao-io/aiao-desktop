@@ -107,6 +107,6 @@ capabilities: []
 - [GitHub Desktop 形态参考：dev-rxdb-angular working-tree](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/dev-rxdb-angular/src/app/pages/working-tree/working-tree.page.ts)
 - [Git Worker 与 OPFS 参考：aiao-vscode](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/git-runtime.ts)
 - [GitHub API 与登录参考：aiao-vscode](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/git/github/github-service.ts)
-- [浏览器代码工作区：Git + OPFS](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/domain-research/browser-git-opfs.md)
+- [浏览器代码工作区：Git + OPFS](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/domain-research/browser-git-opfs.md)
 - [vscode.dev 的 GitHub 连接、克隆与推送机制](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/domain-research/vscode-dev-github-integration.md)
 - [ADESK-US-206 应用懒加载与统一系统能力](ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)

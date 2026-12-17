@@ -47,6 +47,7 @@ scripts/vivari/python-lock.json
 # 保留原始浏览器报告的字节；证据目录中的手写说明仍检查格式。
 /requirements/evidence/**/*.json
 
-# rxdb 平台故事镜像索引由 scripts/audit/rxdb-platform-stories.mjs 生成，按生成结果原样入库。
-requirements/external/rxdb-platform-stories.json
+# 平台故事镜像索引与跨仓库链接登记表由 scripts/audit/platform-stories.mjs 生成，按生成结果原样入库。
+requirements/external/rx-platform-stories.json
+requirements/external/aiao-linked-paths.json
 requirements/external/rxdb-linked-paths.json

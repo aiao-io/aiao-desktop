@@ -8,7 +8,7 @@ created: 2026-11-22
 updated: 2026-12-05
 tags: [platform, desktop, tauri, storage, migration]
 dependsOn: [ADESK-US-010]
-capabilities: [rxdb:US-210]
+capabilities: [rx:US-210]
 ---
 
 <!--
@@ -67,7 +67,7 @@ INVEST 检查清单:
 
 ## 技术笔记
 
-- Tauri 侧复用 `@aiao/rxdb-adapter-tauri` 与 Rust 宿主的 SQLite 连接能力，桌面数据库不能通过多个 IPC 调用伪造跨连接事务。
+- Tauri 侧复用 `@aiao/rx-adapter-tauri` 与 Rust 宿主的 SQLite 连接能力，桌面数据库不能通过多个 IPC 调用伪造跨连接事务。
 - 工作区导入使用临时目录和临时数据库完成校验，全部通过后再切换活动目录；活动工作区不能被半成品覆盖。
 - 备份包格式与浏览器版已有完整备份故事保持一致。若需要新增 Tauri 专属元数据，应增加版本字段并保留旧包的拒绝路径。
 - 用户选择的外部文件导入仍由独立的文件授权故事负责，不把 Tauri 的宿主权限直接暴露给内置应用或集成应用。
@@ -76,7 +76,7 @@ INVEST 检查清单:
 
 - `apps/tauri/` — Tauri 宿主、数据目录和 IPC 接线
 - `apps/web/src/app/data/` — 工作区存储抽象和迁移入口
-- `packages/rxdb-adapter-tauri/` — Tauri SQLite 平台能力
+- `packages/rx-adapter-tauri/` — Tauri SQLite 平台能力
 - `apps/e2e/` — 浏览器备份格式与行为回归
 - `requirements/evidence/` — 真实设备迁移和故障恢复证据
 
@@ -84,4 +84,4 @@ INVEST 检查清单:
 
 - [ADESK-EPIC-005](../../epics/ADESK-EPIC-005.md)
 - [ADESK-US-111 完整备份恢复与存储健康](../desktop/ADESK-US-111-backup-and-storage-health.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
