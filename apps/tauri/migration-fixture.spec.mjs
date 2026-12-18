@@ -20,13 +20,13 @@ import {
   verifyMigrationWorkspace
 } from './migration-fixture.mjs';
 
-const dbName = 'rxdb-data/aiao-desktop.sqlite';
-const bodies = 'rxdb-files/aiao-desktop-files';
+const dbName = 'rx-data/aiao-desktop.sqlite';
+const bodies = 'rx-files/aiao-desktop-files';
 function fixture(t, { id = 'io.aiao.desktop.workspace-test', active = false, version = schemaSnapshot.version } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'adesk-migration-test-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const source = join(root, id, 'workspace');
-  mkdirSync(join(source, 'rxdb-data'), { recursive: true });
+  mkdirSync(join(source, 'rx-data'), { recursive: true });
   mkdirSync(join(source, bodies), { recursive: true });
   writeFileSync(join(source, bodies, 'fixture.bin'), 'Only synthetic content.');
   using registry = new DatabaseSync(join(source, 'workspace-state.sqlite'));
@@ -115,8 +115,8 @@ test('拒绝正式标识、已迁移源、残留 WAL、目录链接以及把夹�
 });
 
 const generation = '0123456789ab';
-const activeDb = `rxdb-data/aiao-desktop-${generation}.sqlite`;
-const activeBodies = `rxdb-files/aiao-desktop-files-${generation}`;
+const activeDb = `rx-data/aiao-desktop-${generation}.sqlite`;
+const activeBodies = `rx-files/aiao-desktop-files-${generation}`;
 
 function lifecycleFixture(t) {
   const { root, source } = fixture(t);
@@ -237,7 +237,7 @@ test('真实跨库验收按旧版关机时基线取证，再核对新版的独�
 
 test('跨库验收允许已清空的备份暂存目录，拒绝残留归档、额外集合和链接', t => {
   const { source, pin } = crossSchemaFixture(t);
-  const stage = join(source, 'rxdb-files', 'aiao-desktop-backup-export');
+  const stage = join(source, 'rx-files', 'aiao-desktop-backup-export');
   mkdirSync(stage);
   const baseline = captureCrossSchemaSource(source, pin);
   const archive = join(stage, 'archive');
@@ -252,7 +252,7 @@ test('跨库验收允许已清空的备份暂存目录，拒绝残留归档、�
   writeFileSync(stage, 'Not a directory');
   assert.throws(() => verifyCrossSchemaUpgrade(source, pin, baseline), /backup export staging directory/u);
   rmSync(stage);
-  const stray = join(source, 'rxdb-files', 'unexpected-collection');
+  const stray = join(source, 'rx-files', 'unexpected-collection');
   mkdirSync(stray);
   assert.throws(() => verifyCrossSchemaUpgrade(source, pin, baseline), /Unexpected file body generation/u);
   rmSync(stray, { recursive: true });
@@ -481,7 +481,7 @@ function macCrossSchemaFixture(t) {
   }
   rmSync(join(source, bodies, 'fixture.bin'));
   for (const [name, text] of bodyFiles) writeFileSync(join(source, bodies, name), text);
-  mkdirSync(join(source, 'rxdb-files/aiao-desktop-backup-export'));
+  mkdirSync(join(source, 'rx-files/aiao-desktop-backup-export'));
   const bodyIndex = bodyFiles.map(([name, text]) => [name, sha256(text)]);
   const evidence = {
     source: {

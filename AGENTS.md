@@ -1,6 +1,6 @@
 # aiao-desktop 产品约定
 
-遵循 [aiao-io/rxdb 的 AGENTS.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/AGENTS.md)（本仓库拆出前的仓库根）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
+遵循 [aiao-io/aiao 的 AGENTS.md](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/AGENTS.md)（平台仓库根；本仓库 2026-12-14 从它的前身 aiao-io/rxdb 拆出）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
 
 ## 产品组成
 
@@ -23,14 +23,14 @@
 ```text
 apps/e2e ──（只读构建产物 dist/apps/web）──> apps/web
 apps/e2e ──（native-csp 只读取内容安全策略）──> apps/tauri
-apps/web ──> 平台包（@aiao/rxdb、@aiao/rxdb-angular、@aiao/rxdb-adapter-sqlite-wasm（浏览器）、@aiao/rxdb-adapter-tauri（安装版）、@aiao/rxdb-plugin-tree、@aiao/rxdb-plugin-storage、@aiao/utils、@aiao/orbit）
+apps/web ──> 平台包（@aiao/rx、@aiao/rx-angular、@aiao/rx-adapter-sqlite-wasm（浏览器）、@aiao/rx-adapter-tauri（安装版）、@aiao/rx-plugin-tree、@aiao/rx-plugin-storage、@aiao/utils、@aiao/orbit）
 apps/web ──（用户加载模型时）──> WebLLM 模型与编译程序下载源
 apps/web ──（运行时，经 Orbit 的 iframe）──> 集成应用的线上地址（https://vscode.aiao.io）
-apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/rxdb）
+apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/aiao）
 apps/e2e、gateway/browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
-apps/tauri ──（原生 SQLite 与文件体）──> aiao-rxdb-tauri crate（aiao-io/rxdb 的 v0.0.29 tag，Cargo git 依赖）
+apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.0.30 tag，Cargo git 依赖）
 apps/gateway ──（构建时收录运行时文件）──> gateway/
 产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway
 ```
@@ -60,7 +60,7 @@ apps/gateway ──（构建时收录运行时文件）──> gateway/
 
 - 故事编号 `ADESK-US-XXX`、史诗 `ADESK-EPIC-XXX`，约定见 [requirements/CONVENTIONS.md](requirements/CONVENTIONS.md)。
 - 改动可见行为时同步改冒烟（[apps/e2e/src/smoke.mjs](apps/e2e/src/smoke.mjs)），并在故事的验收证据里指向对应检查项。
-- 平台能力用 `capabilities: [rxdb:US-XXX]` 引用，不复制根故事。
+- 平台能力用 `capabilities: [rx:US-XXX]` 引用，不复制根故事。
 
 ## 常用命令
 

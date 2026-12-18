@@ -20,7 +20,7 @@ use std::time::Duration;
 use tauri::ipc::CapabilityBuilder;
 use tauri::{AppHandle, Manager, Runtime, Webview, WebviewWindow};
 
-use aiao_rxdb_tauri::commands::DesktopHost;
+use aiao_rx_tauri::commands::DesktopHost;
 
 /// 报告 JSON 的绝对路径；它的存在即自检开关。
 pub const REPORT_ENV: &str = "AIAO_DESKTOP_ENGINE_CHECK_REPORT";

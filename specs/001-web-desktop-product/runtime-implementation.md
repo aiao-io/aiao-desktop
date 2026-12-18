@@ -6,7 +6,7 @@
 
 ## 设计与位置
 
-主包：`@aiao/orbit`（`packages/orbit`），Nx 项目 `orbit`。核心与 client 不导入 UI 框架；Angular、React、Vue 为三个可选子路径，共用 `OrbitBinding`。代码参考固定无界提交 `c45932998c0602f34454df8d3e29f4d33a38446a` 后重写，采用原生 iframe 文档，不做跨文档 DOM 劫持。来源、MIT 与上游第三方声明、保留/删除能力及兼容结论见 [UPSTREAM.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/UPSTREAM.md)。
+主包：`@aiao/orbit`（`packages/orbit`），Nx 项目 `orbit`。核心与 client 不导入 UI 框架；Angular、React、Vue 为三个可选子路径，共用 `OrbitBinding`。代码参考固定无界提交 `c45932998c0602f34454df8d3e29f4d33a38446a` 后重写，采用原生 iframe 文档，不做跨文档 DOM 劫持。来源、MIT 与上游第三方声明、保留/删除能力及兼容结论见 [UPSTREAM.md](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/packages/orbit/UPSTREAM.md)。
 
 - `runtime.ts`：来源准入、实例登记、显式就绪、失败/取消/销毁、隐藏恢复。
 - `frame.ts`：Web Component 外壳、原生 iframe、文档断开回收。

@@ -8,8 +8,8 @@ import { isDeepStrictEqual } from 'node:util';
 import schemaSnapshot from '../web/src/app/data/schema-fingerprint.snapshot.json' with { type: 'json' };
 
 const candidateId = 'io.aiao.desktop.workspace-test';
-const databaseDir = 'rxdb-data';
-const filesDir = 'rxdb-files';
+const databaseDir = 'rx-data';
+const filesDir = 'rx-files';
 const backupExportDir = 'aiao-desktop-backup-export';
 const dbName = generation => `aiao-desktop${generation ? `-${generation}` : ''}.sqlite`;
 const bodiesName = generation => `aiao-desktop-files${generation ? `-${generation}` : ''}`;

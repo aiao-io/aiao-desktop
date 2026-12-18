@@ -22,7 +22,7 @@ const file = (path: string, size = 3): RemoteFileEntry => ({
   version: `${size}:1`
 });
 
-/** 与 RxDB 实现同样语义的内存索引：reset 清空，再按 upsert / removal 更新。 */
+/** 与 AiaoRx 实现同样语义的内存索引：reset 清空，再按 upsert / removal 更新。 */
 function memoryStore(initial?: RemoteIndexState) {
   let state: RemoteIndexState = initial ?? { cursor: null, roots: [], entries: [], truncated: false };
   const store: RemoteIndexStore = {

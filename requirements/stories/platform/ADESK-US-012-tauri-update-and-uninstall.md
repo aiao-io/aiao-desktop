@@ -8,7 +8,7 @@ created: 2026-11-22
 updated: 2026-12-05
 tags: [platform, desktop, tauri, update, uninstall]
 dependsOn: [ADESK-US-010, ADESK-US-011]
-capabilities: [rxdb:US-210]
+capabilities: [rx:US-210]
 ---
 
 <!--
@@ -78,7 +78,7 @@ INVEST 检查清单:
 
 - `apps/tauri/` — 手动升级、签名校验、版本状态和卸载接线
 - `apps/web/src/app/services/` — 关闭协商、迁移状态和错误展示
-- `packages/rxdb-adapter-tauri/` — 数据库迁移与故障恢复依赖的宿主能力
+- `packages/rx-adapter-tauri/` — 数据库迁移与故障恢复依赖的宿主能力
 - `requirements/evidence/` — 真实设备生命周期证据
 
 ## References
@@ -87,4 +87,4 @@ INVEST 检查清单:
 - [ADESK-US-010 Tauri 安装版与首次启动](ADESK-US-010-tauri-install-and-launch.md)
 - [ADESK-US-011 Tauri 本地工作区与显式迁移](ADESK-US-011-tauri-local-workspace-migration.md)
 - [ADESK-US-109 文档保存、冲突与未保存内容保护](../desktop/ADESK-US-109-document-workflow.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)

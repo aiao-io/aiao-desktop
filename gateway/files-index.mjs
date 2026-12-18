@@ -88,7 +88,7 @@ const same = (a, b) =>
   a.kind === b.kind && a.version === b.version && Boolean(a.linked) === Boolean(b.linked) && a.size === b.size;
 
 /**
- * 授权目录的索引快照与单调游标（D-35：网关协议 + 本地 RxDB，不在网关运行 RxDB）。
+ * 授权目录的索引快照与单调游标（D-35：网关协议 + 本地 AiaoRx，不在网关运行 AiaoRx）。
  * 每个条目带最后一次变化的 `rev`，删除留墓碑；游标 = 进程纪元 + rev，换了进程或墓碑已被清理时要求整份重来。
  */
 export async function filesIndex(

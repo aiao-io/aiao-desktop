@@ -1,13 +1,15 @@
 use crate::backup;
 use crate::registry::{is_generation, Registry};
+use aiao_rx_tauri::paths::{upgrade_legacy_directories, DATABASE_DIRECTORY, STORAGE_DIRECTORY};
 use std::fs::{self, File, Metadata, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 mod upgrade;
 
-const DATABASES: &str = "rxdb-data";
-const FILES: &str = "rxdb-files";
+/// 数据库与文件体目录跟宿主 crate 同名：0.0.30 起是 `rx-data`、`rx-files`。
+const DATABASES: &str = DATABASE_DIRECTORY;
+const FILES: &str = STORAGE_DIRECTORY;
 
 pub struct Workspace {
     pub root: PathBuf,
@@ -42,6 +44,9 @@ impl Workspace {
             ),
             TryLockError::Error(error) => error,
         })?;
+        // 0.0.29 及更早写下的 `rxdb-data`、`rxdb-files` 必须先改成现名，再建现名目录：
+        // 先建出空的现名目录会让宿主把旧目录判成「新旧并存」而拒绝启动。
+        upgrade_legacy_directories(&root).map_err(|error| io::Error::other(error.to_string()))?;
         ensure_directory(&root.join(DATABASES))?;
         ensure_directory(&root.join(FILES))?;
         remove_directory(&backup::stage_directory(&root))?;
@@ -168,6 +173,43 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn open_renames_directories_written_before_the_rx_rename() {
+        let fixture = Fixture::new();
+        let root = Workspace::open(fixture.0.clone()).unwrap().root;
+        fs::remove_dir(root.join(DATABASES)).unwrap();
+        fs::remove_dir(root.join(FILES)).unwrap();
+        fs::create_dir_all(root.join("rxdb-data")).unwrap();
+        fs::write(root.join("rxdb-data/aiao-desktop.sqlite"), b"db").unwrap();
+        fs::create_dir_all(root.join("rxdb-files/aiao-desktop-files")).unwrap();
+        fs::write(root.join("rxdb-files/aiao-desktop-files/keep"), b"keep").unwrap();
+
+        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        assert_eq!(
+            fs::read(workspace.root.join("rx-data/aiao-desktop.sqlite")).unwrap(),
+            b"db"
+        );
+        assert_eq!(
+            fs::read(workspace.root.join("rx-files/aiao-desktop-files/keep")).unwrap(),
+            b"keep"
+        );
+        assert!(!workspace.root.join("rxdb-data").exists());
+        assert!(!workspace.root.join("rxdb-files").exists());
+    }
+
+    #[test]
+    fn open_refuses_both_generations_of_data_directories() {
+        let fixture = Fixture::new();
+        let root = Workspace::open(fixture.0.clone()).unwrap().root;
+        fs::write(root.join("rx-data/aiao-desktop.sqlite"), b"new").unwrap();
+        fs::create_dir_all(root.join("rxdb-data")).unwrap();
+        fs::write(root.join("rxdb-data/aiao-desktop.sqlite"), b"old").unwrap();
+
+        assert!(Workspace::open(fixture.0.clone()).is_err());
+        assert_eq!(fs::read(root.join("rx-data/aiao-desktop.sqlite")).unwrap(), b"new");
+        assert_eq!(fs::read(root.join("rxdb-data/aiao-desktop.sqlite")).unwrap(), b"old");
     }
 
     #[test]

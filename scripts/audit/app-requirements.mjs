@@ -190,14 +190,32 @@ function checkDependencies(stories, ids, errors) {
   for (const id of byId.keys()) visit(id);
 }
 
-/** 镜像来源：aiao-io/rxdb 发布 0.0.29 的提交，拆分前 5 个产品与全部平台故事都在里面。 */
-export const RXDB_PLATFORM_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
+/** 平台仓库：AiaoRX 平台（`@aiao/rx*` 与平台故事）2026-12 从 aiao-io/rxdb 迁到 aiao-io/aiao。 */
+export const PLATFORM_REPOSITORY = 'aiao';
 
-/** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/rxdb-platform-stories.mjs 按固定提交生成。 */
-export const PLATFORM_STORY_INDEX = 'requirements/external/rxdb-platform-stories.json';
+/** 镜像来源：aiao-io/aiao 发布 0.0.30 的提交（tag v0.0.30），全部平台故事都在里面。 */
+export const PLATFORM_COMMIT = '555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996';
 
-/** 文档里钉在 {@link RXDB_PLATFORM_COMMIT} 的 rxdb 路径登记表：生成脚本逐条用 git 核实过它们在该提交里存在。 */
+/** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/platform-stories.mjs 按固定提交生成。 */
+export const PLATFORM_STORY_INDEX = 'requirements/external/rx-platform-stories.json';
+
+/** 文档里钉在 {@link PLATFORM_COMMIT} 的 aiao-io/aiao 路径登记表：生成脚本逐条用 git 核实过它们在该提交里存在。 */
+export const PLATFORM_LINKED_PATHS = 'requirements/external/aiao-linked-paths.json';
+
+/**
+ * aiao-io/rxdb 发布 0.0.29 的提交：拆分前 5 个产品（aiao-vscode、aiao-media、Admin 模板……）都在里面。
+ * 指向这些已拆出产品的历史链接继续钉在这里，平台文件改链到 {@link PLATFORM_COMMIT}。
+ */
+export const RXDB_ARCHIVE_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
+
+/** 文档里钉在 {@link RXDB_ARCHIVE_COMMIT} 的 aiao-io/rxdb 路径登记表。 */
 export const RXDB_LINKED_PATHS = 'requirements/external/rxdb-linked-paths.json';
+
+/** 受登记表约束的 aiao-io 仓库：链接必须钉在对应提交、路径必须已登记。 */
+export const PINNED_REPOSITORIES = {
+  [PLATFORM_REPOSITORY]: { commit: PLATFORM_COMMIT, registry: PLATFORM_LINKED_PATHS },
+  rxdb: { commit: RXDB_ARCHIVE_COMMIT, registry: RXDB_LINKED_PATHS }
+};
 
 async function platformStoryIds(workspaceRoot, errors) {
   let text;
@@ -214,12 +232,12 @@ async function platformStoryIds(workspaceRoot, errors) {
 async function checkCapabilities(stories, workspaceRoot, errors) {
   const references = stories.flatMap(story => story.capabilities.map(id => ({ story, id })));
   if (!references.length) return;
-  // 平台故事留在 aiao-io/rxdb；只对照镜像索引校验，不扫描本仓库的故事目录。
+  // 平台故事在 aiao-io/aiao；只对照镜像索引校验，不扫描本仓库的故事目录。
   const known = await platformStoryIds(workspaceRoot, errors);
   if (!known) return;
   for (const { story, id } of references) {
-    if (!/^rxdb:US-\d+$/.test(id) || !known.has(id.slice(5)))
-      errors.push(`${story.rel}: capabilities ${id} 必须引用存在的 rxdb:US-XXX 平台故事`);
+    if (!/^rx:US-\d+$/.test(id) || !known.has(id.slice(3)))
+      errors.push(`${story.rel}: capabilities ${id} 必须引用存在的 rx:US-XXX 平台故事`);
   }
 }
 
@@ -299,12 +317,12 @@ function checkPinnedLink(doc, raw, linkedPaths, errors) {
     errors.push(`${doc.rel}: aiao-io 仓库链接必须固定到 40 位提交 SHA → ${raw}`);
     return;
   }
-  if (repository !== 'rxdb') return;
-  if (ref !== RXDB_PLATFORM_COMMIT)
-    errors.push(`${doc.rel}: aiao-io/rxdb 链接必须钉在 ${RXDB_PLATFORM_COMMIT} → ${raw}`);
-  else if (!linkedPaths.has(decodeURIComponent(target)))
+  const pinned = PINNED_REPOSITORIES[repository];
+  if (!pinned) return;
+  if (ref !== pinned.commit) errors.push(`${doc.rel}: aiao-io/${repository} 链接必须钉在 ${pinned.commit} → ${raw}`);
+  else if (!linkedPaths.get(repository).has(decodeURIComponent(target)))
     errors.push(
-      `${doc.rel}: ${decodeURIComponent(target)} 未在 ${RXDB_LINKED_PATHS} 登记（用 scripts/audit/rxdb-platform-stories.mjs 核实后生成）`
+      `${doc.rel}: ${decodeURIComponent(target)} 未在 ${pinned.registry} 登记（用 scripts/audit/platform-stories.mjs 核实后生成）`
     );
 }
 
@@ -329,13 +347,23 @@ async function checkLink(doc, raw, linkedPaths, errors) {
   }
 }
 
-async function readLinkedPaths(workspaceRoot) {
+async function readRegistry(workspaceRoot, registry) {
   try {
-    return new Set(JSON.parse(await readFile(path.join(workspaceRoot, RXDB_LINKED_PATHS), 'utf8')));
+    return new Set(JSON.parse(await readFile(path.join(workspaceRoot, registry), 'utf8')));
   } catch (error) {
     if (error.code === 'ENOENT') return new Set();
     throw error;
   }
+}
+
+async function readLinkedPaths(workspaceRoot) {
+  const entries = await Promise.all(
+    Object.entries(PINNED_REPOSITORIES).map(async ([repository, { registry }]) => [
+      repository,
+      await readRegistry(workspaceRoot, registry)
+    ])
+  );
+  return new Map(entries);
 }
 
 async function checkLinks(documents, linkedPaths, errors) {

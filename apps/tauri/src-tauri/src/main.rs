@@ -9,7 +9,7 @@ mod registry;
 mod updater;
 mod workspace;
 
-use aiao_rxdb_tauri::commands::{self, DesktopHost};
+use aiao_rx_tauri::commands::{self, DesktopHost};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -59,11 +59,9 @@ async fn workspace_io<T: Send + 'static>(
                 .app_local_data_dir()
                 .map_err(|error| error.to_string())?;
             let workspace = Workspace::open(path).map_err(|error| error.to_string())?;
-            app.manage(DesktopHost::new(
-                &app,
-                workspace.root.clone(),
-                &[MAIN_WINDOW],
-            ));
+            let host = DesktopHost::new(&app, workspace.root.clone(), &[MAIN_WINDOW])
+                .map_err(|error| error.to_string())?;
+            app.manage(host);
             Ok(workspace)
         })?;
         work(&workspace, &app).map_err(|error| error.to_string())
@@ -226,7 +224,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::rxdb_desktop_request,
+            commands::rx_desktop_request,
             desktop_workspace_path,
             desktop_workspace_metadata,
             desktop_update_workspace_metadata,
@@ -283,7 +281,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let blocker = Workspace::open(data.path().into()).unwrap();
         let original_root = blocker.root.clone();
-        let original_body = original_root.join("rxdb-files/keep");
+        let original_body = original_root.join("rx-files/keep");
         std::fs::write(&original_body, b"keep").unwrap();
         let state = WorkspaceState::default();
         let open = || Workspace::open(data.path().into()).map_err(|error| error.to_string());

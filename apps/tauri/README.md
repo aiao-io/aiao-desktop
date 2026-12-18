@@ -141,7 +141,7 @@ pnpm nx run aiao-desktop-tauri:verify-live-release -- \
 
 - 候选窗口从包内资源启动。天气、地图和远程应用等联网功能使用产品界面中的联网边界。
 - 打包时保留 Tauri 的脚本哈希与样式 nonce 注入。Angular 使用开机样式的同一个 nonce 加载组件样式；`style-src-attr` 只允许模板样式属性，不放开任意 `<style>` 或内联脚本。菜单、Finder 和 TextEdit 的 [正式产物与 macOS 回归](../../requirements/evidence/2026-12-02/native-csp-regression.json) 不代表所有原生应用功能已验收。
-- 安装版的「磁盘工具」显示系统应用数据目录下的 `workspace/`，例如 macOS 的 `~/Library/Application Support/io.aiao.desktop/workspace/`。原生 SQLite 数据库、文件体与活动代际分别保存在 `rxdb-data/`、`rxdb-files/` 和 `workspace-state.sqlite`。目录不可用时不会回退到浏览器存储。
+- 安装版的「磁盘工具」显示系统应用数据目录下的 `workspace/`，例如 macOS 的 `~/Library/Application Support/io.aiao.desktop/workspace/`。原生 SQLite 数据库、文件体与活动代际分别保存在 `rx-data/`、`rx-files/` 和 `workspace-state.sqlite`（0.0.29 及更早的 `rxdb-data/`、`rxdb-files/` 在升级后首次打开工作区时原地改名；新旧目录都有数据时拒绝启动，交人工核对）。目录不可用时不会回退到浏览器存储。
 - 只有包内主窗口可以使用目录、代际管理和 SQLite/文件体 IPC。没有通用文件权限，也不给远程集成应用访问；同一个安装工作区由一个应用进程独占。
 - 主窗口由宿主按 `tauri.conf.json` 里同一份窗口配置建出（配置为 `create: false`），以便处理新窗口和下载（[D-34](../../requirements/decisions.md#d-34安装版的外部链接下载与网页内嵌)）：网页或集成应用请求打开的 http(s) 链接交给系统默认浏览器，应用内不开新窗口，其他协议一律拒绝；网页发起的下载存进系统「下载」文件夹，重名时加序号、不覆盖，桌面提示存下的文件名或失败。Safari 在不支持 `credentialless` 框的引擎里不内嵌普通网站，改为提示并提供「在浏览器中打开」。
 - 测试用的独立 HOME 只隔离应用数据目录里的 `workspace/`。WebKit 的网站数据（`tauri://localhost` 的 localStorage、IndexedDB、OPFS 与缩略图缓存）由系统按应用标识放在真实用户目录的 `~/Library/WebKit/<应用标识>/` 和 `~/Library/Caches/<应用标识>/`，不随 HOME 改变；同一隔离标识的各次运行共用它。需要「全新首启」时先把这两个目录移到别处。

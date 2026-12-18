@@ -1,5 +1,5 @@
-import type { IRepository } from '@aiao/rxdb';
-import type { RxdbFileStorage } from '@aiao/rxdb-plugin-storage';
+import type { IRepository } from '@aiao/rx';
+import type { AiaoRxFileStorage } from '@aiao/rx-plugin-storage';
 
 import { DesktopFile } from './desktop-file.entity';
 import { mimeTypeOf } from './disk-kinds';
@@ -20,7 +20,7 @@ export interface RxdbDiskDependencies {
   repository(): Promise<IRepository<typeof DesktopFile>>;
   writeEntries(task: (create: CreateEntry) => Promise<void>): Promise<void>;
   instantiate(data: Partial<DesktopFile>): DesktopFile;
-  storage(): RxdbFileStorage;
+  storage(): AiaoRxFileStorage;
   contentReleased(id: string): Promise<void>;
   now(): number;
   /**
@@ -306,7 +306,7 @@ export class RxdbDiskStore implements DiskStore {
     const blob = await this.upload(data, mimeType);
     const modified = Math.max(this.deps.now(), (existing?.modifiedAt.getTime() ?? -1) + 1);
     const fields = { size: data.length, mimeType, contentId: blob.id, modifiedAt: new Date(modified) };
-    /* RxDB 的 update 就地改实体：先记下旧文件体，更新之后 existing.contentId 已经是新的了。 */
+    /* AiaoRx 的 update 就地改实体：先记下旧文件体，更新之后 existing.contentId 已经是新的了。 */
     const previousContent = existing?.contentId;
     const repository = await this.deps.repository();
     try {

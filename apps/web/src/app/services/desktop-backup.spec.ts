@@ -1,7 +1,7 @@
 import '@angular/compiler';
 
-import { RxDBAdapterSqlite } from '@aiao/rxdb-adapter-sqlite-wasm';
-import { RxDBAdapterTauri } from '@aiao/rxdb-adapter-tauri';
+import { AiaoRxAdapterSqlite } from '@aiao/rx-adapter-sqlite-wasm';
+import { AiaoRxAdapterTauri } from '@aiao/rx-adapter-tauri';
 import { PlatformLocation } from '@angular/common';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,8 +17,8 @@ import { DesktopBackup } from './desktop-backup';
 import { FileSystem } from './file-system';
 
 const { filesystemFactory } = vi.hoisted(() => ({ filesystemFactory: vi.fn() }));
-vi.mock('@aiao/rxdb-plugin-storage', async original => ({
-  ...(await original<typeof import('@aiao/rxdb-plugin-storage')>()),
+vi.mock('@aiao/rx-plugin-storage', async original => ({
+  ...(await original<typeof import('@aiao/rx-plugin-storage')>()),
   createOpfsStorageFilesystem: filesystemFactory
 }));
 
@@ -64,7 +64,7 @@ function setup(native = false) {
     listAllMetas: async () => metas,
     read: vi.fn(async (id: string) => bodies.get(`blobs/${id}`) as Blob)
   };
-  const adapter = Object.assign(Object.create(RxDBAdapterSqlite.prototype) as RxDBAdapterSqlite, {
+  const adapter = Object.assign(Object.create(AiaoRxAdapterSqlite.prototype) as AiaoRxAdapterSqlite, {
     backup: vi.fn(async (sink: WritableStream<Uint8Array>) => {
       order.push('database-snapshot');
       const writer = sink.getWriter();
@@ -72,13 +72,13 @@ function setup(native = false) {
       await writer.close();
     }),
     internalQuery: vi.fn(async (sql: string) => {
-      expect(sql).toContain('rxdb$rxdb_change');
+      expect(sql).toContain('rx$rx_change');
       order.push('change-log-cleanup');
       return { results: [] };
     })
   });
-  if (native) Object.setPrototypeOf(adapter, RxDBAdapterTauri.prototype);
-  const database = { storage, getAdapter: vi.fn<() => Promise<RxDBAdapterSqlite>>(async () => adapter) };
+  if (native) Object.setPrototypeOf(adapter, AiaoRxAdapterTauri.prototype);
+  const database = { storage, getAdapter: vi.fn<() => Promise<AiaoRxAdapterSqlite>>(async () => adapter) };
   const repository = {
     find: vi.fn(async () => rows),
     remove: vi.fn(async (meta: { id: string }) => {
@@ -225,7 +225,7 @@ describe('桌面完整备份服务', () => {
     const internalQuery = vi.mocked(adapter.internalQuery);
     expect(internalQuery).toHaveBeenCalledTimes(1);
     const [sql, bindings] = internalQuery.mock.calls[0] as unknown as [string, (string | number)[]];
-    expect(sql).toBe(`DELETE FROM "rxdb$rxdb_change" WHERE "entityId" IN (?, ?)`);
+    expect(sql).toBe(`DELETE FROM "rx$rx_change" WHERE "entityId" IN (?, ?)`);
     expect(bindings).toHaveLength(2);
     expect(bindings[0]).toBe('pref-pairing');
     expect(String(bindings[1])).toContain('pref-pairing');
@@ -307,7 +307,7 @@ describe('桌面完整备份服务', () => {
       throw new Error('unreachable');
     });
     await expect(backup.export()).rejects.toThrow('256 MiB');
-    database.getAdapter.mockResolvedValueOnce({} as RxDBAdapterSqlite);
+    database.getAdapter.mockResolvedValueOnce({} as AiaoRxAdapterSqlite);
     await expect(backup.export()).rejects.toThrow('adapter');
   });
 
