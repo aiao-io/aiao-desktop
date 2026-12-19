@@ -5,10 +5,11 @@
       language: document.documentElement.lang,
       ...details
     });
-  // 20 秒从 Finder 出现才开始计时，桌面开机的时间不算在里面。
-  let deadline = null;
-  // 开机（到 Finder 出现）另有 30 秒，从这次页面加载算起（恢复后的重载重新计）；到时还没出现就报告卡在开机。
-  const BOOT_MS = 30000;
+  const BOOT_MS = 30_000;
+  const ACTION_MS = 20_000;
+  // 确认后单独计时：恢复 Worker 自身有 120 秒，另留 10 秒给校验、切换和重载。
+  const RESTORE_MS = 130_000;
+  let startedAt = null;
   const zh = navigator.language.startsWith('zh');
   const params = new URL(location.href).searchParams;
   const restoreFrom = params.get('restoreFrom');
@@ -31,7 +32,8 @@
       const confirm = confirmation();
       const button = confirm?.querySelector('.pri');
       if (!confirm?.textContent.includes(restoreFrom) || !button || button.disabled) return;
-      step = 'wait';
+      step = 'restoring';
+      startedAt = performance.now();
       button.click();
     }
     if (step === 'verify' && finderReady()) {
@@ -44,13 +46,21 @@
   }
 
   globalThis.__aiaoNativeDesktopProbe = () => {
-    if (deadline === null && finderReady()) deadline = performance.now() + 20000;
-    if (deadline === null && performance.now() >= BOOT_MS) {
-      report({ completed: false, step, booting: true, reload, title: document.title });
+    const now = performance.now();
+    if (startedAt === null && finderReady()) startedAt = now;
+    if (startedAt === null) {
+      if (now >= BOOT_MS) report({ completed: false, step, booting: true, reload, title: document.title });
       return;
     }
-    if (deadline !== null && performance.now() >= deadline) {
-      report({ completed: false, step, status: document.querySelector(`${panel} [role="status"]`)?.textContent });
+    const timeoutMs = step === 'restoring' ? RESTORE_MS : ACTION_MS;
+    if (now - startedAt >= timeoutMs) {
+      report({
+        completed: false,
+        step,
+        elapsedMs: Math.round(now - startedAt),
+        timeoutMs,
+        status: document.querySelector(`${panel} [role="status"]`)?.textContent
+      });
       return;
     }
     if (step === 'launchpad') {

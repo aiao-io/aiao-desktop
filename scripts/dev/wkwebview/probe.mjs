@@ -209,14 +209,12 @@ async function backupProbe(run, temp) {
 const temp = await mkdtemp(join(tmpdir(), 'adesk-webview-'));
 const binary = join(temp, 'probe');
 const id = randomUUID();
-/**
- * 外层兜底：页面脚本自己都没报告时才杀进程。页面脚本各有期限——开机（到 Finder 出现）30 秒，之后的流程最多 45 秒
- * （desktop.js 三步各 15 秒，backup.js 20 秒），每次页面加载各算一次；恢复会重载一次页面，按两次加载算，再留 10 秒。
- * 兜底比页面期限短时，慢的 runner 上进程被这里直接杀掉、没有任何输出，看不出卡在哪一步。
- */
-const RUN_BACKSTOP_MS = 2 * (30000 + 45000) + 10000;
+// 外层兜底不能抢在页面报告超时前杀进程。恢复前后各有一次开机和界面操作，中间只恢复一次。
+const RUN_BACKSTOP_MS = 2 * (30_000 + 45_000) + 10_000;
+const RESTORE_BACKSTOP_MS = 2 * (30_000 + 20_000) + 130_000 + 10_000;
 const run = async (url, ...scripts) => {
-  const { stdout } = await execute(binary, [url, id, html, ...scripts], { timeout: RUN_BACKSTOP_MS });
+  const timeout = scripts.at(-1) === 'restore' ? RESTORE_BACKSTOP_MS : RUN_BACKSTOP_MS;
+  const { stdout } = await execute(binary, [url, id, html, ...scripts], { timeout });
   return JSON.parse(stdout);
 };
 try {
