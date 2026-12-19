@@ -27,7 +27,7 @@
     "@aiao/rx-plugin-storage": "0.0.30",
     "@aiao/rx-plugin-tree": "0.0.30",
     "@aiao/utils": "0.0.30",
-    "@angular/cdk": "22.3.3",
+    "@angular/cdk": "22.3.4",
     "@angular/common": "22.3.3",
     "@angular/compiler": "22.3.3",
     "@angular/core": "22.3.3",
