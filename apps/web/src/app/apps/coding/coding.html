@@ -368,7 +368,7 @@
                       <input
                         #port
                         [disabled]="!!selectedTarget() || chat.environmentSwitch() === 'connecting'"
-                        [value]="chat.localPort()"
+                        [value]="chat.localPort() || '4414'"
                         inputmode="numeric"
                         maxlength="5"
                         required
@@ -418,6 +418,9 @@
                       </button>
                     </div>
                   </form>
+                  @if (!selectedTarget()) {
+                    <app-coding-gateway-download />
+                  }
                   @if (rememberedPairing()) {
                     <p class="pairing-remembered" role="status">
                       {{

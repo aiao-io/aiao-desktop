@@ -1,5 +1,18 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-19 US-213 macOS 图形网关测试版
+
+[本机网关 0.2.0](../apps/gateway/README.md) 的图形版与 CLI 共用运行时，不共用管理通道。`aiao-desktop-gateway:test`、`browser-test`、`native-test` 验证私有管道、启动失败、一次性配对、撤销、退出清理、配置和帮助键盘路径。检测用例覆盖本机 Console 登录、仅检测到普通 Claude Code 登录、未登录、检测失败与启动前登录失效。用虚构 Console 档案和本机替身验证 SDK 模型列表、授权方式和对话；不读取真实账号。管理界面用 Chromium 代替 WebView、接入真实 Node 服务。正式网页构建通过 `coding-environment`、`a11y` 两组冒烟，其中 `a11y.codingModels.gatewayDownload` 只检查链接与帮助，不访问外网。
+
+`native-pack` 构建 macOS Apple 芯片和 Intel 两种 DMG，检查内置程序的架构与签名、镜像完整性。Intel 主机的 `native-smoke` 只读挂载 DMG，以包内 Node、Claude Code 和真实 Claude Agent SDK 识别测试 Console 档案，配对并读取模型列表；停止后改选 API Key，重新配对并完成模型替身对话。在 Intel Mac 的临时用户目录下启动 0.2.0 `.app`，观察到原生窗口启动和回收内置 Node 探测进程。网关核心测试 183 项通过，`gateway-browser-test` 19 项通过、2 项 Docker 实测按配置跳过。没有调用付费模型，不代表已在 Apple 芯片上运行、通过 Gatekeeper 或完成双机验收。仅 ad-hoc 签名，未公证。本次不发布桌面网页。
+
+`native-publish` 已将两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/SHA256SUMS) 上传至 Cloudflare R2 的 `aiao-gateway-downloads/v0.2.0/`。三个对象均从公开地址完整下载，大小与 SHA-256 和本机产物一致；保留 0.1.0。网页产物密钥扫描通过（402 个文本文件）。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223738190 | `35777c464d33566b01461b481ab9e633f2f89209272f623099d76d120873a0e2` |
+| Intel        | 225510271 | `775d1dcaf36a4a870645ba5520d735fd29a43fe32695a9f76023aac9552f508d` |
+
 ## 2026-12-14 US-219 远程文件阶段 A（本机档）
 
 在开发分支（main `2d0224ad2` 加当时未合并的 #286 与本功能改动）上，本机 macOS 27.2.1（Node 26.12.0，Playwright 1.66.0，Chromium 160.0.8195.19）对正式 Web 构建运行 `pnpm nx run aiao-desktop:gateway-files-browser-test`，连跑 **3 轮 2/2 全部通过**。用例在「设置」登记只授 Files 的回环网关目标后打开新的内置应用「远程文件」：键盘进入目录树（敏感名不出现，符号链接、FIFO 与硬链接带不可操作说明）、文本原文与二进制 / 超限占位、复制到「下载」并经 Finder「下载文件」取回核对字节、同内容再复制不经网关传字节（复用前重算 SHA-256）且本地副本删掉后改为重新拉取、远程复制的确认卡 Esc 拒绝与允许（同目录按 Finder 规则改名）、远程增删改后按游标增量更新、刷新桌面后保存的索引与失败原因仍在且等待确认的任务标为中断并可重试；第二个用例冻结网关推送，在 zh-CN 下得到 conflict / refused（文件被换成指向授权目录外的符号链接）/ missing 三种原因，以及无授权目录网关的「能力不可用」。树、详情、传输列表与确认卡同屏的 axe 扫描 0 违规。[证据](evidence/2026-12-14/remote-files-local-browser.json)

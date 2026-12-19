@@ -14,7 +14,7 @@
 | ---------------------------- | ---------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | [apps/web](apps/web)         | `aiao-desktop-web`     | 浏览器（Angular）             | 桌面外壳、窗口管理与内置应用；构建输出到 `dist/apps/web`                                                             |
 | [apps/e2e](apps/e2e)         | `aiao-desktop-e2e`     | Node + Chromium（Playwright） | 对 web 的正式构建跑冒烟，外网请求全部拦截                                                                            |
-| [apps/gateway](apps/gateway) | `aiao-desktop-gateway` | Node                          | 可选的本机或远程网关，提供[交互终端试用](apps/gateway/DEVELOPMENT.md#本机试用)与[独立安装包](apps/gateway/README.md) |
+| [apps/gateway](apps/gateway) | `aiao-desktop-gateway` | Node / Tauri                  | 可选的本机或远程网关，提供[交互终端试用](apps/gateway/DEVELOPMENT.md#本机试用)与[独立安装包](apps/gateway/README.md) |
 | [apps/tauri](apps/tauri)     | `aiao-desktop-tauri`   | Tauri                         | 候选原生宿主与打包                                                                                                   |
 | 产品根（本目录）             | `aiao-desktop`         | —                             | 本地开发入口与开发导航、需求门禁、密钥扫描，以及一次跑完全部门禁的 `verify`                                          |
 

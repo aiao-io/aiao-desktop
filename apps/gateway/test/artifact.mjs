@@ -38,11 +38,15 @@ if (import.meta.main) {
           '--test-coverage-functions=80',
           '--test-coverage-branches=80'
         ];
-    const spec = new URL(browser ? './browser.spec.mjs' : './service.spec.mjs', import.meta.url);
-    const result = spawnSync(process.execPath, ['--test', ...coverage, fileURLToPath(spec)], {
-      env: { ...process.env, AIAO_TEST_CLI: cli },
-      stdio: 'inherit'
-    });
+    const specs = browser ? ['browser'] : ['service', 'native', 'publish'];
+    const result = spawnSync(
+      process.execPath,
+      ['--test', ...coverage, ...specs.map(name => fileURLToPath(new URL(`./${name}.spec.mjs`, import.meta.url)))],
+      {
+        env: { ...process.env, AIAO_TEST_CLI: cli },
+        stdio: 'inherit'
+      }
+    );
     if (result.error) throw result.error;
     process.exitCode = result.status ?? 1;
   } finally {

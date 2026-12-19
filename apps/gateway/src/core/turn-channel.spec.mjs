@@ -3,6 +3,7 @@ import { realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { consoleFixture } from '../../test/support/console-profile.mjs';
 import { modelFixture, textReply, toolReply, transcriptReply } from '../../test/support/model-fixture.mjs';
 import { readHistory } from './history-reader.mjs';
 import { CODING_EFFORT_LEVELS } from './operator-config.mjs';
@@ -496,4 +497,24 @@ test('显式白名单只过滤接口目录，未在接口中发布的模型不�
   await channel.command({ kind: 'settings', refreshModels: true });
   assert.deepEqual(channel.settings().models, ['deepseek-v4-pro']);
   assert.equal(channel.settings().model, 'deepseek-v4-pro');
+});
+
+test('本机 Console 模式通过 SDK 读取模型与强度，遵守白名单并用独立档案完成对话', { timeout: 15000 }, async t => {
+  const { cwd, env, requests, authHeaders } = await modelFixture(t, textReply);
+  delete env.ANTHROPIC_API_KEY;
+  env.ANTHROPIC_CONFIG_DIR = await consoleFixture(join(cwd, 'isolated-user'));
+  const done = Promise.withResolvers();
+  const channel = turnChannel({ cwd, env, models: ['claude-opus-5-5'], efforts: ['low'] }, frame => {
+    if (frame.kind === 'complete') done.resolve(frame);
+    if (frame.kind === 'failed' || frame.kind === 'error') done.reject(new Error(frame.reason));
+  });
+  t.after(() => channel.cancel());
+  await channel.command({ kind: 'settings', refreshModels: true });
+  assert.equal(channel.settings().modelCatalog, 'ready');
+  assert.deepEqual(channel.settings().models, ['claude-opus-5-5']);
+  assert.deepEqual(channel.settings().efforts, ['low']);
+  assert.equal(requests.length, 0);
+  channel.command({ kind: 'prompt', text: 'hello' });
+  assert.equal((await done.promise).text, '桌面');
+  assert.deepEqual(authHeaders[0], { authorization: 'Bearer fixture-not-a-credential', 'x-api-key': undefined });
 });

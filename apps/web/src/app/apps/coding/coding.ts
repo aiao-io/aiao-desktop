@@ -49,6 +49,7 @@ import { fileMentionAt, matchingFileMentions, replaceFileMention, type FileMenti
 import { CodingFiles } from './coding-files';
 import { CodingFolderPicker } from './coding-folder-picker';
 import { folderName, folderRecents } from './coding-folders';
+import { CodingGatewayDownload } from './coding-gateway-download';
 import { CodingHistorySearch } from './coding-history-search';
 import { CodingModelControls } from './coding-model-controls';
 import { CODING_PROMPT_LIMIT, CODING_SESSION, type CodingReply, type WorktreeSyncFailure } from './coding-session';
@@ -79,6 +80,7 @@ const hasPreferenceValue = (value: unknown): value is unknown => value !== undef
     CodingFiles,
     CodingFolderPicker,
     CodingHistorySearch,
+    CodingGatewayDownload,
     CodingModelControls,
     CodingSessionList,
     CodingSessionTitle,

@@ -41,6 +41,13 @@ export function createPairing(origin, now = Date.now, fixedCode) {
   let session = null;
   let revoked = new AbortController();
   return {
+    status() {
+      const time = now();
+      return {
+        paired: session !== null && time < session.expires,
+        expiresAt: pending && time < pending.expires && !fixed ? pending.expires : null
+      };
+    },
     issue() {
       if (fixed) {
         pending = fixed;

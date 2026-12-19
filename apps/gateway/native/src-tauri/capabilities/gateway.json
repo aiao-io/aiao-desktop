@@ -1,0 +1,7 @@
+{
+  "description": "仅包内主窗口可以管理本机网关和选择 Git 项目目录。",
+  "identifier": "gateway",
+  "local": true,
+  "permissions": ["allow-gateway", "allow-choose-projects"],
+  "windows": ["main"]
+}

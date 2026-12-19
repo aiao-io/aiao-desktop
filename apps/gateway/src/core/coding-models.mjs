@@ -1,3 +1,5 @@
+import { query } from '@anthropic-ai/claude-agent-sdk';
+import { addAbortListener } from 'node:events';
 import { CODING_EFFORT_LEVELS, MODEL_ID } from './operator-config.mjs';
 
 const MAX_MODELS = 100;
@@ -9,7 +11,36 @@ function availableEfforts(capability, allowed) {
   return allowed.filter(level => capability[level]?.supported === true);
 }
 
+/** Console 档案只交给 SDK。保持空输入直到初始化完成，不发起模型推理、不落会话。 */
+async function consoleCatalog(env, efforts, allowed, signal) {
+  const input = new TransformStream();
+  const session = query({
+    prompt: input.readable,
+    options: { env, cwd: env.HOME, tools: [], settingSources: [], strictMcpConfig: true, persistSession: false }
+  });
+  const abort = addAbortListener(signal, () => session.close());
+  try {
+    const models = new Map();
+    for (const { resolvedModel: id, supportsEffort, supportedEffortLevels } of await session.supportedModels()) {
+      if (typeof id !== 'string' || !MODEL_ID.test(id) || models.has(id) || (allowed && !allowed.has(id))) continue;
+      const levels = supportsEffort === false ? [] : (supportedEffortLevels ?? efforts);
+      models.set(
+        id,
+        efforts.filter(level => levels.includes(level))
+      );
+      if (models.size === MAX_MODELS) break;
+    }
+    return models;
+  } finally {
+    abort[Symbol.dispose]();
+    await input.writable.close();
+    session.close();
+  }
+}
+
 async function readCatalog(env, efforts, allowed, lifetime) {
+  const signal = AbortSignal.any([lifetime, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
+  if (env?.ANTHROPIC_CONFIG_DIR) return consoleCatalog(env, efforts, allowed, signal);
   if (!env?.ANTHROPIC_API_KEY && !env?.ANTHROPIC_AUTH_TOKEN) throw new Error('Model credentials unavailable');
   const base = env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com';
   const url = new URL(`${base.replace(/\/+$/u, '')}/v1/models`);
@@ -20,7 +51,6 @@ async function readCatalog(env, efforts, allowed, lifetime) {
       { 'x-api-key': env.ANTHROPIC_API_KEY }
     : { Authorization: `Bearer ${env.ANTHROPIC_AUTH_TOKEN}` })
   };
-  const signal = AbortSignal.any([lifetime, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
   const models = new Map();
   const cursors = new Set();
   let hasMore = true;

@@ -80,6 +80,7 @@ export async function startGateway(origin, config, tls) {
   await once(server, 'listening');
   return {
     url: endpoint().origin,
+    pairingStatus: pairing.status,
     issue: pairing.issue,
     revoke: pairing.revoke,
     async close() {

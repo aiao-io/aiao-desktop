@@ -170,6 +170,29 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
   await helpers.launch('cladue');
   const app = helpers.win('coding');
   try {
+    await expect(app.getByLabel('Gateway port')).toHaveValue('4414');
+    const downloads = app.locator('app-coding-gateway-download');
+    await app.getByRole('button', { name: 'Connect', exact: true }).press('Tab');
+    for (const [chip, arch] of [
+      ['Apple silicon', 'arm64'],
+      ['Intel', 'x64']
+    ]) {
+      const link = downloads.getByRole('link', { name: `Download Aiao Gateway · Mac · ${chip}`, exact: true });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveAttribute(
+        'href',
+        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/Aiao-Gateway-0.2.0-macos-${arch}.dmg`
+      );
+      await page.keyboard.press('Tab');
+    }
+    await expect(downloads.getByText('How to install and pair')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(downloads.locator('details')).toHaveAttribute('open', '');
+    await expect(downloads).toContainText('one-time code');
+    await expect(downloads).toContainText('Console');
+    await expect(downloads).toContainText('API key');
+    const downloadAxe = await new AxeBuilder({ page }).include('app-coding-gateway-download').analyze();
+    await page.keyboard.press('Enter');
     await app.getByLabel('Gateway port').fill('45137');
     await app.getByLabel('Pairing code').fill('cladue-model-fixture');
     await app.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -286,8 +309,14 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     await expect(rail).toContainText('No context snapshot available.');
     await expect(meter).toHaveCount(0);
     return {
+      gatewayDownload: true,
       keyboardControls: [],
-      noViolations: [...axe.violations, ...historyAxe.violations, ...workspaceAxe.violations].map(item => item.id)
+      noViolations: [
+        ...downloadAxe.violations,
+        ...axe.violations,
+        ...historyAxe.violations,
+        ...workspaceAxe.violations
+      ].map(item => item.id)
     };
   } finally {
     await page.unroute(pair);

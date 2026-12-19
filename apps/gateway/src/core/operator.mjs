@@ -29,6 +29,7 @@ export async function operatorGateway(
   {
     baseUrl,
     authToken,
+    consoleProfile,
     historyRoot,
     transcriptRoot,
     tls,
@@ -44,7 +45,9 @@ export async function operatorGateway(
   } = {}
 ) {
   if (apiKey && authToken) throw new Error('Set only one of ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN.');
-  const coding = Boolean(apiKey || authToken);
+  if (consoleProfile && (apiKey || authToken || baseUrl))
+    throw new Error('Console login requires the default endpoint and no other credentials.');
+  const coding = Boolean(apiKey || authToken || consoleProfile);
   if (!coding && !shell && !filesRoots?.length)
     throw new Error('Set ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN in the operator terminal.');
   if (projectsRoot && (codingRoot || overlayRoot)) throw new Error('Select a projects root or a single worktree.');
@@ -75,7 +78,9 @@ export async function operatorGateway(
       ...(projectName && { CLAUDE_CODE_PROJECT_DIR_NAME: projectName }),
       ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot, TEMP: directory, TMP: directory }),
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      ...(apiKey ? { ANTHROPIC_API_KEY: apiKey } : { ANTHROPIC_AUTH_TOKEN: authToken }),
+      ...(apiKey && { ANTHROPIC_API_KEY: apiKey }),
+      ...(authToken && { ANTHROPIC_AUTH_TOKEN: authToken }),
+      ...(consoleProfile && { ANTHROPIC_CONFIG_DIR: consoleProfile }),
       ...(endpoint && { ANTHROPIC_BASE_URL: endpoint })
     };
     const readRepository = overlayRoot ? (worktree?.identity ?? (() => readOverlayRepository(overlayRoot))) : undefined;

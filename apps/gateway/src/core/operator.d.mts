@@ -3,6 +3,7 @@ import type { TlsOptions } from './tls-listener.mjs';
 export interface Gateway {
   url: string;
   transcriptDirectory?: string;
+  pairingStatus(): { paired: boolean; expiresAt: number | null };
   issue(): string;
   revoke(): void;
   close(): Promise<void>;
@@ -14,6 +15,7 @@ export function operatorGateway(
   apiKey: string | undefined,
   options: {
     authToken?: string;
+    consoleProfile?: string;
     baseUrl?: string;
     pairingCode?: string;
     historyRoot?: string;

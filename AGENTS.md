@@ -11,10 +11,12 @@
 | `.`            | `aiao-desktop`         | `scope:aiao-desktop`                                     | 本地开发入口 `dev` 与开发导航、需求门禁、密钥扫描、聚合验证 `verify` |
 | `apps/web`     | `aiao-desktop-web`     | `scope:aiao-desktop` `type:app` `layer:ui` `angular-app` | Angular 桌面（浏览器）                                               |
 | `apps/e2e`     | `aiao-desktop-e2e`     | `scope:aiao-desktop` `type:e2e`                          | 对 web 正式构建跑的 Chromium 冒烟                                    |
-| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node 网关运行时、CLI 安装包与回环管理页                              |
+| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node 网关运行时、CLI、回环管理页与 Tauri 网关安装包                  |
 | `apps/tauri`   | `aiao-desktop-tauri`   | `scope:aiao-desktop` `type:app` `layer:ui`               | [Tauri 候选宿主与打包](apps/tauri/README.md)                         |
 
 `apps/gateway` 是 US-213 的 Node 网关。安装版 CLI 和[本机试用入口](apps/gateway/DEVELOPMENT.md#本机试用)共用 `src/core/`，后者直接从交互终端运行，不进安装包。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
+
+`apps/gateway/native` 是独立的 Tauri 网关，不是 `apps/tauri` 桌面宿主。通过包内的 Node 进程复用 `src/core/`，仅 `native-publish` 向 R2 上传校验过的网关安装包与摘要，web 只链接下载地址。
 
 产品根 `gateway-test` 验证运行时，`gateway-browser-test` 跑 `scripts/gateway-browser/` 下的跨应用回归。管理页通过回环管理 API 配置本机服务。桌面继续通过独立的配对和会话协议连接网关。
 

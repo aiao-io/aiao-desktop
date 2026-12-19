@@ -41,6 +41,11 @@ test('操作者配置拒绝非安全模型地址、地址中的凭据及双重�
         'Set ANTHROPIC_BASE_URL to an HTTPS base URL or an HTTP loopback base URL without credentials, query or fragment.'
     });
   }
+  await assert.rejects(open({ consoleProfile: '/fixture' }), /Console/u);
+  await assert.rejects(
+    operatorGateway(origin, '', { consoleProfile: '/fixture', baseUrl: 'https://other.example' }),
+    /Console/u
+  );
   await assert.rejects(open({ authToken: 'fixture-token' }), {
     message: 'Set only one of ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN.'
   });

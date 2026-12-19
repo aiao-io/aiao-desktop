@@ -20,6 +20,7 @@ import { RemoteTargets } from '../../services/remote-targets';
 import { WindowManager } from '../../services/window-manager';
 import { FocusTrap } from '../../shared/focus-trap';
 import { configureServices } from '../../testing/angular';
+import { CodingGatewayDownload } from './coding-gateway-download';
 import { CodingModelControls } from './coding-model-controls';
 import modelControlsTemplate from './coding-model-controls.html?raw';
 import { CODING_SESSION, type CodingChoiceSettings } from './coding-session';
@@ -69,7 +70,7 @@ async function render(remembered: { port: string; code: string } | null = null) 
   TestBed.overrideComponent(CodingSettings, {
     set: {
       // Icon 不注册：JIT 下它的必需 signal input 会抛 NG0950，模板里的 appIcon 保持普通属性即可。
-      imports: [CodingModelControls, FocusTrap, RemoteTargetPaneStub],
+      imports: [CodingGatewayDownload, CodingModelControls, FocusTrap, RemoteTargetPaneStub],
       template,
       templateUrl: undefined,
       styleUrl: undefined
@@ -280,4 +281,21 @@ it('已连接且网关报告任务工作树时显示工作树路径', async () =
   chat.worktreePath.set(null);
   await settle();
   expect(root.textContent).not.toContain('apps.coding.worktreeInfo');
+});
+
+it('本机设置展示两个架构的 R2 安装包、默认端口和键盘可达的安装帮助', async () => {
+  const { root } = await render();
+  const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('a'));
+  expect(links).toHaveLength(2);
+  for (const [index, arch] of ['arm64', 'x64'].entries()) {
+    const link = links[index];
+    expect(link.href).toBe(
+      `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/Aiao-Gateway-0.2.0-macos-${arch}.dmg`
+    );
+    expect(link.rel).toContain('noreferrer');
+    expect(link.target).toBe('_blank');
+    expect(link.tabIndex).toBe(0);
+  }
+  expect(root.querySelector('summary')?.tabIndex).toBe(0);
+  expect(root.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value).toBe('4414');
 });

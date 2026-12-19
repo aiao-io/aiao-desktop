@@ -40,7 +40,7 @@ await writeFile(
       repository,
       engines: { node: '>=26' },
       bin: { 'aiao-gateway': './cli.mjs' },
-      files: ['*.mjs', 'core', 'web', 'deploy'],
+      files: ['admin.mjs', 'cli.mjs', 'config.mjs', 'core', 'web', 'deploy'],
       dependencies
     },
     null,

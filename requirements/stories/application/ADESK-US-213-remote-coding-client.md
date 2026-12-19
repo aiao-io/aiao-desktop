@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-01
-updated: 2026-12-09
+updated: 2026-12-19
 tags: [application, remote, claude, coding, agent, gateway]
 dependsOn: [ADESK-US-201, ADESK-US-202, ADESK-US-206]
 capabilities: []
@@ -38,6 +38,7 @@ capabilities: []
 - **会话管理**：历史会话列表与内容回放；恢复（resume）继续既有会话；执行中可取消。
 - **agent 网关**：驱动 Claude Code 的 Node 进程（Agent SDK 驱动 + WebSocket 通道 + 会话索引），随本故事交付为可部署产物；阶段 A 先在本机跑通端到端。
 - **独立安装**：`apps/gateway` 提供 Node CLI 安装包，无交互终端也能运行。操作者用独立凭据登录回环管理页，查看状态、保存桌面来源与目录、签发和撤销配对码。配置在重启后加载，模型凭据由服务环境或本机私有文件提供。配置多项目根目录后，可以在 cladue 选择仓库，每个项目的工作树、会话历史和草稿独立。详见[验收清单](../../plans/gateway-cli-tasks.md)。
+- **本机图形安装包**：cladue 的本机配对页和设置提供 Apple 芯片与 Intel 两种 macOS 测试版的 R2 下载与安装帮助。独立 Tauri 窗口内配置模型、项目和桌面来源，启停回环服务、签发一次性配对码及撤销连接。默认优先检测本机 Claude Console 档案，否则提示输入 API Key。可重新检测、手动切换；启动前复查本机登录，不复用 Claude.ai 订阅，不在运行中静默切换。密钥不经桌面、不持久化到网关配置；不改变 CLI 常驻和局域网的边界。
 - **断线恢复**：连接中断后重连、状态追赶、消息不丢；不可恢复时状态明确。
 
 ### Out of Scope
@@ -50,11 +51,11 @@ capabilities: []
 
 ## 交付阶段
 
-| 阶段 | 范围                                                     | 关闭判据                                    | 依赖                        | 状态 |
-| ---- | -------------------------------------------------------- | ------------------------------------------- | --------------------------- | ---- |
-| A    | 本机 agent 网关 + 客户端端到端（聊天、状态、权限、会话） | AC#1～AC#10、AC#13、AC#15、AC#17 通过       | ADESK-US-201、202、206      | ✅   |
-| B    | 远程目标接入：网关部署到远程目标、登记、连接与授权       | AC#11、AC#12、AC#14、AC#16 通过（局域网档） | 阶段 A；ADESK-US-210 阶段 A | ⚠️   |
-| C    | 候选阶段：多引擎适配（Codex app-server）                 | 另行评审                                    | 阶段 B；候选准入见下        | 候选 |
+| 阶段 | 范围                                                     | 关闭判据                                     | 依赖                        | 状态 |
+| ---- | -------------------------------------------------------- | -------------------------------------------- | --------------------------- | ---- |
+| A    | 本机 agent 网关 + 客户端端到端（聊天、状态、权限、会话） | AC#1～AC#10、AC#13、AC#15、AC#17、AC#18 通过 | ADESK-US-201、202、206      | ✅   |
+| B    | 远程目标接入：网关部署到远程目标、登记、连接与授权       | AC#11、AC#12、AC#14、AC#16 通过（局域网档）  | 阶段 A；ADESK-US-210 阶段 A | ⚠️   |
+| C    | 候选阶段：多引擎适配（Codex app-server）                 | 另行评审                                     | 阶段 B；候选准入见下        | 候选 |
 
 阶段 C 是候选阶段，不参与当前关闭：准入条件是 Claude 路径验收完成、Codex app-server 协议（JSON-RPC，官方标注 experimental）稳定到可钉版本，且归一化事件模型经过一次真实实现检验。准入时重新评审范围与本故事状态；若届时具备独立用户价值、前置与关闭条件，另开编号。
 
@@ -79,12 +80,15 @@ capabilities: []
 | 15  | 任务请求权限                                        | 观察确认卡弹出延迟                                 | 从 `canUseTool` 触发到确认卡可见：P95 ≤ 200ms（本机档，口径同 AC#13）                                                                                                                                                                                                                                                                                   | ✅   |
 | 16  | 同上（局域网档，阶段 B）                            | 观察确认卡弹出延迟                                 | 从 `canUseTool` 触发到确认卡可见：P95 ≤ 300ms（局域网档，口径同 AC#14）                                                                                                                                                                                                                                                                                 | ⚠️   |
 | 17  | 本机网关已启动                                      | 未配对、使用过期凭据、撤销后重连或从未批准来源访问 | 均不能使用会话。合法来源用操作者配置的固定码换取独立的限时会话。操作员撤销后，所有通道停止接受操作，直至显式重新启用配对。                                                                                                                                                                                                                              | ✅   |
+| 18  | 本机图形网关测试版                                  | 查看安装帮助、检测登录、切换认证并启动服务         | 提供两种 macOS 安装包。自动模式优先识别本机 Console 登录，未登录或不兼容时提示输入 API Key；手动模式不自动切换，停止服务后允许改选并重新配对。                                                                                                                                                                                                          | ✅   |
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
 运行 `pnpm nx run aiao-desktop:gateway-test` 和 `pnpm nx run aiao-desktop:gateway-browser-test`，复验会话、流式输出、工具授权、取消和本机恢复。局域网的延迟、工具确认和断线追赶按真实授权目标验收。 [验收记录与原始结果](../../plans/ADESK-US-213-evidence.md)。
 
 同一仓库的 [Claude Desktop Code / DeepSeek 真机对照](../../plans/ADESK-US-213-evidence.md#claude-desktop-code-交互对照) 验证 Environment、Context、选择题与回放；自动回归另用本机替身复验事件顺序。
+
+本机图形安装包（AC#1、#17、#18）：[a11y.codingModels.gatewayDownload](../../../apps/e2e/src/groups/coding-environment.mjs) 检查两个下载链接、Tab 和键盘展开帮助；[原生管理界面](../../../apps/gateway/test/browser.spec.mjs) 和 [回环配对](../../../apps/gateway/test/native.spec.mjs) 检查登录状态、认证切换、启停、签发、撤销与来源；[SDK 会话](../../../apps/gateway/src/core/turn-channel.spec.mjs) 检查使用隔离测试档案获取模型和发送请求；[DMG 挂载测试](../../../apps/gateway/native/installed.spec.mjs) 使用包内运行时完成模型替身对话。[安装与发布步骤](../../../apps/gateway/README.md) · [验收台账](../../verification-report.md#2026-12-19-us-213-macos-图形网关测试版)。
 
 远程编码内容区在浅色模式下使用不透明的纯白背景，由桌面冒烟验证。[language.lazyHelpAndCoding](../../../apps/e2e/src/groups/language.mjs)
 

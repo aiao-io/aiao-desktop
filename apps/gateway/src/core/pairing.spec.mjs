@@ -24,7 +24,9 @@ test('expired and replaced codes fail; revocation immediately invalidates all cr
   let time = 0;
   const gateway = createPairing(origin, () => time);
   const expired = gateway.issue();
+  assert.deepEqual(gateway.status(), { paired: false, expiresAt: 60_000 });
   time += 60_000;
+  assert.deepEqual(gateway.status(), { paired: false, expiresAt: null });
   assert.equal(gateway.exchange(origin, expired), null);
   const stale = gateway.issue();
   const current = gateway.issue();
@@ -45,7 +47,9 @@ test('a new pairing replaces the old token and sessions expire without renewal',
   const second = gateway.exchange(origin, gateway.issue());
   assert.equal(gateway.accepts(origin, first), false);
   assert.equal(gateway.accepts(origin, second), true);
+  assert.equal(gateway.status().paired, true);
   time += 3_600_000;
+  assert.equal(gateway.status().paired, false);
   assert.equal(gateway.accepts(origin, second), false);
 });
 
