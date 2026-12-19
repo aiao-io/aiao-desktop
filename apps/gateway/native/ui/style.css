@@ -15,7 +15,7 @@
 body {
   margin: 0 auto;
   max-width: 1040px;
-  padding: 30px;
+  padding: 20px 30px;
 }
 header,
 .row,
@@ -25,7 +25,7 @@ header,
   gap: 10px;
 }
 header {
-  margin-bottom: 26px;
+  margin-bottom: 16px;
 }
 h1,
 h2,
@@ -38,7 +38,7 @@ h1 {
 }
 h2 {
   font-size: 17px;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 p,
 span {
@@ -74,7 +74,7 @@ main {
   align-items: start;
 }
 section {
-  padding: 24px;
+  padding: 18px 22px;
   background: white;
   border: 1px solid var(--rule);
   border-radius: 17px;
@@ -85,7 +85,7 @@ aside {
 }
 label {
   display: block;
-  margin: 18px 0 6px;
+  margin: 12px 0 4px;
   font-weight: 600;
 }
 label span {
@@ -93,30 +93,52 @@ label span {
   margin-left: 4px;
 }
 input,
-select,
 button {
   font: inherit;
   border: 1px solid #d1cdc7;
   background: white;
   color: inherit;
   border-radius: 8px;
-  padding: 9px 12px;
+  padding: 7px 10px;
 }
 input,
-select {
+ui-segmented-control {
   width: 100%;
   min-width: 0;
 }
-button,
-summary {
+ui-segmented-control {
+  display: flex;
+  gap: 2px;
+  background: #efeeeb;
+  padding: 3px;
+  border-radius: 9px;
+}
+ui-segmented-control-item {
+  flex: 1 1 auto;
+  padding: 6px 4px;
+  font-size: 13px;
+  border-radius: 7px;
+  text-align: center;
+  white-space: nowrap;
   cursor: pointer;
-  font-weight: 550;
+}
+ui-segmented-control-item[aria-checked='true'] {
+  background: white;
+  font-weight: 600;
+  box-shadow: 0 1px 3px #302b222b;
+}
+ui-password-input-toggle button:not([aria-pressed='true']) span:last-child,
+ui-password-input-toggle button[aria-pressed='true'] span:first-child {
+  display: none;
 }
 button {
+  cursor: pointer;
+  font-weight: 550;
   flex: none;
   white-space: nowrap;
 }
-button:disabled {
+button:disabled,
+button[data-pending] {
   opacity: 0.5;
   cursor: default;
 }
@@ -138,17 +160,30 @@ button:enabled:hover {
 #login.available {
   color: #21613f;
 }
+#offer {
+  padding: 14px;
+  margin-bottom: 14px;
+  background: #fff4ec;
+  border-radius: 10px;
+}
+#suggestion {
+  color: var(--accent);
+  font-weight: 600;
+}
+#offer .row {
+  margin-top: 10px;
+}
 #active-auth {
   font-weight: 600;
 }
-#start {
-  margin-top: 20px;
+#start button {
+  margin-top: 14px;
   width: 100%;
 }
-#copy {
+#copy button {
   flex: 1;
 }
-#stop,
+#stop button,
 #error {
   color: #a22b19;
 }
@@ -180,7 +215,7 @@ button:enabled:hover {
   justify-content: space-between;
 }
 main p {
-  margin-top: 7px;
+  margin-top: 5px;
 }
 ol {
   padding-left: 21px;
@@ -193,10 +228,29 @@ li::marker {
   color: var(--accent);
   font-weight: bold;
 }
-details {
+ui-collapsible {
   border-top: 1px solid var(--rule);
   padding-top: 14px;
   margin-top: 15px;
+}
+ui-collapsible-trigger button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: 0;
+  padding: 2px;
+}
+ui-collapsible-trigger button::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: rotate(-45deg);
+}
+ui-collapsible-trigger [aria-expanded='true']::before {
+  transform: rotate(45deg);
 }
 @media (max-width: 740px) {
   main {
@@ -206,4 +260,25 @@ details {
   body {
     padding: 18px;
   }
+}
+#transfer,
+#recovery {
+  margin-top: 16px;
+}
+ui-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-variant-numeric: tabular-nums;
+}
+ui-progress-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 7px;
+  background: var(--rule);
+  overflow: hidden;
+}
+ui-progress-indicator {
+  height: 100%;
+  background: var(--accent);
 }

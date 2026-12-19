@@ -329,6 +329,9 @@ importers:
       '@ui-sdk/core':
         specifier: 0.1.0-beta.25
         version: 0.1.0-beta.25
+      '@ui-sdk/web':
+        specifier: 0.1.0-beta.25
+        version: 0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.25)
       '@vivari/core':
         specifier: 1.4.0
         version: 1.4.0(patch_hash=b970fad28448df49a74100385b12614078e9047d5e84e34d19dc4eaf7a6b44a6)
@@ -4026,6 +4029,11 @@ packages:
 
   '@ui-sdk/core@0.1.0-beta.25':
     resolution: {integrity: sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg==}
+
+  '@ui-sdk/web@0.1.0-beta.25':
+    resolution: {integrity: sha512-Nb2uax3QkYkQjvpL48hMmSv/7BV1HYeYFnUcvjSwuKAnvm2ZVbkp+Qsfu7y03f127N+vg/RD5HjufzkUJDLSDw==}
+    peerDependencies:
+      '@ui-sdk/core': ^0.1.0-beta.25
 
   '@vitejs/plugin-basic-ssl@2.3.0':
     resolution: {integrity: sha512-bdyo8rB3NnQbikdMpHaML9Z1OZPBu6fFOBo+OtxsBlvMJtysWskmBcnbIDhUqgC8tcxNv/a+BcV5U+2nQMm1OQ==}
@@ -9916,6 +9924,10 @@ snapshots:
       '@ui-sdk/core': 0.1.0-beta.25
 
   '@ui-sdk/core@0.1.0-beta.25': {}
+
+  '@ui-sdk/web@0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.25)':
+    dependencies:
+      '@ui-sdk/core': 0.1.0-beta.25
 
   '@vitejs/plugin-basic-ssl@2.3.0(vite@8.3.8(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.104.1)(sass@1.108.2)(yaml@2.9.0))':
     dependencies:

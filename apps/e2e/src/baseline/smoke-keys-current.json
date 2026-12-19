@@ -9,6 +9,7 @@
     "a11y.books.noViolations",
     "a11y.clock.keyboardControls",
     "a11y.clock.noViolations",
+    "a11y.codingModels.gatewayBaseUrl",
     "a11y.codingModels.gatewayDownload",
     "a11y.codingModels.keyboardControls",
     "a11y.codingModels.noViolations",

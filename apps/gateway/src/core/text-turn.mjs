@@ -106,6 +106,7 @@ function* toolEvents(message, pending) {
 export async function* runTextTurn({
   cwd,
   env,
+  claudePath,
   prompt,
   controller,
   ask,
@@ -138,6 +139,7 @@ export async function* runTextTurn({
     session = query({
       prompt: singlePrompt(prompt, inputDone.promise, promptId),
       options: {
+        pathToClaudeCodeExecutable: claudePath,
         cwd,
         env: { ...env, ENABLE_TOOL_SEARCH: 'false', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' },
         abortController: controller,

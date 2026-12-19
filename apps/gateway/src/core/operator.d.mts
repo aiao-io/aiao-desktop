@@ -16,6 +16,7 @@ export function operatorGateway(
   options: {
     authToken?: string;
     consoleProfile?: string;
+    claudePath?: string;
     baseUrl?: string;
     pairingCode?: string;
     historyRoot?: string;

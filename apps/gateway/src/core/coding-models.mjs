@@ -12,11 +12,19 @@ function availableEfforts(capability, allowed) {
 }
 
 /** Console 档案只交给 SDK。保持空输入直到初始化完成，不发起模型推理、不落会话。 */
-async function consoleCatalog(env, efforts, allowed, signal) {
+async function consoleCatalog(env, efforts, allowed, signal, claudePath) {
   const input = new TransformStream();
   const session = query({
     prompt: input.readable,
-    options: { env, cwd: env.HOME, tools: [], settingSources: [], strictMcpConfig: true, persistSession: false }
+    options: {
+      pathToClaudeCodeExecutable: claudePath,
+      env,
+      cwd: env.HOME,
+      tools: [],
+      settingSources: [],
+      strictMcpConfig: true,
+      persistSession: false
+    }
   });
   const abort = addAbortListener(signal, () => session.close());
   try {
@@ -38,9 +46,9 @@ async function consoleCatalog(env, efforts, allowed, signal) {
   }
 }
 
-async function readCatalog(env, efforts, allowed, lifetime) {
+async function readCatalog(env, efforts, allowed, lifetime, claudePath) {
   const signal = AbortSignal.any([lifetime, AbortSignal.timeout(MODEL_TIMEOUT_MS)]);
-  if (env?.ANTHROPIC_CONFIG_DIR) return consoleCatalog(env, efforts, allowed, signal);
+  if (env?.ANTHROPIC_CONFIG_DIR) return consoleCatalog(env, efforts, allowed, signal, claudePath);
   if (!env?.ANTHROPIC_API_KEY && !env?.ANTHROPIC_AUTH_TOKEN) throw new Error('Model credentials unavailable');
   const base = env.ANTHROPIC_BASE_URL ?? 'https://api.anthropic.com';
   const url = new URL(`${base.replace(/\/+$/u, '')}/v1/models`);
@@ -78,7 +86,7 @@ async function readCatalog(env, efforts, allowed, lifetime) {
   return models;
 }
 
-export function codingModelSettings({ env, models, efforts = CODING_EFFORT_LEVELS }, signal, send) {
+export function codingModelSettings({ env, claudePath, models, efforts = CODING_EFFORT_LEVELS }, signal, send) {
   const allowed = models && new Set(models);
   let catalog = new Map();
   let modelCatalog = 'idle';
@@ -107,7 +115,7 @@ export function codingModelSettings({ env, models, efforts = CODING_EFFORT_LEVEL
     if (refreshing) return refreshing;
     modelCatalog = 'loading';
     publish();
-    refreshing = readCatalog(env, efforts, allowed, signal)
+    refreshing = readCatalog(env, efforts, allowed, signal, claudePath)
       .then(
         rows => {
           catalog = rows;

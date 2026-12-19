@@ -1,6 +1,8 @@
+mod runtime;
+use runtime::Runtime;
 use serde_json::{json, Value};
 use std::{path::Path, process::Stdio, time::Duration};
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State, Url};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
     process::{Child, ChildStdout, Command},
@@ -13,15 +15,45 @@ struct Server {
     replies: Lines<BufReader<ChildStdout>>,
 }
 
+type Prepared = Mutex<Option<Runtime>>;
 type Service = Mutex<Option<Server>>;
+type ProviderOffer = std::sync::Mutex<Option<String>>;
 const LOST: &str = "本机服务没有响应，请重新启动。";
 
+fn provider_base(url: &Url) -> Option<String> {
+    if url.scheme() != "aiao-mica"
+        || url.authority() != "configure"
+        || !url.path().is_empty()
+        || url.fragment().is_some()
+    {
+        return None;
+    }
+    let mut params = url.query_pairs();
+    let (key, value) = params.next()?;
+    if key != "base" || params.next().is_some() || value.len() > 2048 {
+        return None;
+    }
+    let base = Url::parse(&value).ok()?;
+    let local = base.scheme() == "http"
+        && matches!(base.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
+    if (base.scheme() != "https" && !local)
+        || !base.username().is_empty()
+        || base.password().is_some()
+        || base.query().is_some()
+        || base.fragment().is_some()
+    {
+        return None;
+    }
+    Some(base.as_str().trim_end_matches('/').to_owned())
+}
+
 impl Server {
-    fn launch(runtime: &Path) -> Result<Self, &'static str> {
-        let mut child = Command::new(runtime.join("node"))
+    fn launch(runtime: &Path, tools: &Runtime) -> Result<Self, &'static str> {
+        let mut child = Command::new(&tools.node)
             .arg(runtime.join("native.mjs"))
             .current_dir(runtime)
             .env_clear()
+            .env("MICA_CLAUDE_PATH", &tools.claude)
             .env(
                 "HOME",
                 std::env::var_os("HOME").ok_or("无法定位用户主目录。")?,
@@ -35,7 +67,7 @@ impl Server {
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
-            .map_err(|_| "无法启动内置运行时，请重新安装 Aiao Gateway。")?;
+            .map_err(|_| "无法启动运行环境，请重新打开 Mica。")?;
         let replies = BufReader::new(child.stdout.take().ok_or(LOST)?).lines();
         Ok(Self { child, replies })
     }
@@ -72,6 +104,7 @@ impl Server {
 
 async fn dispatch(
     runtime: &Path,
+    tools: &Runtime,
     service: &Service,
     request: Value,
 ) -> Result<Value, &'static str> {
@@ -84,7 +117,7 @@ async fn dispatch(
             }
             return Ok(json!({}));
         }
-        "start" | "auth" if slot.is_none() => *slot = Some(Server::launch(runtime)?),
+        "start" | "auth" if slot.is_none() => *slot = Some(Server::launch(runtime, tools)?),
         "start" => return Err("服务已经启动。"),
         "status" if slot.is_none() => return Ok(json!({})),
         "status" | "issue" | "revoke" => (),
@@ -110,10 +143,38 @@ async fn dispatch(
 async fn gateway(
     app: tauri::AppHandle,
     service: State<'_, Service>,
+    prepared: State<'_, Prepared>,
     request: Value,
 ) -> Result<Value, &'static str> {
+    if request["action"] == "provider" {
+        let offer = app.state::<ProviderOffer>();
+        let base = offer.lock().map_err(|_| LOST)?.take();
+        return Ok(json!(base));
+    }
     let resources = app.path().resource_dir().map_err(|_| "找不到内置服务。")?;
-    dispatch(&resources.join("runtime"), &service, request).await
+    let root = resources.join("runtime");
+    let mut tools = prepared.lock().await;
+    if request["action"] == "prepare" {
+        let home = app.path().home_dir().map_err(|_| "找不到用户目录。")?;
+        let cache = app
+            .path()
+            .app_local_data_dir()
+            .map_err(|_| "找不到数据目录。")?
+            .join("runtime");
+        let (runtime, sources) = runtime::prepare(&root, &home, &cache, |progress| {
+            let _ = app.emit_to("main", "runtime-progress", progress);
+        })
+        .await?;
+        *tools = Some(runtime);
+        return Ok(sources);
+    }
+    dispatch(
+        &root,
+        tools.as_ref().ok_or("运行环境尚未就绪。")?,
+        &service,
+        request,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -128,10 +189,20 @@ async fn choose_projects() -> Option<String> {
 fn main() {
     tauri::Builder::default()
         .manage(Service::default())
+        .manage(Prepared::default())
+        .manage(ProviderOffer::default())
         .invoke_handler(tauri::generate_handler![gateway, choose_projects])
         .build(tauri::generate_context!())
-        .expect("launch Aiao Gateway")
+        .expect("launch Mica")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { ref urls } = event {
+                if let Some(base) = urls.iter().find_map(provider_base) {
+                    let offer = app.state::<ProviderOffer>();
+                    *offer.lock().expect("provider offer") = Some(base);
+                    let _ = app.emit_to("main", "provider-offer", ());
+                }
+            }
             if let tauri::RunEvent::Exit = event {
                 let service = app.state::<Service>();
                 tauri::async_runtime::block_on(async {
@@ -149,6 +220,36 @@ mod tests {
     use std::{fs, os::unix::fs::symlink};
 
     #[test]
+    fn external_links_only_offer_a_public_model_base() {
+        let read = |url: &str| provider_base(&tauri::Url::parse(url).unwrap());
+        assert_eq!(
+            read("aiao-mica://configure?base=https%3A%2F%2Fapi.anthropic.com"),
+            Some("https://api.anthropic.com".into())
+        );
+        assert_eq!(
+            read("aiao-mica://configure?base=http%3A%2F%2F127.0.0.1%3A4000%2Fapi%2F"),
+            Some("http://127.0.0.1:4000/api".into())
+        );
+        for url in [
+            "aiao-mica://start?base=https://example.com",
+            "aiao-mica://user@configure?base=https://example.com",
+            "aiao-mica://configure:8000?base=https://example.com",
+            "aiao-mica://configure/start?base=https://example.com",
+            "aiao-mica://configure?base=https://example.com#secret",
+            "aiao-mica://configure?base=https://example.com&key=fixture",
+            "aiao-mica://configure?base=https://example.com&base=https://other.test",
+            "aiao-mica://configure?base=https://user:pass@example.com",
+            "aiao-mica://configure?base=http://remote.test",
+            "aiao-mica://configure?base=https://example.com%3Fkey%3Dfixture",
+            "aiao-mica://configure?base=https://example.com%23private",
+            "aiao-mica://configure?base=file:///tmp",
+            "https://configure?base=https://example.com",
+        ] {
+            assert_eq!(read(url), None);
+        }
+    }
+
+    #[test]
     fn service_lifetime_and_protocol_errors() {
         let path = std::env::temp_dir().join(format!("gateway-bridge-{}", std::process::id()));
         fs::create_dir(&path).unwrap();
@@ -159,9 +260,18 @@ mod tests {
             "while read -r request; do echo '{\"paired\":false}'; done",
         )
         .unwrap();
+        let tools = Runtime {
+            node: path.join("node"),
+            claude: path.join("claude"),
+        };
         let service = Service::default();
         let call = |action: &str| {
-            tauri::async_runtime::block_on(dispatch(&path, &service, json!({"action":action})))
+            tauri::async_runtime::block_on(dispatch(
+                &path,
+                &tools,
+                &service,
+                json!({"action":action}),
+            ))
         };
         assert!(call("auth").is_ok());
         assert!(call("issue").is_err());

@@ -1,5 +1,31 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-19 US-213 Mica 0.4.0
+
+[Mica 轻量版](../apps/gateway/README.md) 的 DMG 不再内置 Node.js 与 Claude Code 二进制文件，构建时限制在 10 MiB 以内。`native-publish` 已将两份镜像和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/SHA256SUMS) 发布至 `aiao-gateway-downloads/v0.4.0/`。三个对象均通过公开地址回读，大小与 SHA-256 和本机产物一致，未覆盖旧版本。下表最后一列只计算本机和缓存都没有可用组件时两份归档的下载量，不是安装后的磁盘占用。
+
+| macOS 安装包 |  字节数 | SHA-256                                                            |   额外下载 |
+| ------------ | ------: | ------------------------------------------------------------------ | ---------: |
+| Apple 芯片   | 8251039 | `77d96325428fe8dc1ab3715905611e327de70af83e79c9bbd22d5989946736d3` | 172.15 MiB |
+| Intel        | 9169297 | `f370964479c9a8f9aedc733f99ac06e7b5b8bd77d4fa6e2aef7d11bee4d3cb47` | 173.29 MiB |
+
+Intel Mac 上 `MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke` 从空缓存下载两个官方归档，检查进度、归档与程序摘要、缓存命中以及已签名本机程序优先。另用默认离线冒烟复验构建归档。两次都只读挂载 DMG，检查签名、地址协议、无内置二进制程序，通过外置 Node 和 Claude Code 验证虚构 Console 档案、配对、模型列表及 API Key 模型替身对话。临时 HOME 提供两个兼容的本机程序后启动 Intel 版 Tauri 窗口，观察到校验及认证探测进程启动和回收，未启动下载。另以 nvm 目录提供 Node、预置已校验的 Claude Code 缓存，两次打开窗口都未触发下载。在只提供 nvm 的 Node、无缓存的原生窗口实测中，首次因下载较慢超过测试脚本 120 秒时限；延长测试等待时间后，仅下载 Claude Code 并完成认证探测，重启命中缓存，未再次下载。WKWebView 使用模拟 IPC 验证 UI SDK 进度条、失败重试、Base URL 确认和恢复。未使用真实账号或付费推理，未在 Apple 芯片真机上运行。仅 ad-hoc 签名，未经 Apple 公证。
+
+`native-test` 5 项（另有 1 项挂载测试由 `native-smoke` 单独执行）、`browser-test` 4 项、安装包及发布脚本 12 项、网关核心 183 项、Web 单测 3414 项及 e2e 工具 144 项通过。跨应用 `gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y`，其中 `a11y.codingModels.gatewayDownload` 检查两个新版链接及按需下载说明。网页密钥扫描通过（404 个文本文件）。未部署生产桌面网页。
+
+## 2026-12-19 US-213 Mica 0.3.0
+
+[Mica](../apps/gateway/README.md) 的 Tauri 界面改用 UI SDK Web Components，桌面下载与地址设置使用 UI SDK Angular。`native-ui` 在本地打包组件；`browser-test` 从离线产物验证键盘切换、未登录必填密钥、默认及恢复 `https://api.anthropic.com`、变更地址清空密钥、启动和停止。模拟 Tauri 在打开窗口时和运行中分别接收地址，核对确认、忽略及运行中禁止改址；Rust 单测另验链接格式。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y` 三组，`a11y.codingModels.gatewayBaseUrl` 验证键盘、地址校验和交接链接，不实际启动外部应用。密钥扫描通过（404 个网页文本文件）。
+
+网关核心 183 项、安装包及发布脚本 12 项、管理界面 3 项、Rust 2 项、Web 全量单测 3414 项（行覆盖 95.96%）、e2e 工具单测 144 项通过。`gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。`native-pack` 生成两种架构的 DMG，Intel 主机 `native-smoke` 只读挂载检查签名、`aiao-mica` 协议登记、包内运行时识别测试 Console 档案和 API Key 模型替身对话。在临时 HOME 启动 Intel 版，观察到原生窗口调用并回收探测进程。另用本机 WKWebView 加载离线 UI 产物，配合模拟 IPC 验证未登录界面、确认地址后清空密钥、恢复默认值和展开高级设置。未用真实账户、未在 Apple 芯片实机运行，未人工验证浏览器唤起 Mica。仅 ad-hoc 签名，未经 Apple 公证；不发布桌面网页。
+
+`native-publish` 已将两个 DMG 和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.3.0/SHA256SUMS) 发布到 Cloudflare R2 的 `aiao-gateway-downloads/v0.3.0/`，保留原版本。首次整包回读超时后，改为按段下载并按顺序计算整包摘要，三个对象的大小和 SHA-256 均与本机产物一致。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223882275 | `5a6ab7327df1b5153839d305669195f226d9d6987f0c802bf10e628a899c8861` |
+| Intel        | 225506624 | `264acfe121555ca406016c27b182401cb9356e1029c84a0e26e10bb3acf46cfd` |
+
 ## 2026-12-19 US-213 macOS 图形网关测试版
 
 [本机网关 0.2.0](../apps/gateway/README.md) 的图形版与 CLI 共用运行时，不共用管理通道。`aiao-desktop-gateway:test`、`browser-test`、`native-test` 验证私有管道、启动失败、一次性配对、撤销、退出清理、配置和帮助键盘路径。检测用例覆盖本机 Console 登录、仅检测到普通 Claude Code 登录、未登录、检测失败与启动前登录失效。用虚构 Console 档案和本机替身验证 SDK 模型列表、授权方式和对话；不读取真实账号。管理界面用 Chromium 代替 WebView、接入真实 Node 服务。正式网页构建通过 `coding-environment`、`a11y` 两组冒烟，其中 `a11y.codingModels.gatewayDownload` 只检查链接与帮助，不访问外网。

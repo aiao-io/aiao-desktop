@@ -35,3 +35,26 @@ test('R2 只发布两个已校验的 DMG 与校验表；远端同版本内容不
   await writeFile(file.path, 'changed');
   await assert.rejects(artifacts(directory), /校验失败/u);
 });
+
+test('大安装包分段回读按位置计算完整摘要，任一段缺失、内容或范围不符都拒绝覆盖', async () => {
+  const body = 'apple-silicon';
+  const file = { url: `${origin}/test.dmg`, hash: await digest([body]), size: body.length };
+  const read =
+    (bad = '') =>
+    async (url, { headers }) => {
+      assert.equal(url, file.url);
+      const [start, end] = headers.Range.slice(6).split('-').map(Number);
+      if (bad === 'absent' || (bad === 'missing' && start > 0)) return new Response(null, { status: 404 });
+      const chunk = body.slice(start, end + 1);
+      return new Response(bad === 'modified' && start ? chunk.toUpperCase() : chunk, {
+        status: 206,
+        headers: {
+          'Content-Length': String(chunk.length),
+          'Content-Range': `bytes ${start}-${end}/${bad === 'range' && start ? 99 : body.length}`
+        }
+      });
+    };
+  assert.ok(await matches(file, read(), 3));
+  assert.equal(await matches(file, read('absent'), 3), false);
+  for (const bad of ['missing', 'modified', 'range']) await assert.rejects(matches(file, read(bad), 3), /拒绝覆盖/u);
+});

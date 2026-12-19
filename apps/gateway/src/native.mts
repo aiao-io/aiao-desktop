@@ -10,15 +10,12 @@ import { modelBase, operatorGateway, type Gateway } from './core/operator.mjs';
 type Request = Record<string, unknown>;
 
 const profile = join(homedir(), '.config/anthropic');
-const claude = join(
-  import.meta.dirname,
-  'node_modules/@anthropic-ai',
-  `claude-agent-sdk-darwin-${process.arch}`,
-  'claude'
-);
+// 仅由原生宿主在清空环境后传入，IPC 请求不能指定可执行文件。
+const claude = process.env.MICA_CLAUDE_PATH;
 
-/** 只采信包内 CLI 的状态分类，不将账号信息、输出或错误写入 IPC。 */
+/** 只采信宿主校验过的 CLI 的状态分类，不将账号信息、输出或错误写入 IPC。 */
 function status(cwd: string, isolated: boolean): Promise<'none' | 'console' | 'unsupported' | 'unknown'> {
+  if (!claude) return Promise.resolve('unknown');
   const env = {
     PATH: process.env.PATH,
     HOME: isolated ? cwd : homedir(),
@@ -80,6 +77,7 @@ async function start({ origin, auth, apiKey, port, projectsRoot, baseUrl }: Requ
   }
   try {
     const service = await operatorGateway(config.origin, apiKey, {
+      claudePath: claude,
       consoleProfile: auth === 'local' ? profile : undefined,
       loopbackPort: port,
       baseUrl,

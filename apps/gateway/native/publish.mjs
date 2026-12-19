@@ -22,19 +22,42 @@ export async function artifacts(directory) {
   return files;
 }
 
-export async function matches(file, get = fetch) {
-  const response = await get(file.url, { redirect: 'error', signal: AbortSignal.timeout(300000) });
-  if (response.status === 404) {
-    await response.body?.cancel();
-    return false;
+export async function matches(file, get = fetch, partSize = 8 * 1024 * 1024) {
+  const failure = `R2 下载校验失败或版本已被使用，拒绝覆盖：${file.url}`;
+  const ranged = file.size > partSize;
+  async function read(start) {
+    const end = Math.min(start + partSize, file.size) - 1;
+    const response = await get(file.url, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(300000),
+      headers: ranged ? { Range: `bytes=${start}-${end}` } : {}
+    });
+    if (!start && response.status === 404) {
+      await response.body?.cancel();
+      return null;
+    }
+    const valid =
+      ranged ?
+        response.status === 206 && response.headers.get('content-range') === `bytes ${start}-${end}/${file.size}`
+      : response.status === 200;
+    if (!valid || Number(response.headers.get('content-length')) !== end - start + 1) {
+      await response.body?.cancel();
+      throw new Error(failure);
+    }
+    return response.bytes();
   }
-  if (
-    response.status !== 200 ||
-    Number(response.headers.get('content-length')) !== file.size ||
-    (await digest(response.body)) !== file.hash
-  ) {
-    throw new Error(`R2 下载校验失败或版本已被使用，拒绝覆盖：${file.url}`);
+  // 大 DMG 逐批回读，超时按段计算。只允许首段 404 触发上传，整包摘要仍按字节顺序核对。
+  const first = await read(0);
+  if (!first) return false;
+  async function* chunks() {
+    yield first;
+    for (let start = partSize; start < file.size;) {
+      const batch = [];
+      for (let i = 0; i < 4 && start < file.size; i++, start += partSize) batch.push(read(start));
+      yield* await Promise.all(batch);
+    }
   }
+  if ((await digest(chunks())) !== file.hash) throw new Error(failure);
   return true;
 }
 

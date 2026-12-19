@@ -26,13 +26,24 @@
     },
     "browser-test": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "native-ui"],
       "options": { "command": "node apps/gateway/test/artifact.mjs browser" }
     },
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": { "command": "npm pack ./dist/apps/gateway --pack-destination ./dist/apps" }
+    },
+    "native-ui": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "{projectRoot}/native/ui/**/*",
+        "{projectRoot}/native/build-ui.mjs",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/gateway-ui"],
+      "options": { "command": "node apps/gateway/native/build-ui.mjs" }
     },
     "native-test": {
       "executor": "nx:run-commands",
@@ -41,12 +52,12 @@
         "cwd": "apps/gateway/native",
         "command": "cargo test --locked --release --manifest-path src-tauri/Cargo.toml"
       },
-      "dependsOn": ["native-icons"]
+      "dependsOn": ["native-icons", "native-ui"]
     },
     "native-pack": {
       "executor": "nx:run-commands",
       "cache": false,
-      "dependsOn": ["build", "native-icons"],
+      "dependsOn": ["build", "native-icons", "native-ui"],
       "options": {
         "cwd": "apps/gateway/native",
         "command": "node package.mjs"

@@ -177,22 +177,43 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
       ['Apple silicon', 'arm64'],
       ['Intel', 'x64']
     ]) {
-      const link = downloads.getByRole('link', { name: `Download Aiao Gateway · Mac · ${chip}`, exact: true });
+      const link = downloads.getByRole('link', { name: `Download Mica · Mac · ${chip}`, exact: true });
       await expect(link).toBeFocused();
       await expect(link).toHaveAttribute(
         'href',
-        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/Aiao-Gateway-0.2.0-macos-${arch}.dmg`
+        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-${arch}.dmg`
       );
       await page.keyboard.press('Tab');
     }
-    await expect(downloads.getByText('How to install and pair')).toBeFocused();
+    const help = downloads.getByRole('button', { name: 'How to install and pair' });
+    await expect(help).toBeFocused();
     await page.keyboard.press('Space');
-    await expect(downloads.locator('details')).toHaveAttribute('open', '');
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
     await expect(downloads).toContainText('one-time code');
+    await expect(downloads).toContainText('Node.js');
+    await expect(downloads).toContainText('Claude Code');
     await expect(downloads).toContainText('Console');
     await expect(downloads).toContainText('API key');
-    const downloadAxe = await new AxeBuilder({ page }).include('app-coding-gateway-download').analyze();
     await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(downloads.getByRole('button', { name: 'Configure API address' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    const base = downloads.getByRole('textbox', { name: 'Base URL' });
+    const review = downloads.getByRole('link', { name: 'Review in Mica' });
+    await expect(base).toBeFocused();
+    await expect(base).toHaveValue('https://api.anthropic.com');
+    await expect(review).toHaveAttribute('href', 'aiao-mica://configure?base=https%3A%2F%2Fapi.anthropic.com');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('http://remote.example');
+    await expect(review).toHaveCount(0);
+    await expect(downloads.getByRole('alert')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('https://models.example/api/');
+    await page.keyboard.press('Tab');
+    await expect(review).toBeFocused();
+    await expect(review).toHaveAttribute('href', 'aiao-mica://configure?base=https%3A%2F%2Fmodels.example%2Fapi');
+    const downloadAxe = await new AxeBuilder({ page }).include('app-coding-gateway-download').analyze();
     await app.getByLabel('Gateway port').fill('45137');
     await app.getByLabel('Pairing code').fill('cladue-model-fixture');
     await app.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -309,6 +330,7 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     await expect(rail).toContainText('No context snapshot available.');
     await expect(meter).toHaveCount(0);
     return {
+      gatewayBaseUrl: true,
       gatewayDownload: true,
       keyboardControls: [],
       noViolations: [

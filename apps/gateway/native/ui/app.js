@@ -1,6 +1,19 @@
+import '@ui-sdk/web/button';
+import '@ui-sdk/web/collapsible';
+import '@ui-sdk/web/input';
+import '@ui-sdk/web/password-input';
+import '@ui-sdk/web/progress';
+import '@ui-sdk/web/segmented-control';
+
 const { invoke } = window.__TAURI__.core;
 const field = id => document.getElementById(id);
 const value = id => field(id).value.trim();
+const focusButton = id => field(id).querySelector('button').focus();
+const onAction = (id, run) =>
+  field(id).addEventListener('action', event => {
+    const task = run();
+    if (task) event.detail.waitUntil(task);
+  });
 let previous = Promise.resolve();
 let revoked = false;
 let poll;
@@ -26,11 +39,29 @@ function showAuth() {
     : '请登录 Console 后重新检测。';
   field('login').textContent = login ? messages[login] + hint : '正在检测本机登录…';
   field('login').classList.toggle('available', available && local);
-  field('credentials').hidden = field('provider').hidden = !login || local;
-  field('key').disabled = field('base').disabled = !login || local;
-  if (local) field('key').value = field('base').value = '';
+  field('credentials').hidden = !login || local;
+  field('secret').disabled = field('base').disabled = !login || local;
+  if (local) setBase(field('base').defaultValue);
   field('detect').disabled = !login;
   field('start').disabled = !login || (local && !available);
+  field('accept').disabled = !login || field('setup').hidden;
+}
+
+function clearKey() {
+  field('secret').value = '';
+  field('secret').visible = false;
+}
+
+function setBase(base) {
+  clearKey();
+  field('provider').value = base;
+}
+
+async function readOffer() {
+  const base = await invoke('gateway', { request: { action: 'provider' } });
+  if (!base) return;
+  field('suggestion').textContent = base;
+  field('offer').hidden = false;
 }
 
 async function detect() {
@@ -49,6 +80,8 @@ function render({ endpoint, paired, expiresAt, code, auth }) {
   const online = Boolean(endpoint);
   field('setup').hidden = online;
   field('running').hidden = !online;
+  field('stop-first').hidden = !online;
+  field('accept').disabled = online || !login;
   field('state').classList.toggle('online', online);
   const state =
     !online ? '未启动'
@@ -92,13 +125,13 @@ async function run(action, options) {
     render(result);
     if (result.endpoint) poll = setTimeout(() => command('status'), 1000);
     if (action === 'start') {
-      field('key').value = '';
-      field('copy').focus();
+      clearKey();
+      focusButton('copy');
     }
     if (!result.endpoint) await detect();
-    if (action === 'stop') field('auth').focus();
-    if (action === 'revoke') field('issue').focus();
-    if (action === 'issue') field('copy').focus();
+    if (action === 'stop') field('auth').api.focus();
+    if (action === 'revoke') focusButton('issue');
+    if (action === 'issue') focusButton('copy');
   } catch (error) {
     render({});
     if (!login || options.auth === 'local') await detect();
@@ -106,21 +139,40 @@ async function run(action, options) {
   }
 }
 
-field('auth').onchange = () => {
+field('auth').addEventListener('valuechange', () => {
   field('error').textContent = '';
+  queueMicrotask(showAuth);
+});
+field('provider').addEventListener('valuechange', clearKey);
+onAction('reset', () => {
+  setBase(field('base').defaultValue);
+  field('key').focus();
+});
+onAction('accept', () => {
+  field('offer').hidden = true;
+  field('auth').value = 'api';
+  field('error').textContent = '';
+  setBase(field('suggestion').textContent);
   showAuth();
-};
-field('detect').onclick = () => command('auth');
+  field('key').focus();
+});
+onAction('dismiss', () => {
+  field('offer').hidden = true;
+  if (!field('running').hidden) focusButton('issue');
+  else if (!field('recovery').hidden) focusButton('retry');
+  else field('auth').api.focus();
+});
+onAction('detect', () => command('auth'));
 field('advanced').addEventListener('invalid', () => (field('advanced').open = true), true);
-field('choose').onclick = async () => {
+onAction('choose', async () => {
   const path = await invoke('choose_projects');
-  if (path) field('projects').value = path;
-};
+  if (path) field('directory').value = path;
+});
 field('setup').onsubmit = async event => {
   event.preventDefault();
   if (field('start').disabled) return;
   const local = useLocal();
-  field('start').disabled = field('auth').disabled = field('detect').disabled = true;
+  field('start').disabled = field('auth').disabled = field('detect').disabled = field('accept').disabled = true;
   await command('start', {
     auth: local ? 'local' : 'api',
     origin: value('origin'),
@@ -132,8 +184,8 @@ field('setup').onsubmit = async event => {
   field('auth').disabled = false;
   showAuth();
 };
-for (const action of ['issue', 'revoke', 'stop']) field(action).onclick = () => command(action);
-field('copy').onclick = async () => {
+for (const action of ['issue', 'revoke', 'stop']) onAction(action, () => command(action));
+onAction('copy', async () => {
   try {
     await navigator.clipboard.writeText(value('code'));
     field('notice').textContent = '已复制配对码。';
@@ -141,5 +193,40 @@ field('copy').onclick = async () => {
     field('code').select();
     field('notice').textContent = '已选中配对码，请按 ⌘C 复制。';
   }
-};
-void command('status');
+});
+const sources = { local: '本机', cache: '缓存', download: '已下载' };
+
+function showProgress({ payload: { component, received, total } }) {
+  field('transfer').hidden = false;
+  field('progress').value = Math.floor((received / total) * 100);
+  const stage = received === total ? `正在校验并安装 ${component}…` : `正在下载 ${component}…`;
+  if (field('stage').textContent !== stage) field('stage').textContent = stage;
+  const mib = size => (size / 1024 / 1024).toFixed(1);
+  field('amount').textContent = `${mib(received)} / ${mib(total)} MiB`;
+}
+
+async function prepare() {
+  field('error').textContent = '';
+  field('recovery').hidden = field('transfer').hidden = true;
+  field('stage').textContent = '正在检查这台 Mac 上的 Node.js 和 Claude Code…';
+  try {
+    const result = await invoke('gateway', { request: { action: 'prepare' } });
+    field('sources').textContent = `Node.js：${sources[result.node]} · Claude Code：${sources[result.claude]}`;
+    field('preparing').hidden = true;
+    await command('status');
+  } catch (error) {
+    field('transfer').hidden = true;
+    field('stage').textContent = '运行环境尚未就绪。';
+    field('error').textContent = String(error);
+    field('recovery').hidden = false;
+  }
+}
+
+onAction('retry', prepare);
+void window.__TAURI__.event.listen('runtime-progress', showProgress, { target: 'main' }).then(prepare, prepare);
+void window.__TAURI__.event
+  .listen('provider-offer', readOffer, { target: 'main' })
+  .then(readOffer)
+  .catch(() => {
+    field('error').textContent = '无法接收外部地址，请在 API 模式下手动填写 Base URL。';
+  });

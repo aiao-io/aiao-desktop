@@ -145,6 +145,7 @@ const KEYS = [
   'a11y.activity.noViolations',
   'a11y.localChat.keyboardControls',
   'a11y.localChat.noViolations',
+  'a11y.codingModels.gatewayBaseUrl',
   'a11y.codingModels.gatewayDownload',
   'a11y.codingModels.keyboardControls',
   'a11y.codingModels.noViolations',

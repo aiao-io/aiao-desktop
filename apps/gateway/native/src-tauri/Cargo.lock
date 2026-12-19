@@ -19,10 +19,12 @@ dependencies = [
 
 [[package]]
 name = "aiao-gateway"
-version = "0.2.0"
+version = "0.4.0"
 dependencies = [
  "rfd",
+ "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tauri",
  "tauri-build",
  "tokio",

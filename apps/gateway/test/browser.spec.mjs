@@ -1,9 +1,12 @@
+import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { fixture, start } from './artifact.mjs';
+
+const nativePage = new URL('../../../dist/apps/gateway-ui/index.html', import.meta.url).href;
 
 test('Chromium 管理页可登录、保存配置、签发配对码和撤销连接', { timeout: 25_000 }, async t => {
   const { state, env, cli } = await fixture(t);
@@ -47,12 +50,15 @@ test('原生管理界面：键盘查看帮助、配置、启动、重发、撤�
   const service = await sidecar(t, join(cli, '../native.mjs'), env);
   const browser = await chromium.launch();
   t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 860, height: 690 } });
+  const context = await browser.newContext({ viewport: { width: 860, height: 690 } });
+  const page = await context.newPage();
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.exposeFunction('invoke', async (command, { request } = {}) => {
     if (command === 'choose_projects') return env.AIAO_GATEWAY_STATE_DIR;
     assert.equal(command, 'gateway');
+    if (request.action === 'prepare') return { node: 'local', claude: 'download' };
+    if (request.action === 'provider') return null;
     if (request.action === 'status' && !running) return {};
     if (request.action === 'start') running = true;
     if (request.action === 'stop') {
@@ -64,14 +70,36 @@ test('原生管理界面：键盘查看帮助、配置、启动、重发、撤�
     return service.send(request.action === 'start' ? { ...request, port: 0 } : request);
   });
   await page.addInitScript(() => {
-    window.__TAURI__ = { core: { invoke: window.invoke } };
+    window.__TAURI__ = { core: { invoke: window.invoke }, event: { listen: async () => undefined } };
   });
-  await page.goto(new URL('../native/ui/index.html', import.meta.url).href);
-  await page.getByText('连接不上怎么办？').press('Space');
+  await page.goto(nativePage);
+  const help = page.getByRole('button', { name: '连接不上怎么办？' });
+  await help.press('Space');
+  assert.equal(await help.getAttribute('aria-expanded'), 'true');
   await page.getByText(/端口被占用/u).waitFor({ timeout: 3000 });
   const button = name => page.getByRole('button', { name, exact: true });
   await button('选择目录').press('Enter');
   await page.waitForFunction(() => document.querySelector('#projects').value !== '');
+  assert.equal(await page.title(), 'Mica');
+  const base = page.getByLabel('Base URL', { exact: true });
+  await base.waitFor({ timeout: 2000 });
+  assert.equal(await base.inputValue(), 'https://api.anthropic.com');
+  assert.ok(await page.getByLabel('模型 API Key').evaluate(input => input.validity.valueMissing));
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  assert.deepEqual(
+    violations.map(item => item.id),
+    []
+  );
+  await button('启动服务').press('Enter');
+  assert.equal(running, false);
+  await page.getByLabel('模型 API Key').fill('fixture-secret');
+  await button('显示密钥').press('Space');
+  assert.equal(await page.getByLabel('模型 API Key').getAttribute('type'), 'text');
+  await base.fill('https://models.example');
+  assert.equal(await page.getByLabel('模型 API Key').inputValue(), '');
+  await button('恢复官方地址').press('Enter');
+  assert.equal(await base.inputValue(), 'https://api.anthropic.com');
+  assert.equal(await page.getByLabel('模型 API Key').getAttribute('type'), 'password');
   await page.getByLabel('模型 API Key').fill('fixture-secret');
   await button('启动服务').press('Enter');
   await page.getByText('等待配对', { exact: true }).waitFor();
@@ -96,7 +124,14 @@ test('认证方式：优先本机、手动 API、停止后切换、失效提示�
   let login = 'console';
   let current;
   const starts = [];
+  let offer = 'https://models.example/anthropic';
   await page.exposeFunction('invoke', (_, { request }) => {
+    if (request.action === 'prepare') return { node: 'local', claude: 'download' };
+    if (request.action === 'provider') {
+      const base = offer;
+      offer = null;
+      return base;
+    }
     if (request.action === 'auth') return { login };
     if (request.action === 'stop') current = undefined;
     if (request.action === 'start') {
@@ -111,35 +146,64 @@ test('认证方式：优先本机、手动 API、停止后切换、失效提示�
     return current ?? {};
   });
   await page.addInitScript(() => {
-    window.__TAURI__ = { core: { invoke: window.invoke } };
+    window.__TAURI__ = {
+      core: { invoke: window.invoke },
+      event: {
+        listen: async (event, callback, options) => {
+          if (event === 'provider-offer' && options.target === 'main') window.offer = callback;
+        }
+      }
+    };
   });
-  await page.goto(new URL('../native/ui/index.html', import.meta.url).href);
-  const mode = page.getByRole('combobox', { name: '认证方式' });
+  await page.goto(nativePage);
+  const mode = page.getByRole('radiogroup', { name: '认证方式' });
+  const option = name => mode.getByRole('radio', { name, exact: true });
   const key = page.getByLabel('模型 API Key');
   const button = name => page.getByRole('button', { name, exact: true });
   await page.getByText(/已检测到本机 Console 登录/u).waitFor();
-  assert.equal(await mode.inputValue(), 'auto');
+  assert.ok(await option('自动').isChecked());
   assert.ok(await key.isHidden());
+  const base = page.getByLabel('Base URL', { exact: true });
+  assert.ok(await base.isHidden());
+  await page.getByText('https://models.example/anthropic', { exact: true }).waitFor({ timeout: 2000 });
   await button('启动服务').press('Enter');
   await page.getByText('当前认证：本机 Console').waitFor();
+  assert.ok(await button('使用此地址').isDisabled());
   assert.equal(starts[0].auth, 'local');
   assert.ok(!starts[0].apiKey && !starts[0].baseUrl);
   await button('停止服务').press('Enter');
-  await mode.selectOption('api');
+  await option('自动').press('ArrowRight');
+  assert.ok(await option('本机 Console').isChecked());
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await option('API Key').isChecked());
+  await key.fill('fixture-secret');
+  assert.equal(await base.inputValue(), 'https://api.anthropic.com');
+  await button('使用此地址').press('Enter');
+  assert.equal(await base.inputValue(), 'https://models.example/anthropic');
+  assert.equal(await key.inputValue(), '');
   await key.fill('fixture-secret');
   await button('重新检测').press('Enter');
   await button('启动服务').press('Enter');
   await page.getByText('当前认证：API Key').waitFor();
   assert.equal(starts[1].apiKey, 'fixture-secret');
+  assert.equal(starts[1].baseUrl, 'https://models.example/anthropic');
+  offer = 'https://other.example';
+  await page.evaluate(() => window.offer());
+  await page.getByText('https://other.example', { exact: true }).waitFor();
+  assert.ok(await button('使用此地址').isDisabled());
+  await button('忽略').press('Enter');
+  assert.equal(await base.inputValue(), 'https://models.example/anthropic');
+  assert.equal(starts.length, 2);
   login = 'none';
   await button('停止服务').press('Enter');
-  await mode.selectOption('local');
+  await option('本机 Console').click();
   await button('重新检测').press('Space');
   await page.getByText(/未检测到本机登录/u).waitFor();
   assert.ok(await button('启动服务').isDisabled());
-  await mode.selectOption('auto');
+  await option('自动').click();
   await key.waitFor();
   assert.equal(await key.inputValue(), '');
+  assert.equal(await base.inputValue(), 'https://api.anthropic.com');
   login = 'unsupported';
   await button('重新检测').press('Enter');
   await page.getByText(/已检测到 Claude Code 登录/u).waitFor();
@@ -148,4 +212,57 @@ test('认证方式：优先本机、手动 API、停止后切换、失效提示�
   await button('重新检测').press('Enter');
   await page.getByText(/无法检测本机登录/u).waitFor();
   assert.ok(await key.isVisible());
+});
+
+test('轻量版先准备运行环境；显示下载进度，失败时可用键盘重试，成功后才检测登录', { timeout: 15000 }, async t => {
+  const browser = await chromium.launch();
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  page.setDefaultTimeout(3500);
+  await page.addInitScript(() => {
+    let attempt = 0;
+    let progress;
+    window.calls = [];
+    window.__TAURI__ = {
+      event: {
+        listen: async (event, callback) => {
+          if (event === 'runtime-progress') progress = callback;
+        }
+      },
+      core: {
+        invoke: async (_, { request }) => {
+          window.calls.push(request.action);
+          if (request.action === 'prepare') {
+            if (++attempt === 1) {
+              progress({ payload: { component: 'Claude Code', received: 5242880, total: 10485760 } });
+              return new Promise((_, reject) => (window.fail = () => reject('下载失败，请检查网络。')));
+            }
+            return { node: 'local', claude: 'cache' };
+          }
+          if (request.action === 'auth') return { login: 'none' };
+          if (request.action === 'provider') return null;
+          return {};
+        }
+      }
+    };
+  });
+  await page.goto(nativePage);
+  const progress = page.getByRole('progressbar', { name: '运行环境下载进度' });
+  await progress.waitFor();
+  assert.equal(await progress.getAttribute('aria-valuenow'), '50');
+  await page.getByText(/正在下载 Claude Code/u).waitFor();
+  assert.ok(await page.getByRole('button', { name: '启动服务' }).isHidden());
+  assert.ok(!(await page.evaluate(() => window.calls.includes('auth'))));
+  await page.evaluate(() => window.fail());
+  await page.getByRole('alert').filter({ hasText: '下载失败' }).waitFor();
+  await page.getByRole('button', { name: '重试' }).press('Enter');
+  await page.getByLabel('模型 API Key').waitFor();
+  await page.getByText(/Node.js：本机.*Claude Code：缓存/u).waitFor();
+  assert.ok(await progress.isHidden());
+  assert.deepEqual(await page.evaluate(() => window.calls.filter(name => name !== 'provider')), [
+    'prepare',
+    'prepare',
+    'status',
+    'auth'
+  ]);
 });

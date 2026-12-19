@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { on, once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -13,38 +14,82 @@ import { installer, output } from './release.mjs';
 
 const origin = 'https://desktop.aiao.io';
 
-test('只读挂载当前架构 DMG，用包内 Node 和真实 Agent SDK 完成本机替身对话', { timeout: 60000 }, async t => {
-  const { cwd, env, authHeaders } = await modelFixture(t, textReply);
-  const mount = await mkdtemp(join(tmpdir(), 'aiao-gateway-dmg-'));
-  execFileSync('hdiutil', [
-    'attach',
-    '-readonly',
-    '-nobrowse',
-    '-mountpoint',
-    mount,
-    join(output, installer(process.arch))
-  ]);
-  try {
-    const app = join(mount, 'Aiao Gateway.app');
-    execFileSync('codesign', ['--verify', '--deep', '--strict', app]);
-    const runtime = join(app, 'Contents/Resources/runtime');
-    await consoleFixture(cwd);
-    await run(t, runtime, cwd, { auth: 'local', apiKey: '', baseUrl: '' });
-    assert.equal(authHeaders.length, 0);
-    await run(t, runtime, cwd, { auth: 'api', apiKey: env.ANTHROPIC_API_KEY, baseUrl: env.ANTHROPIC_BASE_URL });
-    assert.deepEqual(authHeaders[0], { 'x-api-key': env.ANTHROPIC_API_KEY, authorization: undefined });
-  } finally {
-    execFileSync('hdiutil', ['detach', mount]);
-    await rm(mount, { force: true, recursive: true });
+test(
+  '只读挂载轻量 DMG，校验外部运行环境、本机复用、缓存和真实 SDK 替身对话',
+  { timeout: process.env.MICA_CHECK_DOWNLOADS === '1' ? 3800000 : 120000 },
+  async t => {
+    const { cwd, env, authHeaders } = await modelFixture(t, textReply);
+    const mount = await mkdtemp(join(tmpdir(), 'aiao-gateway-dmg-'));
+    execFileSync('hdiutil', [
+      'attach',
+      '-readonly',
+      '-nobrowse',
+      '-mountpoint',
+      mount,
+      join(output, installer(process.arch))
+    ]);
+    try {
+      const app = join(mount, 'Mica.app');
+      execFileSync('codesign', ['--verify', '--deep', '--strict', app]);
+      const scheme = execFileSync(
+        'plutil',
+        ['-extract', 'CFBundleURLTypes.0.CFBundleURLSchemes.0', 'raw', join(app, 'Contents/Info.plist')],
+        { encoding: 'utf8' }
+      );
+      assert.equal(scheme.trim(), 'aiao-mica');
+      const runtime = join(app, 'Contents/Resources/runtime');
+      assert.ok(!existsSync(join(runtime, 'node')));
+      assert.ok(!existsSync(join(runtime, 'node_modules/@anthropic-ai', `claude-agent-sdk-darwin-${process.arch}`)));
+      const cache = join(cwd, 'Mica Runtime');
+      execFileSync(
+        'cargo',
+        [
+          'test',
+          '--release',
+          '--locked',
+          '--manifest-path',
+          'src-tauri/Cargo.toml',
+          'mounted_runtime',
+          '--',
+          '--ignored'
+        ],
+        {
+          env: {
+            ...process.env,
+            MICA_TEST_RESOURCES: runtime,
+            MICA_TEST_CACHE: cache,
+            MICA_TEST_ARCHIVES: join(output, 'cache')
+          },
+          stdio: 'inherit'
+        }
+      );
+      const manifest = JSON.parse(await readFile(join(runtime, 'runtime.json'), 'utf8'));
+      const tools = {
+        node: join(cache, manifest.node.executable, 'node'),
+        claude: join(cache, manifest.claude.executable, 'claude')
+      };
+      await consoleFixture(cwd);
+      await run(t, runtime, tools, cwd, { auth: 'local', apiKey: '', baseUrl: '' });
+      assert.equal(authHeaders.length, 0);
+      await run(t, runtime, tools, cwd, {
+        auth: 'api',
+        apiKey: env.ANTHROPIC_API_KEY,
+        baseUrl: env.ANTHROPIC_BASE_URL
+      });
+      assert.deepEqual(authHeaders[0], { 'x-api-key': env.ANTHROPIC_API_KEY, authorization: undefined });
+    } finally {
+      execFileSync('hdiutil', ['detach', mount]);
+      await rm(mount, { force: true, recursive: true });
+    }
   }
-});
+);
 
-async function run(t, runtime, home, credentials) {
+async function run(t, runtime, tools, home, credentials) {
   const service = await sidecar(
     t,
     join(runtime, 'native.mjs'),
-    { HOME: home, PATH: '/usr/bin:/bin' },
-    join(runtime, 'node')
+    { HOME: home, PATH: '/usr/bin:/bin', MICA_CLAUDE_PATH: tools.claude },
+    tools.node
   );
   try {
     assert.deepEqual(await service.send({ action: 'auth' }), { login: 'console' });

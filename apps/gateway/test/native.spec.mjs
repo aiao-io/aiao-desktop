@@ -69,7 +69,7 @@ test('本机启动拒绝不安全的来源、模型地址、空凭据、非法�
 
 test('认证探测只返回分类；本机模式启动前复查 Console，不接受自定义地址或订阅登录', { timeout: 15000 }, async t => {
   const { env, cli } = await fixture(t);
-  const bin = join(cli, '../node_modules/@anthropic-ai', `claude-agent-sdk-darwin-${process.arch}`);
+  const bin = join(env.HOME, 'runtime');
   await mkdir(bin, { recursive: true });
   const probe = (profile, regular = profile) =>
     writeFile(
@@ -88,7 +88,11 @@ echo '{"loggedIn":true,"authMethod":"'"$method"'","apiProvider":"firstParty","em
 `,
       { mode: 0o755 }
     );
-  const { send, close } = await sidecar(t, join(cli, '../native.mjs'), { ...env, ANTHROPIC_API_KEY: 'fixture-secret' });
+  const { send, close } = await sidecar(t, join(cli, '../native.mjs'), {
+    ...env,
+    MICA_CLAUDE_PATH: join(bin, 'claude'),
+    ANTHROPIC_API_KEY: 'fixture-secret'
+  });
   const detect = () => send({ action: 'auth' });
   const local = { ...settings, auth: 'local', apiKey: '' };
   assert.deepEqual(await detect(), { login: 'unknown' });
