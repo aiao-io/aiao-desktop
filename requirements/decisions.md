@@ -12,7 +12,7 @@ Aiao Desktop 使用 `ADESK-US-*` / `ADESK-EPIC-*` 编号，在本目录独立统
 
 产品根保留 `aiao-desktop` 这个 Nx 项目名，承载需求门禁、安全门禁与聚合验证 `verify`；子项目名加后缀（`aiao-desktop-web`、`aiao-desktop-e2e`）。e2e 只通过 web 的构建产物验证行为，不 import web 的源码。眼下没有跨应用共用的代码，不建产品私有包；出现真实的共用需要时，按治理办法建 `@aiao-desktop/*` 私有包。
 
-US-213 的阶段 A 驱动原型位于 `gateway/`，归产品根 Nx 目标验收；产品根的私有 manifest 声明 Node 专用依赖。它与浏览器运行时独立，不变更既有 web、e2e 的依赖方向。
+US-213 的 Node 网关归 `apps/gateway`，交互终端入口与安装版 CLI 共用 `apps/gateway/src/core/`。产品根的私有 manifest 声明 Node 专用依赖。跨应用浏览器回归放在 `scripts/gateway-browser/`，由产品根 Nx 目标验收；web、e2e 不导入网关模块。
 
 ## D-03：只有前端，敏感密钥不进产物
 

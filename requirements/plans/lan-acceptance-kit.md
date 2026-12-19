@@ -5,8 +5,8 @@
 ## 前置
 
 - A、B 两机同一局域网，互通（`ping` 可达），B 机 IP 记为 `LAN_IP`。
-- 两机都装 Node 26+ 与 git；B 机另装 Docker（US-215 终端验收需要，见 [网关配置](../../gateway/README.md#远程终端)）。
-- A 机检出本仓库并完成 `pnpm install`；B 机只需仓库里的 `gateway/`（连同 `test-support/` 与 `package.json` 依赖即可）。
+- 两机都装 Node 26+ 与 git；B 机另装 Docker（US-215 终端验收需要，见 [网关配置](../../apps/gateway/DEVELOPMENT.md#远程终端)）。
+- A 机检出本仓库并完成 `pnpm install`；B 机需要 `apps/gateway/`、`scripts/gateway-browser/` 和根 `package.json` 声明的依赖，保留仓库相对目录结构。
 
 ## 第 1 步：B 机启动网关
 
@@ -28,7 +28,7 @@ AIAO_GATEWAY_CERT=/tmp/adesk-cert.pem AIAO_GATEWAY_KEY=/tmp/adesk-key.pem \
 AIAO_OVERLAY_WORKTREE=/tmp/adesk-remote LAN_TS_PORT=4601 \
 ANTHROPIC_API_KEY=fixture-not-a-credential ANTHROPIC_BASE_URL=http://<A 机 IP>:4599 \
 AIAO_SHELL_DOCKER_SOCKET=<绝对路径> AIAO_SHELL_IMAGE_ID=<镜像完整 ID> \
-node gateway/browser/lan-instrument.mjs
+node scripts/gateway-browser/lan-instrument.mjs
 ```
 
 配对码每次签发后 60 秒有效，只能用一次；第 2 步用过的码不能给第 4 步。仅在隔离验收网段临时开放 4499 和 4601 给 A 机，完成后关闭插桩。时间戳服务随网关绑定指定接口，`/edit` 只用于合成 Git 工作树，不得把插桩服务用于生产。终端验收须同时提供 Docker 套接字与已安装镜像的完整 ID。
@@ -53,7 +53,7 @@ node gateway/browser/lan-instrument.mjs
 不要拿延迟套件的 `Connected` 或自动重试当作会话恢复证据。此段在独立的测试工作区执行，登记目标沿用已授权的 B 机。另开 B 机终端，在 checkout 根目录启动只监听 B 机回环的模型替身，无需真实模型凭据：
 
 ```bash
-node gateway/browser/lan-support.mjs --recovery-model
+node scripts/gateway-browser/lan-support.mjs --recovery-model
 ```
 
 1. 在 B 机用第 1 步的 TLS、地址、端口及桌面来源启动网关。为本轮额外设置 `AIAO_CODING_HISTORY_ROOT`（私有、空的绝对路径，重启时保留）和 `ANTHROPIC_BASE_URL=http://127.0.0.1:4599`（不要指向步骤 4 的 A 机替身）。不要同时开第二个写同一历史目录的网关。

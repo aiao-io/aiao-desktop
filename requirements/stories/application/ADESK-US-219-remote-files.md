@@ -68,7 +68,7 @@ capabilities: []
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
-验收证据：阶段 A 用网关单测（`gateway/*.spec.mjs`）与真实网关的浏览器回归（`pnpm nx run aiao-desktop:gateway-files-browser-test`，对正式构建跑 `gateway/browser/remote-files.spec.mjs`）；阶段 B 先过同一条浏览器回归的本机档，再按 [LAN 验收套件](../../plans/lan-acceptance-kit.md) 在真实授权设备上取证（AC#14 的确认卡延迟由套件的 files 段采样）。逐轮的环境、观察与保留项记在 [US-219 验收记录](../../plans/ADESK-US-219-evidence.md)。
+验收证据：阶段 A 用网关单测（`apps/gateway/src/core/*.spec.mjs`）与真实网关的浏览器回归（`pnpm nx run aiao-desktop:gateway-files-browser-test`，对正式构建跑 `scripts/gateway-browser/remote-files.spec.mjs`）；阶段 B 先过同一条浏览器回归的本机档，再按 [LAN 验收套件](../../plans/lan-acceptance-kit.md) 在真实授权设备上取证（AC#14 的确认卡延迟由套件的 files 段采样）。逐轮的环境、观察与保留项记在 [US-219 验收记录](../../plans/ADESK-US-219-evidence.md)。
 
 - 阶段 A 的 AC#1～AC#9 按本机档通过；AC#4 的「取消」由传输单测覆盖，AC#9 的读屏属于自动化检查（无障碍树、axe），不替代人工 VoiceOver 验收（[ADESK-US-108](../desktop/ADESK-US-108-accessibility.md)）。
 - 阶段 B 的 AC#10～AC#13 在本机档通过、标 ⚠️：关闭判据是局域网档；AC#14 只能在局域网档测，套件已就绪、只做过本机回环演练。
@@ -78,7 +78,7 @@ capabilities: []
 - 帧前缀 `files_`，与 `shell_` 同构，挂在现有配对 WebSocket 上；桌面按 `ready` 帧报告的 `files` 能力开启通道。索引：`files_index { since }` → `{ cursor, upserts, removals, truncated }`；读：`files_stat`、`files_read`（单次不超过 64 KiB）；写族：`files_copy` 等先发 `files_confirm`，用户以 `files_decision` 回答，超时视为拒绝。
 - 网关裁决复用 `workspace-path.mjs` 的文件名白名单、敏感名正则、`realpath` 与 `nlink === 1` 校验；内容哈希按 `mtime + size → sha256` 惰性缓存。
 - 本地集合：远程文件索引、传输任务、经手内容索引（哈希 → 本地文件与版本戳），均不进桌面备份归档；新增实体按 [D-07](../../decisions.md#d-07系统数据存在本地-sqlite) 与升级路径规则补建，并验证旧库升级后重开。实现为与覆盖层同样的独立 SQLite 库 `<桌面库名>-remote-files-v1`（命名空间 `remotefiles`），首次打开「远程文件」时新建，不改动桌面主库，所以没有旧库补建；刷新后重开由浏览器回归的 AC#8 步骤覆盖。
-- 网关推送：去抖到期后按「游标比上次推送时前进了没有」决定是否推送 `files_changed`，不看这次重扫有没有新变化——否则某个客户端先拉增量（`changes` 会先重扫）就会吞掉其他客户端的推送（[files-index.spec.mjs](../../../gateway/files-index.spec.mjs) 有回归用例）。
+- 网关推送：去抖到期后按「游标比上次推送时前进了没有」决定是否推送 `files_changed`，不看这次重扫有没有新变化——否则某个客户端先拉增量（`changes` 会先重扫）就会吞掉其他客户端的推送（[files-index.spec.mjs](../../../apps/gateway/src/core/files-index.spec.mjs) 有回归用例）。
 - 复制到本地：「复制到「下载」」走现有导入路径，重名按 Finder 规则改名；「复制到…」用桌面保存面板选目录与文件名，只有用户在面板里确认覆盖同名文件时才覆盖（与 TextEdit 另存一致），其余同样按规则改名。去重命中时对本地文件重算 SHA-256，与网关摘要一致才复用；本地文件版本戳变了或文件不在了就作废记录、重新拉取。
 - 不可操作的条目（符号链接、特殊文件、多硬链接文件）在树里带说明标签，读屏经 `aria-describedby` 念出；详情里不提供复制入口，网关侧另有同样的裁决。
 - 整理帧（阶段 B）：`files_mkdir { root, parent, name }`、`files_rename { root, path, version?, name }`、`files_move { root, path, version?, destination }`、`files_delete { root, path, version? }` 都先由网关核对（文件带版本，目录不带），再发确认卡，完成回 `files_done { path }`；新名字沿用浏览范围的裁决，移动与改名绝不覆盖已有条目（文件用硬链接占位再删旧名）。删除前网关数清文件夹里的条目，子树里有受保护或敏感的名字（如 `.git`）就整个拒绝，免得用户看不到也删掉；改名与移动不展开子树，隐藏内容随文件夹一起走。
@@ -86,11 +86,11 @@ capabilities: []
 
 ## 实现文件
 
-- `gateway/` — `files` 通道、授权目录与索引游标
+- `apps/gateway/src/core/` — `files` 通道、授权目录与索引游标
 - `apps/web/src/app/apps/remote-files/` — 「远程文件」内置应用：会话（`remote-files-session.ts`）、本地库（`remote-files-store.ts`）、传输队列（`remote-transfers.ts`）、目录树与预览（`remote-files-tree.ts`、`remote-files-preview.ts`）、写本地 Finder（`remote-files-disk.ts`）、整理面板（`remote-files-organize.ts`）与窗口组件
 - `apps/web/src/app/services/` — 网关连接的 `files` 通道（`gateway-connections.ts`）与目标的 `files` 能力（`remote-targets.ts`）
 - `apps/web/src/app/i18n/remote-files-catalog.ts` — 中英文案
-- `gateway/browser/remote-files.spec.mjs` — 真实网关的浏览器回归
+- `scripts/gateway-browser/remote-files.spec.mjs` — 真实网关的浏览器回归
 
 ## References
 

@@ -59,7 +59,7 @@ capabilities: []
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
-验收证据：单测 `apps/web/src/app/apps/coding/coding-settings.spec.ts`（弹窗结构、返回、本地连接 / 断开、远程切换、退出、模型与强度下拉框、工作树路径）与 `coding-session.spec.ts`（`ready` / `settings_changed` 帧解析与白名单选择）；网关 `operator-config.spec.mjs` / `turn-channel.spec.mjs`（白名单解析与校验、SDK 透传）；`gateway/browser/coding-models.spec.mjs` 验证目录重试与实际续聊请求，冒烟 `a11y.codingModels` 验证按键和读屏结构。`apps/e2e/src/groups/language.mjs` 的 `lazyHelpAndCoding` 检查项（齿轮打开弹窗、工作区与退出可见、关闭回到会话、白色背景）。
+验收证据：单测 `apps/web/src/app/apps/coding/coding-settings.spec.ts`（弹窗结构、返回、本地连接 / 断开、远程切换、退出、模型与强度下拉框、工作树路径）与 `coding-session.spec.ts`（`ready` / `settings_changed` 帧解析与白名单选择）；网关 `operator-config.spec.mjs` / `turn-channel.spec.mjs`（白名单解析与校验、SDK 透传）；`scripts/gateway-browser/coding-models.spec.mjs` 验证目录重试与实际续聊请求，冒烟 `a11y.codingModels` 验证按键和读屏结构。`apps/e2e/src/groups/language.mjs` 的 `lazyHelpAndCoding` 检查项（齿轮打开弹窗、工作区与退出可见、关闭回到会话、白色背景）。
 
 ## 技术笔记
 
@@ -76,8 +76,8 @@ capabilities: []
 - `apps/web/src/app/apps/coding/coding.ts` / `coding.html` / `coding.scss`
 - `apps/web/src/app/apps/coding/coding-session.ts` / `coding-session.spec.ts`
 - `apps/web/src/app/i18n/coding-catalog.ts`
-- `gateway/operator-config.mjs`（`codingChoices`）/ `operator-config.spec.mjs` / `operator-cli.mjs` / `operator.mjs` / `chat-socket.mjs` / `turn-channel.mjs` / `text-turn.mjs` / `coding-worktree.mjs` / `turn-channel.spec.mjs` / `chat-socket.spec.mjs`
-- `gateway/README.md`
+- `apps/gateway/src/core/operator-config.mjs`（`codingChoices`）/ `operator-config.spec.mjs` / `operator.mjs` / `chat-socket.mjs` / `turn-channel.mjs` / `text-turn.mjs` / `coding-worktree.mjs` / `turn-channel.spec.mjs` / `chat-socket.spec.mjs`
+- `apps/gateway/operator-cli.mjs` / `apps/gateway/DEVELOPMENT.md`
 - `apps/e2e/src/groups/language.mjs`
 
 ## References

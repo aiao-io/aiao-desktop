@@ -101,8 +101,8 @@ capabilities: []
 
 ## 实现文件
 
-- `gateway/loopback.mjs`：本机配对与会话探测。
-- `gateway/text-turn.mjs`、`question-permission.mjs`：纯文本与可选提问的单轮 Claude 驱动，通过 `chat-socket.mjs` 与 `turn-channel.mjs` 接入桌面窗口；不开放文件读写或 shell。
+- `apps/gateway/src/core/loopback.mjs`：本机配对与会话探测。
+- `apps/gateway/src/core/text-turn.mjs`、`question-permission.mjs`：纯文本与可选提问的单轮 Claude 驱动，通过 `chat-socket.mjs` 与 `turn-channel.mjs` 接入桌面窗口；不开放文件读写或 shell。
 
 - `apps/web/src/app/apps/coding/`：按需加载的内置窗口与本页会话视图。
 

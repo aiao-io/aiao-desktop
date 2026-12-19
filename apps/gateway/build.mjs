@@ -14,12 +14,10 @@ await rm(out, { recursive: true, force: true });
 execFileSync(process.execPath, [require.resolve('typescript/bin/tsc'), '-p', join(dirname, 'tsconfig.json')], {
   stdio: 'inherit'
 });
-const core = join(root, 'gateway');
+const core = join(dirname, 'src/core');
 const coreOut = join(out, 'core');
 await mkdir(coreOut);
-const runtimeFiles = (await readdir(core)).filter(
-  name => /^(?!.*\.spec\.mjs$).+\.(mjs|html)$/u.test(name) && name !== 'operator-cli.mjs'
-);
+const runtimeFiles = (await readdir(core)).filter(name => /\.(mjs|html)$/u.test(name) && !name.endsWith('.spec.mjs'));
 await Promise.all(runtimeFiles.map(name => copyFile(join(core, name), join(coreOut, name))));
 await cp(join(dirname, 'web'), join(out, 'web'), { recursive: true });
 await cp(join(dirname, 'deploy'), join(out, 'deploy'), { recursive: true });

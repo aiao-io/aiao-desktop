@@ -862,9 +862,9 @@ Finder 修复已发布到生产。部署专属地址逐文件对账通过，两�
 
 [LAN 验收套件](plans/lan-acceptance-kit.md)的三个脚本在本机按生产拓扑冒烟通过：桌面以路由拦截顶替为生产来源 `https://desktop.aiao.io`（工作台握手只信任该来源，TLS 网关也只收 https 桌面来源），网关以 TLS 监听回环、证书按 SPKI 钉扎，工作台走本地构建。整条链实测：插桩网关（stdin EOF 后继续服务，`/pair` 带来源返回 200、无来源 403）→ 桌面登记配对 → 编码窗口仓库配对 → 打开 Aiao Code → 宿主页绑定 → 文件树与编辑器注入（`lan-workbench-echo visible:true`，AC#9）→ 超 512 KiB 拒收且双端提示（`lan-workbench-oversize-rejected reasonShown:true`，AC#10）。期间修掉四个会挡住跨机验收的问题：插桩网关遇 stdin EOF 即退出、Live updates 需要先加载远程仓库身份（Check repository pairing）、桌面必须用受信生产来源（TLS 回环桌面被工作台握手拒收）、Playwright 路由逆序匹配导致本地构建顶替被 catch-all 放行到线上。异机实测仍按套件在真实设备上执行。[冒烟输出](evidence/2026-12-03/lan-echo-smoke.txt)
 
-同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../gateway/browser/overlay-host/echo.spec.mjs)
+同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../scripts/gateway-browser/overlay-host/echo.spec.mjs)
 
-2026-12-04 延迟采样脚本（`gateway/browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
+2026-12-04 延迟采样脚本（`scripts/gateway-browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
 
 ## 2026-12-03 Tauri 三故事自动化门禁
 
@@ -1148,7 +1148,7 @@ A07 增量通过 Orbit 的 lint、typecheck、build 与 262 项测试，包括�
 
 ## 2026-12-02 US-213：桌面窗口接通本机网关
 
-[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../gateway/README.md)。
+[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../apps/gateway/DEVELOPMENT.md)。
 
 增量复验：[网关 20 项与覆盖率](evidence/2026-12-02/gateway-channel-test.txt)、[网页 2697 项单测](evidence/2026-12-02/coding-web-unit.txt)、[操作者终端](evidence/2026-12-02/operator-terminal.txt)。浏览器还核对工具由执行中变为完成、关闭重开保留本页用量但不自动连接。先前产品全量 `verify` 的 `apps` 组关闭窗口超时；[新产物单组复跑](evidence/2026-12-02/coding-apps-smoke.txt)通过，不能代替整组门禁。
 

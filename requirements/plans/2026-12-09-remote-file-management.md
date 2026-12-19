@@ -21,19 +21,19 @@ related: [ADESK-US-210, ADESK-US-213, ADESK-US-214, ADESK-US-215, ADESK-US-111, 
 
 ## 2. 现状盘点
 
-| 既有能力                                                                            | 所在                                                                                                                                                 | 与本设计的复用关系                                                        |
-| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 远程目标登记 + 能力声明（`coding`/`terminal`/`overlay`）                            | [remote-targets.ts](../../apps/web/src/app/services/remote-targets.ts)                                                                               | 新增 `files` 能力；登记时授权，无授权不可见                               |
-| 配对码 → 限时会话凭据 → 共享 WebSocket（`/chat`，`ready` 帧后按 `kind` 前缀分派）   | [gateway-connections.ts](../../apps/web/src/app/services/gateway-connections.ts)                                                                     | 新增 `files` 通道，帧前缀 `files_`，与 `shell_` 同构                      |
-| 网关第二道闸：文件名白名单、敏感名黑名单、realpath/nlink 防链接逃逸、目录权限位校验 | [workspace-path.mjs](../../gateway/workspace-path.mjs)、[coding-worktree.mjs](../../gateway/coding-worktree.mjs)                                     | 直接复用为 files 通道的裁决层                                             |
-| 版本化原子写（mkdtemp staging + rename/link、版本校验后再写）                       | `coding-worktree.mjs` 的 `write`                                                                                                                     | 复用为远程写/覆盖的落盘手法                                               |
-| overlay 字节传输（`overlay_read` 64 KiB/次、`stale_version`、版本重新校验）         | [overlay-channel.mjs](../../gateway/overlay-channel.mjs)、[overlay-host-browser.mjs](../../gateway/overlay-host-browser.mjs)                         | 复用为 files 通道的字节读取与复制下载                                     |
-| 确认卡（ask → waitForDecision，超时/拒绝语义）                                      | [question-permission.mjs](../../gateway/question-permission.mjs)                                                                                     | 文件操作确认复用同一形态（用户直接操作，不占用会话回合）                  |
-| cladue「文件」面板：Git 索引文件树、搜索、8 KiB 文本预览、`@` 引用                  | [coding-files.ts](../../apps/web/src/app/apps/coding/coding-files.ts)、[coding-file-tree.ts](../../apps/web/src/app/apps/coding/coding-file-tree.ts) | 树索引/可见行纯函数提出共用；面板职责不变（服务对话上下文）               |
-| 本地虚拟磁盘：DesktopFile、copy/move/import 操作、导入大小校验                      | `apps/web/src/app/disk/`、[file-import.ts](../../apps/web/src/app/services/file-import.ts)                                                           | 远程 → 本地的落点；上传的逆路径                                           |
-| 内置应用登记（纯数据清单 + 懒加载 loader）                                          | [app-manifests.ts](../../apps/web/src/app/apps/app-manifests.ts)、[registry.ts](../../apps/web/src/app/apps/registry.ts)                             | 新增「远程文件」应用条目                                                  |
-| 远程终端（Docker 隔离 shell）                                                       | US-215                                                                                                                                               | 可选联动：在远程终端打开目录                                              |
-| 本地 RxDB（SQLite、live query、变更日志）                                           | US-102、US-214 的 overlay 集合                                                                                                                       | 新增 `RemoteFileIndex` 与 `RemoteTransfer` 两个集合（§6）；界面响应式更新 |
+| 既有能力                                                                            | 所在                                                                                                                                                     | 与本设计的复用关系                                                        |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 远程目标登记 + 能力声明（`coding`/`terminal`/`overlay`）                            | [remote-targets.ts](../../apps/web/src/app/services/remote-targets.ts)                                                                                   | 新增 `files` 能力；登记时授权，无授权不可见                               |
+| 配对码 → 限时会话凭据 → 共享 WebSocket（`/chat`，`ready` 帧后按 `kind` 前缀分派）   | [gateway-connections.ts](../../apps/web/src/app/services/gateway-connections.ts)                                                                         | 新增 `files` 通道，帧前缀 `files_`，与 `shell_` 同构                      |
+| 网关第二道闸：文件名白名单、敏感名黑名单、realpath/nlink 防链接逃逸、目录权限位校验 | [workspace-path.mjs](../../apps/gateway/src/core/workspace-path.mjs)、[coding-worktree.mjs](../../apps/gateway/src/core/coding-worktree.mjs)             | 直接复用为 files 通道的裁决层                                             |
+| 版本化原子写（mkdtemp staging + rename/link、版本校验后再写）                       | `coding-worktree.mjs` 的 `write`                                                                                                                         | 复用为远程写/覆盖的落盘手法                                               |
+| overlay 字节传输（`overlay_read` 64 KiB/次、`stale_version`、版本重新校验）         | [overlay-channel.mjs](../../apps/gateway/src/core/overlay-channel.mjs)、[overlay-host-browser.mjs](../../apps/gateway/src/core/overlay-host-browser.mjs) | 复用为 files 通道的字节读取与复制下载                                     |
+| 确认卡（ask → waitForDecision，超时/拒绝语义）                                      | [question-permission.mjs](../../apps/gateway/src/core/question-permission.mjs)                                                                           | 文件操作确认复用同一形态（用户直接操作，不占用会话回合）                  |
+| cladue「文件」面板：Git 索引文件树、搜索、8 KiB 文本预览、`@` 引用                  | [coding-files.ts](../../apps/web/src/app/apps/coding/coding-files.ts)、[coding-file-tree.ts](../../apps/web/src/app/apps/coding/coding-file-tree.ts)     | 树索引/可见行纯函数提出共用；面板职责不变（服务对话上下文）               |
+| 本地虚拟磁盘：DesktopFile、copy/move/import 操作、导入大小校验                      | `apps/web/src/app/disk/`、[file-import.ts](../../apps/web/src/app/services/file-import.ts)                                                               | 远程 → 本地的落点；上传的逆路径                                           |
+| 内置应用登记（纯数据清单 + 懒加载 loader）                                          | [app-manifests.ts](../../apps/web/src/app/apps/app-manifests.ts)、[registry.ts](../../apps/web/src/app/apps/registry.ts)                                 | 新增「远程文件」应用条目                                                  |
+| 远程终端（Docker 隔离 shell）                                                       | US-215                                                                                                                                                   | 可选联动：在远程终端打开目录                                              |
+| 本地 RxDB（SQLite、live query、变更日志）                                           | US-102、US-214 的 overlay 集合                                                                                                                           | 新增 `RemoteFileIndex` 与 `RemoteTransfer` 两个集合（§6）；界面响应式更新 |
 
 ## 3. 总体架构
 
@@ -65,7 +65,7 @@ related: [ADESK-US-210, ADESK-US-213, ADESK-US-214, ADESK-US-215, ADESK-US-111, 
 
 ### 4.2 通道与协议
 
-`filesChannel`（新文件 `gateway/files-channel.mjs`，与 `shell-channel.mjs` 同构）挂在现有 WebSocket 上。浏览器侧 `GatewayTransport` 的 `Channel` 类型加 `'files'`，帧按 `files_` 前缀分派。桌面配对时按 `ready` 帧报告的 `files` 能力开启通道。
+`filesChannel`（新文件 `apps/gateway/src/core/files-channel.mjs`，与 `shell-channel.mjs` 同构）挂在现有 WebSocket 上。浏览器侧 `GatewayTransport` 的 `Channel` 类型加 `'files'`，帧按 `files_` 前缀分派。桌面配对时按 `ready` 帧报告的 `files` 能力开启通道。
 
 **读族（免确认）**：
 
@@ -89,7 +89,7 @@ related: [ADESK-US-210, ADESK-US-213, ADESK-US-214, ADESK-US-215, ADESK-US-111, 
 | `files_delete` | `{ path, version }`                                                    | 确认卡强调不可逆                                                                                                                              |
 | `files_copy`   | `{ source, destination, version }`                                     | 网关本地复制；大文件推 `files_progress` 帧                                                                                                    |
 
-**实现对照（2026-12-14）**：上传没有单独的 `files_write`，与分块上传合成一个帧族——`files_upload`（带大小、摘要与可选的覆盖版本，先协商、再确认）→ `files_upload_ready` → `files_upload_chunk` / `files_upload_ack` → `files_uploaded { deduped }`；整理操作完成统一回 `files_done`。删除前网关数清条目，子树里有受保护或敏感的名字就拒绝。细节见 [网关说明](../../gateway/README.md#远程文件)。
+**实现对照（2026-12-14）**：上传没有单独的 `files_write`，与分块上传合成一个帧族——`files_upload`（带大小、摘要与可选的覆盖版本，先协商、再确认）→ `files_upload_ready` → `files_upload_chunk` / `files_upload_ack` → `files_uploaded { deduped }`；整理操作完成统一回 `files_done`。删除前网关数清条目，子树里有受保护或敏感的名字就拒绝。细节见 [网关说明](../../apps/gateway/DEVELOPMENT.md#远程文件)。
 
 **确认族**：写族请求到达后，网关发 `files_confirm { id, operation, path, destination?, size? }` 到桌面窗口，用户回答 `files_decision { id, allow, name? }`。超时（60 s，沿用现有口径）视为拒绝。删除与覆盖的确认卡文案单独强调不可逆。
 
