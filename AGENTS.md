@@ -11,12 +11,14 @@
 | `.`            | `aiao-desktop`         | `scope:aiao-desktop`                                     | 本地开发入口 `dev` 与开发导航、需求门禁、密钥扫描、聚合验证 `verify` |
 | `apps/web`     | `aiao-desktop-web`     | `scope:aiao-desktop` `type:app` `layer:ui` `angular-app` | Angular 桌面（浏览器）                                               |
 | `apps/e2e`     | `aiao-desktop-e2e`     | `scope:aiao-desktop` `type:e2e`                          | 对 web 正式构建跑的 Chromium 冒烟                                    |
-| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node CLI 安装包与回环管理页                                          |
+| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node 网关运行时、CLI、回环管理页与 Tauri 网关安装包                  |
 | `apps/tauri`   | `aiao-desktop-tauri`   | `scope:aiao-desktop` `type:app` `layer:ui`               | [Tauri 候选宿主与打包](apps/tauri/README.md)                         |
 
-`gateway/` 是 US-213 的 Node 侧开发入口，由产品根 `gateway-test` 和 `gateway-browser-test` 验证。操作者入口直接从交互终端运行，见[本机试用](gateway/README.md)。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
+`apps/gateway` 是 US-213 的 Node 网关。安装版 CLI 和[本机试用入口](apps/gateway/DEVELOPMENT.md#本机试用)共用 `src/core/`，后者直接从交互终端运行，不进安装包。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
 
-`apps/gateway` 构建时收录 `gateway/` 的 Node 运行时与资源。管理页通过回环管理 API 配置本机服务。桌面继续通过独立的配对和会话协议连接网关。
+`apps/gateway/native` 是独立的 Tauri 网关 Mica，不是 `apps/tauri` 桌面宿主。通过独立 Node 进程复用 `src/core/`。Node 和 Claude Code 不打入 DMG，原生宿主优先复用兼容且签名可信的本机程序，缺失时按包内清单下载和校验。仅 `native-publish` 向 R2 上传校验过的网关安装包与摘要，web 提供下载链接，也可通过 `aiao-mica://configure` 提议公开的模型地址。地址需在 Mica 中确认，密钥不得进入桌面或链接。
+
+产品根 `gateway-test` 验证运行时，`gateway-browser-test` 跑 `scripts/gateway-browser/` 下的跨应用回归。管理页通过回环管理 API 配置本机服务。桌面继续通过独立的配对和会话协议连接网关。
 
 ## 依赖方向
 
@@ -27,11 +29,13 @@ apps/web ──> 平台包（@aiao/rx、@aiao/rx-angular、@aiao/rx-adapter-sqli
 apps/web ──（用户加载模型时）──> WebLLM 模型与编译程序下载源
 apps/web ──（运行时，经 Orbit 的 iframe）──> 集成应用的线上地址（https://vscode.aiao.io）
 apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/aiao）
-apps/e2e、gateway/browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
+apps/e2e、scripts/gateway-browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
+apps/gateway/native/ui ──（native-ui 本地打包）──> @ui-sdk/web、@ui-sdk/core
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
 apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.0.30 tag，Cargo git 依赖）
-apps/gateway ──（构建时收录运行时文件）──> gateway/
+scripts/dev ──（本机开发导航）──> apps/gateway/src/core
+scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的测试工具
 产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway
 ```
 

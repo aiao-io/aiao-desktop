@@ -119,7 +119,8 @@ export class RemoteFilesSession {
     this.close();
     this.status.set('idle');
     this.target.set(target);
-    this.show(await this.store.load(target.id));
+    const state = await this.store.load(target.id);
+    if (this.target() === target) this.show(state);
   }
 
   /** 先显示本地已保存的索引（离线也能浏览），再连接网关。 */
@@ -128,8 +129,9 @@ export class RemoteFilesSession {
     this.target.set(null);
     if (!target?.capabilities.includes('files')) return this.status.set('targetDenied');
     this.target.set(target);
-    this.show(await this.store.load(target.id));
+    const state = await this.store.load(target.id);
     if (this.target() !== target) return;
+    this.show(state);
     this.status.set('connecting');
     const connection = this.gateways.join(target.address, code, 'files', {
       receive: frame => this.receive(frame),
@@ -150,6 +152,14 @@ export class RemoteFilesSession {
   /** 放弃这次配对，回到输入配对码；本地索引仍然显示。 */
   resetPairing(): void {
     this.stop('idle');
+  }
+
+  /** 登记已删除：与普通断开不同，不继续展示此目标的离线索引。 */
+  clearTarget(): void {
+    this.resetPairing();
+    this.target.set(null);
+    this.syncError.set(null);
+    this.show({ cursor: null, roots: [], entries: [], truncated: false });
   }
 
   /** 离开时撤回网关上还在等确认或进行中的请求，再关掉这个通道。 */
@@ -298,7 +308,9 @@ export class RemoteFilesSession {
       for (let more = true; more;) {
         const page = readIndexPage(await this.request('files_index', { since: this.cursor ?? undefined, limit: PAGE }));
         if (this.target()?.id !== scope) return;
-        this.show(await this.store.apply(scope, page));
+        const state = await this.store.apply(scope, page);
+        if (this.target()?.id !== scope) return;
+        this.show(state);
         more = page.more;
       }
     } while (this.again);
@@ -347,11 +359,12 @@ export class RemoteFilesSession {
     if (frame.kind === 'ready') {
       if (frame['files'] !== true) return this.stop('disabled');
       this.status.set('connected');
-      void this.sync().catch(error => this.syncError.set(errorCodeOf((error as RemoteFilesError).code)));
-      return;
     }
-    if (frame.kind === 'files_changed') {
-      void this.sync().catch(error => this.syncError.set(errorCodeOf((error as RemoteFilesError).code)));
+    if (frame.kind === 'ready' || frame.kind === 'files_changed') {
+      const target = this.target();
+      void this.sync().catch((error: RemoteFilesError) => {
+        if (this.target() === target) this.syncError.set(errorCodeOf(error.code));
+      });
       return;
     }
     if (frame.kind === 'files_confirm') {

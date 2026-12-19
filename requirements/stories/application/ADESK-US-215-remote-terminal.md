@@ -62,7 +62,7 @@ capabilities: []
 
 状态符号：⬜ 未开始 / ⚠️ 进行中或有保留 / ✅ 通过
 
-在仓库根运行 `pnpm nx run aiao-desktop:gateway-test` 和 `pnpm nx run aiao-desktop:gateway-shell-browser-test`。用 Docker 配置复验实际 PTY、本机延迟和网关重启时的容器回收。局域网时延需在授权的异机目标上采样。[网关配置](../../../gateway/README.md#远程终端) · [验收记录](../../plans/ADESK-US-215-evidence.md)
+在仓库根运行 `pnpm nx run aiao-desktop:gateway-test` 和 `pnpm nx run aiao-desktop:gateway-shell-browser-test`。用 Docker 配置复验实际 PTY、本机延迟和网关重启时的容器回收。局域网时延需在授权的异机目标上采样。[网关配置](../../../apps/gateway/DEVELOPMENT.md#远程终端) · [验收记录](../../plans/ADESK-US-215-evidence.md)
 
 ## 技术笔记
 
@@ -73,7 +73,7 @@ capabilities: []
 ## 实现文件
 
 - [Terminal 界面与会话](../../../apps/web/src/app/apps/terminal/terminal.ts) · [终端协议](../../../apps/web/src/app/apps/terminal/remote-terminal-session.ts)
-- [配对连接管理](../../../apps/web/src/app/services/gateway-connections.ts) · [网关终端通道](../../../gateway/shell-channel.mjs) · [Docker 隔离运行时](../../../gateway/docker-shell-runtime.mjs)
+- [配对连接管理](../../../apps/web/src/app/services/gateway-connections.ts) · [网关终端通道](../../../apps/gateway/src/core/shell-channel.mjs) · [Docker 隔离运行时](../../../apps/gateway/src/core/docker-shell-runtime.mjs)
 
 ## References
 

@@ -5,7 +5,7 @@ name: CI
 # 覆盖面（ubuntu runner 上能自动化的都在这里跑）：
 #   main          格式、需求门禁、lint / typecheck / test / build、正式网页的密钥审计、PWA 图标与 desktop.svg 一致
 #   e2e           桌面冒烟（默认检查组）、fixtures 组、初始工作区校验、双来源数据隔离（verify-domains --local）
-#   gateway       gateway/browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟与 npm pack
+#   gateway       scripts/gateway-browser 下的浏览器用例与 overlay 检查、Docker 隔离终端实测、网关安装包冒烟与 npm pack
 #   aiao-code     需要 aiao-vscode 正式构建的：e2e-aiao-code-files、overlay-host 用例、verify-aiao-code 本地模式
 #   tauri-native  安装版宿主的 Rust 单测与发布清单验签（cargo）
 # 冒烟与各检查组一律不重试（apps/e2e/src/harness/cli.mjs 默认 --retries=0）。
@@ -33,7 +33,7 @@ name: CI
 #     capture-cross-schema-source（生成器或取证脚本，产物由 pwa-icons-check、verify-initial-workspace 等校验）；
 #     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）；
 #     aiao-desktop:verify（本地聚合目标，各项在上面的 job 里分别跑）；gateway-shell/files/projects/restart-browser-test
-#     （gateway-browser-test 已覆盖同一批 gateway/browser/*.spec.mjs）；aiao-desktop-tauri:engine-check
+#     （gateway-browser-test 已覆盖同一批 scripts/gateway-browser/*.spec.mjs）；aiao-desktop-tauri:engine-check
 #     （engine-check workflow 直接调用 apps/tauri/engine-check.mjs）、tauri-candidate（同一 workflow 里构建）。
 
 on:
@@ -142,11 +142,11 @@ jobs:
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
       # 远程终端的真实 PTY 用例要 Docker 与一个带 /bin/sh 的 Linux 镜像。镜像按 digest 钉在
-      # gateway/test-support/shell-image/Dockerfile（Dependabot 跟踪），镜像 ID 在 runner 上按本机存储格式现取。
+      # apps/gateway/test/support/shell-image/Dockerfile（Dependabot 跟踪），镜像 ID 在 runner 上按本机存储格式现取。
       - name: Pull the remote-shell image
         run: |
           set -euo pipefail
-          image=$(sed -n 's/^FROM //p' gateway/test-support/shell-image/Dockerfile)
+          image=$(sed -n 's/^FROM //p' apps/gateway/test/support/shell-image/Dockerfile)
           docker pull -q "$image"
           {
             echo "AIAO_SHELL_DOCKER_SOCKET=/var/run/docker.sock"

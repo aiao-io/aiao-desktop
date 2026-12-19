@@ -76,6 +76,9 @@ export const externalContent = {
         )
       : [];
     const notices = visible ? await content.locator('[data-external-notice]').allTextContents() : [];
+    for (const host of ['api.anthropic.com', 'pub-f153483b54324e1690d86beab82831e2.r2.dev']) {
+      await expect(content.locator(`[data-link-host="${host}"]`)).toContainText('Mica');
+    }
     const declared = visible ? Number(await content.getAttribute('data-external-count')) : -1;
     const selfContained = visible && !(await content.evaluate(reachesOutside));
 

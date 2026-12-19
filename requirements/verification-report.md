@@ -1,5 +1,50 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-20 US-210 删除已保存的远程目标
+
+[US-210 AC#5](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：本机 Chromium 正式构建的 `codingEnvironment.deleteRemote` 验证在系统设置取消及确认删除、cladue 环境列表同步和刷新持久化；`a11y.remoteTargets.deleteByKeyboard` 验证仅授权文件管理的目标也能通过键盘删除，Esc 取消后焦点回到原按钮。另在 `localhost:4410` 的独立中文浏览器环境登记两个同名目标，删除其中一个，刷新后只保留另一个，原地址可重新登记。未操作实际远程文件。
+
+`pnpm nx run aiao-desktop:gateway-browser-test` 验证删除其他登记不影响已连接的 cladue，删除当前登记后断开并清除记住的配对（19 项通过，2 项 Docker 实测按配置跳过）。本机另用模拟网关让终端和远程文件共用目标，在另一标签页确认删除，观察到 `shell_close`、文件索引收起、两处不再显示该目标，未发出文件写入请求。
+
+## 2026-12-19 US-213 Mica 0.4.0
+
+[Mica 轻量版](../apps/gateway/README.md) 的 DMG 不再内置 Node.js 与 Claude Code 二进制文件，构建时限制在 10 MiB 以内。`native-publish` 已将两份镜像和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/SHA256SUMS) 发布至 `aiao-gateway-downloads/v0.4.0/`。三个对象均通过公开地址回读，大小与 SHA-256 和本机产物一致，未覆盖旧版本。下表最后一列只计算本机和缓存都没有可用组件时两份归档的下载量，不是安装后的磁盘占用。
+
+| macOS 安装包 |  字节数 | SHA-256                                                            |   额外下载 |
+| ------------ | ------: | ------------------------------------------------------------------ | ---------: |
+| Apple 芯片   | 8251039 | `77d96325428fe8dc1ab3715905611e327de70af83e79c9bbd22d5989946736d3` | 172.15 MiB |
+| Intel        | 9169297 | `f370964479c9a8f9aedc733f99ac06e7b5b8bd77d4fa6e2aef7d11bee4d3cb47` | 173.29 MiB |
+
+Intel Mac 上 `MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke` 从空缓存下载两个官方归档，检查进度、归档与程序摘要、缓存命中以及已签名本机程序优先。另用默认离线冒烟复验构建归档。两次都只读挂载 DMG，检查签名、地址协议、无内置二进制程序，通过外置 Node 和 Claude Code 验证虚构 Console 档案、配对、模型列表及 API Key 模型替身对话。临时 HOME 提供两个兼容的本机程序后启动 Intel 版 Tauri 窗口，观察到校验及认证探测进程启动和回收，未启动下载。另以 nvm 目录提供 Node、预置已校验的 Claude Code 缓存，两次打开窗口都未触发下载。在只提供 nvm 的 Node、无缓存的原生窗口实测中，首次因下载较慢超过测试脚本 120 秒时限；延长测试等待时间后，仅下载 Claude Code 并完成认证探测，重启命中缓存，未再次下载。WKWebView 使用模拟 IPC 验证 UI SDK 进度条、失败重试、Base URL 确认和恢复。未使用真实账号或付费推理，未在 Apple 芯片真机上运行。仅 ad-hoc 签名，未经 Apple 公证。
+
+`native-test` 5 项（另有 1 项挂载测试由 `native-smoke` 单独执行）、`browser-test` 4 项、安装包及发布脚本 12 项、网关核心 183 项、Web 单测 3414 项及 e2e 工具 144 项通过。跨应用 `gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y`，其中 `a11y.codingModels.gatewayDownload` 检查两个新版链接及按需下载说明。网页密钥扫描通过（404 个文本文件）。未部署生产桌面网页。
+
+## 2026-12-19 US-213 Mica 0.3.0
+
+[Mica](../apps/gateway/README.md) 的 Tauri 界面改用 UI SDK Web Components，桌面下载与地址设置使用 UI SDK Angular。`native-ui` 在本地打包组件；`browser-test` 从离线产物验证键盘切换、未登录必填密钥、默认及恢复 `https://api.anthropic.com`、变更地址清空密钥、启动和停止。模拟 Tauri 在打开窗口时和运行中分别接收地址，核对确认、忽略及运行中禁止改址；Rust 单测另验链接格式。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y` 三组，`a11y.codingModels.gatewayBaseUrl` 验证键盘、地址校验和交接链接，不实际启动外部应用。密钥扫描通过（404 个网页文本文件）。
+
+网关核心 183 项、安装包及发布脚本 12 项、管理界面 3 项、Rust 2 项、Web 全量单测 3414 项（行覆盖 95.96%）、e2e 工具单测 144 项通过。`gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。`native-pack` 生成两种架构的 DMG，Intel 主机 `native-smoke` 只读挂载检查签名、`aiao-mica` 协议登记、包内运行时识别测试 Console 档案和 API Key 模型替身对话。在临时 HOME 启动 Intel 版，观察到原生窗口调用并回收探测进程。另用本机 WKWebView 加载离线 UI 产物，配合模拟 IPC 验证未登录界面、确认地址后清空密钥、恢复默认值和展开高级设置。未用真实账户、未在 Apple 芯片实机运行，未人工验证浏览器唤起 Mica。仅 ad-hoc 签名，未经 Apple 公证；不发布桌面网页。
+
+`native-publish` 已将两个 DMG 和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.3.0/SHA256SUMS) 发布到 Cloudflare R2 的 `aiao-gateway-downloads/v0.3.0/`，保留原版本。首次整包回读超时后，改为按段下载并按顺序计算整包摘要，三个对象的大小和 SHA-256 均与本机产物一致。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223882275 | `5a6ab7327df1b5153839d305669195f226d9d6987f0c802bf10e628a899c8861` |
+| Intel        | 225506624 | `264acfe121555ca406016c27b182401cb9356e1029c84a0e26e10bb3acf46cfd` |
+
+## 2026-12-19 US-213 macOS 图形网关测试版
+
+[本机网关 0.2.0](../apps/gateway/README.md) 的图形版与 CLI 共用运行时，不共用管理通道。`aiao-desktop-gateway:test`、`browser-test`、`native-test` 验证私有管道、启动失败、一次性配对、撤销、退出清理、配置和帮助键盘路径。检测用例覆盖本机 Console 登录、仅检测到普通 Claude Code 登录、未登录、检测失败与启动前登录失效。用虚构 Console 档案和本机替身验证 SDK 模型列表、授权方式和对话；不读取真实账号。管理界面用 Chromium 代替 WebView、接入真实 Node 服务。正式网页构建通过 `coding-environment`、`a11y` 两组冒烟，其中 `a11y.codingModels.gatewayDownload` 只检查链接与帮助，不访问外网。
+
+`native-pack` 构建 macOS Apple 芯片和 Intel 两种 DMG，检查内置程序的架构与签名、镜像完整性。Intel 主机的 `native-smoke` 只读挂载 DMG，以包内 Node、Claude Code 和真实 Claude Agent SDK 识别测试 Console 档案，配对并读取模型列表；停止后改选 API Key，重新配对并完成模型替身对话。在 Intel Mac 的临时用户目录下启动 0.2.0 `.app`，观察到原生窗口启动和回收内置 Node 探测进程。网关核心测试 183 项通过，`gateway-browser-test` 19 项通过、2 项 Docker 实测按配置跳过。没有调用付费模型，不代表已在 Apple 芯片上运行、通过 Gatekeeper 或完成双机验收。仅 ad-hoc 签名，未公证。本次不发布桌面网页。
+
+`native-publish` 已将两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/SHA256SUMS) 上传至 Cloudflare R2 的 `aiao-gateway-downloads/v0.2.0/`。三个对象均从公开地址完整下载，大小与 SHA-256 和本机产物一致；保留 0.1.0。网页产物密钥扫描通过（402 个文本文件）。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223738190 | `35777c464d33566b01461b481ab9e633f2f89209272f623099d76d120873a0e2` |
+| Intel        | 225510271 | `775d1dcaf36a4a870645ba5520d735fd29a43fe32695a9f76023aac9552f508d` |
+
 ## 2026-12-14 US-219 远程文件阶段 A（本机档）
 
 在开发分支（main `2d0224ad2` 加当时未合并的 #286 与本功能改动）上，本机 macOS 27.2.1（Node 26.12.0，Playwright 1.66.0，Chromium 160.0.8195.19）对正式 Web 构建运行 `pnpm nx run aiao-desktop:gateway-files-browser-test`，连跑 **3 轮 2/2 全部通过**。用例在「设置」登记只授 Files 的回环网关目标后打开新的内置应用「远程文件」：键盘进入目录树（敏感名不出现，符号链接、FIFO 与硬链接带不可操作说明）、文本原文与二进制 / 超限占位、复制到「下载」并经 Finder「下载文件」取回核对字节、同内容再复制不经网关传字节（复用前重算 SHA-256）且本地副本删掉后改为重新拉取、远程复制的确认卡 Esc 拒绝与允许（同目录按 Finder 规则改名）、远程增删改后按游标增量更新、刷新桌面后保存的索引与失败原因仍在且等待确认的任务标为中断并可重试；第二个用例冻结网关推送，在 zh-CN 下得到 conflict / refused（文件被换成指向授权目录外的符号链接）/ missing 三种原因，以及无授权目录网关的「能力不可用」。树、详情、传输列表与确认卡同屏的 axe 扫描 0 违规。[证据](evidence/2026-12-14/remote-files-local-browser.json)
@@ -862,9 +907,9 @@ Finder 修复已发布到生产。部署专属地址逐文件对账通过，两�
 
 [LAN 验收套件](plans/lan-acceptance-kit.md)的三个脚本在本机按生产拓扑冒烟通过：桌面以路由拦截顶替为生产来源 `https://desktop.aiao.io`（工作台握手只信任该来源，TLS 网关也只收 https 桌面来源），网关以 TLS 监听回环、证书按 SPKI 钉扎，工作台走本地构建。整条链实测：插桩网关（stdin EOF 后继续服务，`/pair` 带来源返回 200、无来源 403）→ 桌面登记配对 → 编码窗口仓库配对 → 打开 Aiao Code → 宿主页绑定 → 文件树与编辑器注入（`lan-workbench-echo visible:true`，AC#9）→ 超 512 KiB 拒收且双端提示（`lan-workbench-oversize-rejected reasonShown:true`，AC#10）。期间修掉四个会挡住跨机验收的问题：插桩网关遇 stdin EOF 即退出、Live updates 需要先加载远程仓库身份（Check repository pairing）、桌面必须用受信生产来源（TLS 回环桌面被工作台握手拒收）、Playwright 路由逆序匹配导致本地构建顶替被 catch-all 放行到线上。异机实测仍按套件在真实设备上执行。[冒烟输出](evidence/2026-12-03/lan-echo-smoke.txt)
 
-同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../gateway/browser/overlay-host/echo.spec.mjs)
+同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../scripts/gateway-browser/overlay-host/echo.spec.mjs)
 
-2026-12-04 延迟采样脚本（`gateway/browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
+2026-12-04 延迟采样脚本（`scripts/gateway-browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
 
 ## 2026-12-03 Tauri 三故事自动化门禁
 
@@ -1148,7 +1193,7 @@ A07 增量通过 Orbit 的 lint、typecheck、build 与 262 项测试，包括�
 
 ## 2026-12-02 US-213：桌面窗口接通本机网关
 
-[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../gateway/README.md)。
+[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../apps/gateway/DEVELOPMENT.md)。
 
 增量复验：[网关 20 项与覆盖率](evidence/2026-12-02/gateway-channel-test.txt)、[网页 2697 项单测](evidence/2026-12-02/coding-web-unit.txt)、[操作者终端](evidence/2026-12-02/operator-terminal.txt)。浏览器还核对工具由执行中变为完成、关闭重开保留本页用量但不自动连接。先前产品全量 `verify` 的 `apps` 组关闭窗口超时；[新产物单组复跑](evidence/2026-12-02/coding-apps-smoke.txt)通过，不能代替整组门禁。
 

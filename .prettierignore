@@ -17,6 +17,8 @@ playwright-report/
 
 # Cargo 构建产物（crate 内 .gitignore 对 Prettier / nx format 无效）
 **/target/
+apps/gateway/native/src-tauri/gen/
+apps/gateway/native/src-tauri/icons/
 
 # Instruction/Memory markdown files (preserve manual formatting)
 .github/**/*.md

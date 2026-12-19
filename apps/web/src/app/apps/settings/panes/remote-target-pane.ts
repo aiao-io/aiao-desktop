@@ -4,7 +4,12 @@ import { Button } from '@ui-sdk/angular/button';
 import { useCodingI18n } from '../../../i18n/coding-catalog';
 import { useTargetCatalog } from '../../../i18n/targets-catalog';
 import { CladuePairing } from '../../../services/cladue-pairing';
-import { RemoteTargets, TARGET_CAPABILITIES } from '../../../services/remote-targets';
+import {
+  isLoopbackGatewayOrigin,
+  type RemoteTarget,
+  RemoteTargets,
+  TARGET_CAPABILITIES
+} from '../../../services/remote-targets';
 import { Icon } from '../../../shared/icon';
 import { CODING_SESSION } from '../../coding/coding-session';
 
@@ -19,6 +24,7 @@ export class RemoteTargetPane {
   private readonly injector = inject(Injector);
   private readonly targetName = viewChild<ElementRef<HTMLInputElement>>('targetName');
   private readonly pairCode = viewChild<ElementRef<HTMLInputElement>>('pairCode');
+  private readonly cancelDelete = viewChild<ElementRef<HTMLButtonElement>>('cancelDelete');
   private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('addButton');
   private readonly pairing = inject(CladuePairing);
 
@@ -34,7 +40,9 @@ export class RemoteTargetPane {
   };
   protected readonly capabilities = TARGET_CAPABILITIES;
   protected readonly adding = signal(false);
-  protected readonly pairingTarget = signal<string | null>(null);
+  protected readonly action = signal<{ id: string; kind: 'pair' | 'delete' } | null>(null);
+  protected readonly removing = signal(false);
+  protected readonly deleteFailed = signal(false);
   protected readonly saving = signal(false);
   protected readonly error = signal('');
 
@@ -43,20 +51,43 @@ export class RemoteTargetPane {
   }
 
   protected toggleRegistration(): void {
-    if (this.saving()) return;
+    if (this.saving() || this.removing()) return;
+    this.action.set(null);
     this.error.set('');
     this.adding.update(open => !open);
     this.focusAfterRender(this.adding() ? this.targetName : this.addButton);
   }
 
-  protected togglePairing(id: string, trigger: HTMLButtonElement): void {
-    if (this.pairingTarget() === id) {
-      this.pairingTarget.set(null);
+  protected toggleAction(id: string, kind: 'pair' | 'delete', trigger: HTMLButtonElement): void {
+    if (this.removing()) return;
+    const action = this.action();
+    this.deleteFailed.set(false);
+    if (action?.id === id && action.kind === kind) {
+      this.action.set(null);
       trigger.focus();
       return;
     }
-    this.pairingTarget.set(id);
-    this.focusAfterRender(this.pairCode);
+    this.action.set({ id, kind });
+    this.focusAfterRender(kind === 'pair' ? this.pairCode : this.cancelDelete);
+  }
+
+  protected async remove(target: RemoteTarget): Promise<void> {
+    if (this.removing()) return;
+    this.removing.set(true);
+    this.deleteFailed.set(false);
+    try {
+      if (isLoopbackGatewayOrigin(target.address))
+        await this.pairing.clear({ targetId: target.id, origin: target.address });
+      await this.registry.remove(target.id);
+      this.chat.targetRemoved(target.id);
+      this.action.set(null);
+      this.focusAfterRender(this.addButton);
+    } catch {
+      this.deleteFailed.set(true);
+      this.focusAfterRender(this.cancelDelete);
+    } finally {
+      this.removing.set(false);
+    }
   }
 
   protected connect(id: string, input: HTMLInputElement): void {
@@ -69,12 +100,12 @@ export class RemoteTargetPane {
   }
 
   protected disconnect(): void {
-    this.pairingTarget.set(null);
+    this.action.set(null);
     this.chat.disconnectAndForget();
   }
 
   protected async register(form: HTMLFormElement): Promise<void> {
-    if (this.saving()) return;
+    if (this.saving() || this.removing()) return;
     this.saving.set(true);
     this.error.set('');
     const data = new FormData(form);

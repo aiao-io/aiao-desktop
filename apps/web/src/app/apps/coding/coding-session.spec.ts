@@ -163,6 +163,21 @@ describe('记住配对（ADESK-US-218）', () => {
     expect(pairing.remember).not.toHaveBeenCalled();
     expect(pairing.clear).not.toHaveBeenCalled();
   });
+  it('删除其他目标不影响当前会话，删除当前目标则关闭连接并清除选择', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(tokenReply()));
+    vi.stubGlobal('WebSocket', Socket);
+    const session = new CodingSession();
+    await session.connectTarget(remoteRegistry(), 'remote-1', 'code');
+    Socket.latest.frame({ kind: 'ready' });
+    session.targetRemoved('remote-2');
+    expect(session.ready()).toBe(true);
+    expect(Socket.latest.close).not.toHaveBeenCalled();
+    session.targetRemoved('remote-1');
+    expect(Socket.latest.close).toHaveBeenCalledOnce();
+    expect(session.ready()).toBe(false);
+    expect(session.canReconnect()).toBe(false);
+    expect(session.targetId()).toBeNull();
+  });
   it('网关拒收 coding 通道时不记住配对码', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(tokenReply()));
     vi.stubGlobal('WebSocket', Socket);
@@ -716,11 +731,20 @@ it('接收目录能力后自动读取模型，失败后可重试', async () => {
   const settings = { models: [], efforts: ['low'], model: null, effort: null };
   socket.frame({ kind: 'ready', settings: { ...settings, modelCatalog: 'idle' } });
   expect(JSON.parse(socket.send.mock.calls.at(-1)![0])).toEqual({ kind: 'settings', refreshModels: true });
-  socket.frame({ kind: 'settings_changed', ...settings, modelCatalog: 'unavailable' });
+  socket.frame({
+    kind: 'settings_changed',
+    ...settings,
+    modelCatalog: 'unavailable',
+    modelCatalogHttpStatus: 'private'
+  });
   expect(session.settings()?.modelCatalog).toBe('unavailable');
+  expect(session.settings()?.modelCatalogHttpStatus).toBeUndefined();
+  socket.frame({ kind: 'settings_changed', ...settings, modelCatalog: 'unavailable', modelCatalogHttpStatus: 401 });
+  expect(session.settings()?.modelCatalogHttpStatus).toBe(401);
   session.refreshModels();
   expect(socket.send.mock.calls.filter(call => JSON.parse(call[0]).refreshModels)).toHaveLength(2);
   socket.frame({ kind: 'settings_changed', ...settings, modelCatalog: 'ready', models: ['vendor/Custom-v2'] });
+  expect(session.settings()?.modelCatalogHttpStatus).toBeUndefined();
   session.selectModel('vendor/Custom-v2');
   expect(JSON.parse(socket.send.mock.calls.at(-1)![0])).toEqual({ kind: 'settings', model: 'vendor/Custom-v2' });
 });
@@ -1682,6 +1706,24 @@ it('只有回放记录的历史会话保留草稿并阻止发往缺失转录', a
   expect(session.draft()).toBe('Keep this draft');
   expect(session.newSession()).toBe(true);
   expect(session.selectedCanResume()).toBe(true);
+  session.disconnect();
+});
+
+it('项目模式配对后即可读取和选择模型，但选文件夹前不能发送消息', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(tokenReply()));
+  vi.stubGlobal('WebSocket', Socket);
+  const session = new CodingSession();
+  await session.connect('1234', 'code');
+  const ws = Socket.latest;
+  const settings = { models: [], efforts: ['high'], model: null, effort: null, modelCatalog: 'idle' };
+  ws.frame({ kind: 'ready', projectSelection: true, settings });
+  expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'settings', refreshModels: true }));
+  ws.frame({ ...settings, kind: 'settings_changed', models: ['one', 'two'], model: 'one', modelCatalog: 'ready' });
+  session.selectModel('two');
+  expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'settings', model: 'two' }));
+  session.selectEffort('high');
+  session.submit('before selection');
+  expect(ws.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'settings', effort: 'high' }));
   session.disconnect();
 });
 

@@ -376,6 +376,20 @@ export interface LinkOnlyHost {
 /** 由用户打开的外部链接及文字来源。 */
 export const LINK_ONLY_HOSTS: readonly LinkOnlyHost[] = [
   {
+    host: 'pub-f153483b54324e1690d86beab82831e2.r2.dev',
+    reason: {
+      en: 'cladue links to Mica installers on Cloudflare R2. The download starts only when you open a link.',
+      zh: 'cladue 提供 Cloudflare R2 上的 Mica 安装包链接，只有打开链接才会下载。'
+    }
+  },
+  {
+    host: 'api.anthropic.com',
+    reason: {
+      en: 'The default Base URL shown in cladue. Only Mica contacts the model service, not the desktop.',
+      zh: 'cladue 显示的默认 Base URL。由 Mica 连接模型服务，桌面不直接请求此地址。'
+    }
+  },
+  {
     host: 'standardebooks.org',
     reason: {
       en: 'Books links to the Standard Ebooks edition in the reader footer.',

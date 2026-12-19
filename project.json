@@ -41,10 +41,11 @@
     },
     "gateway-test": {
       "executor": "nx:run-commands",
+      "inputs": ["default", "{workspaceRoot}/apps/gateway/**/*"],
       "cache": true,
       "options": {
         "cwd": ".",
-        "command": "node --test --experimental-test-coverage --test-coverage-include=\"**/gateway/*.mjs\" --test-coverage-exclude=\"**/gateway/*.spec.mjs\" --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80 gateway/*.spec.mjs"
+        "command": "node --test --experimental-test-coverage --test-coverage-include=\"**/apps/gateway/src/core/*.mjs\" --test-coverage-include=\"**/apps/gateway/operator-cli.mjs\" --test-coverage-exclude=\"**/apps/gateway/src/core/*.spec.mjs\" --test-coverage-lines=80 --test-coverage-functions=80 --test-coverage-branches=80 apps/gateway/src/core/*.spec.mjs scripts/gateway-browser/unit/*.spec.mjs"
       }
     },
     "gateway-lan-latency": {
@@ -58,7 +59,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node gateway/browser/lan-latency.mjs"
+        "command": "node scripts/gateway-browser/lan-latency.mjs"
       }
     },
     "gateway-lan-echo": {
@@ -72,7 +73,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node gateway/browser/overlay-host/lan-echo.mjs"
+        "command": "node scripts/gateway-browser/overlay-host/lan-echo.mjs"
       }
     },
     "gateway-shell-verify": {
@@ -80,7 +81,7 @@
       "cache": false,
       "options": {
         "cwd": ".",
-        "command": "node gateway/test-support/verify-docker-shell.mjs"
+        "command": "node apps/gateway/test/support/verify-docker-shell.mjs"
       }
     },
     "gateway-shell-browser-test": {
@@ -94,7 +95,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test --test-concurrency=1 gateway/browser/remote-terminal.spec.mjs"
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-terminal.spec.mjs"
       }
     },
     "gateway-files-browser-test": {
@@ -108,7 +109,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test --test-concurrency=1 gateway/browser/remote-files.spec.mjs"
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-files.spec.mjs"
       }
     },
     "audit-secrets": {
@@ -322,7 +323,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test --test-concurrency=1 gateway/browser/overlay-*.check.mjs"
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/overlay-*.check.mjs"
       }
     },
     "gateway-browser-test": {
@@ -330,7 +331,7 @@
       "cache": false,
       "options": {
         "cwd": ".",
-        "command": "node --test --test-concurrency=1 gateway/browser/*.spec.mjs"
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/*.spec.mjs"
       },
       "dependsOn": [
         {
@@ -350,7 +351,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test gateway/browser/projects.spec.mjs"
+        "command": "node --test scripts/gateway-browser/projects.spec.mjs"
       }
     },
     "gateway-restart-browser-test": {
@@ -364,7 +365,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test gateway/browser/restart.spec.mjs"
+        "command": "node --test scripts/gateway-browser/restart.spec.mjs"
       }
     },
     "gateway-overlay-host-test": {
@@ -378,7 +379,7 @@
       ],
       "options": {
         "cwd": ".",
-        "command": "node --test --test-concurrency=1 gateway/browser/overlay-host/*.spec.mjs"
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/overlay-host/*.spec.mjs"
       }
     },
     "lint": {

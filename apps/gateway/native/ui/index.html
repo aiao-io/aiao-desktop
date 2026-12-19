@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <title>Mica</title>
+    <link href="style.css" rel="stylesheet" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <img alt="" height="50" src="mark.svg" width="50" />
+      <div>
+        <h1>Mica</h1>
+        <p>本机连接服务</p>
+      </div>
+      <strong id="state" role="status">未启动</strong>
+    </header>
+    <main>
+      <section aria-label="管理服务">
+        <div id="preparing">
+          <h2>准备运行环境</h2>
+          <p id="stage" role="status">正在检查这台 Mac 上的 Node.js 和 Claude Code…</p>
+          <div id="transfer" hidden>
+            <ui-progress id="progress" aria-label="运行环境下载进度" max="100" value="0">
+              <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
+              <ui-progress-value></ui-progress-value>
+            </ui-progress>
+            <p id="amount"></p>
+          </div>
+          <p>只下载缺少的组件，校验通过后保存在这台 Mac 上。准备期间请保持 Mica 开启。</p>
+          <div id="recovery" hidden>
+            <ui-button id="retry"><button class="primary" tabindex="0" type="button">重试</button></ui-button>
+          </div>
+        </div>
+        <div id="offer" hidden>
+          <strong>外部链接建议使用以下 Base URL</strong>
+          <p id="suggestion" dir="ltr" role="status"></p>
+          <p>请核对地址。确认后将切换到 API 模式，需重新输入密钥。</p>
+          <p id="stop-first" hidden>请先停止服务，再更换地址。</p>
+          <div class="row">
+            <ui-button id="accept" disabled><button tabindex="0" type="button">使用此地址</button></ui-button>
+            <ui-button id="dismiss"><button tabindex="0" type="button">忽略</button></ui-button>
+          </div>
+        </div>
+        <form id="setup" autocomplete="off" hidden>
+          <h2>服务设置</h2>
+          <p id="sources"></p>
+          <label id="auth-label" for="auth">认证方式</label>
+          <div class="row">
+            <ui-segmented-control id="auth" aria-describedby="login" aria-labelledby="auth-label" default-value="auto">
+              <ui-segmented-control-item tabindex="0" value="auto">自动</ui-segmented-control-item>
+              <ui-segmented-control-item value="local">本机 Console</ui-segmented-control-item>
+              <ui-segmented-control-item value="api">API Key</ui-segmented-control-item>
+            </ui-segmented-control>
+            <ui-button id="detect" disabled><button tabindex="0" type="button">重新检测</button></ui-button>
+          </div>
+          <p id="login" role="status">正在检测本机登录…</p>
+          <div id="credentials" hidden>
+            <label for="base">Base URL</label>
+            <div class="row">
+              <ui-input id="provider">
+                <input
+                  id="base"
+                  disabled
+                  maxlength="2048"
+                  required
+                  spellcheck="false"
+                  type="url"
+                  value="https://api.anthropic.com"
+                />
+              </ui-input>
+              <ui-button id="reset"><button tabindex="0" type="button">恢复官方地址</button></ui-button>
+            </div>
+            <label for="key">模型 API Key</label>
+            <ui-password-input class="row" id="secret" disabled required>
+              <input
+                id="key"
+                aria-describedby="privacy"
+                autocomplete="off"
+                maxlength="4096"
+                placeholder="输入你的 API Key"
+                type="password"
+              />
+              <ui-password-input-toggle>
+                <button aria-label="显示密钥" tabindex="0" type="button">
+                  <span>显示</span>
+                  <span>隐藏</span>
+                </button>
+              </ui-password-input-toggle>
+            </ui-password-input>
+            <p id="privacy">密钥只发往上方地址，不存盘，不传给桌面。换地址需重新输入。</p>
+          </div>
+          <label for="projects">
+            Git 项目目录
+            <span>可选</span>
+          </label>
+          <div class="row">
+            <ui-input id="directory">
+              <input id="projects" placeholder="留空仅使用独立工作区" spellcheck="false" />
+            </ui-input>
+            <ui-button id="choose"><button tabindex="0" type="button">选择目录</button></ui-button>
+          </div>
+          <p>配对后可访问此目录及其子目录中的 Git 项目。只选你愿意授权的目录。</p>
+          <ui-collapsible id="advanced">
+            <ui-collapsible-trigger>
+              <button aria-expanded="false" tabindex="0" type="button">高级设置</button>
+            </ui-collapsible-trigger>
+            <ui-collapsible-panel hidden keep-mounted>
+              <label for="port">本机端口</label>
+              <input id="port" max="65535" min="1024" required type="number" value="4414" />
+              <label for="origin">允许配对的桌面来源</label>
+              <ui-input>
+                <input id="origin" required spellcheck="false" type="url" value="https://desktop.aiao.io" />
+              </ui-input>
+            </ui-collapsible-panel>
+          </ui-collapsible>
+          <ui-button id="start" disabled>
+            <button class="primary" tabindex="0" type="submit">启动服务</button>
+          </ui-button>
+        </form>
+        <div id="running" hidden>
+          <h2>连接桌面</h2>
+          <div class="endpoint">
+            <span>网关端口</span>
+            <strong id="active-port"></strong>
+          </div>
+          <p id="endpoint"></p>
+          <p>
+            允许配对的桌面来源：
+            <strong id="active-origin"></strong>
+          </p>
+          <p id="active-auth"></p>
+          <label for="code">一次性配对码</label>
+          <input id="code" placeholder="请重新生成配对码" readonly spellcheck="false" />
+          <p id="expiry"></p>
+          <div class="row">
+            <ui-button id="copy"><button class="primary" tabindex="0" type="button">复制配对码</button></ui-button>
+            <ui-button id="issue"><button tabindex="0" type="button">重新生成</button></ui-button>
+          </div>
+          <p id="notice" role="status"></p>
+          <div class="row controls">
+            <ui-button id="revoke"><button tabindex="0" type="button">撤销配对</button></ui-button>
+            <ui-button id="stop"><button tabindex="0" type="button">停止服务</button></ui-button>
+          </div>
+          <p>
+            撤销会立即断开当前会话，并让未使用的配对码失效。切换认证方式请先停止服务，再启动并重新配对。关闭窗口也会停止服务。
+          </p>
+        </div>
+        <p id="error" role="alert"></p>
+      </section>
+      <aside aria-label="模型检查与使用帮助">
+        <section id="diagnostics" aria-labelledby="check-title" hidden>
+          <div class="endpoint">
+            <h2 id="check-title">模型检查</h2>
+            <ui-button id="list-models">
+              <button aria-describedby="check-hint" tabindex="0" type="button">读取模型列表</button>
+            </ui-button>
+          </div>
+          <p id="check-hint">无需配对。读取列表不会发送消息。</p>
+          <p id="catalog" role="status"></p>
+          <div id="choices" hidden>
+            <label for="models">可用模型</label>
+            <select id="models" size="4" tabindex="0"></select>
+            <div id="test-action">
+              <ui-button id="test-model"><button tabindex="0" type="button">测试模型</button></ui-button>
+            </div>
+            <div id="confirmation" hidden>
+              <p id="cost"></p>
+              <div class="row">
+                <ui-button id="cancel-test"><button tabindex="0" type="button">取消</button></ui-button>
+                <ui-button id="confirm-test">
+                  <button class="primary" aria-describedby="cost" tabindex="0" type="button">确认发送</button>
+                </ui-button>
+              </div>
+            </div>
+            <p id="test-result" role="status"></p>
+          </div>
+        </section>
+        <h2>使用帮助</h2>
+        <ol>
+          <li>
+            <strong>在这台 Mac 上启动服务</strong>
+            <p>
+              优先使用本机 Claude Console 登录。没有可用登录时，请填写 API Key。启动前也可手动切换。两种方式都可能产生
+              API 费用。
+            </p>
+          </li>
+          <li>
+            <strong>打开 Aiao Desktop</strong>
+            <p>在同一台 Mac 上打开桌面，进入 cladue，选择「这台电脑」。默认只允许 https://desktop.aiao.io 配对。</p>
+            <p>使用本地桌面时，先停止服务，在「高级设置」中填入配对页显示的桌面来源，再启动服务。</p>
+          </li>
+          <li>
+            <strong>输入端口和配对码</strong>
+            <p>复制配对码，在桌面填写网关端口和配对码，点击「连接」。配对码 60 秒内有效，只能用一次。</p>
+          </li>
+        </ol>
+        <ui-collapsible>
+          <ui-collapsible-trigger>
+            <button aria-expanded="false" tabindex="0" type="button">首次启动需要下载什么？</button>
+          </ui-collapsible-trigger>
+          <ui-collapsible-panel hidden keep-mounted>
+            <p>
+              优先使用签名、版本和架构匹配的本机 Node.js 与 Claude Code。没有兼容版本时，分别从 nodejs.org 和 npm
+              官方仓库下载，合计最多约 175 MiB。
+            </p>
+            <p>不会覆盖已有安装。下载失败时，请检查网络和可用磁盘空间，再点「重试」。已校验的组件无需重新下载。</p>
+          </ui-collapsible-panel>
+        </ui-collapsible>
+        <ui-collapsible>
+          <ui-collapsible-trigger>
+            <button aria-expanded="false" tabindex="0" type="button">如何设置 Base URL？</button>
+          </ui-collapsible-trigger>
+          <ui-collapsible-panel hidden keep-mounted>
+            <p>
+              默认使用 https://api.anthropic.com，无需添加 /v1。使用兼容服务时，填写可信的 HTTPS 地址，只有本机地址可用
+              HTTP。请勿在地址中填写密钥。
+            </p>
+            <p>
+              也可从桌面的「配置 API 地址」打开 Mica，核对地址后点「使用此地址」。本机 Console 登录始终使用官方地址。
+            </p>
+          </ui-collapsible-panel>
+        </ui-collapsible>
+        <ui-collapsible>
+          <ui-collapsible-trigger>
+            <button aria-expanded="false" tabindex="0" type="button">已登录 Claude，为什么还要密钥？</button>
+          </ui-collapsible-trigger>
+          <ui-collapsible-panel hidden keep-mounted>
+            <p>
+              Claude.ai 聊天订阅不是开发者账号，网关不能使用订阅登录。若已安装 Claude Code，可在终端运行
+              <code>claude auth login --console</code>
+              完成开发者登录，再点「重新检测」。也可直接选择「使用 API Key」。
+            </p>
+            <p>仅检测当前用户默认位置的 Console 档案。网关不读取登录令牌，也不会把个人设置或登录信息交给桌面。</p>
+          </ui-collapsible-panel>
+        </ui-collapsible>
+        <ui-collapsible>
+          <ui-collapsible-trigger>
+            <button aria-expanded="false" tabindex="0" type="button">连接不上怎么办？</button>
+          </ui-collapsible-trigger>
+          <ui-collapsible-panel hidden keep-mounted>
+            <p>
+              如果端口被占用，在高级设置中换一个端口，桌面也要填同一个。桌面来源要与地址栏的协议、域名和端口完全一致，不含路径。浏览器询问时允许桌面访问本地网络。
+            </p>
+            <p>配对码过期或已用过？重新生成后再连接。仍无法获取模型时，请核对 API Key、模型地址与账户额度。</p>
+          </ui-collapsible-panel>
+        </ui-collapsible>
+        <ui-collapsible>
+          <ui-collapsible-trigger>
+            <button aria-expanded="false" tabindex="0" type="button">项目和历史保存在哪里？</button>
+          </ui-collapsible-trigger>
+          <ui-collapsible-panel hidden keep-mounted>
+            <p>
+              使用 Git 项目需要本机安装 Git，仓库至少有一次提交。会话保存在当前用户的 ~/.aiao-gateway/history 和
+              ~/.claude/projects 下。停止服务不会删除历史。
+            </p>
+          </ui-collapsible-panel>
+        </ui-collapsible>
+      </aside>
+    </main>
+  </body>
+</html>

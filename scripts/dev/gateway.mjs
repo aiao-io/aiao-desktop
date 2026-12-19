@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises';
 import os from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
-import { modelOptions } from '../../gateway/operator-config.mjs';
+import { modelOptions } from '../../apps/gateway/src/core/operator-config.mjs';
 import { services, webUrl } from './services.mjs';
 
 /** 开发导航只为本机 Web 开发入口启动网关。模型配置留在操作者进程。 */
@@ -14,7 +14,7 @@ export async function startDevGateway(workspaceRoot, env = process.env) {
   if (worktree !== undefined && !isAbsolute(worktree)) throw new Error('Select an absolute coding worktree path');
   const projectsRoot = worktree === undefined ? join(os.homedir(), 'Documents', 'GitHub') : undefined;
   if (projectsRoot) await mkdir(projectsRoot, { recursive: true });
-  const { operatorGateway } = await import('../../gateway/operator.mjs');
+  const { operatorGateway } = await import('../../apps/gateway/src/core/operator.mjs');
   const gateway = await operatorGateway(webUrl, model.apiKey, {
     authToken: model.authToken,
     baseUrl: model.baseUrl,

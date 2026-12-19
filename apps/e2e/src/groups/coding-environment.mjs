@@ -12,8 +12,12 @@ async function openEnvironmentMenu(page, coding) {
 
 export const codingEnvironment = {
   name: 'coding-environment',
-  description: 'cladue 侧栏环境行：点开环境列表、最下面新建环境、本地/远程选择与登记远程机器',
-  keys: ['codingEnvironment.menuAndNewEnvironment', 'codingEnvironment.registerRemote'],
+  description: 'cladue 侧栏环境行：新建环境、本地/远程选择、登记远程机器和从系统设置删除目标',
+  keys: [
+    'codingEnvironment.menuAndNewEnvironment',
+    'codingEnvironment.registerRemote',
+    'codingEnvironment.deleteRemote'
+  ],
   async run(session) {
     const { page } = session;
     await session.openDesktop();
@@ -67,11 +71,38 @@ export const codingEnvironment = {
     await expect(options).toBeHidden();
     await row.click();
     await expect(registered).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await session.helpers.launch('Settings');
+    const settings = session.helpers.win('settings');
+    await settings.locator('[data-sec="remote-targets"]').click();
+    const pane = settings.getByRole('region', { name: 'Remote targets' });
+    const remove = pane.getByRole('button', { name: 'Delete E2E Box (https://e2e-box.example)' });
+    const code = pane.getByLabel('Pairing code', { exact: true });
+    await pane.getByRole('button', { name: 'Pair…' }).click();
+    await expect(code).toBeFocused();
+    await remove.click();
+    await expect(code).toHaveCount(0);
+    await pane.getByRole('button', { name: 'Cancel' }).click();
+    await expect(remove).toBeFocused();
+    await remove.click();
+    await pane.getByRole('button', { name: 'Confirm deletion' }).click();
+    await expect(pane).toContainText('No registered targets');
+    await session.helpers.launch('cladue');
+    await expect(coding.getByLabel('Gateway port', { exact: true })).toBeVisible();
+    await expect(await openEnvironmentMenu(page, coding)).toBeVisible();
+    await expect(registered).toHaveCount(0);
+    await page.reload();
+    await session.helpers.restored();
+    await session.helpers.launch('Settings');
+    await settings.locator('[data-sec="remote-targets"]').click();
+    await expect(pane).toContainText('No registered targets');
 
     return {
       codingEnvironment: {
         menuAndNewEnvironment: true,
-        registerRemote: true
+        registerRemote: true,
+        deleteRemote: true
       }
     };
   }
@@ -93,7 +124,15 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
   await page.routeWebSocket(websocket, socket =>
     socket.onMessage(message => {
       const frame = JSON.parse(String(message));
-      if (frame.kind === 'auth') socket.send(JSON.stringify({ kind: 'ready', projectSelection: true }));
+      if (frame.kind === 'auth') {
+        socket.send(
+          JSON.stringify({
+            kind: 'ready',
+            projectSelection: true,
+            settings: { ...choices, models: [], modelCatalog: 'idle' }
+          })
+        );
+      }
       if (frame.kind === 'projects') socket.send(JSON.stringify({ kind: 'projects', rows: [project] }));
       if (frame.kind === 'project_select' && frame.id === project.id) {
         socket.send(
@@ -103,7 +142,7 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
             requestId: frame.requestId,
             taskWorktree: true,
             repositoryInspection: true,
-            settings: { ...choices, modelCatalog: 'idle' }
+            settings: { ...choices, modelCatalog: 'ready' }
           })
         );
       }
@@ -170,6 +209,55 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
   await helpers.launch('cladue');
   const app = helpers.win('coding');
   try {
+    await expect(app.getByLabel('Gateway port')).toHaveValue('4414');
+    const downloads = app.locator('app-coding-gateway-download');
+    await app.getByRole('button', { name: 'Connect', exact: true }).press('Tab');
+    const desktopOrigin = downloads.getByRole('textbox', { name: 'Mica → Advanced settings → Allowed desktop origin' });
+    await expect(desktopOrigin).toBeFocused();
+    await expect(desktopOrigin).not.toBeEditable();
+    await expect(desktopOrigin).toHaveValue(origin);
+    await page.keyboard.press('Tab');
+    for (const [chip, arch] of [
+      ['Apple silicon', 'arm64'],
+      ['Intel', 'x64']
+    ]) {
+      const link = downloads.getByRole('link', { name: `Download Mica · Mac · ${chip}`, exact: true });
+      await expect(link).toBeFocused();
+      await expect(link).toHaveAttribute(
+        'href',
+        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-${arch}.dmg`
+      );
+      await page.keyboard.press('Tab');
+    }
+    const help = downloads.getByRole('button', { name: 'How to install and pair' });
+    await expect(help).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+    await expect(downloads).toContainText('one-time code');
+    await expect(downloads).toContainText('Node.js');
+    await expect(downloads).toContainText('Claude Code');
+    await expect(downloads).toContainText('Console');
+    await expect(downloads).toContainText('API key');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(downloads.getByRole('button', { name: 'Configure API address' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('Tab');
+    const base = downloads.getByRole('textbox', { name: 'Base URL' });
+    const review = downloads.getByRole('link', { name: 'Review in Mica' });
+    await expect(base).toBeFocused();
+    await expect(base).toHaveValue('https://api.anthropic.com');
+    await expect(review).toHaveAttribute('href', 'aiao-mica://configure?base=https%3A%2F%2Fapi.anthropic.com');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('http://remote.example');
+    await expect(review).toHaveCount(0);
+    await expect(downloads.getByRole('alert')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.insertText('https://models.example/api/');
+    await page.keyboard.press('Tab');
+    await expect(review).toBeFocused();
+    await expect(review).toHaveAttribute('href', 'aiao-mica://configure?base=https%3A%2F%2Fmodels.example%2Fapi');
+    const downloadAxe = await new AxeBuilder({ page }).include('app-coding-gateway-download').analyze();
     await app.getByLabel('Gateway port').fill('45137');
     await app.getByLabel('Pairing code').fill('cladue-model-fixture');
     await app.getByRole('button', { name: 'Connect', exact: true }).click();
@@ -181,6 +269,12 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     const meter = rail.getByRole('meter', { name: 'Context usage' });
     const message = composer.getByRole('textbox', { name: 'Message' });
     const folder = app.getByRole('button', { name: /^Working folder: /u });
+    const model = composer.getByRole('combobox', { name: /^Model:/u });
+    await expect(message).toBeDisabled();
+    await expect(model).toBeEnabled();
+    await model.press('Enter');
+    await expect(page.getByRole('option', { name: 'fixture-model' })).toBeVisible();
+    await page.keyboard.press('Escape');
     await expect(folder).toBeEnabled();
     await folder.press('Enter');
     const folderChoice = page
@@ -218,7 +312,6 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     await page.keyboard.press('Escape');
     await expect(workspaceDialog).toHaveCount(0);
     await expect(workspace).toBeFocused();
-    const model = composer.getByRole('combobox', { name: /^Model:/u });
     const effort = composer.getByRole('combobox', { name: /^Effort:/u });
     await expect(model).toBeEnabled();
     await composer.getByRole('textbox', { name: 'Message' }).focus();
@@ -286,8 +379,15 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     await expect(rail).toContainText('No context snapshot available.');
     await expect(meter).toHaveCount(0);
     return {
+      gatewayBaseUrl: true,
+      gatewayDownload: true,
       keyboardControls: [],
-      noViolations: [...axe.violations, ...historyAxe.violations, ...workspaceAxe.violations].map(item => item.id)
+      noViolations: [
+        ...downloadAxe.violations,
+        ...axe.violations,
+        ...historyAxe.violations,
+        ...workspaceAxe.violations
+      ].map(item => item.id)
     };
   } finally {
     await page.unroute(pair);

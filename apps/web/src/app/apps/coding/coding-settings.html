@@ -44,7 +44,7 @@
               <input
                 #port
                 [disabled]="!chat.canSwitchSession()"
-                [value]="chat.localPort()"
+                [value]="chat.localPort() || '4414'"
                 inputmode="numeric"
                 maxlength="5"
                 required
@@ -67,6 +67,7 @@
             <p class="settings-note" role="status">{{ i18n.t('apps.coding.pairingRemembered') }}</p>
           }
         }
+        <app-coding-gateway-download />
         @if (pairing.localRecords().length) {
           <ul class="saved-runtimes" [attr.aria-label]="i18n.t('apps.coding.savedRuntimes')" role="list">
             @for (runtime of pairing.localRecords(); track runtime.port) {
@@ -109,9 +110,9 @@
         <p class="settings-note">
           {{
             i18n.t(
-              chat.ready() && chat.canSubmitToProject() ?
-                'apps.coding.catalogUnavailable'
-              : 'apps.coding.modelUnavailable'
+              !chat.ready() ? 'apps.coding.modelUnavailable'
+              : chat.canSubmitToProject() ? 'apps.coding.catalogUnavailable'
+              : 'apps.coding.chooseFolderForModels'
             )
           }}
         </p>

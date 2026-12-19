@@ -191,6 +191,16 @@ export class RemoteFilesApp {
       void this.database.close();
     });
     void this.restoreTarget();
+    this.registry.onRemoved(
+      () => this.session.target()?.id,
+      () => {
+        this.panel?.close();
+        this.selectedTarget.set('');
+        this.selectedKey.set(null);
+        this.session.clearTarget();
+        void this.transfers.load(undefined);
+      }
+    );
     effect(() => {
       const entry = this.selected();
       const connected = this.session.connected();

@@ -32,8 +32,7 @@ p {
   line-height: 1.5;
 }
 
-.list-heading,
-.form-actions {
+.list-heading {
   justify-content: space-between;
   flex-wrap: wrap;
 }
@@ -189,13 +188,13 @@ svg {
 }
 
 .registration,
-.pair-form {
+.row-panel {
   display: grid;
   gap: 12px;
   user-select: text;
 }
 
-.pair-form {
+.row-panel {
   margin-block-start: 12px;
   padding-block-start: 12px;
   border-block-start: 1px solid var(--card-rule);
@@ -235,8 +234,6 @@ input:not([type='checkbox']) {
   border: 1px solid var(--card-rule);
   border-radius: 6px;
   background: color-mix(in srgb, var(--win) 97%, var(--txt));
-  color: inherit;
-  font: inherit;
 }
 
 fieldset {
@@ -277,26 +274,33 @@ input[type='checkbox'] {
   border-block-start: 1px solid var(--card-rule);
 }
 
+.danger,
 .error {
   color: light-dark(#a32732, #ff9da6);
 }
 
+.destructive {
+  background: light-dark(#b42835, #ff9da6);
+  color: light-dark(#fff, #390c11);
+}
+
 .form-actions {
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-:where(button, input):focus-visible {
+input:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
 
-@container (width < 315px) {
+@container (width < 380px) {
   .target-row {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .row-action {
+  .row-actions {
     grid-row: 3;
     grid-column: 2;
     justify-self: start;

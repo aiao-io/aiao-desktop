@@ -368,7 +368,7 @@
                       <input
                         #port
                         [disabled]="!!selectedTarget() || chat.environmentSwitch() === 'connecting'"
-                        [value]="chat.localPort()"
+                        [value]="chat.localPort() || '4414'"
                         inputmode="numeric"
                         maxlength="5"
                         required
@@ -418,6 +418,9 @@
                       </button>
                     </div>
                   </form>
+                  @if (!selectedTarget()) {
+                    <app-coding-gateway-download />
+                  }
                   @if (rememberedPairing()) {
                     <p class="pairing-remembered" role="status">
                       {{
@@ -710,8 +713,9 @@
                     chat.projectSwitching() ? 'apps.coding.openingFolder'
                     : chat.projectStatus() === 'loading' ? 'apps.coding.loadingFolders'
                     : chat.projectStatus() === 'unavailable' ? 'apps.coding.gatewayProjectUnavailable'
-                    : chat.projects().length ? 'apps.coding.chooseFolderToStart'
-                    : 'apps.coding.gatewayProjectsEmpty'
+                    : !chat.projects().length ? 'apps.coding.gatewayProjectsEmpty'
+                    : chat.settings() ? 'apps.coding.chooseFolderToStart'
+                    : 'apps.coding.chooseFolderForModels'
                   )
                 }}
               </p>
