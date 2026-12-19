@@ -1,5 +1,6 @@
 import { realpath } from 'node:fs/promises';
 import { join } from 'node:path';
+import { modelEnvironment } from './coding-models.mjs';
 import { codingWorktree } from './coding-worktree.mjs';
 import { connectDockerShell } from './docker-shell-runtime.mjs';
 import { filesIndex, filesRoots as resolveFilesRoots } from './files-index.mjs';
@@ -68,32 +69,31 @@ export async function operatorGateway(
   if (!coding)
     return withFiles(await startGateway(origin, { shellRuntime, codingDisabled: true, pairingCode, files }, tls));
   const options = { shellRuntime, pairingCode, loopbackPort, historyRetained: historyRoot !== undefined, files };
+  const provider = {
+    claudePath,
+    models,
+    efforts,
+    env: modelEnvironment({ apiKey, authToken, consoleProfile, baseUrl: endpoint })
+  };
   async function openWorkspace(worktree, overlayRoot, projectId) {
     const workspace = await operatorWorkspace(origin, historyRoot, worktree?.selected, projectId, transcriptRoot);
     const { directory, projectName, transcriptDirectory } = workspace;
     const env = {
-      PATH: process.env.PATH,
+      ...provider.env,
       HOME: directory,
       USERPROFILE: directory,
       CLAUDE_CONFIG_DIR: join(directory, '.claude'),
       ...(projectName && { CLAUDE_CODE_PROJECT_DIR_NAME: projectName }),
-      ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot, TEMP: directory, TMP: directory }),
-      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
-      ...(apiKey && { ANTHROPIC_API_KEY: apiKey }),
-      ...(authToken && { ANTHROPIC_AUTH_TOKEN: authToken }),
-      ...(consoleProfile && { ANTHROPIC_CONFIG_DIR: consoleProfile }),
-      ...(endpoint && { ANTHROPIC_BASE_URL: endpoint })
+      ...(process.platform === 'win32' && { SystemRoot: process.env.SystemRoot, TEMP: directory, TMP: directory })
     };
     const readRepository = overlayRoot ? (worktree?.identity ?? (() => readOverlayRepository(overlayRoot))) : undefined;
     return {
+      ...provider,
       cwd: directory,
       transcriptDirectory,
       env,
-      claudePath,
       worktree,
       ...(worktree && !projectId && { worktreePath: worktree.path }),
-      models,
-      efforts,
       readRepository: projectId ? readRepository : (worktree?.identity ?? readRepository),
       capture: overlayRoot ? overlayCapture(overlayRoot, undefined, projectId ? readRepository : undefined) : undefined,
       close: workspace.close
@@ -118,7 +118,7 @@ export async function operatorGateway(
         return workspace;
       }
     };
-    const gateway = withFiles(await startGateway(origin, { ...options, projects }, tls));
+    const gateway = withFiles(await startGateway(origin, { ...options, ...provider, projects }, tls));
     let closing;
     return {
       ...gateway,

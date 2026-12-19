@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, effect, inject, Injectable, untracked } from '@angular/core';
 import { Preferences } from '../data/preferences';
 
 export const TARGET_CAPABILITIES = ['coding', 'terminal', 'overlay', 'files'] as const;
@@ -91,5 +91,18 @@ export class RemoteTargets {
 
   register(submission: Registration): Promise<void> {
     return this.preferences.update(key, present, previous => registerTarget(previous, submission));
+  }
+
+  /** 只删除确认时的登记，保留其他标签页后来登记的同名或同地址目标。 */
+  remove(id: string): Promise<void> {
+    return this.preferences.update(key, present, previous => readTargets(previous).filter(target => target.id !== id));
+  }
+
+  /** 在面板或应用的注入上下文中监听登记，其他标签页删除时也结束对应会话。 */
+  onRemoved(current: () => string | null | undefined, reset: (id: string) => void): void {
+    effect(() => {
+      const id = current();
+      if (id && !this.entries().some(target => target.id === id)) untracked(() => reset(id));
+    });
   }
 }

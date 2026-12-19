@@ -110,6 +110,8 @@ async fn dispatch(
 ) -> Result<Value, &'static str> {
     let mut slot = service.lock().await;
     let action = request["action"].as_str().ok_or("无效操作。")?;
+    let diagnostic = matches!(action, "models" | "test_model" | "model_result");
+    let temporary = slot.is_none() && matches!(action, "models" | "test_model");
     match action {
         "stop" => {
             if let Some(server) = slot.take() {
@@ -117,20 +119,24 @@ async fn dispatch(
             }
             return Ok(json!({}));
         }
-        "start" | "auth" if slot.is_none() => *slot = Some(Server::launch(runtime, tools)?),
+        "start" | "auth" | "models" | "test_model" if slot.is_none() => {
+            *slot = Some(Server::launch(runtime, tools)?)
+        }
         "start" => return Err("服务已经启动。"),
         "status" if slot.is_none() => return Ok(json!({})),
-        "status" | "issue" | "revoke" => (),
+        "status" | "issue" | "revoke" | "models" | "test_model" | "model_result" => (),
         _ => return Err("无效操作。"),
     }
     let server = slot.as_mut().ok_or("请先启动服务。")?;
-    let response = timeout(Duration::from_secs(15), server.request(&request))
+    let seconds = if temporary { 45 } else { 15 };
+    let response = timeout(Duration::from_secs(seconds), server.request(&request))
         .await
         .unwrap_or(Err(LOST));
-    if action == "auth"
+    if temporary
+        || action == "auth"
         || response
             .as_ref()
-            .map_or(true, |reply| reply.get("error").is_some())
+            .map_or(true, |reply| !diagnostic && reply.get("error").is_some())
     {
         if let Some(server) = slot.take() {
             server.stop().await;
@@ -274,13 +280,28 @@ mod tests {
             ))
         };
         assert!(call("auth").is_ok());
+        assert!(call("models").is_ok());
+        assert!(call("test_model").is_ok());
+        assert!(call("model_result").is_err());
         assert!(call("issue").is_err());
         assert!(call("unexpected").is_err());
         assert_eq!(call("status").unwrap(), json!({}));
         assert_eq!(call("start").unwrap(), json!({"paired":false}));
+        assert!(call("models").is_ok());
+        assert!(call("test_model").is_ok());
+        assert!(call("model_result").is_ok());
         assert!(call("start").is_err());
         assert!(call("revoke").is_ok());
         assert!(call("stop").is_ok());
+        assert!(call("stop").is_ok());
+        fs::write(
+            &script,
+            "read -r request; echo '{}'; read -r request; echo '{\"error\":\"model\"}'; read -r request; echo '{\"paired\":true}'",
+        )
+        .unwrap();
+        assert!(call("start").is_ok());
+        assert!(call("models").unwrap().get("error").is_some());
+        assert_eq!(call("status").unwrap(), json!({"paired":true}));
         assert!(call("stop").is_ok());
         fs::write(&script, "echo invalid").unwrap();
         assert_eq!(call("start"), Err(LOST));

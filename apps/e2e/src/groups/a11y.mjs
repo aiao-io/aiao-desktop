@@ -149,6 +149,7 @@ const KEYS = [
   'a11y.codingModels.gatewayDownload',
   'a11y.codingModels.keyboardControls',
   'a11y.codingModels.noViolations',
+  'a11y.remoteTargets.deleteByKeyboard',
   'a11y.clock.keyboardControls',
   'a11y.clock.noViolations',
   'a11y.preview.keyboardControls',
@@ -1916,6 +1917,41 @@ export const a11y = {
       Object.assign(codingModels, await checkCodingModelsAccessibility(session))
     );
 
+    const remoteTargets = {};
+    await guarded('remoteTargets', remoteTargets, async () => {
+      await session.helpers.closeAll();
+      await session.helpers.launch('Settings');
+      const settings = win('settings');
+      await settings.locator('[data-sec="remote-targets"]').press('Enter');
+      const pane = settings.getByRole('region', { name: 'Remote targets' });
+      const add = pane.getByRole('button', { name: 'Add target' });
+      await add.press('Enter');
+      await pane.getByLabel('Target name').fill('Files only');
+      await pane.getByLabel('Operating system').fill('Linux');
+      await pane.getByLabel('Gateway address').fill('https://files.example');
+      await pane.getByRole('checkbox', { name: 'Files' }).press('Space');
+      await pane.getByRole('checkbox', { name: /I authorize/ }).press('Space');
+      await pane.getByRole('button', { name: 'Register target' }).press('Enter');
+      await expect(add).toBeFocused();
+      const remove = pane.getByRole('button', { name: 'Delete Files only (https://files.example)' });
+      await press('Tab');
+      await expect(remove).toBeFocused();
+      await press('Space');
+      const cancel = pane.getByRole('button', { name: 'Cancel' });
+      await expect(cancel).toBeFocused();
+      await press('Escape');
+      await expect(remove).toBeFocused();
+      await expect(cancel).toHaveCount(0);
+      await press('Enter');
+      await expect(cancel).toBeFocused();
+      await press('Tab');
+      await expect(pane.getByRole('button', { name: 'Confirm deletion' })).toBeFocused();
+      await press('Enter');
+      await expect(pane).toContainText('No registered targets');
+      await expect(add).toBeFocused();
+      remoteTargets.deleteByKeyboard = [];
+    });
+
     const clock = {};
     await guarded('clock', clock, async () => Object.assign(clock, await checkClockAccessibility(session)));
 
@@ -2282,6 +2318,7 @@ export const a11y = {
         activity,
         localChat,
         codingModels,
+        remoteTargets,
         clock,
         tv,
         preview,

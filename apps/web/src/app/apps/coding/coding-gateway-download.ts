@@ -3,6 +3,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from '@ui-sdk/angul
 import { Field, FieldDescription, FieldError, FieldLabel } from '@ui-sdk/angular/field';
 import { Input } from '@ui-sdk/angular/input';
 import { useCodingI18n } from '../../i18n/coding-catalog';
+import { isLoopbackGatewayOrigin } from '../../services/remote-targets';
 
 const release = 'https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-';
 
@@ -20,6 +21,15 @@ function configurationLink(value: string): string | null {
   selector: 'app-coding-gateway-download',
   imports: [Collapsible, CollapsiblePanel, CollapsibleTrigger, Field, FieldLabel, FieldDescription, FieldError, Input],
   template: `
+    @if (localOrigin) {
+      <div uiField>
+        <label uiFieldLabel>
+          {{ i18n.t('apps.coding.gatewayDesktopOrigin') }}
+          <input #origin [value]="localOrigin" (focus)="origin.select()" readonly tabindex="0" uiInput />
+        </label>
+        <span uiFieldDescription>{{ i18n.t('apps.coding.gatewayOriginHint') }}</span>
+      </div>
+    }
     <strong>{{ i18n.t('apps.coding.downloadGateway') }}</strong>
     <div class="downloads">
       @for (item of installers; track item.arch) {
@@ -146,6 +156,7 @@ function configurationLink(value: string): string | null {
 })
 export class CodingGatewayDownload {
   protected readonly i18n = useCodingI18n();
+  protected readonly localOrigin = isLoopbackGatewayOrigin(location.origin) ? location.origin : null;
   protected readonly baseUrl = signal('https://api.anthropic.com');
   protected readonly configuration = computed(() => configurationLink(this.baseUrl()));
   protected readonly installers = [

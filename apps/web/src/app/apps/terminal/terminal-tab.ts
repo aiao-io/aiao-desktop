@@ -91,6 +91,14 @@ export class TerminalTab implements OnDestroy {
   readonly fontSize = input(12.5);
 
   constructor() {
+    this.registry.onRemoved(
+      () => this.session.target()?.id,
+      id => {
+        this.session.resetPairing();
+        this.session.target.set(null);
+        if (this.selectedTarget() === id) this.selectedTarget.set('');
+      }
+    );
     this.terminal.loadAddon(this.fitAddon);
     this.terminal.onData(data => this.queueInput(data));
     this.terminal.onResize(size => {

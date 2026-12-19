@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { fixture, start } from './artifact.mjs';
+import { modelFixture, textReply } from './support/model-fixture.mjs';
 
 const nativePage = new URL('../../../dist/apps/gateway-ui/index.html', import.meta.url).href;
 
@@ -45,6 +46,14 @@ test('Chromium 管理页可登录、保存配置、签发配对码和撤销连�
 
 test('原生管理界面：键盘查看帮助、配置、启动、重发、撤销与停止服务', { timeout: 20000 }, async t => {
   const { env, cli } = await fixture(t);
+  let attempts = 0;
+  const provider = await modelFixture(t, textReply, {
+    listModels(_req, res) {
+      if (++attempts === 1) return res.writeHead(401).end('fixture-secret');
+      const data = attempts === 2 ? [] : [{ id: 'first' }, { id: 'vendor/second' }];
+      res.end(JSON.stringify({ data }));
+    }
+  });
   const { sidecar } = await import('./sidecar.mjs');
   let running = false;
   const service = await sidecar(t, join(cli, '../native.mjs'), env);
@@ -100,13 +109,65 @@ test('原生管理界面：键盘查看帮助、配置、启动、重发、撤�
   await button('恢复官方地址').press('Enter');
   assert.equal(await base.inputValue(), 'https://api.anthropic.com');
   assert.equal(await page.getByLabel('模型 API Key').getAttribute('type'), 'password');
+  await button('高级设置').press('Space');
+  const origin = page.getByLabel('允许配对的桌面来源');
+  assert.equal(await origin.inputValue(), 'https://desktop.aiao.io');
+  await origin.fill('http://localhost:4410/');
+  await base.fill(provider.env.ANTHROPIC_BASE_URL);
+  const check = button('读取模型列表');
+  await check.waitFor({ timeout: 2000 });
+  const diagnostics = page.getByRole('region', { name: '模型检查' });
+  const models = diagnostics.getByRole('listbox', { name: '可用模型' });
+  await page.getByLabel('模型 API Key').fill('fixture-secret');
+  await check.press('Enter');
+  await diagnostics.getByText(/HTTP 401/u).waitFor({ timeout: 3000 });
+  await check.press('Space');
+  await diagnostics.getByText(/没有可用模型/u).waitFor({ timeout: 3000 });
+  assert.ok(await models.isHidden());
+  await check.press('Enter');
+  await models.waitFor({ timeout: 3000 });
+  assert.equal(running, false);
+  assert.ok(await models.evaluate(list => list === document.activeElement));
+  assert.deepEqual(await models.getByRole('option').allTextContents(), ['first', 'vendor/second']);
+  await models.press('ArrowDown');
+  assert.equal(await models.inputValue(), 'vendor/second');
+  await button('测试模型').press('Enter');
+  await diagnostics.getByText(/vendor\/second.*可能产生费用/u).waitFor({ timeout: 2000 });
+  await page.keyboard.press('Escape');
+  assert.ok(await button('测试模型').evaluate(button => button === document.activeElement));
+  assert.equal(provider.requests.length, 0);
+  await button('测试模型').press('Space');
+  await button('确认发送').press('Enter');
+  await diagnostics.getByText(/测试成功.*ms/u).waitFor({ timeout: 6000 });
+  assert.ok(await button('测试模型').evaluate(button => button === document.activeElement));
+  assert.deepEqual(
+    provider.requests.map(request => request.model),
+    ['vendor/second']
+  );
+  assert.doesNotMatch(await diagnostics.innerText(), /fixture-secret|桌面/u);
+  assert.deepEqual(
+    (await new AxeBuilder({ page }).include('#diagnostics').analyze()).violations.map(item => item.id),
+    []
+  );
+  await page.getByLabel('模型 API Key').fill('new-key');
+  assert.ok(await models.isHidden());
   await page.getByLabel('模型 API Key').fill('fixture-secret');
   await button('启动服务').press('Enter');
-  await page.getByText('等待配对', { exact: true }).waitFor();
+  await page.getByText('等待配对', { exact: true }).waitFor({ timeout: 5000 });
+  assert.equal(await page.locator('#active-origin').textContent(), 'http://localhost:4410');
+  const endpoint = await page.locator('#endpoint').textContent();
+  const preflight = origin => fetch(`${endpoint}/pair`, { method: 'OPTIONS', headers: { origin } });
+  assert.equal((await preflight('http://localhost:4410')).status, 204);
+  assert.equal((await preflight('http://127.0.0.1:4410')).status, 403);
+  assert.equal((await preflight('https://desktop.aiao.io')).status, 403);
   assert.equal(await page.getByLabel('模型 API Key').inputValue(), '');
   const code = page.getByLabel('一次性配对码', { exact: true });
   const old = await code.inputValue();
   assert.match(old, /^[\w-]{43}$/u);
+  await check.press('Enter');
+  await models.waitFor({ timeout: 3000 });
+  assert.equal(await code.inputValue(), old);
+  assert.equal(await page.getByLabel('模型 API Key').inputValue(), '');
   await button('重新生成').press('Space');
   await page.waitForFunction(before => document.querySelector('#code').value !== before, old);
   await button('撤销配对').press('Enter');
@@ -114,6 +175,7 @@ test('原生管理界面：键盘查看帮助、配置、启动、重发、撤�
   assert.equal(await code.inputValue(), '');
   await button('停止服务').press('Enter');
   await button('启动服务').waitFor();
+  assert.ok(await models.isHidden());
   assert.deepEqual(errors, []);
 });
 
@@ -138,6 +200,7 @@ test('认证方式：优先本机、手动 API、停止后切换、失效提示�
       starts.push(request);
       current = {
         endpoint: 'http://127.0.0.1:4414',
+        origin: request.origin,
         auth: request.auth,
         code: 'fixture',
         expiresAt: Date.now() + 60000

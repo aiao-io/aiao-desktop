@@ -81,7 +81,46 @@ section {
   box-shadow: 0 3px 8px #302b2206;
 }
 aside {
-  padding: 23px 4px;
+  padding: 0 4px;
+  min-width: 0;
+}
+#diagnostics {
+  padding: 14px 16px;
+  margin: 0 -4px 20px;
+}
+#diagnostics h2 {
+  margin: 0;
+}
+#diagnostics .endpoint {
+  flex-wrap: wrap;
+}
+#diagnostics button {
+  font-size: 13px;
+}
+#models {
+  display: block;
+  width: 100%;
+  border: 1px solid #d1cdc7;
+  border-radius: 8px;
+  padding: 5px;
+  font:
+    13px ui-monospace,
+    monospace;
+  color: inherit;
+  background: white;
+}
+#models option {
+  padding: 4px;
+}
+#test-action,
+#confirmation .row {
+  margin-top: 10px;
+}
+#diagnostics .success {
+  color: #21613f;
+}
+#diagnostics .failure {
+  color: #a22b19;
 }
 label {
   display: block;
@@ -255,7 +294,7 @@ ui-collapsible-trigger [aria-expanded='true']::before {
 @media (max-width: 740px) {
   main {
     grid-template-columns: minmax(0, 1fr);
-    gap: 0;
+    gap: 16px;
   }
   body {
     padding: 18px;

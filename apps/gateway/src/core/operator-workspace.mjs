@@ -28,12 +28,16 @@ async function linkTranscripts(directory, root) {
   return { projectName, transcriptDirectory };
 }
 
+/** SDK 关闭后子进程仍可能短暂写入配置目录，删除时允许重试。 */
+export async function temporaryWorkspace() {
+  const directory = await mkdtemp(join(tmpdir(), 'aiao-coding-'));
+  const close = () => rm(directory, { recursive: true, force: true, maxRetries: 4 });
+  return { directory, close, [Symbol.asyncDispose]: close };
+}
+
 /** 临时会话随网关关闭，持久会话按来源隔离。进程退出时系统释放 SQLite 写锁。 */
 export async function operatorWorkspace(origin, historyRoot, worktree, projectId, transcriptRoot) {
-  if (historyRoot === undefined) {
-    const directory = await mkdtemp(join(tmpdir(), 'aiao-coding-'));
-    return { directory, close: () => rm(directory, { recursive: true, force: true, maxRetries: 4 }) };
-  }
+  if (historyRoot === undefined) return temporaryWorkspace();
   if (!isAbsolute(historyRoot)) throw new Error('History root must be an absolute path');
   const scope =
     projectId ? JSON.stringify([origin, projectId, worktree.origin, worktree.branch])

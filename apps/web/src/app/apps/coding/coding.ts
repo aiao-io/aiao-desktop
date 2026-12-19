@@ -374,6 +374,8 @@ export class RemoteCodingApp {
     );
     /* CODING_SESSION 是环境级单例、工厂看不到组件层的配对记录器：窗口构造时绑定一次。 */
     this.chat.attachPairing(this.pairing);
+    this.registry.onRemoved(this.chat.targetId, id => this.chat.targetRemoved(id));
+    this.registry.onRemoved(this.selectedTarget, () => this.selectedTarget.set(''));
     /* connecting 也算占用：多窗口（会话恢复/连开两窗）都跑自动连接时，后开的窗口不拆前一窗口在途的配对。 */
     autoConnectWithRememberedPairing(
       this.pairing,

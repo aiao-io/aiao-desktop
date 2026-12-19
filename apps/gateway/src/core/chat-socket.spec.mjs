@@ -49,6 +49,39 @@ async function accept(t, gateway) {
   return client;
 }
 
+test('选择首个项目接手在途模型目录，退出编码后取消读取并清空选择', { timeout: 10000 }, async t => {
+  const first = Promise.withResolvers();
+  const second = Promise.withResolvers();
+  let calls = 0;
+  const { env } = await modelFixture(t, textReply, {
+    listModels: (_req, res) => (++calls === 1 ? first : second).resolve(res)
+  });
+  const gateway = await startLoopback(origin, { env, projects: { open: async () => ({ env }) } });
+  t.after(() => gateway.close());
+  const client = await open(t, gateway);
+  client.send({ kind: 'auth', token: await pair(gateway) });
+  assert.equal((await client.read()).settings.modelCatalog, 'idle');
+  const refresh = { kind: 'settings', refreshModels: true };
+  client.send(refresh);
+  assert.equal((await client.read()).modelCatalog, 'loading');
+  const response = await first.promise;
+  client.send({ kind: 'project_select', id: 'one' });
+  assert.equal((await client.read()).settings.modelCatalog, 'loading');
+  response.end(JSON.stringify({ data: [{ id: 'test-model' }] }));
+  assert.equal((await client.read()).model, 'test-model');
+  assert.equal(calls, 1);
+  client.send({ ...refresh, project: 'one' });
+  assert.equal((await client.read()).modelCatalog, 'loading');
+  const cancelled = once(await second.promise, 'close');
+  client.send({ kind: 'coding_detach' });
+  await cancelled;
+  client.send({ kind: 'settings', effort: 'high' });
+  const reset = await client.read();
+  assert.equal(reset.modelCatalog, 'idle');
+  assert.equal(reset.model, null);
+  assert.equal(reset.effort, 'high');
+});
+
 test('Claude Code 默认目录中的独立转录可在重启后列出、改名和续聊', { timeout: 20000 }, async t => {
   const { cwd, env, requests } = await modelFixture(t, textReply);
   const transcriptRoot = join(cwd, '.claude', 'projects');

@@ -110,9 +110,9 @@
         <p class="settings-note">
           {{
             i18n.t(
-              chat.ready() && chat.canSubmitToProject() ?
-                'apps.coding.catalogUnavailable'
-              : 'apps.coding.modelUnavailable'
+              !chat.ready() ? 'apps.coding.modelUnavailable'
+              : chat.canSubmitToProject() ? 'apps.coding.catalogUnavailable'
+              : 'apps.coding.chooseFolderForModels'
             )
           }}
         </p>

@@ -71,8 +71,19 @@ test('网关按项目限制工作树和历史，支持多层目录及没有远�
     socket.send(JSON.stringify(frame));
     return read();
   };
-  assert.equal((await call({ kind: 'auth', token })).projectSelection, true);
+  const ready = await call({ kind: 'auth', token });
+  assert.equal(ready.projectSelection, true);
+  assert.equal(ready.settings?.modelCatalog, 'idle');
+  const refresh = { kind: 'settings', refreshModels: true };
+  assert.equal((await call({ ...refresh, project: 'unknown' })).reason, 'project_required');
+  assert.equal((await call(refresh)).modelCatalog, 'loading');
+  const choices = await read();
+  assert.deepEqual(choices.models, ['claude-opus-5-5']);
+  assert.equal(choices.modelCatalog, 'ready');
+  assert.equal((await call({ kind: 'settings', effort: 'high' })).effort, 'high');
+  assert.equal((await call({ kind: 'sessions' })).reason, 'project_required');
   assert.equal((await call({ kind: 'prompt', text: 'test' })).reason, 'project_required');
+  assert.equal(model.requests.length, 0);
   const { rows } = await call({ kind: 'projects' });
   assert.deepEqual(
     rows.map(row => row.name),
@@ -93,12 +104,13 @@ test('网关按项目限制工作树和历史，支持多层目录及没有远�
     assert.equal(selected.worktreeFiles, true);
     assert.equal(selected.overlaySync, undefined);
     assert.equal(selected.worktreePath, undefined);
+    const firstSelection = row === alpha;
     assert.deepEqual(selected.settings, {
-      models: [],
+      models: firstSelection ? choices.models : [],
       efforts: ['high'],
-      model: null,
-      effort: null,
-      modelCatalog: 'idle'
+      model: firstSelection ? choices.model : null,
+      effort: firstSelection ? 'high' : null,
+      modelCatalog: firstSelection ? 'ready' : 'idle'
     });
     const files = await call({ kind: 'worktree_files', requestId, project: row.id });
     assert.deepEqual(files.data.paths, [name]);

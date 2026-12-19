@@ -126,6 +126,10 @@
             <strong id="active-port"></strong>
           </div>
           <p id="endpoint"></p>
+          <p>
+            允许配对的桌面来源：
+            <strong id="active-origin"></strong>
+          </p>
           <p id="active-auth"></p>
           <label for="code">一次性配对码</label>
           <input id="code" placeholder="请重新生成配对码" readonly spellcheck="false" />
@@ -145,7 +149,34 @@
         </div>
         <p id="error" role="alert"></p>
       </section>
-      <aside aria-label="使用帮助">
+      <aside aria-label="模型检查与使用帮助">
+        <section id="diagnostics" aria-labelledby="check-title" hidden>
+          <div class="endpoint">
+            <h2 id="check-title">模型检查</h2>
+            <ui-button id="list-models">
+              <button aria-describedby="check-hint" tabindex="0" type="button">读取模型列表</button>
+            </ui-button>
+          </div>
+          <p id="check-hint">无需配对。读取列表不会发送消息。</p>
+          <p id="catalog" role="status"></p>
+          <div id="choices" hidden>
+            <label for="models">可用模型</label>
+            <select id="models" size="4" tabindex="0"></select>
+            <div id="test-action">
+              <ui-button id="test-model"><button tabindex="0" type="button">测试模型</button></ui-button>
+            </div>
+            <div id="confirmation" hidden>
+              <p id="cost"></p>
+              <div class="row">
+                <ui-button id="cancel-test"><button tabindex="0" type="button">取消</button></ui-button>
+                <ui-button id="confirm-test">
+                  <button class="primary" aria-describedby="cost" tabindex="0" type="button">确认发送</button>
+                </ui-button>
+              </div>
+            </div>
+            <p id="test-result" role="status"></p>
+          </div>
+        </section>
         <h2>使用帮助</h2>
         <ol>
           <li>
@@ -157,7 +188,8 @@
           </li>
           <li>
             <strong>打开 Aiao Desktop</strong>
-            <p>在同一台 Mac 的浏览器访问 desktop.aiao.io，打开 cladue，选择「这台电脑」。</p>
+            <p>在同一台 Mac 上打开桌面，进入 cladue，选择「这台电脑」。默认只允许 https://desktop.aiao.io 配对。</p>
+            <p>使用本地桌面时，先停止服务，在「高级设置」中填入配对页显示的桌面来源，再启动服务。</p>
           </li>
           <li>
             <strong>输入端口和配对码</strong>

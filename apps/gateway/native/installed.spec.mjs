@@ -93,11 +93,17 @@ async function run(t, runtime, tools, home, credentials) {
   );
   try {
     assert.deepEqual(await service.send({ action: 'auth' }), { login: 'console' });
+    const { models } = await service.send({ action: 'models', ...credentials });
+    assert.ok(models.length > 0);
+    if (credentials.auth === 'api') {
+      const result = await service.send({ action: 'test_model', ...credentials, model: models[0] });
+      assert.deepEqual(result, { tested: true });
+    }
     const { endpoint, code, auth } = await service.send({
       action: 'start',
       origin,
       port: 0,
-      projectsRoot: '',
+      projectsRoot: credentials.auth === 'local' ? home : '',
       ...credentials
     });
     assert.equal(auth, credentials.auth);

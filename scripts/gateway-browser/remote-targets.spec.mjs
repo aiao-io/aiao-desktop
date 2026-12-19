@@ -236,4 +236,19 @@ test('设置中登记的授权目标刷新后保持原身份，登记时显示�
   const received = JSON.stringify(requests[0].messages);
   assert.match(received, /Run the first task in the new environment/u);
   assert.doesNotMatch(received, /Unsent draft from the first environment|Hello registered target/u);
+
+  await openTargets();
+  const duplicate = row.filter({ hasText: 'https://build.example.invalid' });
+  await duplicate.getByRole('button', { name: /^Delete /u }).click();
+  await duplicate.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(duplicate).toHaveCount(0);
+  await expect(local).toHaveAttribute('data-target-id', localId);
+  await expect(destinationRow.locator('[data-connection-id]')).toBeVisible();
+  await destinationRow.getByRole('button', { name: /^Delete /u }).click();
+  await destinationRow.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(row).toHaveCount(1);
+  await launch('cladue');
+  await expect(status).toHaveText('Disconnected');
+  await expect(environment).toContainText('This computer');
+  await expect(coding.locator('.pairing-remembered')).toHaveCount(0);
 });

@@ -87,7 +87,13 @@ test('Code 新会话在输入区选文件夹，按文件夹保留草稿与历史
   await expect(app.getByRole('heading', { name: 'New session', exact: true })).toBeVisible();
   await expect(folder).toHaveText('Choose folder');
   await expect(message).toBeDisabled();
+  const selector = app.getByRole('combobox', { name: `Model: ${model}` });
+  await expect(selector).toBeEnabled();
+  await selector.press('Enter');
+  await expect(page.getByRole('option', { name: model, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await chooseFolder('alpha');
+  await expect(selector).toBeEnabled();
   await expect(message).toBeFocused();
   const workspace = app.locator('.composer-footer').getByRole('button', { name: 'Workspace', exact: true });
   const workspaceDialog = app.getByRole('dialog', { name: 'Workspace', exact: true });

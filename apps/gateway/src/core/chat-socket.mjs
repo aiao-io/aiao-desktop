@@ -1,6 +1,7 @@
 import { channel as diagnosticChannel } from 'node:diagnostics_channel';
 import { addAbortListener } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
+import { codingModelSettings } from './coding-models.mjs';
 import { filesChannel } from './files-channel.mjs';
 import { overlayChannel } from './overlay-channel.mjs';
 import { shellChannel } from './shell-channel.mjs';
@@ -45,6 +46,7 @@ function connect(socket, authorize, config, writer, terminal) {
   let selecting = false;
   let listing;
   let codingLifetime = new AbortController();
+  let pendingModels;
   function send(event) {
     if (socket.readyState !== WebSocket.OPEN || lease?.aborted || hostLease?.aborted) return;
     if (socket.bufferedAmount > 128 * 1024) return stop(1013);
@@ -69,26 +71,35 @@ function connect(socket, authorize, config, writer, terminal) {
       },
       event => {
         if (channel === next) send(event);
-      }
+      },
+      pendingModels
     );
     return next;
   }
   let channel = !config.codingDisabled && context ? createChannel(context) : undefined;
   const retiring = new Set();
-  const cancel = recover => Promise.all([channel?.cancel(), shell?.disconnect(recover), ...retiring]);
+  const cancel = recover =>
+    Promise.all([channel?.cancel(), pendingModels?.pending(), shell?.disconnect(recover), ...retiring]);
   function swapCoding(next) {
     const previous = channel;
-    codingLifetime.abort();
-    codingLifetime = new AbortController();
+    const discarded = next ? undefined : pendingModels?.pending();
+    // 首个项目接手配对后已选的模型及在途目录请求；切换项目或退出则重新隔离。
+    if (previous || !next) {
+      codingLifetime.abort();
+      codingLifetime = new AbortController();
+      pendingModels = undefined;
+    }
     context = next;
     channel = next ? createChannel(next) : undefined;
-    const done = previous?.cancel();
+    pendingModels = !next && config.projects ? codingModelSettings(config, codingLifetime.signal, send) : undefined;
+    const done = previous?.cancel() ?? discarded;
     if (!done) return;
     retiring.add(done);
     void done.then(
       () => retiring.delete(done),
       () => retiring.delete(done)
     );
+    return done;
   }
   function listProjects() {
     listing ??= config.projects
@@ -109,7 +120,9 @@ function connect(socket, authorize, config, writer, terminal) {
     try {
       const next = await config.projects.open(id);
       if (lifetime.aborted || lease.aborted) return;
-      if (context !== next) swapCoding(next);
+      // 先等旧目录读取结束，避免桌面收到切换确认后发来的刷新被 retiring 拒绝。
+      if (context !== next) await swapCoding(next);
+      if (context !== next || lease.aborted) return;
       projectId = id;
       reply({ id, ...codingCapabilities(next), settings: channel.settings() });
     } catch {
@@ -168,6 +181,7 @@ function connect(socket, authorize, config, writer, terminal) {
       }
       if (config.projects && frame.kind === 'projects') return listProjects();
       if (config.projects && frame.kind === 'project_select') return void selectProject(frame);
+      if (pendingModels && frame.kind === 'settings' && frame.project === undefined) return pendingModels.update(frame);
       if (selecting || retiring.size) return send({ kind: 'error', reason: 'turn_active' });
       if (!channel) return send({ kind: 'error', reason: config.projects ? 'project_required' : 'coding_disabled' });
       if (config.projects && frame.project !== projectId) return send({ kind: 'error', reason: 'project_required' });
@@ -181,6 +195,7 @@ function connect(socket, authorize, config, writer, terminal) {
       return stop(1013);
     }
     writer.socket = socket;
+    if (config.projects) pendingModels = codingModelSettings(config, codingLifetime.signal, send);
     shell = terminal.connect(send, lease);
     files = config.files && filesChannel(config.files, send);
     clearTimeout(timeout);
@@ -195,7 +210,7 @@ function connect(socket, authorize, config, writer, terminal) {
         ...(config.shellRuntime && { isolatedShell: true }),
         ...(config.files && { files: true }),
         ...(config.codingDisabled && { codingDisabled: true }),
-        ...(channel && { settings: channel.settings() }),
+        settings: channel?.settings() ?? pendingModels?.settings(),
         ...(config.worktreePath && { worktreePath: config.worktreePath })
       })
     );

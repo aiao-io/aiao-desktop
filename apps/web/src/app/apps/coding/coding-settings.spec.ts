@@ -38,6 +38,7 @@ function fakeChat() {
     targetId: signal<string | null>(null),
     environmentSwitch: signal<string | null>(null),
     canSwitchSession: signal(true),
+    projectSwitching: signal(false),
     canSubmitToProject: signal(true),
     settings: signal<CodingChoiceSettings | null>(null),
     refreshModels: vi.fn(),
@@ -230,6 +231,15 @@ it('退出应用：断开网关并关闭窗口', async () => {
   expect(windows.close).toHaveBeenCalledWith('coding-window');
 });
 
+it('旧版网关配对后未提供模型目录时提示先选文件夹，而非要求重新连接', async () => {
+  const { chat, root, settle } = await render();
+  chat.ready.set(true);
+  chat.canSubmitToProject.set(false);
+  await settle();
+  expect(root.textContent).toContain('apps.coding.chooseFolderForModels');
+  expect(root.textContent).not.toContain('apps.coding.modelUnavailable');
+});
+
 it('未连接时模型分区显示不可用提示，不渲染下拉框', async () => {
   const { root } = await render();
   expect(root.textContent).toContain('apps.coding.modelUnavailable');
@@ -281,6 +291,20 @@ it('已连接且网关报告任务工作树时显示工作树路径', async () =
   chat.worktreePath.set(null);
   await settle();
   expect(root.textContent).not.toContain('apps.coding.worktreeInfo');
+});
+
+it('本机开发桌面提供可复制的精确配对来源，不带路径、查询参数或片段', async () => {
+  vi.stubGlobal('location', new URL('http://localhost:4410/desktop?tab=1#coding'));
+  const { root } = await render();
+  const origin = root.querySelector<HTMLInputElement>('app-coding-gateway-download input[readonly]');
+  expect(origin?.value).toBe('http://localhost:4410');
+  expect(origin?.tabIndex).toBe(0);
+});
+
+it('线上桌面不显示本地开发的来源设置提示', async () => {
+  vi.stubGlobal('location', new URL('https://desktop.aiao.io/'));
+  const { root } = await render();
+  expect(root.querySelector('app-coding-gateway-download input[readonly]')).toBeNull();
 });
 
 it('本机设置展示两个架构的 R2 安装包、默认端口和键盘可达的安装帮助', async () => {

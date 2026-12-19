@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './artifact.mjs';
 import { sidecar } from './sidecar.mjs';
+import { modelFixture, textReply } from './support/model-fixture.mjs';
 
 const settings = {
   action: 'start',
@@ -19,6 +21,64 @@ async function setup(t) {
   const { env, cli } = await fixture(t);
   return sidecar(t, join(cli, '../native.mjs'), env);
 }
+
+test('启动前只读模型目录；确认后仅测试目录中的模型，不回传回复或供应商错误正文', { timeout: 20000 }, async t => {
+  let status = 401;
+  const { env, requests } = await modelFixture(t, textReply, {
+    prefix: '/anthropic',
+    listModels(req, res) {
+      assert.equal(req.headers['x-api-key'], settings.apiKey);
+      if (status !== 200) return res.writeHead(status).end('fixture-secret');
+      res.end(JSON.stringify({ data: [{ id: 'first' }, { id: 'vendor/second' }, { id: '../invalid' }] }));
+    }
+  });
+  const { send, close } = await setup(t);
+  const list = { action: 'models', auth: 'api', apiKey: settings.apiKey, baseUrl: env.ANTHROPIC_BASE_URL };
+  assert.ok((await send({ ...list, baseUrl: 'http://example.org' })).error);
+  assert.ok((await send({ ...list, apiKey: '' })).error);
+  assert.match((await send(list)).error, /HTTP 401/u);
+  status = 200;
+  assert.deepEqual(await send(list), { models: ['first', 'vendor/second'] });
+  const testModel = { ...list, action: 'test_model', model: 'vendor/second' };
+  assert.ok((await send({ ...testModel, model: 'other' })).error);
+  assert.ok((await send({ ...testModel, model: null })).error);
+  assert.equal(requests.length, 0);
+  assert.deepEqual(await send(testModel), { tested: true });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, 'vendor/second');
+  assert.ok(!requests[0].tools?.length);
+  assert.ok((await send({ action: 'issue' })).error);
+  await close();
+});
+
+test('运行中用已启动的凭据异步检查，不阻塞撤销配对，也不接受替换地址', { timeout: 10000 }, async t => {
+  const waiting = Promise.withResolvers();
+  const { env, requests } = await modelFixture(t, textReply, {
+    listModels(req, res) {
+      assert.equal(req.headers['x-api-key'], settings.apiKey);
+      waiting.resolve(res);
+    }
+  });
+  const { send, close } = await setup(t);
+  const { endpoint, code } = await send({ ...settings, baseUrl: env.ANTHROPIC_BASE_URL });
+  assert.ok((await send({ action: 'models', baseUrl: 'https://elsewhere.example' })).error);
+  assert.deepEqual(await send({ action: 'models' }), { pending: true });
+  const response = await waiting.promise;
+  assert.ok((await send({ action: 'models' })).error);
+  assert.deepEqual(await send({ action: 'model_result' }), { pending: true });
+  assert.equal((await send({ action: 'revoke' })).expiresAt, null);
+  response.end(JSON.stringify({ data: [{ id: 'test' }] }));
+  let result;
+  do {
+    await delay(10);
+    result = await send({ action: 'model_result' });
+  } while (result.pending);
+  assert.deepEqual(result, { models: ['test'] });
+  assert.equal((await send({ action: 'status' })).endpoint, endpoint);
+  assert.notEqual((await send({ action: 'issue' })).code, code);
+  assert.equal(requests.length, 0);
+  await close();
+});
 
 test('原生管理仅走父子管道；配对一次、撤销以及父进程退出均即时生效', { timeout: 15000 }, async t => {
   const { send, close } = await setup(t);
@@ -36,11 +96,12 @@ test('原生管理仅走父子管道；配对一次、撤销以及父进程退�
   assert.equal((await request('/pair', code, 'https://elsewhere.example')).status, 403);
   const { token } = await (await request('/pair', code)).json();
   assert.equal((await request('/pair', code)).status, 401);
-  assert.deepEqual(await send({ action: 'status' }), { endpoint, auth: 'api', expiresAt: null, paired: true });
+  const active = { endpoint, origin: settings.origin, auth: 'api', expiresAt: null };
+  assert.deepEqual(await send({ action: 'status' }), { ...active, paired: true });
   assert.equal((await request('/session', token)).status, 200);
   const replacement = await send({ action: 'issue' });
   assert.notEqual(replacement.code, code);
-  assert.deepEqual(await send({ action: 'revoke' }), { endpoint, auth: 'api', expiresAt: null, paired: false });
+  assert.deepEqual(await send({ action: 'revoke' }), { ...active, paired: false });
   assert.equal((await request('/pair', replacement.code)).status, 401);
   assert.equal((await request('/session', token)).status, 401);
   await close();

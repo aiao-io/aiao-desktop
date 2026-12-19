@@ -4,6 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { validateConfig } from './config.mjs';
+import { checkModels, type ModelProvider } from './core/coding-models.mjs';
 import { codingHistoryOptions } from './core/operator-config.mjs';
 import { modelBase, operatorGateway, type Gateway } from './core/operator.mjs';
 
@@ -57,7 +58,7 @@ function detect() {
   return detectLogin().catch(() => 'unknown' as const);
 }
 
-async function start({ origin, auth, apiKey, port, projectsRoot, baseUrl }: Request) {
+async function credentials({ auth, apiKey, baseUrl }: Request): Promise<ModelProvider | { error: string }> {
   if (auth !== 'api' && auth !== 'local') return { error: '请选择认证方式。' };
   if (typeof apiKey !== 'string' || (auth === 'api' && !/^[!-~]{1,4096}$/u.test(apiKey)))
     return { error: '请输入有效的模型 API Key。' };
@@ -65,26 +66,40 @@ async function start({ origin, auth, apiKey, port, projectsRoot, baseUrl }: Requ
   if (auth === 'local' && (await detect()) !== 'console') {
     return { error: '本机 Console 登录不可用，请重新检测或手动切换到 API Key。' };
   }
-  if (typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535) return { error: '端口无效。' };
   if (typeof baseUrl !== 'string') return { error: '模型地址无效。' };
+  try {
+    return {
+      apiKey,
+      baseUrl: modelBase(baseUrl),
+      consoleProfile: auth === 'local' ? profile : undefined,
+      claudePath: claude
+    };
+  } catch {
+    return { error: '请检查 Base URL。仅本机允许 HTTP，地址中不能包含凭据、查询参数或片段。' };
+  }
+}
+
+async function start(request: Request) {
+  const { origin, port, projectsRoot } = request;
+  const provider = await credentials(request);
+  if ('error' in provider) return provider;
+  if (typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535) return { error: '端口无效。' };
   let config;
   try {
     config = validateConfig({ origin, projectsRoot, codingRoot: '', historyRoot: '' });
     modelBase(config.origin);
-    modelBase(baseUrl);
   } catch {
     return { error: '请检查桌面来源、项目目录和模型地址。仅本机允许 HTTP。' };
   }
   try {
+    const { apiKey, ...options } = provider;
     const service = await operatorGateway(config.origin, apiKey, {
-      claudePath: claude,
-      consoleProfile: auth === 'local' ? profile : undefined,
+      ...options,
       loopbackPort: port,
-      baseUrl,
       projectsRoot: config.projectsRoot,
       ...codingHistoryOptions({})
     });
-    return { ...service, auth };
+    return { ...service, provider, origin: config.origin };
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') {
       return { error: '端口被占用，请更换端口或停止其他网关。' };
@@ -93,10 +108,55 @@ async function start({ origin, auth, apiKey, port, projectsRoot, baseUrl }: Requ
   }
 }
 
-let gateway: (Gateway & { auth: string }) | undefined;
+let gateway: (Gateway & { provider: ModelProvider; origin: string }) | undefined;
+const lifetime = new AbortController();
+type CheckResult = { models: string[] } | { tested: true } | { error: string };
+let checking: Promise<void> | undefined;
+let lastCheck: CheckResult | undefined;
+
+async function inspect(provider: ModelProvider, model?: string): Promise<CheckResult> {
+  try {
+    const result = await checkModels(provider, model, lifetime.signal);
+    if (!('failure' in result)) return result;
+    if (result.failure === 'timeout') return { error: '模型服务响应超时，请检查网络后重试。' };
+    if (result.failure === 'missing') return { error: '所选模型已不在列表中，请重新读取模型列表。' };
+    if (result.failure === 'inference') return { error: '测试未收到有效回复，请检查模型权限、账户额度和消息接口。' };
+    if (provider.consoleProfile) return { error: '无法读取 Console 模型，请检查登录状态和网络。' };
+    const status = result.status;
+    const hint =
+      status === 401 || status === 403 ? '请检查 API Key 和模型权限。'
+      : status === 429 ? '请求过于频繁或额度不足，请稍后重试。'
+      : '请检查网络和 Base URL，Mica 会自动追加 /v1/models。';
+    return { error: `无法读取模型列表${status ? `（HTTP ${status}）` : ''}。${hint}` };
+  } catch {
+    return { error: '模型检查未完成，请检查运行环境后重试。' };
+  }
+}
+
+async function diagnostic(request: Request) {
+  const model = request.action === 'test_model' ? request.model : undefined;
+  if (request.action === 'test_model' && (typeof model !== 'string' || !model)) return { error: '请先选择模型。' };
+  const selected = typeof model === 'string' ? model : undefined;
+  if (!gateway) {
+    const provider = await credentials(request);
+    return 'error' in provider ? provider : inspect(provider, selected);
+  }
+  if ('auth' in request || 'apiKey' in request || 'baseUrl' in request)
+    return { error: '请先停止服务再更换模型配置。' };
+  if (checking) return { error: '正在检查模型，请稍候。' };
+  // 运行中不能让上游网络请求占用串行管道，否则检查期间无法撤销配对。
+  checking = inspect(gateway.provider, selected).then(result => {
+    lastCheck = result;
+    checking = undefined;
+  });
+  return { pending: true };
+}
 
 async function handle(request: Request) {
   const { action } = request;
+  if (action === 'models' || action === 'test_model') return diagnostic(request);
+  if (action === 'model_result' && gateway)
+    return checking ? { pending: true } : (lastCheck ?? { error: '请先检查模型。' });
   if (action === 'auth' && !gateway) return { login: await detect() };
   if (action === 'start' && !gateway) {
     const result = await start(request);
@@ -107,7 +167,8 @@ async function handle(request: Request) {
   }
   if (action === 'revoke') gateway.revoke();
   const code = action === 'issue' || action === 'start' ? gateway.issue() : undefined;
-  return { endpoint: gateway.url, auth: gateway.auth, code, ...gateway.pairingStatus() };
+  const auth = gateway.provider.consoleProfile ? 'local' : 'api';
+  return { endpoint: gateway.url, origin: gateway.origin, auth, code, ...gateway.pairingStatus() };
 }
 
 // 只与宿主走匿名管道，不开 HTTP 管理口。宿主异常退出时 EOF 同样关闭网关。
@@ -117,5 +178,6 @@ try {
     process.stdout.write(JSON.stringify(response) + '\n');
   }
 } finally {
-  await gateway?.close();
+  lifetime.abort();
+  await Promise.all([gateway?.close(), checking]);
 }

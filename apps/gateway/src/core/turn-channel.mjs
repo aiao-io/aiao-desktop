@@ -17,12 +17,13 @@ const worktreeCommands = new Map([
 /** 单条已授权连接只有一个执行中的回合。问题凭证仅对发出它的回合有效。 */
 export function turnChannel(
   { cwd, env, claudePath, worktree, readRepository, capture, mintHostTicket, models, efforts },
-  send
+  send,
+  initialModels
 ) {
   const overlay = overlayChannel(capture, send);
   const fileRules = new Map();
   const reads = new AbortController();
-  const modelSettings = codingModelSettings({ env, claudePath, models, efforts }, reads.signal, send);
+  const modelSettings = initialModels ?? codingModelSettings({ env, claudePath, models, efforts }, reads.signal, send);
   const knownSessions = new Set();
   const resumable = new Set();
   let active;

@@ -1,5 +1,11 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-20 US-210 删除已保存的远程目标
+
+[US-210 AC#5](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：本机 Chromium 正式构建的 `codingEnvironment.deleteRemote` 验证在系统设置取消及确认删除、cladue 环境列表同步和刷新持久化；`a11y.remoteTargets.deleteByKeyboard` 验证仅授权文件管理的目标也能通过键盘删除，Esc 取消后焦点回到原按钮。另在 `localhost:4410` 的独立中文浏览器环境登记两个同名目标，删除其中一个，刷新后只保留另一个，原地址可重新登记。未操作实际远程文件。
+
+`pnpm nx run aiao-desktop:gateway-browser-test` 验证删除其他登记不影响已连接的 cladue，删除当前登记后断开并清除记住的配对（19 项通过，2 项 Docker 实测按配置跳过）。本机另用模拟网关让终端和远程文件共用目标，在另一标签页确认删除，观察到 `shell_close`、文件索引收起、两处不再显示该目标，未发出文件写入请求。
+
 ## 2026-12-19 US-213 Mica 0.4.0
 
 [Mica 轻量版](../apps/gateway/README.md) 的 DMG 不再内置 Node.js 与 Claude Code 二进制文件，构建时限制在 10 MiB 以内。`native-publish` 已将两份镜像和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/SHA256SUMS) 发布至 `aiao-gateway-downloads/v0.4.0/`。三个对象均通过公开地址回读，大小与 SHA-256 和本机产物一致，未覆盖旧版本。下表最后一列只计算本机和缓存都没有可用组件时两份归档的下载量，不是安装后的磁盘占用。

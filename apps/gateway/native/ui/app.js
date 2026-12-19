@@ -30,6 +30,119 @@ function useLocal() {
   return value('auth') === 'local' || (value('auth') === 'auto' && login === 'console');
 }
 
+function credentials() {
+  const local = useLocal();
+  return { auth: local ? 'local' : 'api', apiKey: local ? '' : value('key'), baseUrl: local ? '' : value('base') };
+}
+
+let checkVersion = 0;
+let checking = false;
+
+function updateChecks() {
+  const offline = field('running').hidden;
+  field('diagnostics').hidden = offline && !login;
+  field('list-models').disabled = checking || (offline && field('start').disabled);
+  field('models').disabled = field('test-model').disabled = checking;
+}
+
+function cancelTest() {
+  field('confirmation').hidden = true;
+  field('test-action').hidden = false;
+  field('cost').textContent = '';
+}
+
+function resetModels() {
+  checkVersion++;
+  cancelTest();
+  field('models').replaceChildren();
+  field('choices').hidden = true;
+  field('catalog').textContent = field('test-result').textContent = '';
+}
+
+function showCheck(target, text, state = '') {
+  target.className = state;
+  target.textContent = text;
+}
+
+async function requestCheck(model, offline, version) {
+  const request = model ? { action: 'test_model', model } : { action: 'models' };
+  if (offline) Object.assign(request, credentials());
+  let result = await invoke('gateway', { request });
+  while (result.pending && version === checkVersion) {
+    await new Promise(resolve => setTimeout(resolve, 150));
+    if (version !== checkVersion) return;
+    result = await invoke('gateway', { request: { action: 'model_result' } });
+  }
+  return result;
+}
+
+function showModels(models, duration) {
+  if (!models.length) return showCheck(field('catalog'), `没有可用模型，请检查账户权限。（${duration}）`);
+  const select = field('models');
+  select.replaceChildren(...models.map(id => new Option(id, id)));
+  select.selectedIndex = 0;
+  field('choices').hidden = false;
+  showCheck(field('catalog'), `已读取 ${models.length} 个模型 · ${duration}`, 'success');
+}
+
+async function check(model) {
+  if (checking) return;
+  const offline = field('running').hidden;
+  if (offline && !useLocal() && (!field('base').reportValidity() || !field('key').reportValidity())) return;
+  if (!model) resetModels();
+  const version = checkVersion;
+  const started = performance.now();
+  const target = field(model ? 'test-result' : 'catalog');
+  checking = true;
+  updateChecks();
+  showCheck(target, model ? `正在测试 ${model}…` : '正在读取模型列表…');
+  try {
+    const result = await requestCheck(model, offline, version);
+    if (version !== checkVersion) return;
+    const duration = `${Math.round(performance.now() - started)} ms`;
+    if (result.error) return showCheck(target, `${result.error}（${duration}）`, 'failure');
+    if (result.tested) return showCheck(target, `测试成功 · ${model} · ${duration}`, 'success');
+    showModels(result.models, duration);
+  } catch {
+    if (version === checkVersion) showCheck(target, '无法完成检查，请确认 Mica 运行环境正常后重试。', 'failure');
+  } finally {
+    checking = false;
+    updateChecks();
+    const trigger = model ? 'test-model' : 'list-models';
+    const focused = document.activeElement;
+    if (version === checkVersion && (focused === document.body || field(trigger).contains(focused))) {
+      if (!model && !field('choices').hidden) field('models').focus();
+      else focusButton(trigger);
+    }
+  }
+}
+
+onAction('list-models', () => check());
+onAction('test-model', () => {
+  field('test-result').textContent = '';
+  field('cost').textContent = `将向 ${value('models')} 发送简短的测试消息，可能产生费用。不会发送项目或对话内容。`;
+  field('test-action').hidden = true;
+  field('confirmation').hidden = false;
+  focusButton('cancel-test');
+});
+function dismissTest() {
+  cancelTest();
+  focusButton('test-model');
+}
+onAction('cancel-test', dismissTest);
+field('confirmation').addEventListener('keydown', event => {
+  if (event.key === 'Escape') dismissTest();
+});
+onAction('confirm-test', () => {
+  dismissTest();
+  return check(value('models'));
+});
+field('models').addEventListener('change', () => {
+  cancelTest();
+  field('test-result').textContent = '';
+});
+field('key').addEventListener('input', resetModels);
+
 function showAuth() {
   const local = useLocal();
   const available = login === 'console';
@@ -45,9 +158,11 @@ function showAuth() {
   field('detect').disabled = !login;
   field('start').disabled = !login || (local && !available);
   field('accept').disabled = !login || field('setup').hidden;
+  updateChecks();
 }
 
 function clearKey() {
+  resetModels();
   field('secret').value = '';
   field('secret').visible = false;
 }
@@ -65,6 +180,7 @@ async function readOffer() {
 }
 
 async function detect() {
+  resetModels();
   login = undefined;
   showAuth();
   try {
@@ -76,10 +192,13 @@ async function detect() {
   showAuth();
 }
 
-function render({ endpoint, paired, expiresAt, code, auth }) {
+function render({ endpoint, origin, paired, expiresAt, code, auth }) {
   const online = Boolean(endpoint);
+  const wasOnline = !field('running').hidden;
+  if (wasOnline !== online) resetModels();
   field('setup').hidden = online;
   field('running').hidden = !online;
+  updateChecks();
   field('stop-first').hidden = !online;
   field('accept').disabled = online || !login;
   field('state').classList.toggle('online', online);
@@ -99,6 +218,7 @@ function render({ endpoint, paired, expiresAt, code, auth }) {
   field('active-auth').textContent = auth === 'local' ? '当前认证：本机 Console' : '当前认证：API Key';
   field('active-port').textContent = new URL(endpoint).port;
   field('endpoint').textContent = endpoint;
+  field('active-origin').textContent = origin;
   const remaining = Math.ceil((expiresAt - Date.now()) / 1000);
   field('copy').disabled = !value('code') || remaining <= 0;
   field('revoke').disabled = !paired && !expiresAt;
@@ -140,6 +260,7 @@ async function run(action, options) {
 }
 
 field('auth').addEventListener('valuechange', () => {
+  resetModels();
   field('error').textContent = '';
   queueMicrotask(showAuth);
 });
@@ -171,14 +292,12 @@ onAction('choose', async () => {
 field('setup').onsubmit = async event => {
   event.preventDefault();
   if (field('start').disabled) return;
-  const local = useLocal();
   field('start').disabled = field('auth').disabled = field('detect').disabled = field('accept').disabled = true;
+  updateChecks();
   await command('start', {
-    auth: local ? 'local' : 'api',
-    origin: value('origin'),
+    ...credentials(),
+    origin: value('origin').replace(/\/$/u, ''),
     port: Number(value('port')),
-    apiKey: local ? '' : value('key'),
-    baseUrl: local ? '' : value('base'),
     projectsRoot: value('projects')
   });
   field('auth').disabled = false;

@@ -439,6 +439,7 @@ test('读取目录失败可重试，刷新时撤下已下架的模型和不再�
   assert.equal(calls, 1);
   assert.deepEqual(channel.settings().models, []);
   assert.equal(channel.settings().modelCatalog, 'unavailable');
+  assert.equal(channel.settings().modelCatalogHttpStatus, 401);
   assert.ok(!JSON.stringify(events).includes('private error'));
   channel.command({ kind: 'prompt', text: 'No discovered model' });
   assert.deepEqual(events.at(-1), { kind: 'error', reason: 'model_unavailable' });
@@ -446,6 +447,7 @@ test('读取目录失败可重试，刷新时撤下已下架的模型和不再�
 
   mode = 'available';
   await channel.command(refresh);
+  assert.equal(channel.settings().modelCatalogHttpStatus, undefined);
   channel.command({ kind: 'settings', model: 'claude-opus-5-5', effort: 'max' });
   assert.deepEqual(channel.settings().efforts, []);
   assert.equal(channel.settings().effort, null);

@@ -713,8 +713,9 @@
                     chat.projectSwitching() ? 'apps.coding.openingFolder'
                     : chat.projectStatus() === 'loading' ? 'apps.coding.loadingFolders'
                     : chat.projectStatus() === 'unavailable' ? 'apps.coding.gatewayProjectUnavailable'
-                    : chat.projects().length ? 'apps.coding.chooseFolderToStart'
-                    : 'apps.coding.gatewayProjectsEmpty'
+                    : !chat.projects().length ? 'apps.coding.gatewayProjectsEmpty'
+                    : chat.settings() ? 'apps.coding.chooseFolderToStart'
+                    : 'apps.coding.chooseFolderForModels'
                   )
                 }}
               </p>

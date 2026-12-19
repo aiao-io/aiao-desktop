@@ -10,7 +10,9 @@
       class="control primary"
       #addButton
       [attr.aria-expanded]="adding()"
+      [disabled]="saving() || removing()"
       (click)="toggleRegistration()"
+      tabindex="0"
       type="button"
       uiButton
     >
@@ -60,10 +62,17 @@
         <p class="error" role="alert">{{ i18n.t(key) }}</p>
       }
       <div class="form-actions">
-        <button class="control" [disabled]="saving()" (click)="toggleRegistration()" type="button" uiButton>
+        <button
+          class="control"
+          [disabled]="saving() || removing()"
+          (click)="toggleRegistration()"
+          tabindex="0"
+          type="button"
+          uiButton
+        >
           {{ i18n.t('targets.cancel') }}
         </button>
-        <button class="control primary" [disabled]="saving()" type="submit" uiButton>
+        <button class="control primary" [disabled]="saving() || removing()" tabindex="0" type="submit" uiButton>
           {{ i18n.t(saving() ? 'targets.saving' : 'targets.register') }}
         </button>
       </div>
@@ -75,7 +84,14 @@
       @for (target of registry.entries(); track target.id) {
         @let current = target.id === chat.targetId();
         @let connected = current && chat.ready();
-        @let expanded = !connected && pairingTarget() === target.id;
+        @let rowAction = action()?.id === target.id ? action()?.kind : null;
+        @let expanded = !connected && rowAction === 'pair';
+        @let confirming = rowAction === 'delete';
+        @let deleteDisabled =
+          removing() ||
+          saving() ||
+          chat.environmentSwitch() === 'connecting' ||
+          (current && (!chat.canSwitchSession() || chat.status() === 'connecting'));
         @let status = current ? chat.status() : 'disconnected';
         <li class="target-card" [attr.data-target-id]="target.id">
           <div class="target-row">
@@ -88,19 +104,35 @@
                 {{ target.address }}
               </div>
             </div>
-            @if (target.capabilities.includes('coding')) {
+            <div class="form-actions row-actions">
+              @if (target.capabilities.includes('coding')) {
+                <button
+                  class="control"
+                  #pairButton
+                  [attr.aria-expanded]="connected ? null : expanded"
+                  [disabled]="removing() || !chat.canSwitchSession() || chat.status() === 'connecting'"
+                  (click)="connected ? disconnect() : toggleAction(target.id, 'pair', pairButton)"
+                  tabindex="0"
+                  type="button"
+                  uiButton
+                >
+                  {{ connected ? coding.t('apps.coding.disconnect') : i18n.t('targets.pair') }}
+                </button>
+              }
               <button
-                class="control row-action"
-                #pairButton
-                [attr.aria-expanded]="connected ? null : expanded"
-                [disabled]="!chat.canSwitchSession() || chat.status() === 'connecting'"
-                (click)="connected ? disconnect() : togglePairing(target.id, pairButton)"
+                class="control danger"
+                #deleteButton
+                [attr.aria-expanded]="confirming"
+                [attr.aria-label]="i18n.t('targets.deleteLabel', { name: target.name, address: target.address })"
+                [disabled]="deleteDisabled"
+                (click)="toggleAction(target.id, 'delete', deleteButton)"
+                tabindex="0"
                 type="button"
                 uiButton
               >
-                {{ connected ? coding.t('apps.coding.disconnect') : i18n.t('targets.pair') }}
+                {{ i18n.t('targets.delete') }}
               </button>
-            }
+            </div>
             <div class="target-meta">
               <span class="status" [class.online]="connected" role="status">
                 {{ connected ? coding.t('apps.coding.connected') : statusText(status) }}
@@ -115,8 +147,44 @@
               {{ chat.connectionId() }}
             </span>
           }
-          @if (expanded) {
-            <form class="pair-form" (submit)="$event.preventDefault(); connect(target.id, pairCode)">
+          @if (confirming) {
+            @let prompt = i18n.t('targets.deletePrompt', { name: target.name, address: target.address });
+            <div
+              class="row-panel"
+              [attr.aria-label]="prompt"
+              (keydown.escape)="$event.stopPropagation(); toggleAction(target.id, 'delete', deleteButton)"
+              role="group"
+            >
+              <p>{{ prompt }}</p>
+              @if (deleteFailed()) {
+                <p class="error" role="alert">{{ i18n.t('targets.deleteError') }}</p>
+              }
+              <div class="form-actions">
+                <button
+                  class="control"
+                  #cancelDelete
+                  [disabled]="removing()"
+                  (click)="toggleAction(target.id, 'delete', deleteButton)"
+                  tabindex="0"
+                  type="button"
+                  uiButton
+                >
+                  {{ i18n.t('targets.cancel') }}
+                </button>
+                <button
+                  class="control destructive"
+                  [disabled]="deleteDisabled"
+                  (click)="remove(target)"
+                  tabindex="0"
+                  type="button"
+                  uiButton
+                >
+                  {{ i18n.t('targets.confirmDelete') }}
+                </button>
+              </div>
+            </div>
+          } @else if (expanded) {
+            <form class="pair-form row-panel" (submit)="$event.preventDefault(); connect(target.id, pairCode)">
               <p>{{ i18n.t('targets.codeHint') }}</p>
               @if (chat.ready()) {
                 <p>{{ i18n.t('targets.switchHint') }}</p>
@@ -129,6 +197,7 @@
                 <button
                   class="control primary"
                   [disabled]="!chat.canSwitchSession() || chat.status() === 'connecting'"
+                  tabindex="0"
                   type="submit"
                   uiButton
                 >

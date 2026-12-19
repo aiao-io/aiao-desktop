@@ -48,6 +48,10 @@ test('cladue 在发送按钮旁刷新模型、选择 Effort 并用新设置续�
   await app.getByRole('button', { name: 'Connect', exact: true }).click();
   const composer = app.locator('.composer');
   await expect(composer.getByText('Could not load models', { exact: true })).toBeVisible();
+  await app.getByRole('button', { name: 'Settings', exact: true }).first().click();
+  const settings = app.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toContainText('HTTP 503');
+  await page.keyboard.press('Escape');
   const send = composer.getByRole('button', { name: 'Send', exact: true });
   await expect(send).toBeDisabled();
   await composer.getByRole('button', { name: 'Refresh model list' }).click();
