@@ -6,6 +6,7 @@ import { outputRoot } from '../../../apps/e2e/src/desktop-server.mjs';
 import { desktopHeaders } from '../../../apps/e2e/src/fixtures/artifact-server.mjs';
 import { createHelpers } from '../../../apps/e2e/src/harness/helpers.mjs';
 import { sampleGatewayClock } from '../clock-calibration.mjs';
+import { createOverlayRepository, pairRegisteredTarget, registerTarget } from '../gateway-target.mjs';
 import { overBudget, pinHash, subscribeEvents } from '../lan-support.mjs';
 import { EDITOR_SEND_EVENT, measureLanEditor } from './lan-editor.mjs';
 
@@ -214,45 +215,9 @@ function main() {
 
       /* 本地配对仓库：与远程工作树同一 GitHub origin。先建仓库再配对：编码窗口的
          Live updates 需要已登记的本地配对仓库（顺序与 paired-overlay 一致）。 */
-      await launch('GitHub Desktop');
-      const app = win('github');
-      await app.locator('[data-github-repository-menu]').click();
-      const menu = app.locator('[data-github-repository-menu-popup]');
-      await menu.getByRole('button', { name: 'Add', exact: true }).click();
-      await menu.getByRole('menuitem', { name: 'Create New Repository…' }).click();
-      await app.locator('[data-github-new-repository]').fill('Overlay LAN');
-      await app.locator('[data-github-create]').click();
-      await expect(app.locator('[data-github-repository-name]')).toHaveText('Overlay LAN');
-      await expect(app.locator('[data-github-sync-action]')).toBeEnabled();
-      await page.getByRole('menuitem', { name: 'Repository', exact: true }).click();
-      await page.getByRole('menuitem', { name: 'Repository Settings…', exact: true }).click();
-      const origin = app.getByRole('textbox', { name: 'Primary Remote Repository (origin) URL' });
-      await origin.fill('https://github.com/example/notebook.git');
-      await origin.press('Enter');
-      await expect(origin).toHaveCount(0);
-
-      await launch('Settings');
-      const settings = win('settings');
-      await settings.locator('[data-sec="network"]').click();
-      const pane = settings.getByRole('region', { name: 'Remote targets' });
-      await pane.getByLabel('Target name').fill('LAN node');
-      await pane.getByLabel('Operating system').fill('Linux');
-      await pane.getByLabel('Gateway address').fill(gatewayUrl);
-      await pane.getByRole('checkbox', { name: 'Coding', exact: true }).check();
-      await pane.locator('input[value="overlay"]').check();
-      await pane.getByLabel('I authorize this target and the selected capabilities').check();
-      await pane.getByRole('button', { name: 'Register target' }).click();
-      const row = pane.locator('[data-target-id]');
-      await expect(row).toContainText('Disconnected');
-      await row.getByLabel('Pairing code').fill(await nextCode('目标登记配对'));
-      const exchange = page.waitForResponse(
-        response => response.url() === `${gatewayUrl}/pair` && response.request().method() === 'POST'
-      );
-      await row.getByRole('button', { name: 'Connect', exact: true }).click();
-      const paired = await exchange;
-      if (!paired.ok()) throw new Error(`Pairing failed: ${paired.status()}`);
-      const { token } = await paired.json();
-      await expect(row).toContainText('Connected');
+      await createOverlayRepository(page, { launch, win }, 'Overlay LAN');
+      const row = await registerTarget({ launch, win }, gatewayUrl, 'LAN node', ['coding', 'overlay']);
+      const token = await pairRegisteredTarget(page, row, gatewayUrl, await nextCode('目标登记配对'));
 
       /* 远程工作树先产生未提交改动：B 机捕获心跳看到后，桌面编码窗口出现该行。 */
       await edit(tsUrl, 'remote draft');

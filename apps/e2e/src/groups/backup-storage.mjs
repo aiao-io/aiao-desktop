@@ -28,13 +28,16 @@ function changedManifest(archive, edit) {
   ]);
 }
 
-async function restoreAndWaitForReload(page, panel) {
+async function restoreAndWaitForReload({ page, helpers }, panel) {
   await Promise.all([
     page.waitForEvent('load', { timeout: 30_000 }),
     panel.getByRole('button', { name: 'Restore Desktop', exact: true }).click()
   ]);
   const generation = await page.evaluate(() => JSON.parse(localStorage.getItem('aiao-desktop:data-location'))?.active);
   expect(generation).toMatch(/^[a-f0-9]{12}$/);
+  // load 只表示页面已加载。先等桌面打开新库，再用独立的 SQLite 夹具读取同一代 OPFS 数据。
+  await helpers.restored();
+  await expect(page.locator('[data-data-problem]')).toHaveCount(0);
 }
 
 function prepareBackupPicker(page) {
@@ -284,7 +287,7 @@ export const backupStorage = {
     await helpers.launch('Disk Utility');
     const accessibility = await new AxeBuilder({ page }).include('app-backup-panel').analyze();
     result.backupControlsAccessible = accessibility.violations.map(issue => `${issue.id}: ${issue.help}`);
-    await restoreAndWaitForReload(page, disk());
+    await restoreAndWaitForReload(session, disk());
     await expect(old.page.locator('[data-data-replaced]')).toBeVisible();
     await oldEditor.locator('[data-te-doc]').press('ControlOrMeta+s');
     await expect(oldEditor.getByRole('alert')).toContainText('another tab');
@@ -297,7 +300,6 @@ export const backupStorage = {
       db.shell.rows(`SELECT COUNT(*) FROM "${PREFERENCES}" WHERE "key" = ?`, ['cladue.pairing.v1'])
     );
     result.restoreOmitsCladuePairing = pairingRows[0][0] === 0;
-    await helpers.restored();
     await helpers.closeAll();
     await helpers.launch('Disk Utility');
     await disk().getByRole('button', { name: 'First Aid', exact: true }).click();
@@ -324,7 +326,7 @@ export const backupStorage = {
       const importOnTarget = target().getByRole('button', { name: 'Import Backup', exact: true });
       await selectBackup(other.page, () => importOnTarget.click(), archive);
       await expect(target().getByRole('button', { name: 'Restore Desktop', exact: true })).toBeEnabled();
-      await restoreAndWaitForReload(other.page, target());
+      await restoreAndWaitForReload(other, target());
       await expect(other.page.locator('html')).toHaveAttribute('data-theme', 'dark');
       const notes = await surgery(other, db =>
         db.shell.rows('SELECT COUNT(*) FROM "desktop$note" WHERE "body" LIKE ?', ['%backup-note-body%'])

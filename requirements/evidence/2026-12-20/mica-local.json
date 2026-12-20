@@ -1,0 +1,67 @@
+{
+  "dateLocal": "2026-12-20",
+  "story": "ADESK-US-213",
+  "ac": 18,
+  "base": "874b406",
+  "host": "Apple M1 Max, macOS 27.2.1, Node 26.12.0, Rust 1.100.1",
+  "scope": "Mica 0.4.2 本机构建，ad-hoc 签名，未公证或发布。只读挂载验证仅覆盖 arm64。",
+  "commands": [
+    {
+      "command": "pnpm nx run aiao-desktop-gateway:native-pack --parallel=1",
+      "exitCode": 0,
+      "duration": "9m28s"
+    },
+    {
+      "command": "MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke",
+      "exitCode": 0,
+      "duration": "3m51s"
+    }
+  ],
+  "packages": [
+    {
+      "file": "Mica-0.4.2-macos-arm64.dmg",
+      "sha256": "aebd146e8993b334f7b3ece5e01b8c2b2516aa222bedb8bf7500ee9e4517c397",
+      "bytes": 8235286,
+      "arch": "arm64",
+      "components": {
+        "node": {
+          "version": "26.13.0",
+          "size": 30647096,
+          "sha256": "6f5b3187d9df9fc007e881167905bc7d69ad26450ddc377c83d63256a2495b6e"
+        },
+        "claude": {
+          "version": "2.1.346",
+          "size": 149868431,
+          "sha256": "2061b2b6bad5fa4b9e342ce53d56669ce46817227d62791a996c58e4cb7987d4"
+        }
+      }
+    },
+    {
+      "file": "Mica-0.4.2-macos-x64.dmg",
+      "sha256": "d2702c74f87d80fffa4a6e468b8214de46e0523a1ea79872af30d8f2e11430f5",
+      "bytes": 10022862,
+      "arch": "x64",
+      "components": {
+        "node": {
+          "version": "26.13.0",
+          "size": 32721776,
+          "sha256": "8bd636bc981a92e1ab930c02340eece2076eb1aaf94d14e421cdeeddc1292298"
+        },
+        "claude": {
+          "version": "2.1.346",
+          "size": 148985828,
+          "sha256": "e4951dd1706d74fcddc4d755cda79fd6c7acc0801f1fd248cf772227ee26e249"
+        }
+      }
+    }
+  ],
+  "checks": [
+    "apps/gateway/native/installed.spec.mjs",
+    "apps/gateway/native/src-tauri/src/runtime.rs#mounted_runtime"
+  ],
+  "limits": [
+    "没有运行 Intel 安装包。",
+    "未安装到系统 Applications，未验证用户手动启动。",
+    "使用虚构 Console 档案和本机模型替身，未访问实际模型。"
+  ]
+}

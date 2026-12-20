@@ -104,6 +104,7 @@ const hasPreferenceValue = (value: unknown): value is unknown => value !== undef
   styleUrls: [
     './coding-conversation.scss',
     './coding.scss',
+    './coding-select.scss',
     './coding-start.scss',
     './coding-composer.scss',
     './coding-workspace.scss',

@@ -6,7 +6,8 @@ import { contentTypes, outputRoot } from '../../apps/e2e/src/desktop-server.mjs'
 import { desktopHeaders } from '../../apps/e2e/src/fixtures/artifact-server.mjs';
 import { createHelpers } from '../../apps/e2e/src/harness/helpers.mjs';
 import { clockOffsetBounds, sampleGatewayClock } from './clock-calibration.mjs';
-import { lanModelServer, latencySamples, overBudget, p95, pinHash, subscribeEvents } from './lan-support.mjs';
+import { connectTarget, createOverlayRepository, pairRegisteredTarget, registerTarget } from './gateway-target.mjs';
+import { latencySamples, overBudget, p95, pinHash, subscribeEvents } from './lan-support.mjs';
 
 /**
  * A 机局域网验收采样（US-213 AC#14/16、US-215 AC#7、US-214 AC#12、US-219 AC#14）。
@@ -15,8 +16,7 @@ import { lanModelServer, latencySamples, overBudget, p95, pinHash, subscribeEven
  *   LAN_TS_URL       B 机时间戳端点（必填，lan-instrument.mjs 的 /events）
  *   LAN_PAIR_CODE    B 机配对码（Nx 运行必填；直接交互运行可从 stdin 输入）
  *   LAN_CERT         B 机证书路径（必填，按 SPKI 钉扎，不做全局信任）
- *   LAN_MODEL_PORT   A 机模型替身端口（默认 4599；B 机以 ANTHROPIC_BASE_URL 指向它）
- *   LAN_MODEL_BIND   A 机模型替身监听接口（默认 127.0.0.1，跨机填 A 机私网 IP）
+ *   模型替身在 B 机回环运行，见 requirements/plans/lan-acceptance-kit.md。
  * 桌面在本机以生产来源 https://desktop.aiao.io 顶替（路由拦截 + 生产响应头）：
  * 工作台握手只信任该来源的宿主，且 TLS 网关要求 https 桌面来源。
  * 用法：
@@ -30,7 +30,6 @@ const env = name => {
 };
 
 const DESKTOP = 'https://desktop.aiao.io';
-const modelPort = Number(process.env.LAN_MODEL_PORT ?? 4599);
 const skipArg = process.argv.findIndex(arg => arg.startsWith('--skip'));
 const skip = new Set(
   (skipArg < 0 ? '' : (process.argv[skipArg].split('=')[1] ?? process.argv[skipArg + 1] ?? ''))
@@ -61,7 +60,6 @@ function main() {
   let browser;
   let terminal;
   let events;
-  let model;
   const netFails = [];
   const consoleErrors = [];
   return Promise.resolve()
@@ -78,8 +76,6 @@ function main() {
       const kinds = ['text-delta', 'file-permission', 'pty-input', 'pty-output', 'overlay-captured', 'files-confirm'];
       events = subscribeEvents(tsUrl, kinds);
       await events.ready;
-      if (!skip.has('text') || !skip.has('permission'))
-        model = await lanModelServer(modelPort, process.env.LAN_MODEL_BIND ?? '127.0.0.1');
       /* 桌面以生产来源顶替（见文件头注释）。 */
       const gatewayHash = pinHash(certPath);
       browser = await chromium.launch({
@@ -127,42 +123,15 @@ function main() {
         throw new Error('No pairing code provided');
       };
 
-      await launch('Settings');
-      const settings = win('settings');
-      /* 现行设置面板：远程目标单独成节，先点「Add target」展开登记表单。 */
-      await settings.locator('[data-sec="remote-targets"]').click();
-      const pane = settings.getByRole('region', { name: 'Remote targets' });
-      await pane.getByRole('button', { name: 'Add target', exact: true }).click();
-      await pane.getByLabel('Target name').fill('LAN node');
-      await pane.getByLabel('Operating system').fill('Linux');
-      await pane.getByLabel('Gateway address').fill(gatewayUrl);
-      if (codingEnabled) await pane.getByRole('checkbox', { name: 'Coding', exact: true }).check();
-      if (!skip.has('overlay')) await pane.locator('input[value="overlay"]').check();
-      if (!skip.has('terminal')) await pane.getByRole('checkbox', { name: 'Terminal', exact: true }).check();
-      if (!skip.has('files')) await pane.getByRole('checkbox', { name: 'Files', exact: true }).check();
-      await pane.getByLabel('I authorize this target and the selected capabilities').check();
-      await pane.getByRole('button', { name: 'Register target' }).click();
-      const row = pane.locator('[data-target-id]');
-      await expect(row).toContainText('Disconnected');
-      const connect = async (scope, purpose) => {
-        /* 设置里的目标行先点「Pair…」才出现配对码输入框；应用窗口里直接就有。 */
-        const pair = scope.getByRole('button', { name: 'Pair…', exact: true });
-        if (await pair.count()) await pair.click();
-        await scope.getByLabel('Pairing code').fill(await nextCode(purpose));
-        const exchange = page.waitForResponse(
-          response => response.url() === `${gatewayUrl}/pair` && response.request().method() === 'POST'
-        );
-        await scope.getByRole('button', { name: 'Connect', exact: true }).click();
-        const paired = await exchange;
-        if (!paired.ok()) throw new Error(`Pairing failed: ${paired.status()}`);
-        return (await paired.json()).token;
-      };
-      let token;
-      if (codingEnabled) {
-        token = await connect(row, '目标登记配对');
-        await expect(row).toContainText('Connected');
+      const capabilities = [];
+      if (codingEnabled) capabilities.push('coding');
+      for (const capability of ['overlay', 'terminal', 'files']) {
+        if (!skip.has(capability)) capabilities.push(capability);
       }
-      await settings.locator('.tl .c').click();
+      const row = await registerTarget({ launch, win }, gatewayUrl, 'LAN node', capabilities);
+      let token;
+      if (codingEnabled) token = await pairRegisteredTarget(page, row, gatewayUrl, await nextCode('目标登记配对'));
+      await win('settings').locator('.tl .c').click();
       let beforeClock = token && (await sampleGatewayClock(page, gatewayUrl, token));
       if (!skip.has('text') || !skip.has('permission')) await launch('cladue');
 
@@ -171,7 +140,7 @@ function main() {
 
       if (!skip.has('text')) {
         const app = win('coding');
-        await expect(app.locator('[data-connected-target]')).toContainText(gatewayUrl);
+        await expect(app.locator('.endpoint .env')).toHaveAttribute('title', `LAN node · Linux · ${gatewayUrl}`);
         await expect(app.getByRole('status')).toHaveText('Connected');
         await app.evaluate(element => {
           window.__lanDeltas = [];
@@ -248,7 +217,7 @@ function main() {
         const remote = panel.getByRole('combobox', { name: 'Target', exact: true });
         await remote.selectOption({ label: `LAN node · ${gatewayUrl}` });
         if (token) await panel.getByRole('button', { name: 'Connect', exact: true }).click();
-        else token = await connect(panel, '终端配对');
+        else token = await connectTarget(page, panel, gatewayUrl, await nextCode('终端配对'));
         await expect(panel.getByRole('status')).toHaveText('Isolated remote shell connected.');
         beforeClock ??= await sampleGatewayClock(page, gatewayUrl, token);
         const input = panel.locator('.xterm-helper-textarea');
@@ -299,22 +268,7 @@ function main() {
       if (!skip.has('overlay')) {
         /* Live updates 需要已登记的本地配对仓库：补建与远程同一 origin 的仓库，再把
            编码窗口带到前面（check 有命中测试，被别的窗口遮住会超时）。 */
-        await launch('GitHub Desktop');
-        const app = win('github');
-        await app.locator('[data-github-repository-menu]').click();
-        const menu = app.locator('[data-github-repository-menu-popup]');
-        await menu.getByRole('button', { name: 'Add', exact: true }).click();
-        await menu.getByRole('menuitem', { name: 'Create New Repository…' }).click();
-        await app.locator('[data-github-new-repository]').fill('Overlay LAN');
-        await app.locator('[data-github-create]').click();
-        await expect(app.locator('[data-github-repository-name]')).toHaveText('Overlay LAN');
-        await expect(app.locator('[data-github-sync-action]')).toBeEnabled();
-        await page.getByRole('menuitem', { name: 'Repository', exact: true }).click();
-        await page.getByRole('menuitem', { name: 'Repository Settings…', exact: true }).click();
-        const origin = app.getByRole('textbox', { name: 'Primary Remote Repository (origin) URL' });
-        await origin.fill('https://github.com/example/notebook.git');
-        await origin.press('Enter');
-        await expect(origin).toHaveCount(0);
+        await createOverlayRepository(page, { launch, win }, 'Overlay LAN');
         const edit = async text => {
           const response = await fetch(new URL('/edit', tsUrl), {
             method: 'POST',
@@ -371,7 +325,7 @@ function main() {
           .getByRole('combobox', { name: 'Target', exact: true })
           .selectOption({ label: `LAN node · ${gatewayUrl}` });
         if (token) await app.getByRole('button', { name: 'Connect', exact: true }).click();
-        else token = await connect(app, '远程文件配对');
+        else token = await connectTarget(page, app, gatewayUrl, await nextCode('远程文件配对'));
         await expect(app.locator('[data-remote-files-status]')).toHaveText(
           'Connected. Showing the authorized folders.'
         );
@@ -470,10 +424,6 @@ function main() {
       await browser?.close().catch(() => undefined);
       terminal?.close();
       events?.close();
-      if (model) {
-        model.closeAllConnections();
-        await model[Symbol.asyncDispose]();
-      }
     });
 }
 

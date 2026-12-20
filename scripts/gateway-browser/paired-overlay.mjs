@@ -10,6 +10,7 @@ import { operatorGateway } from '../../apps/gateway/src/core/operator.mjs';
 import { forkGateway } from '../../apps/gateway/test/support/fork-gateway.mjs';
 import { loopbackCertificate } from '../../apps/gateway/test/support/loopback-certificate.mjs';
 import { sampleGatewayClock } from './clock-calibration.mjs';
+import { createOverlayRepository, pairRegisteredTarget, registerTarget } from './gateway-target.mjs';
 
 const run = promisify(execFile);
 
@@ -100,51 +101,14 @@ export async function pairedOverlay(
   const { launch, win, openTerminal, runInShell, xtermText } = createHelpers(page);
   await page.goto(desktopOrigin + '/?boot=0');
   await win('finder').waitFor();
-  if (seedLocal) {
-    await launch('GitHub Desktop');
-    const app = win('github');
-    await app.locator('[data-github-repository-menu]').click();
-    const menu = app.locator('[data-github-repository-menu-popup]');
-    await menu.getByRole('button', { name: 'Add', exact: true }).click();
-    await menu.getByRole('menuitem', { name: 'Create New Repository…' }).click();
-    await app.locator('[data-github-new-repository]').fill('Overlay Local');
-    await app.locator('[data-github-create]').click();
-    await expect(app.locator('[data-github-repository-name]')).toHaveText('Overlay Local');
-    await expect(app.locator('[data-github-sync-action]')).toBeEnabled();
-    await page.getByRole('menuitem', { name: 'Repository', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Repository Settings…', exact: true }).click();
-    const origin = app.getByRole('textbox', { name: 'Primary Remote Repository (origin) URL' });
-    await origin.fill('https://github.com/example/notebook.git');
-    await origin.press('Enter');
-    await expect(origin).toHaveCount(0);
-  }
-  await launch('Settings');
-  await win('settings').locator('[data-sec="remote-targets"]').click();
-  const pane = win('settings').getByRole('region', { name: 'Remote targets' });
-  await pane.getByRole('button', { name: 'Add target', exact: true }).click();
-  await pane.getByLabel('Target name').fill('Fixture');
-  await pane.getByLabel('Operating system').fill('Linux');
-  await pane.getByLabel('Gateway address').fill(gateway.url);
-  await pane.getByRole('checkbox', { name: 'Coding', exact: true }).check();
-  if (!taskModel) await pane.locator('input[value="overlay"]').check();
-  await pane.getByLabel('I authorize this target and the selected capabilities').check();
-  await pane.getByRole('button', { name: 'Register target' }).click();
-  const row = pane.locator('[data-target-id]');
+  if (seedLocal) await createOverlayRepository(page, { launch, win }, 'Overlay Local');
+  const capabilities = taskModel ? ['coding'] : ['coding', 'overlay'];
+  const row = await registerTarget({ launch, win }, gateway.url, 'Fixture', capabilities);
   const targetId = await row.getAttribute('data-target-id');
   const code = gateway.issue();
   if (taskPairingCode) expect(code).toBe(taskPairingCode);
-  await row.getByRole('button', { name: 'Pair…', exact: true }).click();
-  await row.getByLabel('Pairing code').fill(code);
-  const exchange = page.waitForResponse(
-    response => response.url() === `${gateway.url}/pair` && response.request().method() === 'POST'
-  );
-  await row.getByRole('button', { name: 'Connect', exact: true }).click();
-  await expect(row).toContainText('Connected');
-  const paired = await exchange;
-  const sampleClock = async () => {
-    const { token } = await paired.json();
-    return sampleGatewayClock(page, gateway.url, token);
-  };
+  const token = await pairRegisteredTarget(page, row, gateway.url, code);
+  const sampleClock = () => sampleGatewayClock(page, gateway.url, token);
   await launch('cladue');
   const coding = win('coding');
   const workspace = coding.getByRole('button', { name: 'Workspace', exact: true });

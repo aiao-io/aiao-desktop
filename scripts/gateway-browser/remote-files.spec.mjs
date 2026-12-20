@@ -365,6 +365,57 @@ test('浏览授权目录、预览、复制到本机与去重、远程复制经�
   assert.deepEqual(fixture.errors, []);
 });
 
+test('下载显示分块进度，键盘取消后不再请求下一块，重试原任务得到完整文件', async t => {
+  const root = await authorizedFolder(t);
+  const index = await filesIndex(await filesRoots([root]));
+  t.after(() => index.close());
+  const offsets = [];
+  const release = Promise.withResolvers();
+  const files = {
+    ...index,
+    async read(rootId, path, version, offset, length) {
+      offsets.push(offset);
+      if (offsets.length === 2) await release.promise;
+      return index.read(rootId, path, version, offset, length);
+    }
+  };
+  const fixture = await desktopFixture(t, { gateways: [{ name: 'Files box', files }] });
+  const { page, window, detail, latest, row } = fixture;
+  await fixture.connect('Files box');
+  await row(basename(root)).click();
+  await row('big.log').click();
+  await expect(window.locator('[data-remote-files-placeholder="tooLarge"]')).toBeVisible();
+  await detail.getByRole('button', { name: 'Copy to Downloads' }).click();
+  const progress = latest.getByRole('progressbar', { name: 'Progress of big.log' });
+  const chunk = 64 * 1024;
+  try {
+    await expect.poll(() => offsets).toEqual([0, chunk]);
+    await expect(progress).toHaveJSProperty('value', chunk);
+    await expect(progress).toHaveJSProperty('max', (await stat(join(root, 'big.log'))).size);
+    const cancel = latest.getByRole('button', { name: 'Cancel', exact: true });
+    await expect(cancel).toHaveAccessibleDescription('big.log');
+    await cancel.press('Enter');
+  } finally {
+    release.resolve();
+  }
+  await expect(latest).toHaveAttribute('data-status', 'cancelled');
+  await expect(progress).toHaveCount(0);
+  assert.deepEqual(offsets, [0, chunk]);
+  const id = await latest.getAttribute('data-remote-transfer');
+  await latest.getByRole('button', { name: 'Retry', exact: true }).press('Space');
+  await expect(latest).toHaveAttribute('data-status', 'done');
+  await expect(window.locator('[data-remote-transfer]')).toHaveCount(1);
+  await expect(latest).toHaveAttribute('data-remote-transfer', id);
+  assert.equal(offsets[2], 0);
+  await latest.getByRole('button', { name: 'Show in Finder' }).click();
+  const item = page.locator('.win.front[data-app="finder"] [role="option"][data-name="big.log"]');
+  await item.click({ button: 'right' });
+  const download = page.waitForEvent('download');
+  await page.getByRole('menuitem', { name: 'Download File', exact: true }).click();
+  assert.deepEqual(await readFile(await (await download).path()), await readFile(join(root, 'big.log')));
+  assert.deepEqual(fixture.errors, []);
+});
+
 test('网关按版本、链接与缺失拒绝时界面给出原因；没有授权目录时显示能力不可用；文案随系统语言', async t => {
   const root = await authorizedFolder(t);
   /* 去抖与兜底轮询都设得很长：桌面拿到索引后网关不再推送变化，用来制造「界面以为还是旧版本」的请求。 */
