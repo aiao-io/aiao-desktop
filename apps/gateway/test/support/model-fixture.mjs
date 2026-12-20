@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startGateway } from '../../src/core/loopback.mjs';
 
-function defaultListModels(_req, res) {
+export function defaultListModels(_req, res) {
   res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ data: [{ id: 'claude-opus-5-5' }] }));
 }
 

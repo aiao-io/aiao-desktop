@@ -123,6 +123,8 @@ pnpm nx run aiao-desktop-tauri:verify-migration-workspace -- \
 
 ## 引擎矩阵自检（US-010 AC#8）
 
+[2026-12-20 CI 回执](../evidence/2026-12-20/windows-engine-check-ci.json)已覆盖构建目录 EXE 的无点击路径。无激活剪贴板读取超时，以下三次实际点击及已安装程序的来源、版本和摘要仍需单独记录。
+
 安装隔离候选后、开始其他路径前运行一次，确认 WebView2 上的引擎能力。测试机不需要 Node；用 PowerShell 设置两个环境变量后启动已安装的应用（安装目录以安装器实际显示为准）：
 
 ```powershell

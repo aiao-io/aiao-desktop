@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test as nodeTest } from 'node:test';
@@ -38,11 +38,12 @@ async function pidFile(t) {
     async read() {
       for (;;) {
         try {
-          return Number(await readFile(file, 'utf8'));
+          const pid = Number(await readFile(file, 'utf8'));
+          if (Number.isSafeInteger(pid) && pid > 0) return pid;
         } catch (error) {
           if (error.code !== 'ENOENT') throw error;
-          await sleep(20);
         }
+        await sleep(20);
       }
     }
   };
@@ -64,6 +65,15 @@ async function dies(pid, timeoutMs = 10_000) {
   for (const deadline = Date.now() + timeoutMs; Date.now() < deadline; await sleep(20)) if (!alive(pid)) return true;
   return !alive(pid);
 }
+
+test('子进程刚创建空文件时继续等待，不把进程组 0 当作子进程', { timeout: 5000 }, async t => {
+  const pids = await pidFile(t);
+  await writeFile(pids.env.PID_FILE, '');
+  const reading = pids.read();
+  await sleep(50);
+  await writeFile(pids.env.PID_FILE, String(process.pid));
+  assert.equal(await reading, process.pid);
+});
 
 test('正常结束：capture 时返回 stdout', async () => {
   assert.equal(await run('process.stdout.write("hello")', { capture: true }), 'hello');

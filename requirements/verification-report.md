@@ -1,5 +1,15 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-20 网关回环与安装版引擎复验
+
+以 `874b406` 为基线，macOS 27.2.1（Apple M1 Max）、Node 26.12.0、Chromium 160.0.8195.19、Docker 29.9.3。用 `pnpm nx run aiao-desktop-web:build` 生成 `main-FJUJDUWJ.js`，拆分编码窗口下拉框样式后为 `main-I6QFOC4W.js`。网关浏览器验收使用本轮修订的脚本，网关与桌面同机。
+
+- US-213 的 [Linux CLI 开机启动](plans/gateway-cli-tasks.md)在 Debian 12 arm64 虚拟机上两次通过。另完成 [Mica 0.4.2 双架构打包和 Apple 芯片实测](plans/ADESK-US-213-evidence.md)，未发布。
+- US-210、213、214、215、219 按[局域网清单](plans/lan-acceptance-kit.md)启动回环 HTTPS 网关、模型替身和 Docker PTY，执行 `pnpm nx run aiao-desktop:gateway-lan-latency --excludeTaskDependencies`。[各 30 次全样本](evidence/2026-12-20/lan-latency-loopback.json)的 P95 分别为文本 16.44 ms、建文件确认 29.39 ms、终端按键 79.02 ms、终端输出 24.54 ms、工作区行 164.34 ms、远程文件确认 53.90 ms。全部分段执行，校时上界 5 ms。真实双机仍需单独取证。
+- US-214 另用 `aiao-vscode` 的 CI 固定版本 `4a85288` 执行 `pnpm nx run aiao-desktop:gateway-lan-echo --excludeTaskDependencies -- --measure-editor`。文件树与正文可见，超限文件拒收。并行验证期间[编辑器刷新 P95 为 3123.36 ms](evidence/2026-12-20/editor-loopback-concurrent.json)，超过 US-413 的 500 ms 门槛。
+- US-219 AC#4 新增[分块下载键盘取消与原任务重试](plans/ADESK-US-219-evidence.md)，在正式构建的 `gateway-browser-test` 中通过。[远程文件分项记录](evidence/2026-12-20/remote-files.json)列出该组四项结果。
+- US-010 AC#8 的[同一提交双平台 CI](plans/ADESK-US-010-evidence.md)各有 42 项结果，含 Windows WebView2 无激活剪贴板超时、三项未运行和 macOS WKWebView 宿主收尾。安装、整机断网和真人操作继续单独验收。
+
 ## 2026-12-20 US-210 删除已保存的远程目标
 
 [US-210 AC#5](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：本机 Chromium 正式构建的 `codingEnvironment.deleteRemote` 验证在系统设置取消及确认删除、cladue 环境列表同步和刷新持久化；`a11y.remoteTargets.deleteByKeyboard` 验证仅授权文件管理的目标也能通过键盘删除，Esc 取消后焦点回到原按钮。另在 `localhost:4410` 的独立中文浏览器环境登记两个同名目标，删除其中一个，刷新后只保留另一个，原地址可重新登记。未操作实际远程文件。

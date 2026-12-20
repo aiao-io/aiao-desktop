@@ -2,6 +2,8 @@
 
 [用户故事](../stories/application/ADESK-US-214-working-tree-overlay-sync.md)
 
+2026-12-20，`874b406` 加验收脚本修订。[五段回环演练](../evidence/2026-12-20/lan-latency-loopback.json)的捕获到桌面行可见 P95 为 164.34 ms。另用 CI 钉住的 Aiao Code `4a85288` 跑 `gateway-lan-echo -- --measure-editor`，文件树、编辑器与超限提示通过。与聚合门禁和 Rust 编译并行时，[独立编辑器指标](../evidence/2026-12-20/editor-loopback-concurrent.json) P95 为 3123.36 ms，超出 500 ms，保留失败。
+
 AC#1～#3、#15 已通过正式桌面和真实 Git 工作树验证。远端提交后重开仍可读取上次保存的元数据，等本地分支就绪后再清理。[捕获、载荷与备份实测](../evidence/2026-12-02/overlay-pairing.txt)
 
 AC#7 已验证两端分别先提交修改与删除。对于本地先提交的删除，桌面要求共同基线对应的本地祖先提交跟踪过该路径，并且当前提交树已经移除它。[双向交接实测](../evidence/2026-12-02/overlay-pairing.txt)

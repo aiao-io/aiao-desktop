@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-005
 created: 2026-11-22
-updated: 2026-12-14
+updated: 2026-12-20
 tags: [platform, desktop, tauri, installer]
 dependsOn: []
 capabilities: []
@@ -63,6 +63,8 @@ INVEST 检查清单:
 | 8   | 引擎矩阵候选安装版             | 在 macOS 的 WKWebView 与 Windows 的 WebView2 实机上运行全套自检 | 按 UA 剪贴板读取、跨源隔离下的 `blob:` 资源、指针锁定与 `credentialless` iframe 等能力逐项有实机证据；Playwright WebKit 结果不能代替 WKWebView 实机自检            | ⚠️   |
 
 ## 验收证据
+
+2026-12-20 已归档[两端 CI 的引擎结果及未运行项](../../plans/ADESK-US-010-evidence.md)，Windows 真机仍需手动激活三项探针。
 
 运行 `pnpm nx run aiao-desktop-tauri:tauri-candidate` 生成候选包。包结构和发布清单由 `pnpm nx run aiao-desktop-tauri:test` 验证。AC#8 的引擎矩阵自检用 `pnpm nx run aiao-desktop-tauri:engine-check` 在安装包内逐项探测（[探针清单](../../../apps/tauri/engine-check-probes.json)），Windows 测试机按[交接清单](../../plans/windows-native-acceptance-kit.md#引擎矩阵自检us-010-ac8)生成报告后带回校验。D-34 中 Safari 不能内嵌普通网页时的提示由 Chromium 冒烟 `safariStorage.unembeddable`（去掉 `credentialless` 模拟该引擎）覆盖；外链交系统浏览器、下载提示与 GitHub 登录提示只在安装版出现，由宿主与 Web 单测覆盖，界面另需实机记录。各平台安装、离线启动和中断重试按 [Tauri 验收说明](../../../apps/tauri/README.md) 执行。 [验收记录与原始结果](../../plans/ADESK-US-010-evidence.md)。
 

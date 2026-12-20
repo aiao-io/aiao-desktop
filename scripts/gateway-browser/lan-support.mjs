@@ -6,7 +6,13 @@ import { createServer, get as httpGet } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileTool } from '../../apps/gateway/src/core/workspace-file.mjs';
-import { startReply, textReply, thinkingSummary, toolReply } from '../../apps/gateway/test/support/model-fixture.mjs';
+import {
+  defaultListModels,
+  startReply,
+  textReply,
+  thinkingSummary,
+  toolReply
+} from '../../apps/gateway/test/support/model-fixture.mjs';
 import { conservativeLatency } from './clock-calibration.mjs';
 
 /** A 机桌面自签证书（回环），SPKI 指纹供浏览器钉扎。 */
@@ -117,9 +123,14 @@ export function subscribeEvents(tsUrl, kinds) {
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123';
 
 /** 模型替身：text 段流 30 个增量；permission 段回文件工具；工具结果后续一律纯文本。 */
-export async function lanModelServer(port, host, { recovery = false } = {}) {
+export async function lanModelServer(port, mode) {
+  if (mode !== '--latency-model' && mode !== '--recovery-model') {
+    throw new Error('Use --latency-model or --recovery-model.');
+  }
   const server = createServer(async (req, res) => {
-    if (req.method !== 'POST' || new URL(req.url, 'http://localhost').pathname !== '/v1/messages') {
+    const { pathname } = new URL(req.url, 'http://localhost');
+    if (req.method === 'GET' && pathname === '/v1/models') return defaultListModels(req, res);
+    if (req.method !== 'POST' || pathname !== '/v1/messages') {
       res.writeHead(404).end();
       return;
     }
@@ -133,7 +144,7 @@ export async function lanModelServer(port, host, { recovery = false } = {}) {
       typeof content === 'string' ? content : (
         content?.flatMap?.(block => (block.type === 'text' ? [block.text] : [])).join('\n')
       );
-    if (recovery) return textReply(body, res, text?.trim() !== 'LAN recovery: hold');
+    if (mode === '--recovery-model') return textReply(body, res, text?.trim() !== 'LAN recovery: hold');
     const created = /^Create ([\w.-]+)$/mu.exec(text ?? '');
     if (created) return toolReply(body, res, fileTool, { name: created[1], content: 'const value = 1;' });
     const send = startReply(body, res);
@@ -152,13 +163,13 @@ export async function lanModelServer(port, host, { recovery = false } = {}) {
     send({ type: 'message_stop' });
     res.end();
   });
-  server.listen(port, host);
+  server.listen(port, '127.0.0.1');
   await once(server, 'listening');
   return server;
 }
 
 if (import.meta.main) {
-  if (process.argv.length !== 3 || process.argv[2] !== '--recovery-model') throw new Error('Use --recovery-model.');
-  await lanModelServer(4599, '127.0.0.1', { recovery: true });
-  console.log('Recovery model fixture: http://127.0.0.1:4599');
+  const mode = process.argv.length === 3 ? process.argv[2] : undefined;
+  const server = await lanModelServer(Number(process.env.LAN_MODEL_PORT ?? 4599), mode);
+  console.log(`${mode} fixture: http://127.0.0.1:${server.address().port}`);
 }

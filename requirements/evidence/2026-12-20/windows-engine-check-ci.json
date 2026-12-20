@@ -1,0 +1,556 @@
+{
+  "story": "ADESK-US-010",
+  "acceptance": "AC#8",
+  "date": "2026-12-19T18:45:17.183Z",
+  "scope": "Engine self-check inside the installed candidate: same page, CSP and cross-origin isolation headers as a normal launch. Native activation is an in-process synthetic system mouse event, not a physical input device.",
+  "machine": {
+    "platform": "win32",
+    "arch": "x64",
+    "release": "10.0.26100",
+    "version": "Windows Server 2025 Datacenter",
+    "productVersion": null,
+    "node": "v26.15.1"
+  },
+  "candidate": {
+    "name": "aiao-desktop.exe",
+    "executableSha256": "34b47823c93514bf596d3f29120482a8363e1980247734356953a196228e0ee0"
+  },
+  "run": {
+    "activation": "none",
+    "launcher": "exec",
+    "exitCode": 0,
+    "signal": null,
+    "durationMs": 14826
+  },
+  "summary": {
+    "engine": {
+      "os": "windows",
+      "webviewVersion": "158.0.4370.61",
+      "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+      "origin": "http://tauri.localhost",
+      "crossOriginIsolated": true
+    },
+    "activation": "none",
+    "finalizedBy": "page",
+    "counts": {
+      "info": 4,
+      "timeout": 1,
+      "not-run": 3,
+      "supported": 30,
+      "unsupported": 4
+    },
+    "byStatus": {
+      "info": [
+        "env.page",
+        "clipboard.permission",
+        "iframe.credentialless.load",
+        "media.canPlayType"
+      ],
+      "timeout": [
+        "clipboard.read.noActivation"
+      ],
+      "not-run": [
+        "clipboard.read.activation",
+        "pointerLock.activation",
+        "window.open.activation"
+      ],
+      "supported": [
+        "blob.image",
+        "blob.worker",
+        "blob.media",
+        "data.image",
+        "iframe.credentialless.feature",
+        "isolation.sharedArrayBuffer",
+        "download.anchor",
+        "wasm.instantiate",
+        "serviceWorker.api",
+        "storage.opfs.writable",
+        "storage.opfs.syncAccess",
+        "storage.indexedDB",
+        "storage.localStorage",
+        "storage.webLocks",
+        "storage.broadcastChannel",
+        "storage.estimate",
+        "fileSystem.directoryPicker",
+        "media.audioContext",
+        "media.recorder",
+        "media.getUserMedia",
+        "graphics.webgl2",
+        "graphics.offscreenCanvas",
+        "fullscreen.api",
+        "crypto.subtle",
+        "crypto.randomUUID",
+        "dom.inert",
+        "dom.observers",
+        "dom.idleAndClone",
+        "stream.compression",
+        "css.features"
+      ],
+      "unsupported": [
+        "blob.fetch",
+        "csp.eval.main",
+        "csp.eval.worker",
+        "graphics.webgpu"
+      ]
+    }
+  },
+  "report": {
+    "activation": "none",
+    "download": {
+      "name": "aiao-engine-check-2i1nslcr.txt"
+    },
+    "finishedAt": "2026-12-19T18:45:16.934Z",
+    "host": {
+      "appVersion": "0.1.0",
+      "arch": "x86_64",
+      "identifier": "io.aiao.desktop.workspace-test",
+      "os": "windows",
+      "productName": "Aiao Desktop Workspace Test",
+      "tauriVersion": "2.12.5",
+      "webviewVersion": "158.0.4370.61"
+    },
+    "probes": [
+      {
+        "detail": {
+          "brands": [
+            "Microsoft Edge/158",
+            "Chromium/158",
+            "Not.A/Brand/24",
+            "Microsoft Edge WebView2/158"
+          ],
+          "colorScheme": "light",
+          "crossOriginIsolated": true,
+          "devicePixelRatio": 1,
+          "focused": true,
+          "hardwareConcurrency": 4,
+          "hover": true,
+          "isSecureContext": true,
+          "language": "en-US",
+          "languages": [
+            "en-US",
+            "en"
+          ],
+          "onLine": true,
+          "origin": "http://tauri.localhost",
+          "platform": "Win32",
+          "pointerFine": true,
+          "protocol": "http:",
+          "reducedMotion": true,
+          "screen": {
+            "height": 768,
+            "width": 1024
+          },
+          "timeZone": "UTC",
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0",
+          "viewport": {
+            "height": 749,
+            "width": 1028
+          },
+          "visibility": "visible"
+        },
+        "id": "env.page",
+        "ms": 1,
+        "status": "info"
+      },
+      {
+        "detail": {
+          "state": "prompt"
+        },
+        "id": "clipboard.permission",
+        "ms": 1,
+        "status": "info"
+      },
+      {
+        "detail": {
+          "width": 1
+        },
+        "id": "blob.image",
+        "ms": 2,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "rejected": {
+            "message": "Failed to fetch",
+            "name": "TypeError"
+          }
+        },
+        "id": "blob.fetch",
+        "ms": 1,
+        "status": "unsupported"
+      },
+      {
+        "detail": {
+          "data": {
+            "isolated": true,
+            "sharedArrayBuffer": "function"
+          },
+          "kind": "message"
+        },
+        "id": "blob.worker",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "duration": 0.1
+        },
+        "id": "blob.media",
+        "ms": 303,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "width": 1
+        },
+        "id": "data.image",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "property": true,
+          "reflected": true
+        },
+        "id": "iframe.credentialless.feature",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "afterMs": 110,
+          "loadEvent": true,
+          "onLine": true,
+          "url": "https://example.com/",
+          "violations": []
+        },
+        "id": "iframe.credentialless.load",
+        "ms": 111,
+        "status": "info"
+      },
+      {
+        "detail": {
+          "atomicsWait": true,
+          "constructor": true,
+          "created": true,
+          "crossOriginIsolated": true
+        },
+        "id": "isolation.sharedArrayBuffer",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "checkedDownloadsFolder": true,
+          "name": "aiao-engine-check-2i1nslcr.txt",
+          "observedBy": "host",
+          "saved": true
+        },
+        "id": "download.anchor",
+        "ms": 3002,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "blocked": {
+            "message": "Evaluating a string as JavaScript violates the following Content Security Policy directive because 'unsafe-eval' is not an allowed source of script: script-src 'self' 'wasm-unsafe-eval' 'sha256-+6dzONg31thHzsPtSrb284GYqMwn8PwC0C56gj3M6kM=' 'sha256-+dVvyzyqn2X2lu/YHj0YXVH3B9VrVsdx3KiZOPd8MrQ=' 'sha25",
+            "name": "EvalError"
+          }
+        },
+        "id": "csp.eval.main",
+        "ms": 0,
+        "status": "unsupported"
+      },
+      {
+        "detail": {
+          "data": "blocked:EvalError",
+          "kind": "message"
+        },
+        "id": "csp.eval.worker",
+        "ms": 9,
+        "status": "unsupported"
+      },
+      {
+        "detail": {
+          "exports": 0
+        },
+        "id": "wasm.instantiate",
+        "ms": 1,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "api": true,
+          "controlled": false
+        },
+        "id": "serviceWorker.api",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "createWritable": true,
+          "getDirectory": true,
+          "readBack": true
+        },
+        "id": "storage.opfs.writable",
+        "ms": 12,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "data": {
+            "ok": true,
+            "size": 3
+          },
+          "kind": "message"
+        },
+        "id": "storage.opfs.syncAccess",
+        "ms": 24,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "readBack": true
+        },
+        "id": "storage.indexedDB",
+        "ms": 43,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "readBack": true
+        },
+        "id": "storage.localStorage",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "granted": true
+        },
+        "id": "storage.webLocks",
+        "ms": 1,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "received": true
+        },
+        "id": "storage.broadcastChannel",
+        "ms": 1,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "persisted": false,
+          "quotaMiB": 10240,
+          "usageMiB": 0
+        },
+        "id": "storage.estimate",
+        "ms": 1,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "showDirectoryPicker": true,
+          "showOpenFilePicker": true,
+          "showSaveFilePicker": true
+        },
+        "id": "fileSystem.directoryPicker",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "duration": 0.1,
+          "sampleRate": 44100,
+          "state": "running"
+        },
+        "id": "media.audioContext",
+        "ms": 2,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "audio/flac": "probably",
+          "audio/mp4; codecs=\"mp4a.40.2\"": "probably",
+          "audio/mpeg": "probably",
+          "audio/ogg; codecs=\"opus\"": "probably",
+          "audio/wav": "maybe",
+          "audio/webm; codecs=\"opus\"": "probably",
+          "video/mp4; codecs=\"avc1.42E01E, mp4a.40.2\"": "probably",
+          "video/mp4; codecs=\"hvc1.1.6.L93.B0\"": "no",
+          "video/webm; codecs=\"av01.0.05M.08\"": "probably",
+          "video/webm; codecs=\"vp9, opus\"": "probably"
+        },
+        "id": "media.canPlayType",
+        "ms": 0,
+        "status": "info"
+      },
+      {
+        "detail": {
+          "audio/mp4": true,
+          "audio/ogg;codecs=opus": false,
+          "audio/webm;codecs=opus": true
+        },
+        "id": "media.recorder",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "api": true,
+          "requested": false
+        },
+        "id": "media.getUserMedia",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "renderer": "ANGLE (Microsoft, Microsoft Basic Render Driver (0x0000008C) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+          "shadingLanguage": "WebGL GLSL ES 3.00 (OpenGL ES GLSL ES 3.0 Chromium)",
+          "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+        },
+        "id": "graphics.webgl2",
+        "ms": 33,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "adapter": false,
+          "api": true
+        },
+        "id": "graphics.webgpu",
+        "ms": 2,
+        "status": "unsupported"
+      },
+      {
+        "detail": {
+          "createImageBitmap": true,
+          "offscreenCanvas2d": true
+        },
+        "id": "graphics.offscreenCanvas",
+        "ms": 1,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "fullscreenEnabled": true,
+          "requestFullscreen": true,
+          "webkitFullscreenEnabled": true,
+          "webkitRequestFullscreen": true
+        },
+        "id": "fullscreen.api",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "sha256": true
+        },
+        "id": "crypto.subtle",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "valid": true
+        },
+        "id": "crypto.randomUUID",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "inert": true
+        },
+        "id": "dom.inert",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "intersection": true,
+          "resize": true
+        },
+        "id": "dom.observers",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "requestIdleCallback": true,
+          "structuredClone": true
+        },
+        "id": "dom.idleAndClone",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "deflateRaw": true,
+          "gzip": true
+        },
+        "id": "stream.compression",
+        "ms": 2,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "accentColor": true,
+          "aspectRatio": true,
+          "backdropFilter": true,
+          "colorMix": true,
+          "containerQueries": true,
+          "dynamicViewport": true,
+          "has": true,
+          "lightDark": true,
+          "overscrollBehavior": true,
+          "scrollbarGutter": true,
+          "textWrapBalance": true,
+          "webkitBackdropFilter": false
+        },
+        "id": "css.features",
+        "ms": 0,
+        "status": "supported"
+      },
+      {
+        "detail": {
+          "activation": "none"
+        },
+        "id": "pointerLock.activation",
+        "ms": 0,
+        "status": "not-run"
+      },
+      {
+        "detail": {
+          "activation": "none"
+        },
+        "id": "window.open.activation",
+        "ms": 0,
+        "status": "not-run"
+      },
+      {
+        "detail": {
+          "activation": "none"
+        },
+        "id": "clipboard.read.activation",
+        "ms": 0,
+        "status": "not-run"
+      },
+      {
+        "detail": {
+          "afterMs": 4000
+        },
+        "id": "clipboard.read.noActivation",
+        "ms": 4009,
+        "status": "timeout"
+      }
+    ],
+    "schema": 1,
+    "startedAt": "2026-12-19T18:45:09.039Z",
+    "status": "completed"
+  }
+}

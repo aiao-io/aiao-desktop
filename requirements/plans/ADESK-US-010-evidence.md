@@ -2,6 +2,18 @@
 
 [用户故事](../stories/platform/ADESK-US-010-tauri-install-and-launch.md)
 
+2026-12-20（北京时间），[main `874b406` 的引擎矩阵工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/50524483278)在两个 runner 上构建隔离候选 `0.1.0`，执行 `engine-check run` 和 `verify-embedded-web`。两份原始回执保留各自的程序摘要与运行环境。用本轮增强的 `verifyEngineReport` 复核各 42 项，按探针重新汇总，与回执中的 `summary` 一致。
+
+| 探针             | [Windows Server 2025 x64 · WebView2 158.0.4370.61](../evidence/2026-12-20/windows-engine-check-ci.json) | [macOS 26.7.3 arm64 · WebKit 21624.5.1.11.3](../evidence/2026-12-20/macos-engine-check-ci.json) |
+| ---------------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| 来源与隔离       | `http://tauri.localhost`，隔离，支持 SharedArrayBuffer                                                  | `tauri://localhost`，未隔离，无 SharedArrayBuffer                                               |
+| `blob:`          | 图片、媒体和 Worker 可用，fetch 失败                                                                    | 图片、媒体和 Worker 可用，fetch 失败                                                            |
+| `credentialless` | 支持属性                                                                                                | 不支持属性                                                                                      |
+| 剪贴板           | 无激活读取超时，有激活读取未跑                                                                          | 宿主检测到有激活读取阻塞并收尾，无激活读取未跑                                                  |
+| 指针锁定与新窗口 | 无用户激活，两项未跑                                                                                    | 合成点击，两项均报告不支持                                                                      |
+
+Windows 运行的是构建目录里的 EXE。尚缺实际安装、手动激活和离线启动证据。Mac runner 的隔离结果与下方 macOS 27.2.1 实机不同，分别保留。AC#7、#8 继续开放。
+
 2026-12-14 AC#8 引擎矩阵自检的 macOS 半边：在本机 macOS 27.2.1（Apple M1 Max）用隔离候选 `0.1.0` 跑新增的 [`engine-check`](../../apps/tauri/README.md#引擎矩阵自检)，宿主在安装包自己的页面里逐项探测 [42 项能力](../../apps/tauri/engine-check-probes.json)，报告完整并通过校验。WebKit `22625.2.8.11.9`、Tauri 2.12.5，来源 `tauri://localhost`，`crossOriginIsolated=true`；最终轮的正式 Web 入口为 `main-PVOGMOXN.js`，基于 main `2d0224ad2` 加本分支改动（网页带 `@tauri-apps/api` 2.13.0，宿主仍是 Tauri 2.12.5）；修复前与中间几轮基于 `f291a9f59`，各自的入口记在报告里。需要激活的三项用宿主进程内合成的系统鼠标事件（`isTrusted=true`），不是物理输入设备；经 LaunchServices 启动的那两轮窗口有焦点。[最终报告](../evidence/2026-12-14/macos-engine-check.json) · [修复前报告](../evidence/2026-12-14/macos-engine-check-before-host-fix.json) · [首轮有焦点的报告](../evidence/2026-12-14/macos-engine-check-launchservices-first.json)
 
 - **按 UA 剪贴板读取**：WKWebView 的 UA 是 `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)`，不带 Chrome 标记，产品据此对集成应用撤下 `clipboard:read`。实测任何读取都会弹出系统「粘贴」确认，等待期间整个页面的计时器都不运行：无激活读取两轮分别卡住约 128.5 / 129.9 秒后以 `NotAllowedError` 拒绝，另一轮有焦点时卡满看门狗的 10 分钟（[超时报告](../evidence/2026-12-14/macos-engine-check-clipboard-timeout.json)）；带一次可信点击的读取在最终轮卡住超过 25 秒，由宿主收尾记录；前两轮它排在被拒的无激活读取之后，约 2.5～5 秒即被拒绝。不支持查询 `clipboard-read` 权限。静默的宿主读取在这个引擎里做不到，与撤下决定一致。

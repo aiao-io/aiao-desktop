@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-14
-updated: 2026-12-14
+updated: 2026-12-20
 tags: [application, remote, files, gateway, rxdb, finder]
 dependsOn: [ADESK-US-210]
 capabilities: []
@@ -70,7 +70,7 @@ capabilities: []
 
 验收证据：阶段 A 用网关单测（`apps/gateway/src/core/*.spec.mjs`）与真实网关的浏览器回归（`pnpm nx run aiao-desktop:gateway-files-browser-test`，对正式构建跑 `scripts/gateway-browser/remote-files.spec.mjs`）；阶段 B 先过同一条浏览器回归的本机档，再按 [LAN 验收套件](../../plans/lan-acceptance-kit.md) 在真实授权设备上取证（AC#14 的确认卡延迟由套件的 files 段采样）。逐轮的环境、观察与保留项记在 [US-219 验收记录](../../plans/ADESK-US-219-evidence.md)。
 
-- 阶段 A 的 AC#1～AC#9 按本机档通过；AC#4 的「取消」由传输单测覆盖，AC#9 的读屏属于自动化检查（无障碍树、axe），不替代人工 VoiceOver 验收（[ADESK-US-108](../desktop/ADESK-US-108-accessibility.md)）。
+- 阶段 A 的 AC#1～AC#9 按本机档通过；AC#4 的分块进度、键盘取消、原任务重试和 Finder 字节核对由[正式构建回归](../../../scripts/gateway-browser/remote-files.spec.mjs)覆盖，AC#9 的读屏属于自动化检查（无障碍树、axe），不替代人工 VoiceOver 验收（[ADESK-US-108](../desktop/ADESK-US-108-accessibility.md)）。
 - 阶段 B 的 AC#10～AC#13 在本机档通过、标 ⚠️：关闭判据是局域网档；AC#14 只能在局域网档测，套件已就绪、只做过本机回环演练。
 
 ## 技术笔记

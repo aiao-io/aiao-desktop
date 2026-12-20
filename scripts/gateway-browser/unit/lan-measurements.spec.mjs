@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { modelBase } from '../../../apps/gateway/src/core/operator.mjs';
 import { lanModelServer, latencySamples, overBudget, p95 } from '../lan-support.mjs';
 import { editorLatency, gitBlobIds } from '../overlay-host/lan-editor.mjs';
 
@@ -53,18 +54,38 @@ test('编辑器局域网档按 Git blob 关联两端、不采纳无关或重复�
   assert.equal(overBudget(slow.p95Ms, slow.thresholdMs), true);
 });
 
-test('恢复夹具先完成正常回复，特定提示保持流打开直到验收员中断网关', async t => {
-  const model = await lanModelServer(0, '127.0.0.1', { recovery: true });
+async function modelClient(t, mode) {
+  const model = await lanModelServer(0, mode);
   t.after(async () => {
     model.closeAllConnections();
     await model[Symbol.asyncDispose]();
   });
-  const send = content =>
-    fetch(`http://127.0.0.1:${model.address().port}/v1/messages`, {
+  const { address, port } = model.address();
+  assert.equal(address, '127.0.0.1');
+  const base = modelBase(`http://${address}:${port}`);
+  const models = await fetch(`${base}/v1/models?limit=100`);
+  assert.equal(models.status, 200);
+  assert.deepEqual((await models.json()).data, [{ id: 'claude-opus-5-5' }]);
+  return content =>
+    fetch(`${base}/v1/messages`, {
       method: 'POST',
       body: JSON.stringify({ model: 'fixture', messages: [{ role: 'user', content }] }),
       signal: AbortSignal.timeout(3000)
     });
+}
+
+test('延迟夹具只在网关本机回环提供 30 个增量和建文件工具请求', async t => {
+  const send = await modelClient(t, '--latency-model');
+  const stream = await (await send('Stream the sample.')).text();
+  const letters = [...stream.matchAll(/"type":"text_delta","text":"(.)"/gu)].map(match => match[1]);
+  assert.equal(letters.join(''), 'abcdefghijklmnopqrstuvwxyz0123');
+  const request = await (await send('Create sample-0.txt')).text();
+  assert.match(request, /"type":"tool_use".*sample-0\.txt/su);
+  await assert.rejects(lanModelServer(0, '--unknown'), /--latency-model/u);
+});
+
+test('恢复夹具先完成正常回复，特定提示保持流打开直到验收员中断网关', async t => {
+  const send = await modelClient(t, '--recovery-model');
   const partial = await send([{ type: 'text', text: 'LAN recovery: hold' }]);
   assert.equal(partial.status, 200);
   const reader = partial.body.getReader();

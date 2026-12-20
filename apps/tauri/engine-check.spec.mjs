@@ -25,7 +25,10 @@ function completeReport(overrides = {}) {
     probes: catalog.map(({ id }) => ({
       id,
       status: id === 'env.page' ? 'info' : 'supported',
-      detail: id === 'env.page' ? { userAgent: 'AppleWebKit/605.1.15', origin: 'tauri://localhost' } : null
+      detail:
+        id === 'env.page' ?
+          { userAgent: 'AppleWebKit/605.1.15', origin: 'tauri://localhost', crossOriginIsolated: true }
+        : null
     })),
     ...overrides
   };
@@ -103,6 +106,25 @@ test('缺项、重复、未知状态、未完成或缺 WebView 版本的报告�
   assert.throws(() => verifyEngineReport(completeReport({ host: { os: 'macos' } }), catalog), /WebView version/u);
   assert.throws(() => verifyEngineReport(completeReport({ activation: 'robot' }), catalog), /activation/u);
   assert.throws(() => verifyEngineReport(completeReport({ schema: 2 }), catalog), /schema/u);
+});
+
+test('引擎矩阵必须能区分两个安装版的来源、引擎和激活方式，保留实际隔离结果', () => {
+  const windows = completeReport({ activation: 'none', host: { os: 'windows', webviewVersion: '158.0.4370.61' } });
+  const page = windows.probes.find(probe => probe.id === 'env.page');
+  page.detail = { userAgent: 'Edg/158.0.0.0', origin: 'http://tauri.localhost', crossOriginIsolated: false };
+  assert.equal(verifyEngineReport(windows).engine.crossOriginIsolated, false);
+  assert.throws(() => verifyEngineReport({ ...windows, activation: 'native' }), /activation/u);
+  for (const host of [
+    { os: 'macos', webviewVersion: ' ' },
+    { os: 'unknown', webviewVersion: '1' }
+  ]) {
+    assert.throws(() => verifyEngineReport(completeReport({ host })), /WebView|platform/u);
+  }
+  const detail = page.detail;
+  for (const invalid of [{ userAgent: '' }, { origin: 'tauri://localhost' }, { crossOriginIsolated: null }]) {
+    page.detail = { ...detail, ...invalid };
+    assert.throws(() => verifyEngineReport(windows), /env.page/u);
+  }
 });
 
 test('macOS 用独立 HOME 与最小 PATH 启动，Windows 只加自检开关且不支持合成点击', () => {

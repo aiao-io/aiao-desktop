@@ -2,6 +2,10 @@
 
 [用户故事](../stories/application/ADESK-US-213-remote-coding-client.md)
 
+2026-12-20，`874b406`。在 Apple M1 Max / macOS 27.2.1 上执行 `pnpm nx run aiao-desktop-gateway:native-pack --parallel=1`，本地 Mica 0.4.2 的 arm64 和 x64 DMG 分别为 8,235,286 和 10,022,862 字节，均低于 10 MiB。AC#18 的 `MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke` 在 arm64 只读挂载下通过，验证签名、协议、空缓存下载 Node 26.13.0 与 Claude Code 2.1.346、缓存命中、本机优先、虚构 Console 档案、配对和模型替身对话。另跑 `native-test` 通过 5 项，挂载用例由上述 `native-smoke` 单独执行。未运行 Intel 版，未作正式签名、公证或发布。[两份包与外部组件摘要](../evidence/2026-12-20/mica-local.json) · [Linux CLI 两次开机启动](gateway-cli-tasks.md)
+
+2026-12-20，`874b406` 加验收脚本修订。[五段回环演练](../evidence/2026-12-20/lan-latency-loopback.json)的文本增量 P95 为 16.44 ms，建文件确认卡为 29.39 ms。模型替身随网关在同机回环运行，提供模型列表。旧清单把 HTTP 模型放在另一台机器上会被网关拒绝，旧替身缺模型列表会导致发送按钮禁用。实机按[修订清单](lan-acceptance-kit.md)验收。
+
 AC#1～3、#9 已通过阶段 A 本机验收：空列表和已有历史、连接被拒后的原因与重试、文本按序出现、取消后模型流停止且界面退出运行中。[正式构建浏览器断言](../evidence/2026-12-02/coding-local-flows.txt)
 
 AC#4 本机正式桌面可用键盘展开和收起模型公开提供的摘要，正文和工具状态独立展示。完成后从历史列表打开仍可折叠；回复中途重启网关也能回放已送达的摘要。[SDK、SQLite 和浏览器记录](../evidence/2026-12-02/coding-thinking.txt)
