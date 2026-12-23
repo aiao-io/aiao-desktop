@@ -1,5 +1,13 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-23 终端 Python 命令提前退出
+
+[PR #24 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51435342212)中 `terminalRuntimes.black` 失败：`black --version` 退出码为 0，却没有输出。在插桩的正式产物上加压复现，消息顺序显示进程已经退出，Python 才写出结果。原因在 `@vivari/core`：只有 Pyodide 启动阶段登记为存活，之后若只剩未登记的宿主 Promise，事件循环就以 0 结束进程。任何 Python 命令都可能受影响，表现为输出被截断但显示成功。
+
+- 确定性复现：让 Python 等待一个 `Atomics.waitAsync` 的 Promise 再打印。修复前 3 次都没有输出，修复后 3 次都打印。这一场景已加入冒烟 `terminalRuntimes.pythonPending`。
+- 修复在[仓库的 SDK 补丁](../patches/@vivari__core@1.4.0.patch)里：Python 的每个入口在运行期间都登记为存活。补丁的单测见 `aiao-desktop:runtime-test`。
+- 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 176 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
+
 ## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
 
 [引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台 Windows runner 上打出 `0.1.0` 与 `0.1.1` 两个隔离候选，再由独立的干净 runner（Windows Server 2025 x64、WebView2 158.0.4370.61）运行 `windows-lifecycle-acceptance`，11 步全部通过：安装中断与重试、断网首启、运行中拒绝覆盖与卸载、未保存文稿的退出确认、重开读回、升级中断与重试、保留数据卸载、重装读回。[逐项回执](evidence/2026-12-23/windows-lifecycle-ci.json)
