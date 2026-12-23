@@ -1,6 +1,6 @@
 # aiao-desktop 产品约定
 
-遵循 [aiao-io/aiao 的 AGENTS.md](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/AGENTS.md)（平台仓库根；本仓库 2026-12-14 从它的前身 aiao-io/rxdb 拆出）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
+遵循 [aiao-io/aiao 的 AGENTS.md](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/AGENTS.md)（平台仓库根；本仓库 2026-12-14 从它的前身 aiao-io/rxdb 拆出）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
 
 ## 产品组成
 
@@ -33,7 +33,7 @@ apps/e2e、scripts/gateway-browser/overlay-host ──（只读 AIAO_VSCODE_DIST
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
 apps/gateway/native/ui ──（native-ui 本地打包）──> @ui-sdk/web、@ui-sdk/core
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
-apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.0.30 tag，Cargo git 依赖）
+apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.0.31 tag，Cargo git 依赖）
 scripts/dev ──（本机开发导航）──> apps/gateway/src/core
 scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的测试工具
 产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway

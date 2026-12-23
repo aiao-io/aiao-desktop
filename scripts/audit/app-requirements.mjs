@@ -193,8 +193,8 @@ function checkDependencies(stories, ids, errors) {
 /** 平台仓库：AiaoRX 平台（`@aiao/rx*` 与平台故事）2026-12 从 aiao-io/rxdb 迁到 aiao-io/aiao。 */
 export const PLATFORM_REPOSITORY = 'aiao';
 
-/** 镜像来源：aiao-io/aiao 发布 0.0.30 的提交（tag v0.0.30），全部平台故事都在里面。 */
-export const PLATFORM_COMMIT = '555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996';
+/** 镜像来源：aiao-io/aiao 发布 0.0.31 的提交（tag v0.0.31），全部平台故事都在里面。 */
+export const PLATFORM_COMMIT = '595bb8c7383fca991c764b31726fa9299261c511';
 
 /** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/platform-stories.mjs 按固定提交生成。 */
 export const PLATFORM_STORY_INDEX = 'requirements/external/rx-platform-stories.json';

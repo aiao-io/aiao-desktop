@@ -7,7 +7,7 @@ import { buildPlatformStoryIndex, linkedPaths } from './audit/platform-stories.m
 import { checkRequirements } from './check-requirements.mjs';
 
 const STORY = 'stories/desktop/ADESK-US-101-shell.md';
-const PLATFORM_COMMIT = '555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996';
+const PLATFORM_COMMIT = '595bb8c7383fca991c764b31726fa9299261c511';
 const RXDB_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
 
 function platformStory(id, relative, title = id) {

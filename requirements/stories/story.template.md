@@ -72,5 +72,5 @@ INVEST 检查清单:
 ---
 
 > 写作规范（证据锚点 / 结论复验 / 大故事分阶段 / 价值待证）见 aiao 仓库根
-> [CONVENTIONS.md](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/CONVENTIONS.md)；命名、状态与验收证据的写法见本产品的
+> [CONVENTIONS.md](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/requirements/CONVENTIONS.md)；命名、状态与验收证据的写法见本产品的
 > [CONVENTIONS.md](../CONVENTIONS.md)。新建 story 时先读一遍，然后删除本提示。

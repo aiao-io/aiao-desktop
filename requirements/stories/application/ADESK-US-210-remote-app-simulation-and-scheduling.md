@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-11-22
-updated: 2026-12-20
+updated: 2026-12-23
 tags: [application, remote, simulator, scheduler, claude, finder, network]
 dependsOn: [ADESK-US-201, ADESK-US-202, ADESK-US-206, ADESK-US-207]
 capabilities: []
@@ -66,7 +66,7 @@ AC#5：[codingEnvironment.deleteRemote](../../../apps/e2e/src/groups/coding-envi
 
 ## 实现文件
 
-「设置 → 远程目标」承载目标登记，cladue 的环境选择和输入区菜单可直接进入该页。登记数据通过桌面偏好写锁保存。连接管理继续开发。
+「设置 → 远程目标」承载目标登记，cladue 的环境选择和输入区菜单可直接进入该页。登记数据通过桌面偏好写锁保存（[remote-targets.ts](../../../apps/web/src/app/services/remote-targets.ts)）；配对、连接、断开、重连与会话身份由 [gateway-connections.ts](../../../apps/web/src/app/services/gateway-connections.ts) 承担，同机回环已验收，跨机待实测。
 
 ## References
 
