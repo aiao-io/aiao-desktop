@@ -54,17 +54,15 @@ env:
   NODE_OPTIONS: '--max-old-space-size=6144'
 
 jobs:
-  engine-check:
+  engine-check-windows:
     name: engine-check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     # Windows 上 Tauri 依赖树冷编译约 20-30 分钟，再加正式网页构建；75 是下界不是余量。
     timeout-minutes: 75
     strategy:
-      # 两个引擎各自独立：一端失败不该掩盖另一端的证据。
-      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
-    steps:
+        os: [windows-latest]
+    steps: &engine-check-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: tree:0
@@ -165,10 +163,20 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # 与 Windows 同一套步骤，拆成两个 job：一端失败或排队（macOS runner 常常紧张）不耽误另一端。
+  engine-check-macos:
+    name: engine-check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      matrix:
+        os: [macos-latest]
+    steps: *engine-check-steps
+
   windows-lifecycle:
     name: windows-lifecycle
-    needs: engine-check
-    # macOS 一端失败不该挡住 Windows 的证据；Windows 没打出安装器时，下面的下载会失败。
+    needs: engine-check-windows
+    # 引擎自检失败不该挡住安装验收；没打出安装器时，下面的下载会失败。
     if: ${{ !cancelled() }}
     runs-on: windows-latest
     timeout-minutes: 30
