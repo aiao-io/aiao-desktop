@@ -2,7 +2,7 @@
 
 [用户故事](../stories/platform/ADESK-US-011-tauri-local-workspace-migration.md)
 
-2026-12-23，[Windows 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)覆盖 AC#1 的 Windows 部分：安装版里从 Finder 导入一个文本文件、写一条备忘录并切换深色外观，退出重开后全部读回；磁盘上的工作区里能找到与该文件逐字节一致的文件体。升级、卸载重装后再次读回同一份内容。[逐项回执](../evidence/2026-12-23/windows-lifecycle-ci.json)。浏览器备份导入（AC#2）、坏包拒绝（AC#3）、双向隔离（AC#4）与导入故障（AC#5、#6）没有在 Windows 上运行。
+2026-12-23，[Windows 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)覆盖 AC#1 的 Windows 部分：安装版里从 Finder 导入一个文本文件、写一条备忘录并切换深色外观，退出重开后全部读回；磁盘上的工作区里能找到与该文件逐字节一致的文件体。升级、卸载重装后再次读回同一份内容。[逐项回执](../evidence/2026-12-23/windows-lifecycle-ci.json)。浏览器备份导入（AC#2）、坏包拒绝（AC#3）、双向隔离（AC#4 的数据部分）与导入故障（AC#5、#6）没有在 Windows 上运行。验收截图还显示备忘录侧栏在安装版里写着「On This Browser」，信息的删除确认也这么说；两处已改为说明数据在本设备上，生命周期验收会检查备忘录这一处。
 
 2026-12-02 迁移到原生存储前，在 macOS 27.2.1 的系统 WKWebView 中，通过回环 HTTP 和 `tauri://localhost` 分别加载同一份正式网页。两个来源均在宿主进程重开后读回 Finder 文件夹，并检出 OPFS 中的桌面 SQLite 和文件体目录。[回环 HTTP 结果](../evidence/2026-12-02/native-wk-desktop.json) · [自定义协议结果](../evidence/2026-12-02/native-wk-desktop-custom-scheme.json)
 

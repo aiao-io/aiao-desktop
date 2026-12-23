@@ -16,6 +16,7 @@ import type { Editor } from '@tiptap/core';
 import { useI18n } from '@aiao/rx-i18n-angular';
 
 import { DesktopData } from '../../data/desktop-data';
+import { isNativeDesktop } from '../../data/desktop-runtime';
 import { ALL_ROWS, liveQuery } from '../../data/live-query';
 import { DesktopMenus } from '../../services/desktop-menus';
 import { DesktopWindow } from '../../services/desktop-window';
@@ -121,6 +122,7 @@ export class NotesApp {
   protected readonly current = computed(() => this.notes().find(note => note.id === this.selected()));
   protected readonly win = inject(DesktopWindow);
   protected readonly i18n = useI18n();
+  protected readonly native = isNativeDesktop(window.location.href);
   protected readonly editor = new NoteDocument(
     change => this.persist(change),
     key => this.i18n.t(key)

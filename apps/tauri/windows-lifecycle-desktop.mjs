@@ -62,6 +62,8 @@ export async function createSampleData(page) {
   await expect(finder.locator(`[role="option"][data-name="${SAMPLE.file}"]`)).toBeVisible();
   await openApp(page, 'Notes', 'notes');
   const notes = windowOf(page, 'notes');
+  // 安装版的数据不在浏览器里，界面不能这么说（US-011 AC#4）。
+  await expect(notes.locator('.gh').first()).toHaveText('On This Device');
   await notes.locator('[data-new]').click();
   await expect(notes.locator('[data-doc] h1')).toHaveText('New Note');
   await notes.locator('[data-doc]').fill(SAMPLE.note);

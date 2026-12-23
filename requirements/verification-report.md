@@ -6,7 +6,7 @@
 
 - 确定性复现：让 Python 等待一个 `Atomics.waitAsync` 的 Promise 再打印。修复前 3 次都没有输出，修复后 3 次都打印。这一场景已加入冒烟 `terminalRuntimes.pythonPending`。
 - 修复在[仓库的 SDK 补丁](../patches/@vivari__core@1.4.0.patch)里：Python 的每个入口在运行期间都登记为存活。补丁的单测见 `aiao-desktop:runtime-test`。
-- 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 176 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
+- 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 368 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
 
 ## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
 

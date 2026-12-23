@@ -909,6 +909,8 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'apps.messages.deleteConversationAria': 'Delete conversation',
   'apps.messages.deleteConversationMessage':
     'The conversation and all of its local messages will be removed from this browser. This cannot be undone.',
+  'apps.messages.deleteConversationNativeMessage':
+    'The conversation and all of its local messages will be removed from this device. This cannot be undone.',
   'apps.messages.deleteConversationTitle': 'Delete conversation with {name}?',
   'apps.messages.details': 'Details',
   'apps.messages.draftPrefix': 'Draft: {text}',
@@ -1001,6 +1003,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'apps.notes.noNotes': 'No notes',
   'apps.notes.noteContent': 'Note content',
   'apps.notes.onThisBrowser': 'On This Browser',
+  'apps.notes.onThisDevice': 'On This Device',
   'apps.notes.pin': 'Pin',
   'apps.notes.pinNote': 'Pin Note',
   'apps.notes.recoverNote': 'Recover Note',

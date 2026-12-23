@@ -37,7 +37,7 @@
     </div>
     <div class="sidebar-scroll scroll" data-nodrag>
       <div class="grp">
-        <div class="gh">{{ i18n.t('apps.notes.onThisBrowser') }}</div>
+        <div class="gh">{{ i18n.t(native ? 'apps.notes.onThisDevice' : 'apps.notes.onThisBrowser') }}</div>
         @for (item of folders(); track item.name) {
           <button
             class="si"
