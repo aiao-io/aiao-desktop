@@ -9,6 +9,9 @@ name: Aiao Desktop Engine Check
 # 安装版宿主、正式网页（apps/web 与它的构建脚本 scripts/vivari）、依赖清单与锁文件、Rust 工具链、
 # 本文件与它用到的 composite action。main 上每次推送也跑一遍。
 #
+# Windows 上另打一个更新版本的候选，交给 windows-lifecycle：在一台没有构建过的干净 runner 上静默安装，
+# 逐项验收首次断网启动、退出重开、运行中拒绝覆盖、中断重试、升级、卸载保留数据与重装（US-010～012）。
+#
 # 不代替安装包的实机安装验收，也不代替人工点击：runner 上没有用户，需要用户激活的三项
 # （指针锁定、新窗口、带激活的剪贴板读取）在 Windows 记为 not-run，在 macOS 用宿主进程内
 # 合成的系统鼠标事件（报告里 activation=native 标明）。
@@ -119,6 +122,29 @@ jobs:
         run: >-
           node apps/tauri/verify-embedded-web.mjs dist/apps/web/browser apps/tauri/src-tauri/target/debug/build "$EXECUTABLE"
 
+      # 升级验收要两个版本。放在自检之后：它会覆盖 target/debug 下的可执行文件。
+      - name: Build the newer isolated candidate
+        id: newer
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          AIAO_DESKTOP_CANDIDATE_VERSION: 0.1.1
+        run: |
+          set -euo pipefail
+          pnpm exec nx run aiao-desktop-tauri:tauri-candidate --excludeTaskDependencies --output-style=stream -- --isolated
+          mkdir -p windows-candidates/web
+          cp apps/tauri/src-tauri/target/debug/bundle/nsis/*-setup.exe windows-candidates/
+          cp dist/apps/web/browser/index.html dist/apps/web/browser/main-*.js windows-candidates/web/
+
+      - name: Hand the installers to the lifecycle job
+        if: ${{ !cancelled() && steps.newer.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-candidates
+          path: windows-candidates/
+          if-no-files-found: error
+          retention-days: 7
+
       # WKWebView 的存储、跨源隔离、桌面 SQLite 与备份恢复探针（scripts/dev/wkwebview/probe.mjs）：
       # 用 xcrun swiftc 编一个最小宿主，带 30 秒时限自动跑完，不需要人操作。
       - name: WKWebView probes
@@ -136,5 +162,50 @@ jobs:
         with:
           name: engine-check-${{ matrix.os }}
           path: engine-check/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-lifecycle:
+    name: windows-lifecycle
+    needs: engine-check
+    # macOS 一端失败不该挡住 Windows 的证据；Windows 没打出安装器时，下面的下载会失败。
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-candidates
+          path: windows-candidates
+
+      # 断网检查靠出站阻断规则，防火墙关着时规则不生效；验收脚本会再核对一次。
+      - name: Turn on Windows Firewall
+        shell: pwsh
+        run: Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow
+
+      - name: Run the installed lifecycle
+        id: lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          product='Aiao Desktop Workspace Test'
+          node apps/tauri/windows-lifecycle-acceptance.mjs \
+            "windows-candidates/${product}_0.1.0_x64-setup.exe" \
+            "windows-candidates/${product}_0.1.1_x64-setup.exe" \
+            windows-candidates/web windows-lifecycle
+
+      - name: Upload the lifecycle evidence
+        if: ${{ !cancelled() && steps.lifecycle.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-lifecycle
+          path: windows-lifecycle/
           if-no-files-found: error
           retention-days: 30
