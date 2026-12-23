@@ -1,0 +1,406 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { existsSync, lstatSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
+
+import { chromium } from 'playwright';
+
+import {
+  cancelUnsavedExit,
+  createSampleData,
+  discardUnsavedExit,
+  enterDesktop,
+  probeNetwork,
+  readPageIdentity,
+  readSampleData,
+  SAMPLE,
+  startUnsavedDraft
+} from './windows-lifecycle-desktop.mjs';
+import {
+  blockOutbound,
+  enableWebviewDebugging,
+  freePort,
+  interruptInstaller,
+  readInstallation,
+  readMachine,
+  readText,
+  requestClose,
+  runningWebviews,
+  runSilently,
+  sha256File,
+  snapshotDirectory,
+  waitUntil,
+  webviewExecutables
+} from './windows-lifecycle-system.mjs';
+
+/** 只接受隔离标识的候选（package.mjs 的 --isolated）：不碰正式安装版的程序、登记与数据。 */
+export const PRODUCT = 'Aiao Desktop Workspace Test';
+export const IDENTIFIER = 'io.aiao.desktop.workspace-test';
+/** windows/setup.nsh 拒绝安装或卸载时的退出码。 */
+const REFUSED = 1603;
+const ORIGIN = 'http://tauri.localhost';
+const USAGE =
+  'Usage: windows-lifecycle-acceptance.mjs <older-setup.exe> <newer-setup.exe> <built-web-directory> <new-evidence-directory>';
+
+/** 从 `<产品名>_<版本>_x64-setup.exe` 取版本；名字不对就不是隔离候选。 */
+export function installerVersion(path) {
+  const match = /^Aiao Desktop Workspace Test_(\d+\.\d+\.\d+)_x64-setup\.exe$/u.exec(basename(path));
+  assert.ok(match, `Pass an isolated candidate installer, not ${basename(path)}.`);
+  return match[1];
+}
+
+const versionParts = version => version.split('.').map(Number);
+
+export function assertUpgradeOrder(older, newer) {
+  const [a, b] = [versionParts(older), versionParts(newer)];
+  const index = a.findIndex((part, position) => part !== b[position]);
+  assert.ok(index >= 0 && b[index] > a[index], `The second installer must be newer: ${older} → ${newer}.`);
+}
+
+/** 正式构建的入口脚本名；安装版运行的必须是它。 */
+export function builtEntry(html) {
+  const entries = [...html.matchAll(/<script\b[^>]*\ssrc="(main-[A-Z0-9]+\.js)"[^>]*>/gu)].map(match => match[1]);
+  assert.equal(entries.length, 1, 'The built index.html must reference exactly one entry script.');
+  return entries[0];
+}
+
+export function parseArguments(argv) {
+  assert.equal(argv.length, 4, USAGE);
+  const [older, newer, web, output] = argv.map(value => resolve(value));
+  assertUpgradeOrder(installerVersion(older), installerVersion(newer));
+  assert.ok(!existsSync(output), 'The evidence directory already exists.');
+  return { older, newer, web, output };
+}
+
+function locations() {
+  const local = process.env.LOCALAPPDATA;
+  assert.ok(local, 'LOCALAPPDATA is not set.');
+  const directory = join(local, PRODUCT);
+  return {
+    directory,
+    executable: join(directory, 'aiao-desktop.exe'),
+    uninstaller: join(directory, 'uninstall.exe'),
+    data: join(local, IDENTIFIER),
+    workspace: join(local, IDENTIFIER, 'workspace')
+  };
+}
+
+/** 一次安装生命周期验收：步骤按顺序执行，共用同一台设备上的同一份工作区。 */
+class Lifecycle {
+  steps = [];
+  app = null;
+  unblock = null;
+  disableDebugging = null;
+
+  constructor(options) {
+    this.options = options;
+    this.paths = locations();
+    this.shots = 0;
+  }
+
+  async step(id, covers, run) {
+    const started = Date.now();
+    const entry = { id, covers, passed: false };
+    this.steps.push(entry);
+    console.log(`▶ ${id}`);
+    entry.detail = (await run()) ?? {};
+    entry.passed = true;
+    entry.durationMs = Date.now() - started;
+    console.log(`✔ ${id} (${entry.durationMs} ms)`);
+  }
+
+  async launch() {
+    const log = openSync(join(this.options.output, `app-${++this.shots}.log`), 'wx');
+    const child = spawn(this.paths.executable, [], {
+      cwd: dirname(this.paths.executable),
+      stdio: ['ignore', log, log]
+    });
+    this.app = { child, exited: once(child, 'exit') };
+    const endpoint = `http://127.0.0.1:${this.port}`;
+    await waitUntil(
+      () => {
+        assert.equal(child.exitCode, null, `The app exited during startup (${child.exitCode}).`);
+        return fetch(`${endpoint}/json/version`).then(
+          response => response.ok,
+          () => false
+        );
+      },
+      'WebView2 did not expose its debugging endpoint.',
+      120_000
+    );
+    this.app.browser = await chromium.connectOverCDP(endpoint, { noDefaults: true });
+    const pages = () => this.app.browser.contexts().flatMap(context => context.pages());
+    await waitUntil(() => pages().some(page => page.url().startsWith(ORIGIN)), 'The desktop page did not open.');
+    this.app.page = pages().find(page => page.url().startsWith(ORIGIN));
+    await enterDesktop(this.app.page);
+    return this.app.page;
+  }
+
+  async prepareDebugging() {
+    this.port = await freePort();
+    this.disableDebugging = enableWebviewDebugging(this.paths.executable, this.port);
+  }
+
+  screenshot(name) {
+    return this.app.page.screenshot({ path: join(this.options.output, `${name}.png`) });
+  }
+
+  async waitForExit() {
+    const timer = AbortSignal.timeout(60_000);
+    const [code, signal] = await Promise.race([
+      this.app.exited,
+      once(timer, 'abort').then(() => assert.fail('The app did not quit after the close request.'))
+    ]);
+    this.app = null;
+    assert.deepEqual({ code, signal }, { code: 0, signal: null }, 'The app did not quit normally.');
+    return { exitCode: code };
+  }
+
+  close() {
+    requestClose(this.app.child.pid);
+    return this.waitForExit();
+  }
+
+  /** 启动、读回三项数据、正常退出。 */
+  async reopen(name) {
+    const page = await this.launch();
+    await readSampleData(page);
+    await this.screenshot(name);
+    return this.close();
+  }
+
+  async expectInstalled(version, sha256) {
+    const { registration, shortcuts } = readInstallation(PRODUCT);
+    assert.equal(registration?.version, version, 'Unexpected registered version.');
+    assert.equal(registration.name, PRODUCT);
+    const targets = shortcuts.map(({ folder, target }) => [folder, target.toLowerCase()]);
+    const expected = this.paths.executable.toLowerCase();
+    assert.deepEqual(
+      targets,
+      [
+        ['Programs', expected],
+        ['Desktop', expected]
+      ],
+      'Unexpected shortcuts.'
+    );
+    assert.deepEqual(
+      readdirSync(this.paths.directory).sort(),
+      ['aiao-desktop.exe', 'uninstall.exe'],
+      'The installation directory has leftovers.'
+    );
+    const executable = await sha256File(this.paths.executable);
+    if (sha256) assert.equal(executable, sha256, 'The installed executable changed.');
+    return { version, executableSha256: executable, shortcuts: targets.map(([folder]) => folder) };
+  }
+
+  expectNotInstalled() {
+    assert.deepEqual(readInstallation(PRODUCT), { registration: null, shortcuts: [] });
+    assert.ok(!existsSync(this.paths.executable), 'The app executable must not exist.');
+  }
+
+  async cleanUp() {
+    if (this.app) {
+      this.app.child.kill('SIGKILL');
+      await this.app.exited;
+      this.app = null;
+    }
+    this.unblock?.();
+    this.unblock = null;
+    this.disableDebugging?.();
+    this.disableDebugging = null;
+  }
+}
+
+async function firstInstall(run) {
+  const { older } = run.options;
+  await run.step('install.interruptedFirstInstallIsNotUsable', ['US-010 AC#5'], async () => {
+    const interrupted = await interruptInstaller(older, run.paths.directory);
+    run.expectNotInstalled();
+    return interrupted;
+  });
+  await run.step('install.retryCompletes', ['US-010 AC#2', 'US-010 AC#5'], async () => {
+    assert.equal(runSilently(older), 0, 'The installer failed.');
+    const installed = await run.expectInstalled(installerVersion(older));
+    run.olderSha256 = installed.executableSha256;
+    return installed;
+  });
+}
+
+async function offlineFirstLaunch(run) {
+  await run.step('launch.offlineFirstLaunch', ['US-010 AC#3', 'US-011 AC#1'], async () => {
+    assert.ok(!existsSync(run.paths.data), 'The first launch must start without application data.');
+    const blocked = [run.paths.executable, ...webviewExecutables()];
+    run.unblock = blockOutbound(blocked);
+    const page = await run.launch();
+    const network = await probeNetwork(page);
+    assert.equal(network.reached, false, 'The app reached the network while it had to be offline.');
+    const webviews = runningWebviews(run.app.child.pid);
+    assert.ok(webviews.length > 0, 'No WebView2 process belongs to the app.');
+    const lower = blocked.map(path => path.toLowerCase());
+    assert.ok(
+      webviews.every(path => lower.includes(path.toLowerCase())),
+      `A WebView2 process was not blocked: ${webviews.join(', ')}`
+    );
+    const identity = await readPageIdentity(page);
+    assert.equal(identity.origin, ORIGIN);
+    const entry = builtEntry(readText(join(run.options.web, 'index.html')));
+    assert.deepEqual(identity.scripts, [entry], 'The app does not run this build.');
+    assert.equal(identity.entrySha256, await sha256File(join(run.options.web, entry)));
+    await createSampleData(page);
+    await run.screenshot('offline-first-launch');
+    return { network, webviews: webviews.map(path => basename(dirname(path))), identity };
+  });
+}
+
+async function refuseWhileRunning(run) {
+  await run.step('guard.runningAppBlocksInstallerAndUninstaller', ['US-012 AC#2', 'US-012 AC#4'], async () => {
+    const upgrade = runSilently(run.options.newer);
+    const uninstall = runSilently(run.paths.uninstaller, { inPlace: run.paths.directory });
+    assert.deepEqual({ upgrade, uninstall }, { upgrade: REFUSED, uninstall: REFUSED });
+    await run.expectInstalled(installerVersion(run.options.older), run.olderSha256);
+    await readSampleData(run.app.page);
+    return { upgrade, uninstall };
+  });
+  await run.step('exit.unsavedDocumentAsksFirst', ['US-012 AC#2'], async () => {
+    const draft = 'unsaved lifecycle draft';
+    const { page, child } = run.app;
+    await startUnsavedDraft(page, draft);
+    requestClose(child.pid);
+    await cancelUnsavedExit(page, draft);
+    assert.equal(child.exitCode, null, 'Cancelling must keep the app running.');
+    requestClose(child.pid);
+    await discardUnsavedExit(page);
+    return run.waitForExit();
+  });
+}
+
+async function relaunchOnline(run) {
+  await run.step('launch.relaunchReadsBack', ['US-010 AC#4', 'US-011 AC#1'], async () => {
+    run.unblock();
+    run.unblock = null;
+    const page = await run.launch();
+    // 同一个探针此时必须能联网，否则断网那一步什么也没证明。
+    const network = await probeNetwork(page);
+    assert.equal(network.reached, true, `The network probe never works: ${network.error}`);
+    await readSampleData(page);
+    await run.screenshot('relaunch');
+    return { network, ...(await run.close()) };
+  });
+  await run.step('workspace.fileBytesOnDisk', ['US-011 AC#1'], async () => {
+    run.saved = await snapshotDirectory(run.paths.workspace);
+    const bytes = Buffer.byteLength(SAMPLE.body);
+    const bodies = Object.entries(run.saved).filter(([, file]) => file.bytes === bytes);
+    assert.ok(
+      bodies.some(([path]) => readText(join(run.paths.workspace, path)) === SAMPLE.body),
+      'The sample file body is not in the native workspace.'
+    );
+    return { files: Object.keys(run.saved).length };
+  });
+}
+
+async function upgrade(run) {
+  const { older, newer } = run.options;
+  await run.step('upgrade.interruptedKeepsPreviousVersion', ['US-010 AC#5', 'US-012 AC#4'], async () => {
+    const interrupted = await interruptInstaller(newer, run.paths.directory);
+    const { registration } = readInstallation(PRODUCT);
+    assert.equal(registration?.version, installerVersion(older), 'An unfinished upgrade changed the version.');
+    assert.equal(
+      await sha256File(run.paths.executable),
+      run.olderSha256,
+      'An unfinished upgrade damaged the installed executable.'
+    );
+    assert.deepEqual(await snapshotDirectory(run.paths.workspace), run.saved);
+    await run.reopen('after-interrupted-upgrade');
+    return interrupted;
+  });
+  await run.step('upgrade.retryKeepsWorkspace', ['US-012 AC#1', 'US-012 AC#4'], async () => {
+    run.saved = await snapshotDirectory(run.paths.workspace);
+    assert.equal(runSilently(newer), 0, 'The upgrade failed.');
+    const installed = await run.expectInstalled(installerVersion(newer));
+    assert.notEqual(installed.executableSha256, run.olderSha256, 'The upgrade did not replace the executable.');
+    assert.deepEqual(await snapshotDirectory(run.paths.workspace), run.saved);
+    run.newerSha256 = installed.executableSha256;
+    await run.reopen('after-upgrade');
+    return installed;
+  });
+}
+
+async function uninstallAndReinstall(run) {
+  await run.step('uninstall.keepsWorkspace', ['US-012 AC#5'], async () => {
+    run.saved = await snapshotDirectory(run.paths.workspace);
+    // 与「设置 → 应用」一致：卸载器把自己复制到临时目录后立刻返回，等程序目录消失才算完成。
+    assert.equal(runSilently(run.paths.uninstaller), 0, 'The uninstaller failed to start.');
+    await waitUntil(() => !existsSync(run.paths.directory), 'The program directory was not removed.');
+    await waitUntil(() => readInstallation(PRODUCT).registration === null, 'The app is still registered.');
+    run.expectNotInstalled();
+    assert.deepEqual(await snapshotDirectory(run.paths.workspace), run.saved, 'Uninstalling changed the workspace.');
+    return { retainedFiles: Object.keys(run.saved).length };
+  });
+  await run.step('reinstall.readsRetainedWorkspace', ['US-012 AC#7'], async () => {
+    assert.equal(runSilently(run.options.newer), 0, 'The reinstall failed.');
+    const installed = await run.expectInstalled(installerVersion(run.options.newer), run.newerSha256);
+    assert.deepEqual(await snapshotDirectory(run.paths.workspace), run.saved);
+    await run.reopen('after-reinstall');
+    return installed;
+  });
+}
+
+function removeOwnInstallation(run) {
+  assert.equal(runSilently(run.paths.uninstaller, { inPlace: run.paths.directory }), 0);
+  for (const path of [run.paths.directory, run.paths.data]) rmSync(path, { recursive: true, force: true });
+}
+
+const describeInstaller = async path => ({
+  name: basename(path),
+  version: installerVersion(path),
+  bytes: lstatSync(path).size,
+  sha256: await sha256File(path)
+});
+
+async function main(argv) {
+  assert.equal(process.platform, 'win32', 'This acceptance runs on Windows.');
+  const options = parseArguments(argv);
+  const machine = readMachine();
+  assert.ok(machine.administrator, 'The offline check adds firewall rules: run as an administrator.');
+  const run = new Lifecycle(options);
+  // 预检：已有同名安装或数据时拒绝，验收结束会删除自己建立的这两处。
+  run.expectNotInstalled();
+  for (const path of [run.paths.directory, run.paths.data])
+    assert.ok(!existsSync(path), `Use a clean Windows account: ${path} already exists.`);
+  mkdirSync(options.output, { recursive: true });
+  const evidence = {
+    stories: ['ADESK-US-010', 'ADESK-US-011', 'ADESK-US-012'],
+    date: new Date().toISOString(),
+    scope:
+      'Isolated unsigned debug candidates installed silently on this machine. Offline means outbound firewall blocks for the app and WebView2, not a disconnected device. Synthetic page input over CDP; window close is WM_CLOSE.',
+    machine: { ...machine, runnerImage: process.env.ImageVersion ?? null },
+    installers: [await describeInstaller(options.older), await describeInstaller(options.newer)],
+    steps: run.steps,
+    passed: false
+  };
+  try {
+    await run.prepareDebugging();
+    for (const phase of [firstInstall, offlineFirstLaunch, refuseWhileRunning, relaunchOnline, upgrade])
+      await phase(run);
+    await uninstallAndReinstall(run);
+    removeOwnInstallation(run);
+    evidence.passed = true;
+  } catch (error) {
+    evidence.failure = error.stack;
+    if (run.app?.page) await run.screenshot('failure').catch(() => undefined);
+    throw error;
+  } finally {
+    writeFileSync(join(options.output, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
+    await run.cleanUp();
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await main(process.argv.slice(2));
+  } catch (error) {
+    console.error(error.stack);
+    process.exitCode = 1;
+  }
+}
