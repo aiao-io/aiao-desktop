@@ -5,7 +5,7 @@ status: In Progress
 priority: Medium
 epic: ADESK-EPIC-005
 created: 2026-11-22
-updated: 2026-12-05
+updated: 2026-12-23
 tags: [platform, desktop, tauri, update, uninstall]
 dependsOn: [ADESK-US-010, ADESK-US-011]
 capabilities: [rx:US-210]
@@ -60,11 +60,11 @@ INVEST 检查清单:
 | 5   | 安装版存在应用管理的数据和用户导出的备份   | 发起卸载并查看确认                                                   | 分别列出将保留和将删除的内容；默认保留本地数据，未确认删除时不清理数据和用户备份       | ⚠️   |
 | 6   | 用户确认删除应用管理的数据                 | 完成卸载并检查文件                                                   | 只删除已声明归属安装版的数据，不删除用户指定的导出备份或其他应用文件；删除结果可复验   | ⚠️   |
 | 7   | 卸载时保留了本地数据                       | 重新安装同一产品并执行恢复入口                                       | 用户能找到保留的数据并显式恢复；恢复失败时原数据仍可再次尝试，不生成部分成功的工作区   | ⚠️   |
-| 8   | 实现完成                                   | 在 macOS 与 Windows 真实设备上执行升级、失败恢复、保留数据卸载和重装 | 每个路径都有版本标识、日志或产物证据；浏览器刷新或构建成功不能代替原生生命周期验收     | ⬜   |
+| 8   | 实现完成                                   | 在 macOS 与 Windows 真实设备上执行升级、失败恢复、保留数据卸载和重装 | 每个路径都有版本标识、日志或产物证据；浏览器刷新或构建成功不能代替原生生命周期验收     | ⚠️   |
 
 ## 验收证据
 
-运行 `pnpm nx run aiao-desktop-tauri:test-native` 校验迁移恢复、卸载边界和安装包签名。系统退出、重装后的显式恢复和磁盘工具中的检查更新需从候选应用包复验。 AC#7 已在 macOS 隔离候选实测登记写入失败及同一进程重试；Windows 尚未验收。 [验收记录与原始结果](../../plans/ADESK-US-012-evidence.md)。
+运行 `pnpm nx run aiao-desktop-tauri:test-native` 校验迁移恢复、卸载边界和安装包签名。系统退出、重装后的显式恢复和磁盘工具中的检查更新需从候选应用包复验。 AC#7 已在 macOS 隔离候选实测登记写入失败及同一进程重试。Windows 的升级、升级中断与重试、默认保留数据的卸载和重装由 `pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance` 在 CI runner 上验收；迁移失败、删除数据与真实设备仍待验收。 [验收记录与原始结果](../../plans/ADESK-US-012-evidence.md)。
 
 ## 技术笔记
 

@@ -1,0 +1,150 @@
+{
+  "stories": [
+    "ADESK-US-010",
+    "ADESK-US-011",
+    "ADESK-US-012"
+  ],
+  "date": "2026-12-23T21:28:42.513Z",
+  "scope": "Isolated unsigned debug candidates installed silently on this machine. Offline means outbound firewall blocks for the app and WebView2, not a disconnected device. Synthetic page input over CDP; window close is WM_CLOSE.",
+  "machine": {
+    "caption": "Microsoft Windows Server 2025 Datacenter",
+    "version": "10.0.26100",
+    "architecture": "64-bit",
+    "administrator": true,
+    "runnerImage": "20261213.340.1"
+  },
+  "installers": [
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.0_x64-setup.exe",
+      "version": "0.1.0",
+      "bytes": 112756787,
+      "sha256": "2f8ce35e3d7375c94eb32096b2acf20ae98af2c4fe28f25af136bb0082ebbb1f"
+    },
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.1_x64-setup.exe",
+      "version": "0.1.1",
+      "bytes": 112757115,
+      "sha256": "53cbf15f3a06497e5792ec9e99f7387704c91d0f879e6a44dbbcadedf274d6fd"
+    }
+  ],
+  "steps": [
+    {
+      "id": "install.interruptedFirstInstallIsNotUsable",
+      "covers": [
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "path": "aiao-desktop.exe",
+        "bytesWhenInterrupted": 17121280,
+        "signal": "SIGKILL"
+      },
+      "durationMs": 8030
+    },
+    {
+      "id": "install.retryCompletes",
+      "covers": [
+        "US-010 AC#2",
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.0",
+        "executableSha256": "c8f82a7d154b7e9ca68fad48a0dd65a5e7d5142545d7c6935da31084c5107b43",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 9661
+    },
+    {
+      "id": "launch.offlineFirstLaunch",
+      "covers": [
+        "US-010 AC#3",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "network": {
+          "reached": false,
+          "error": "TypeError: Failed to fetch"
+        },
+        "webviews": [
+          "158.0.4370.61"
+        ],
+        "identity": {
+          "origin": "http://tauri.localhost",
+          "scripts": [
+            "main-SUIIGKZL.js"
+          ],
+          "entrySha256": "c3313c00daa489e58f32999e5fb734327ff12903d760d645aae155dfc2a16eba",
+          "crossOriginIsolated": true,
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+        }
+      },
+      "durationMs": 23336
+    },
+    {
+      "id": "guard.runningAppBlocksInstallerAndUninstaller",
+      "covers": [
+        "US-012 AC#2",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "upgrade": 1603,
+        "uninstall": 1603
+      },
+      "durationMs": 2478
+    },
+    {
+      "id": "exit.unsavedDocumentAsksFirst",
+      "covers": [
+        "US-012 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "exitCode": 0
+      },
+      "durationMs": 2351
+    },
+    {
+      "id": "launch.relaunchReadsBack",
+      "covers": [
+        "US-010 AC#4",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "network": {
+          "reached": true,
+          "status": 200
+        },
+        "exitCode": 0
+      },
+      "durationMs": 7571
+    },
+    {
+      "id": "workspace.fileBytesOnDisk",
+      "covers": [
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "files": 80
+      },
+      "durationMs": 64
+    },
+    {
+      "id": "upgrade.interruptedKeepsPreviousVersion",
+      "covers": [
+        "US-010 AC#5",
+        "US-012 AC#4"
+      ],
+      "passed": false
+    }
+  ],
+  "passed": false,
+  "failure": "AssertionError [ERR_ASSERTION]: An unfinished upgrade damaged the installed executable.\n+ actual - expected\n\n+ 'cdc3e0681d1b6ab4456d45700c40aef558bbc13d02c9557adc4f27eb19176c01'\n- 'c8f82a7d154b7e9ca68fad48a0dd65a5e7d5142545d7c6935da31084c5107b43'\n\n    at file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:308:12\n    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)\n    at async Lifecycle.step (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:107:21)\n    at async upgrade (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:304:3)\n    at async main (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:385:7)\n    at async file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:409:5"
+}

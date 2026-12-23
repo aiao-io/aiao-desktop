@@ -2,6 +2,10 @@
 
 适用 [US-010 安装启动](ADESK-US-010-evidence.md)、[US-011 本地工作区](ADESK-US-011-evidence.md)和 [US-012 升级卸载](ADESK-US-012-evidence.md)。这是操作清单，不是 Windows 通过记录。macOS 交叉构建只检查产物结构，不能验证 Windows 安装、WebView2 或工作区生命周期。
 
+同 schema 的安装、断网首启、升级中断、保留卸载与重装已有 [CI runner 的自动验收](../evidence/2026-12-23/windows-lifecycle-ci.json)，做法见 [apps/tauri](../../apps/tauri/README.md#windows-安装生命周期验收)。真实设备仍按本清单走一遍，重点是自动验收没有覆盖的部分：安装向导、整机断网、系统选包导入、跨 schema 迁移、删除数据和手动激活的引擎探针。
+
+**下面两套交接包早于 2026-12-23 的安装器修复**：升级写入中途终止会损坏旧版主程序。验收「升级和中断重试」要换成含修复的候选，用 `tauri-candidate` 重新打包，或从 CI 的 `windows-candidates` 产物取用。
+
 ## 可用候选包
 
 安装与同 schema 生命周期验收使用包含原生启动重试的 `0.1.1` → `0.1.2` 双版本套件（`2e67cc95f`）。两包都保留运行中禁止覆盖和卸载删库保护，内嵌应用是 x64，应用标识相同，PE 版本为 `0.1.1.0` 和 `0.1.2.0`。解包的 EXE 已与 [macOS 当前候选](../evidence/2026-12-06/macos-inactive-window-paint.json) 核对入口 `main-6JRYQMC3.js`、样式、schema 模块和初始工作区卷。两包均未正式签名，实际 schema 都是 `2026120502`；不同 schema 或故障重试另按下文验收。不要混用同版本旧包。[安装器文件与 SHA-256](../evidence/2026-12-06/windows-native-current-startup-candidate-pair.json)

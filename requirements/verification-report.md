@@ -1,5 +1,11 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
+
+[引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台 Windows runner 上打出 `0.1.0` 与 `0.1.1` 两个隔离候选，再由独立的干净 runner（Windows Server 2025 x64、WebView2 158.0.4370.61）运行 `windows-lifecycle-acceptance`，11 步全部通过：安装中断与重试、断网首启、运行中拒绝覆盖与卸载、未保存文稿的退出确认、重开读回、升级中断与重试、保留数据卸载、重装读回。[逐项回执](evidence/2026-12-23/windows-lifecycle-ci.json)
+
+首轮运行发现升级中断会写坏已安装的主程序（[修复前回执](evidence/2026-12-23/windows-lifecycle-before-fix.json)），已改为先暂存再整体换入。断网是进程级防火墙阻断，两个候选的 schema 相同，均未签名；真实设备、跨 schema 迁移、删除数据与正式发行仍按[Windows 清单](plans/windows-native-acceptance-kit.md)验收。各 AC 的对应关系见 [US-010](plans/ADESK-US-010-evidence.md)、[US-011](plans/ADESK-US-011-evidence.md)、[US-012](plans/ADESK-US-012-evidence.md)。
+
 ## 2026-12-20 网关回环与安装版引擎复验
 
 以 `874b406` 为基线，macOS 27.2.1（Apple M1 Max）、Node 26.12.0、Chromium 160.0.8195.19、Docker 29.9.3。用 `pnpm nx run aiao-desktop-web:build` 生成 `main-FJUJDUWJ.js`，拆分编码窗口下拉框样式后为 `main-I6QFOC4W.js`。网关浏览器验收使用本轮修订的脚本，网关与桌面同机。
