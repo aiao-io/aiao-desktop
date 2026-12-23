@@ -10,6 +10,7 @@ export const terminalRuntimes = {
     'terminalRuntimes.python3',
     'terminalRuntimes.pythonExit',
     'terminalRuntimes.pythonAsync',
+    'terminalRuntimes.pythonPending',
     'terminalRuntimes.script',
     'terminalRuntimes.sharedDisk',
     'terminalRuntimes.pip',
@@ -103,6 +104,11 @@ export const terminalRuntimes = {
     checks.pythonAsync = await run(
       'python -c "from __future__ import annotations; import asyncio; await asyncio.sleep(0); print(\'PYTHON_ASYNC_OK\')"',
       /PYTHON_ASYNC_OK/
+    );
+    // 只等一个运行时没有登记的宿主 Promise：进程不能当作无事可做提前以 0 退出（负载高时曾丢掉 black 的输出）。
+    checks.pythonPending = await run(
+      `python -c "from pyodide.code import run_js; await run_js('Atomics.waitAsync(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500).value'); print('PYTHON_PENDING_OK')"`,
+      /PYTHON_PENDING_OK/
     );
     await run('echo \'print("PYTHON_SCRIPT_OK", 6 * 7)\' > /tmp/runtime-smoke.py', /[\s\S]*/);
     checks.script = await run('python /tmp/runtime-smoke.py', /PYTHON_SCRIPT_OK 42/);

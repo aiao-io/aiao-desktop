@@ -1018,6 +1018,7 @@
     "terminalRuntimes.python",
     "terminalRuntimes.python3",
     "terminalRuntimes.pythonAsync",
+    "terminalRuntimes.pythonPending",
     "terminalRuntimes.pythonExit",
     "terminalRuntimes.pythonInput",
     "terminalRuntimes.pythonLibraries",

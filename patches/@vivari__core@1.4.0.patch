@@ -1,13 +1,19 @@
 diff --git a/dist/assets/fs-worker-BjcAtdl6.js b/dist/assets/fs-worker-BjcAtdl6.js
+index e029e9e26a3edc72f8a5937705ea48c1b08d627e..3489e694641ca7f3dfc5c0dca445fafa3090f510 100644
 --- a/dist/assets/fs-worker-BjcAtdl6.js
 +++ b/dist/assets/fs-worker-BjcAtdl6.js
-@@ -557,2 +557,3 @@
+@@ -555,7 +555,8 @@ async function __wbg_load(module, imports) {
+ 		return false;
+ 	}
  }
 -async function __wbg_init(module_or_path) {
 +const __wbg_init = (module_or_path) => __wbg_init_with_options({ module_or_path });
 +async function __wbg_init_with_options(module_or_path) {
+ 	if (wasm !== void 0) return wasm;
+ 	if (module_or_path !== void 0) if (Object.getPrototypeOf(module_or_path) === Object.prototype) ({module_or_path} = module_or_path);
+ 	else console.warn("using deprecated parameters for the initialization function; pass a single object instead");
 diff --git a/dist/assets/kernel-worker-D2cnr00A.js b/dist/assets/kernel-worker-D2cnr00A.js
-index 512fa8622da8ec69f88258d97c0418cf1a7142f1..3581d06f95a1f7891320409bab0bb86fb6564990 100644
+index 512fa8622da8ec69f88258d97c0418cf1a7142f1..aa0604ed1505a6def9bae7d112b74a58e8e5c544 100644
 --- a/dist/assets/kernel-worker-D2cnr00A.js
 +++ b/dist/assets/kernel-worker-D2cnr00A.js
 @@ -2934,12 +2934,13 @@ async function main() {
@@ -49,12 +55,12 @@ index 512fa8622da8ec69f88258d97c0418cf1a7142f1..3581d06f95a1f7891320409bab0bb86f
  		const worker = new Worker(new URL(
  			/* @vite-ignore */
 -			"/assets/process-worker-BOe3J734.js",
-+			"/assets/process-worker-BOe3J734.js?aiao-runtime=4",
++			"/assets/process-worker-BOe3J734.js?aiao-runtime=5",
  			"" + import.meta.url
  		), {
  			type: "module",
 diff --git a/dist/assets/process-worker-BOe3J734.js b/dist/assets/process-worker-BOe3J734.js
-index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21f9d88fb6 100644
+index 1393c305dd52af76c5d85becbc4a43009046b490..71e525e0604a6974a22b961bc65ee3e45d6012b9 100644
 --- a/dist/assets/process-worker-BOe3J734.js
 +++ b/dist/assets/process-worker-BOe3J734.js
 @@ -82222,6 +82222,7 @@ const SKIP_DIRS = /* @__PURE__ */ new Set([
@@ -81,7 +87,19 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  		return true;
  	} catch {
  		return false;
-@@ -84120,11 +84116,21 @@ end() {
+@@ -83679,6 +83675,11 @@ def _vv_reload():
+     return ""
+ `;
+ }
++// 解释器还在跑，进程就得活着：等待包加载或 await 一个未登记的宿主 Promise 时，
++// 事件循环看不到待办，会以 0 退出并丢掉之后的全部输出。
++function keepAliveWhileRunning(api, trackHost) {
++	return Object.fromEntries(Object.entries(api).map(([name, run]) => [name, (...args) => trackHost(run(...args))]));
++}
+ function createPythonRuntime({ process, require, trackHost, debug = null, interrupt = null, signalHandled = () => {}, workerGlobalScope = null }) {
+ 	const req = (name) => require(name);
+ 	let dbg = null;
+@@ -84120,11 +84121,21 @@ end() {
  		let code = 0;
  		const ns = moduleName ? pyodide.toPy({ __name__: moduleName }) : null;
  		try {
@@ -108,7 +126,7 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  			flushStreams(pyodide);
  		} catch (e) {
  			flushStreams(pyodide);
-@@ -84378,7 +84384,12 @@ json.dumps({
+@@ -84378,7 +84389,12 @@ json.dumps({
  		const baseline = walkPyodide(pyodide, env.sitePackages);
  		let how = "";
  		try {
@@ -122,7 +140,7 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  			how = "Installed";
  		} catch {
  			try {
-@@ -84544,62 +84555,66 @@ each command boots one CPython/WASM interpreter and restores this into it.
+@@ -84544,62 +84560,66 @@ each command boots one CPython/WASM interpreter and restores this into it.
  `);
  		return 0;
  	}
@@ -239,7 +257,25 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  		});
  	}
  	async function ensurePackages(pyodide, list) {
-@@ -86509,6 +86524,16 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
+@@ -84961,7 +84981,7 @@ each command boots one CPython/WASM interpreter and restores this into it.
+ 		dispatchDebugCommand,
+ 		install(indexUrl) {
+ 			const idx = withTrailingSlash(indexUrl);
+-			return {
++			return keepAliveWhileRunning({
+ 				runFile: (filePath, args) => runFile(idx, filePath, args),
+ 				runCode: (source, args) => runCode(idx, source, args),
+ 				runModule: (mod, args, cwd) => runModule(idx, mod, args, cwd),
+@@ -84977,7 +84997,7 @@ each command boots one CPython/WASM interpreter and restores this into it.
+ 				venv: (dir, opts) => venv(idx, dir, opts),
+ 				repl: () => repl(idx),
+ 				serve: (opts) => serve(idx, opts)
+-			};
++			}, trackHost);
+ 		}
+ 	};
+ }
+@@ -86509,6 +86529,16 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
  		}
  		return input;
  	};
@@ -256,7 +292,7 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  	const OPAQUE_FETCH_FAILURES = [
  		"Failed to fetch",
  		"NetworkError when attempting to fetch resource",
-@@ -86536,7 +86561,7 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
+@@ -86536,7 +86566,7 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
  				const viaHost = (i, n) => hostFetch.call(this, rewriteHostAlias(i), n).catch((err) => {
  					throw explainFetchFailure(i, err);
  				});
@@ -265,7 +301,7 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  				return trackHost(viaHost(input, init));
  			};
  			wrappedFetch.__ocHostWrapped = true;
-@@ -86767,6 +86792,7 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
+@@ -86767,6 +86797,7 @@ function createRuntime({ ctrl, data, notify, pid = 1, ppid = 0, argv = [], env =
  	try {
  		if (!Object.getOwnPropertyDescriptor(globalThis, "fs")) globalThis.fs = vvRootRequire("fs");
  	} catch {}
@@ -274,7 +310,7 @@ index 1393c305dd52af76c5d85becbc4a43009046b490..737a39360e593d67d5a7da8f02b34e21
  		const s = String(spec);
  		let m;
 diff --git a/dist/index.js b/dist/index.js
-index 99f7b62f1242e1153826efa45f68aeb508435068..077b984745d91798a49a00ddd506ea2396382cba 100644
+index 99f7b62f1242e1153826efa45f68aeb508435068..1520b31f921810599f20cb19af291cdeb702dac7 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -103,7 +103,7 @@ var KernelBridge = class {
@@ -282,7 +318,7 @@ index 99f7b62f1242e1153826efa45f68aeb508435068..077b984745d91798a49a00ddd506ea23
  		this.worker = new Worker(new URL(
  			/* @vite-ignore */
 -			"/assets/kernel-worker-D2cnr00A.js",
-+			"/assets/kernel-worker-D2cnr00A.js?aiao-runtime=4",
++			"/assets/kernel-worker-D2cnr00A.js?aiao-runtime=5",
  			"" + import.meta.url
  		), {
  			type: "module",
