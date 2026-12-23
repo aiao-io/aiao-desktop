@@ -19,6 +19,7 @@ import {
 } from './windows-lifecycle-desktop.mjs';
 import {
   blockOutbound,
+  enableWebviewDebugging,
   freePort,
   interruptInstaller,
   readInstallation,
@@ -90,6 +91,7 @@ class Lifecycle {
   steps = [];
   app = null;
   unblock = null;
+  disableDebugging = null;
 
   constructor(options) {
     this.options = options;
@@ -109,15 +111,13 @@ class Lifecycle {
   }
 
   async launch() {
-    const port = await freePort();
     const log = openSync(join(this.options.output, `app-${++this.shots}.log`), 'wx');
     const child = spawn(this.paths.executable, [], {
       cwd: dirname(this.paths.executable),
-      env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` },
       stdio: ['ignore', log, log]
     });
     this.app = { child, exited: once(child, 'exit') };
-    const endpoint = `http://127.0.0.1:${port}`;
+    const endpoint = `http://127.0.0.1:${this.port}`;
     await waitUntil(
       () => {
         assert.equal(child.exitCode, null, `The app exited during startup (${child.exitCode}).`);
@@ -135,6 +135,11 @@ class Lifecycle {
     this.app.page = pages().find(page => page.url().startsWith(ORIGIN));
     await enterDesktop(this.app.page);
     return this.app.page;
+  }
+
+  async prepareDebugging() {
+    this.port = await freePort();
+    this.disableDebugging = enableWebviewDebugging(this.paths.executable, this.port);
   }
 
   screenshot(name) {
@@ -202,6 +207,8 @@ class Lifecycle {
     }
     this.unblock?.();
     this.unblock = null;
+    this.disableDebugging?.();
+    this.disableDebugging = null;
   }
 }
 
@@ -373,6 +380,7 @@ async function main(argv) {
     passed: false
   };
   try {
+    await run.prepareDebugging();
     for (const phase of [firstInstall, offlineFirstLaunch, refuseWhileRunning, relaunchOnline, upgrade])
       await phase(run);
     await uninstallAndReinstall(run);

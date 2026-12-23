@@ -275,6 +275,26 @@ test('Windows 安装与卸载运行同一安全检查，只允许应用退出后
   assert.doesNotMatch(script, /RmShutdown|RmForceShutdown|TerminateProcess|taskkill/iu);
 });
 
+test('Windows 先把程序完整解压到旁边，再一次性换进正式位置', async () => {
+  const config = await readJson(resolve(configDir, 'tauri.conf.json'));
+  const script = await readFile(resolve(configDir, config.bundle.windows.nsis.installerHooks), 'utf8');
+  const install = /!macro NSIS_HOOK_PREINSTALL\n([\s\S]+?)!macroend/u.exec(script)?.[1];
+  assert.ok(install, '没有这个钩子时，模板会原地覆盖正在使用的程序文件');
+  const order = [
+    '!insertmacro CheckIfAppIsRunning',
+    'SetOutPath "$INSTDIR\\.incoming"',
+    'File "/oname=${MAINBINARYNAME}.exe"',
+    'KERNEL32::MoveFileExW',
+    'SetErrorLevel 1603',
+    'SetOverwrite ifdiff'
+  ].map(step => install.indexOf(step));
+  assert.ok(!order.includes(-1), '缺少步骤');
+  assert.deepEqual(
+    order,
+    order.toSorted((a, b) => a - b)
+  );
+});
+
 test('Windows 只允许从磁盘工具删除工作区，拒绝 NSIS 自带的整目录删除', async () => {
   const config = await readJson(resolve(configDir, 'tauri.conf.json'));
   const script = await readFile(resolve(configDir, config.bundle.windows.nsis.installerHooks), 'utf8');

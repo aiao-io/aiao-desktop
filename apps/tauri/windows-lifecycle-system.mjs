@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join, relative, sep } from 'node:path';
+import { basename, join, relative, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const POWERSHELL_TIMEOUT_MS = 120_000;
@@ -103,6 +103,20 @@ export function blockOutbound(programs) {
     { group, programs }
   );
   return () => powershell(`Remove-NetFirewallRule -Group $in.group`, { group });
+}
+
+/**
+ * 让指定程序的 WebView2 打开调试端口；返回撤销函数。提权进程里的 WebView2 会忽略环境变量
+ * WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS，只认机器级策略，所以写 HKLM，值名限定为这一个程序。
+ */
+export function enableWebviewDebugging(executable, port) {
+  const input = { name: basename(executable), value: `--remote-debugging-port=${port}` };
+  const key = 'HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+  powershell(
+    `if (-not (Test-Path '${key}')) { New-Item -Path '${key}' -Force | Out-Null }; New-ItemProperty -Path '${key}' -Name $in.name -Value $in.value | Out-Null`,
+    input
+  );
+  return () => powershell(`Remove-ItemProperty -Path '${key}' -Name $in.name`, input);
 }
 
 /** 与用户点窗口的关闭按钮等价（WM_CLOSE），不是结束进程。 */
