@@ -184,7 +184,7 @@ overrides:
 packageExtensionsChecksum: sha256-ygPGhoM7EPT/q7RmzQA/S573r18iQtM1dnq+1Dz7+iU=
 
 patchedDependencies:
-  '@vivari/core@1.4.0': b8b049825a4b95b499e9f34842471ebd89411b596d96527ea252f6a39218e483
+  '@vivari/core@1.4.0': 07546cc844b0ddf57c85db1c49666c2715ce0802dfc03615f6085bec1bb468e4
   typescript@6.0.3: ef3c2292deb88eb14130359d5acc1febc0226af46b7b945db6c7250c6cb4efbb
 
 importers:
@@ -334,7 +334,7 @@ importers:
         version: 0.1.0-beta.25(@ui-sdk/core@0.1.0-beta.25)
       '@vivari/core':
         specifier: 1.4.0
-        version: 1.4.0(patch_hash=b8b049825a4b95b499e9f34842471ebd89411b596d96527ea252f6a39218e483)
+        version: 1.4.0(patch_hash=07546cc844b0ddf57c85db1c49666c2715ce0802dfc03615f6085bec1bb468e4)
       '@xterm/addon-fit':
         specifier: 0.11.0
         version: 0.11.0
@@ -10084,7 +10084,7 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.1
 
-  '@vivari/core@1.4.0(patch_hash=b8b049825a4b95b499e9f34842471ebd89411b596d96527ea252f6a39218e483)': {}
+  '@vivari/core@1.4.0(patch_hash=07546cc844b0ddf57c85db1c49666c2715ce0802dfc03615f6085bec1bb468e4)': {}
 
   '@webgpu/types@0.1.74': {}
 
