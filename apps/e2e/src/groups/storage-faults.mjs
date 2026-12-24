@@ -5,6 +5,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 import { scriptsOf } from '../fixtures/sqlite-shell.mjs';
 import { PREFERENCES, surgery } from '../harness/database.mjs';
 import { diskText, traced } from '../harness/host-calls.mjs';
+import { acceptsFiles } from '../harness/user-file.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 20_000 });
 const payload = name => ({ name, mimeType: 'text/plain', buffer: Buffer.from(`content:${name}`) });
@@ -69,8 +70,12 @@ export const storageFaults = {
       await helpers.launch('Finder');
       await finder().locator('[data-place="Desktop"]').click();
     };
-    const importFiles = async names => {
+    const chooseFiles = async names => {
+      await acceptsFiles(finder().locator('[data-body]'));
       await finder().locator('input[type="file"]').setInputFiles(names.map(payload));
+    };
+    const importFiles = async names => {
+      await chooseFiles(names);
       await expect(item(names.at(-1))).toBeVisible();
     };
     const reopen = async () => {
@@ -97,7 +102,7 @@ export const storageFaults = {
     await desktop();
     await importFiles(['keep.txt', 'orphan-meta.txt']);
     await interruptWrite(page, 2);
-    await finder().locator('input[type="file"]').setInputFiles(['partial-one.txt', 'partial-two.txt'].map(payload));
+    await chooseFiles(['partial-one.txt', 'partial-two.txt']);
     await expect.poll(() => page.evaluate(() => window.__writePaused === true)).toBe(true);
     expect(await count('partial-one.txt')).toBe(1);
     expect(await batchRecord()).toBe(1);
@@ -131,9 +136,7 @@ export const storageFaults = {
         return Promise.reject(new DOMException('Injected quota exhaustion', 'QuotaExceededError'));
       };
     });
-    await finder()
-      .locator('input[type="file"]')
-      .setInputFiles([payload('quota.txt')]);
+    await chooseFiles(['quota.txt']);
     await expect(
       page
         .getByRole('status')

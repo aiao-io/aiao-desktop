@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-005
 created: 2026-11-22
-updated: 2026-12-05
+updated: 2026-12-23
 tags: [platform, desktop, tauri, storage, migration]
 dependsOn: [ADESK-US-010]
 capabilities: [rx:US-210]
@@ -63,7 +63,7 @@ INVEST 检查清单:
 
 ## 验收证据
 
-运行 `pnpm nx run aiao-desktop-tauri:test-native` 验证宿主工作区路径、拷贝及权限边界。浏览器往返覆盖 `backup-storage` 冒烟组。系统文件面板、失败恢复与原库摘要的人工复验步骤见下方档案。 [验收记录与原始结果](../../plans/ADESK-US-011-evidence.md)。
+运行 `pnpm nx run aiao-desktop-tauri:test-native` 验证宿主工作区路径、拷贝及权限边界。浏览器往返覆盖 `backup-storage` 冒烟组。系统文件面板、失败恢复与原库摘要的人工复验步骤见下方档案。Windows 的写入、重开与升级后读回由 CI 的安装生命周期验收覆盖，备份导入与导入故障尚未在 Windows 运行。 [验收记录与原始结果](../../plans/ADESK-US-011-evidence.md)。
 
 ## 技术笔记
 
@@ -84,4 +84,4 @@ INVEST 检查清单:
 
 - [ADESK-EPIC-005](../../epics/ADESK-EPIC-005.md)
 - [ADESK-US-111 完整备份恢复与存储健康](../desktop/ADESK-US-111-backup-and-storage-health.md)
-- [Tauri 适配器平台故事](https://github.com/aiao-io/aiao/blob/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)
+- [Tauri 适配器平台故事](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/requirements/stories/adapter/US-210-tauri-sqlite-local-database.md)

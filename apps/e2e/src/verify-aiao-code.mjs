@@ -11,7 +11,8 @@
  *   --desktop-url=<地址>  不起本地服务器，直接验收已发布的桌面（例如 https://aiao-desktop.pages.dev），
  *                         即桌面与 Aiao Code 都是线上版本的真实组合；发布后用它做浏览器级验收。
  *   --vscode-dist=<目录>  vscode.aiao.io 的请求改由本地构建产物应答（Aiao Code 发布前验证），响应头照 aiao-io/aiao-vscode 的
- *                         apps/aiao-vscode/public/_headers 补齐；这时屏蔽 Service Worker，免得它缓存本地产物。
+ *                         apps/aiao-vscode/public/_headers 补齐；这时屏蔽 Service Worker，免得它缓存本地产物；
+ *                         天气接口也用固定应答。
  *   --expected-index-sha256=<摘要>  要求浏览器收到的桌面入口与指定发布产物逐字节相同。
  *   --output=<文件>       保存带环境、产物摘要与页面错误的 JSON 报告。
  *   --headed              显示浏览器窗口。
@@ -80,6 +81,17 @@ function serveLocalVscode(route) {
   });
 }
 
+/** 本地模式只验证两份本地产物：桌面的天气用固定应答，第三方接口限流（429）不该判本次提交失败。 */
+const serveLocalWeather = route =>
+  route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: {
+      current: { temperature_2m: 72, weather_code: 0, is_day: 1 },
+      hourly: { time: [], temperature_2m: [], weather_code: [] },
+      daily: { time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [] }
+    }
+  });
+
 const report = {
   format: 'aiao-desktop.verify-aiao-code',
   version: 1,
@@ -116,7 +128,10 @@ try {
     viewport: { width: 1440, height: 900 },
     serviceWorkers: vscodeDist ? 'block' : 'allow'
   });
-  if (vscodeDist) await context.route(`${VSCODE}/**`, serveLocalVscode);
+  if (vscodeDist) {
+    await context.route(`${VSCODE}/**`, serveLocalVscode);
+    await context.route('https://api.open-meteo.com/**', serveLocalWeather);
+  }
   page = await context.newPage();
   page.on('pageerror', error => {
     const fromApp = [...(error.stack ?? '').matchAll(/https?:\/\/[^\s)]+/g)].some(

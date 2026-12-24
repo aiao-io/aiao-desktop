@@ -93,6 +93,14 @@
         "command": "node apps/tauri/engine-check.mjs"
       }
     },
+    "windows-lifecycle-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/windows-lifecycle-acceptance.mjs"
+      }
+    },
     "verify-embedded-web": {
       "executor": "nx:run-commands",
       "cache": false,

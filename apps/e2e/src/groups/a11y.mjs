@@ -224,15 +224,16 @@ export const a11y = {
           hidden: node.getAttribute('aria-hidden') === 'true'
         }))
       );
-    /** 读屏看得到的对话框（窗口）名称：前台窗口只有一个。 */
-    const visibleDialogs = async () => {
-      const names = await Promise.all(
-        (await page.getByRole('dialog').all()).map(dialog =>
-          dialog.evaluate(node => (node.classList.contains('win') ? node.getAttribute('aria-label') : null))
-        )
-      );
-      return names.filter(name => name !== null);
-    };
+    /**
+     * 读屏看得到的对话框（窗口）名称：前台窗口只有一个。一次求值读完全部：先数再逐个读的话，关闭动画结束时
+     * 窗口在两步之间被移除，读它会一直等到超时，轮询就停在旧结果上。
+     */
+    const visibleDialogs = () =>
+      page
+        .getByRole('dialog')
+        .evaluateAll(nodes =>
+          nodes.filter(node => node.classList.contains('win')).map(node => node.getAttribute('aria-label'))
+        );
     /** 读屏看得到的窗口名称随渲染到位：轮询到等于 `expected`（或超时），返回与期望的差异（空数组表示一致）。 */
     const dialogsSettle = async expected => {
       let last = [];

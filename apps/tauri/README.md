@@ -6,20 +6,22 @@
 pnpm nx run aiao-desktop-tauri:tauri-candidate
 ```
 
-| 构建系统 | 内嵌引擎       | 候选产物                                     | 已验证架构 |
-| -------- | -------------- | -------------------------------------------- | ---------- |
-| macOS    | 系统 WKWebView | `target/debug/bundle/macos/Aiao Desktop.app` | arm64      |
-| Windows  | 系统 WebView2  | `target/debug/bundle/nsis/` 中的安装包       | 待验收     |
+| 构建系统 | 内嵌引擎       | 候选产物                                     | 已验证架构            |
+| -------- | -------------- | -------------------------------------------- | --------------------- |
+| macOS    | 系统 WKWebView | `target/debug/bundle/macos/Aiao Desktop.app` | arm64                 |
+| Windows  | 系统 WebView2  | `target/debug/bundle/nsis/` 中的安装包       | CI 已实装，真机待验收 |
 
 本机实测可用 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --isolated`，生成使用独立应用标识和工作区的调试包。
 
 为升级验收生成两个版本时，可为 `--isolated` 或 `--windows-x64` 候选设置 `AIAO_DESKTOP_CANDIDATE_VERSION`（例如 `0.1.1`）。不设置时沿用项目版本。两个包保持同一隔离应用标识，不触碰正式工作区；普通候选和发布构建拒绝该变量。macOS 每次打包后先另存 `.app`，不要让下一次构建覆盖前一版本。
 
-macOS 上安装 `cargo-xwin`、LLVM、NSIS 和 Rust 的 `x86_64-pc-windows-msvc` target，并将 `clang-cl`、`llvm-rc` 和 `makensis` 加入 `PATH`。然后运行 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --windows-x64` 交叉构建。安装器位于 `target/x86_64-pc-windows-msvc/debug/bundle/nsis/`，使用 `io.aiao.desktop.workspace-test` 标识和独立工作区。Windows 实机验收待完成。按 [Windows 实机验收清单](../../requirements/plans/windows-native-acceptance-kit.md)领取双版本候选、核对 SHA-256 并取证；产物是否与同轮 macOS 候选一致，以两份证据记录的 Web 入口摘要为准。
+macOS 上安装 `cargo-xwin`、LLVM、NSIS 和 Rust 的 `x86_64-pc-windows-msvc` target，并将 `clang-cl`、`llvm-rc` 和 `makensis` 加入 `PATH`。然后运行 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --windows-x64` 交叉构建。安装器位于 `target/x86_64-pc-windows-msvc/debug/bundle/nsis/`，使用 `io.aiao.desktop.workspace-test` 标识和独立工作区。CI runner 上的安装生命周期已验收，真实设备待完成。按 [Windows 实机验收清单](../../requirements/plans/windows-native-acceptance-kit.md)领取双版本候选、核对 SHA-256 并取证；产物是否与同轮 macOS 候选一致，以两份证据记录的 Web 入口摘要为准。
 
 产物路径相对 `src-tauri/`。设置 `CARGO_TARGET_DIR` 后，从该目录下的 `debug/bundle/` 取产物。打包日志给出最终路径。候选目标使用调试配置。macOS 候选用 ad-hoc 签名封存整个 `.app`，构建不读取发行签名或公证凭据；可执行 `codesign --verify --deep --strict <候选.app>` 检查完整性，不代表 Gatekeeper 信任或公证。Windows 候选仍跳过签名。`tauri-package` 用于发布打包，缺少更新源、公钥缺失或公钥格式不合法时，会在调用打包器前失败。macOS 生成 `.app` 和 `.dmg`，Windows 生成 NSIS 安装程序。发布矩阵、签名、公证与交付方式待评审。见 [未完成故事评审](../../requirements/plans/2026-12-01-unfinished-stories-review.md) 和 [安装版验收表](../../requirements/stories/platform/ADESK-US-010-tauri-install-and-launch.md)。
 
 在 Windows 运行安装或卸载时，安装器检查旧版可执行文件的占用情况。请在 Aiao Desktop 保存并退出，再运行安装器。系统检查失败也会停止安装或卸载，静默执行返回安装失败状态。脚本编译记录和实机验收状态见 [US-012](../../requirements/stories/platform/ADESK-US-012-tauri-update-and-uninstall.md)。
+
+安装器先把程序完整解压到安装目录下的 `.incoming`，再用一次重命名换进正式位置，之后才写卸载登记和快捷方式。解压途中被结束时，已有版本原样可用，首次安装则不留下登记；重新运行安装器会清掉残留。换入失败（例如文件被占用）返回 1603，不改动已有版本。
 
 macOS 主窗口禁用 WKWebView 的后台节流：实机上默认策略和 `throttle` 均可能在未激活时把已经加载的登录页画成白窗。此设置不抢焦点，不影响 Windows 或网页版，也不承诺保持后台低功耗。Tauri 的平台配置会替换整个 `app.windows` 数组，修改共享窗口字段时也要同步 `tauri.macos.conf.json`；打包工具测试会检查两者只差后台策略。
 
@@ -35,6 +37,21 @@ pnpm nx run aiao-desktop-tauri:verify-embedded-web -- \
 ```
 
 核对 Windows 交叉构建时，把 Cargo 目录改为 `target/x86_64-pc-windows-msvc/debug/build/`，传入从每个 NSIS 安装包提取的 `aiao-desktop.exe`，而不是安装器本身。可一次传入两个版本的应用可执行文件。任务确认原生改写的 `index.html` 指向预期的入口和样式，再确认 JS 和 CSS 的解压字节与 Web 产物完全相同，且三个资源的打包字节实际存在于每个可执行文件。任何一个文件不符时退出非零。它不重建产物，也不代替系统签名、WebView 启动和实机验收。若变更了按需加载的功能，可在可执行文件参数之后追加 `--asset=chunk-<hash>.js`（可重复指定不同文件），核对指定模块的解压字节和链接位置。若变更了初始工作区，可追加 `--asset=initial-workspace/volume-<sha256>.bin.gz`，同时检查 gzip 解压后的卷与文件名摘要一致，再核对包内 gzip 文件的完整字节。未指定的附加资源不在检查范围内；通过只证明归档在包内，不证明原生运行时使用该归档。
+
+## Windows 安装生命周期验收
+
+`windows-lifecycle-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上静默安装两个版本，依次检查：首次安装中断与重试、首次断网启动、运行中拒绝覆盖与卸载、未保存文稿的退出确认、退出重开、升级中断与重试、卸载保留工作区、重装读回。CI 的 `windows-lifecycle` job（[aiao-desktop-engine-check.yml](../../.github/workflows/aiao-desktop-engine-check.yml)）在独立的干净 runner 上跑它，产出 `evidence.json` 与各步截图。
+
+本机运行需要管理员权限、已开启的 Windows 防火墙，以及打安装器时那份 `browser` 产物。脚本发现已有同名安装或数据时拒绝运行，通过后删除自己建立的安装与数据：
+
+```powershell
+pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance -- `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.0_x64-setup.exe" `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.1_x64-setup.exe" `
+  dist\apps\web\browser C:\candidates\evidence
+```
+
+证据的边界：断网是对应用与 WebView2 进程的出站防火墙阻断，不是拔掉整机网络；界面操作经 WebView2 调试端口合成，关窗是真实的 `WM_CLOSE`；安装走静默模式，不覆盖安装向导、SmartScreen 与签名；两个版本的 schema 相同，不覆盖 schema 迁移。US-010～012 仍要求一次真实设备的人工记录。
 
 ## 引擎矩阵自检
 

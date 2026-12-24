@@ -29,3 +29,27 @@ export async function readUserFile(page, helpers, name) {
   await expect(editor).not.toBeEmpty();
   return editor.innerText();
 }
+
+/**
+ * 等 `target` 能接收本机文件。桌面一次只收一批（`FileImport`），条目出现时上一批可能还没收尾，这时再导入会被拒绝。
+ * 真实拖放有禁止光标、浏览器也不派发 drop；Playwright 的合成 drop 与 `setInputFiles` 没有这层反馈，要自己等。
+ */
+export async function acceptsFiles(target) {
+  const highlighted = target.page().locator('.file-drop-active');
+  await expect(async () => {
+    await target.evaluate(node => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([], 'probe.txt'));
+      node.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+    });
+    await expect(highlighted).toHaveCount(1, { timeout: 500 });
+  }).toPass({ timeout: 15_000 });
+  await target.dispatchEvent('dragleave');
+  await expect(highlighted).toHaveCount(0);
+}
+
+/** 等 `target` 能接收之后，把本机文件拖放上去。会被拒绝的落点（只读目录）直接用 `target.drop`。 */
+export async function dropFiles(target, files, options) {
+  await acceptsFiles(target);
+  await target.drop({ files }, options);
+}

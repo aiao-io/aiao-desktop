@@ -193,7 +193,7 @@ type:e2e
 
 ## 现有模板与示例
 
-应用初始化模板位于 [`requirements/app-template/`](https://github.com/aiao-io/aiao/tree/555ccb5a68171c8db7c1cc2ae2eb78eb41c8a996/requirements/app-template)。它提供应用级目录、增量约定和模板文件，不重复根规则。
+应用初始化模板位于 [`requirements/app-template/`](https://github.com/aiao-io/aiao/tree/595bb8c7383fca991c764b31726fa9299261c511/requirements/app-template)。它提供应用级目录、增量约定和模板文件，不重复根规则。
 
 具体产品的应用需求应位于对应产品根目录的 `requirements/`，由产品自己的需求前缀管理。
 

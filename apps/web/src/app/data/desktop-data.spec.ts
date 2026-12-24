@@ -941,13 +941,16 @@ describe('DesktopData.eraseLocalData', () => {
 describe('DesktopData 多标签页（ADESK-US-105）', () => {
   /**
    * 记录进出锁的 Web Locks 替身：只数桌面自己的锁（`aiao-desktop-` 开头），任务一进锁加一，出锁减一。
-   * AiaoRx 的主标签页选举也用 Web Locks 且整个页面生命周期都占着，不在统计里。
+   * AiaoRx 的主标签页选举与存储在场登记也用 Web Locks 且整个页面生命周期都占着，不在统计里；
+   * 后者带 options，所以替身与真实 API 一样两种参数形式都收。
    */
+  type LockTask = () => Promise<unknown>;
   function trackLocks() {
     const state = { held: 0, requests: [] as string[] };
     vi.stubGlobal('navigator', {
       locks: {
-        request: async (name: string, task: () => Promise<unknown>) => {
+        request: async (name: string, ...rest: [LockTask] | [LockOptions, LockTask]) => {
+          const task = rest.length === 1 ? rest[0] : rest[1];
           if (!name.startsWith('aiao-desktop-')) return task();
           state.requests.push(name);
           state.held++;

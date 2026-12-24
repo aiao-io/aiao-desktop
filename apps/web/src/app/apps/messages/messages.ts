@@ -14,6 +14,7 @@ import {
 import { useI18n } from '@aiao/rx-i18n-angular';
 import { bindDrag } from '@ui-sdk/core';
 
+import { isNativeDesktop } from '../../data/desktop-runtime';
 import { localWriteFailureMessage } from '../../data/local-write-error';
 import { DesktopMenus } from '../../services/desktop-menus';
 import { DesktopWindow } from '../../services/desktop-window';
@@ -85,6 +86,7 @@ export class MessagesApp {
   );
   protected readonly sidebarCompact = computed(() => this.sidebarWidth() === SIDEBAR_COMPACT_WIDTH);
   protected readonly i18n = useI18n();
+  protected readonly native = isNativeDesktop(window.location.href);
   protected readonly drafts = new MessageDrafts(
     message => this.store.append(message),
     undefined,
