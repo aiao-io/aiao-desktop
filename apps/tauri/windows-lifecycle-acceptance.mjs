@@ -155,6 +155,7 @@ export class Lifecycle {
     ]);
     this.app = null;
     assert.deepEqual({ code, signal }, { code: 0, signal: null }, 'The app did not quit normally.');
+    await this.webviewGone();
     return { exitCode: code };
   }
 
@@ -168,15 +169,17 @@ export class Lifecycle {
     this.app.child.kill('SIGKILL');
     await this.app.exited;
     this.app = null;
-    // WebView2 的进程随宿主退出，但要慢一拍；它还占着调试端口时，下一次启动会连到旧页面。
-    await waitUntil(
-      () =>
-        fetch(`http://127.0.0.1:${this.port}/json/version`).then(
-          () => false,
-          () => true
-        ),
-      'WebView2 outlived the app.'
-    );
+    await this.webviewGone();
+  }
+
+  /** WebView2 的进程随宿主退出，但要慢一拍；它还占着调试端口时，下一次启动会连到旧进程。 */
+  webviewGone() {
+    const answers = () =>
+      fetch(`http://127.0.0.1:${this.port}/json/version`).then(
+        () => true,
+        () => false
+      );
+    return waitUntil(async () => !(await answers()), 'WebView2 outlived the app.');
   }
 
   /** 启动、读回三项数据、正常退出。 */

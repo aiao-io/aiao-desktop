@@ -2,6 +2,10 @@ name: voiceover probe
 on:
   push:
     branches: [test/voiceover-windows-acceptance]
+    paths:
+      - '.github/workflows/zz-voiceover-probe.yml'
+      - 'apps/e2e/src/verify-voiceover.mjs'
+      - 'apps/e2e/src/harness/voiceover.mjs'
 permissions:
   contents: read
 env:
