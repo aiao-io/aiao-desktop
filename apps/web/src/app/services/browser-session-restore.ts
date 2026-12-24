@@ -38,7 +38,7 @@ export const BROWSER_SESSION_LIFECYCLE = new InjectionToken<LifecycleSource | un
   factory: browserLifecycle
 });
 
-/** 活跃标签页超过这个时间没有心跳，就不再阻挡新的桌面标签页领取恢复权。 */
+/** 活跃标签页超过这个时间没有心跳（页面被浏览器冻结），就不再阻挡新的桌面标签页领取恢复权。 */
 export const ACTIVE_TAB_LEASE_TTL = 30_000;
 
 /** 活跃标签页心跳间隔。 */
@@ -57,7 +57,12 @@ export interface BrowserSessionRestorePlan {
   readonly canPublish: boolean;
 }
 
-/** 浏览器级最近工作区快照和活跃标签页租约的协调器。 */
+/**
+ * 浏览器级最近工作区快照和活跃标签页租约的协调器。
+ *
+ * 租约算不算数，以那个标签页的页面还在不在为准（{@link TabSync.openTabs}），不靠它在关闭时释放：浏览器退出时页面随即消失，
+ * 释放租约的写库多半来不及完成，否则关掉浏览器马上重开，会被一个已经不存在的标签页挡住恢复。
+ */
 @Service({ autoProvided: false })
 export class BrowserSessionRestore {
   private readonly data = inject(DesktopData);
@@ -135,14 +140,13 @@ export class BrowserSessionRestore {
     if (tabId === null) return { available: false, tabId: null, resume: undefined, canPublish: false };
     try {
       await this.preferences.ready;
+      /* 先登记再写租约：别的标签页看到这条租约时，一定也看得到本页还开着。 */
+      await this.data.tabs.markOpen(tabId);
       const result = await this.data.tabs.exclusive(async () => {
         const repository = await this.data.repository(SystemPreference);
         const rows = (await repository.find({ where: ALL })) as PreferenceRow[];
         const now = Date.now();
-        const leases = rows
-          .filter(row => row.key.startsWith(WINDOW_ACTIVE_PREFIX))
-          .map(row => parseActiveTabLease(row.value))
-          .filter((lease): lease is ActiveTabLease => lease !== null && this.isLeaseActive(lease, now));
+        const leases = await this.activeLeases(rows, now);
         const own = leases.find(lease => lease.tabId === tabId);
         const otherActive = leases.some(lease => lease.tabId !== tabId);
         this.activeAt = this.activatedBeforePrepare ? now : (own?.lastActiveAt ?? now);
@@ -218,11 +222,7 @@ export class BrowserSessionRestore {
       const repository = await this.data.repository(SystemPreference);
       const rows = (await repository.find({ where: ALL })) as PreferenceRow[];
       const now = Date.now();
-      const leases = rows
-        .filter(row => row.key.startsWith(WINDOW_ACTIVE_PREFIX))
-        .map(row => parseActiveTabLease(row.value))
-        .filter((lease): lease is ActiveTabLease => lease !== null && this.isLeaseActive(lease, now));
-      const winner = [...leases].sort(compareLeases).at(-1);
+      const winner = (await this.activeLeases(rows, now)).sort(compareLeases).at(-1);
       if (winner && winner.tabId !== tabId) return;
       const existing = rows.find(row => row.key === WINDOW_RESUME_KEY)?.value;
       if (isResumeNewer(existing, this.activeAt, tabId)) return;
@@ -277,8 +277,14 @@ export class BrowserSessionRestore {
     }
   }
 
-  private isLeaseActive(lease: ActiveTabLease, now: number): boolean {
-    return !lease.released && now - lease.updatedAt <= ACTIVE_TAB_LEASE_TTL;
+  /** 仍然算数的租约：没释放、心跳没过期，而且那个标签页的页面还在。 */
+  private async activeLeases(rows: readonly PreferenceRow[], now: number): Promise<ActiveTabLease[]> {
+    const open = await this.data.tabs.openTabs();
+    return rows
+      .filter(row => row.key.startsWith(WINDOW_ACTIVE_PREFIX))
+      .map(row => parseActiveTabLease(row.value))
+      .filter(lease => lease !== null)
+      .filter(lease => !lease.released && now - lease.updatedAt <= ACTIVE_TAB_LEASE_TTL && open.has(lease.tabId));
   }
 }
 

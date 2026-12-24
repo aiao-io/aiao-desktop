@@ -1,9 +1,12 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { createPersistentProfile } from '../fixtures/persistent-profile.mjs';
 import { PREFERENCES, surgery } from '../harness/database.mjs';
 import { createHelpers } from '../harness/helpers.mjs';
 
 const APP_ORIGIN_PATTERN = /^https?:\/\//;
 const RESUME_KEY = 'windows:resume';
+const SAVED_TIMEOUT = 15_000;
 
 async function appIds(page) {
   return page.evaluate(() =>
@@ -56,21 +59,48 @@ async function updateResumeSnapshot(context, origin, distRoot, update) {
   });
 }
 
+/** 等浏览器会话快照里正好是这些应用：窗口变化停手 0.4 秒后才写库，慢机器上更久，所以等结果，不等固定的时间。 */
+async function resumeSaved(context, origin, distRoot, expected) {
+  await surgery({ context, origin, distRoot }, async db => {
+    const saved = async () => {
+      const rows = await db.shell.rows(`SELECT "value" FROM "${PREFERENCES}" WHERE "key" = ?`, [RESUME_KEY]);
+      return rows[0] ? JSON.parse(rows[0][0]).windows.map(window => window.appId) : [];
+    };
+    const deadline = Date.now() + SAVED_TIMEOUT;
+    let apps = await saved();
+    while (String(apps) !== String(expected)) {
+      if (Date.now() > deadline) throw new Error(`会话快照应是 ${expected}，实际 ${apps}`);
+      await delay(100);
+      apps = await saved();
+    }
+  });
+}
+
+/** 恢复出来的窗口与预期的出入；没有出入返回空列表。 */
+function differences(apps, { has = [], lacks = [] }) {
+  return [
+    ...has.filter(id => !apps.includes(id)).map(id => `应有 ${id} 窗口，实际 ${apps}`),
+    ...lacks.filter(id => apps.includes(id)).map(id => `不该有 ${id} 窗口，实际 ${apps}`)
+  ];
+}
+
+/** 返回检查项的问题列表；中途出错时错误本身就是问题。 */
 async function runCheck(task) {
   try {
     return await task();
-  } catch {
-    return false;
+  } catch (error) {
+    return [String(error?.message ?? error)];
   }
 }
 
 /** 浏览器会话恢复的正式 Chromium 持久 profile 验收。 */
 export const browserSessionRestore = {
   name: 'browser-session-restore',
-  description: '持久 Chromium profile、浏览器重启恢复、活跃标签页竞争、显式关闭和恢复失败边界',
+  description: '持久 Chromium profile、浏览器重启恢复、直接关掉浏览器后重开、活跃标签页竞争、显式关闭和恢复失败边界',
   engines: ['chromium'],
   keys: [
     'sessionRestore.browserProcessRestartRestoresWindows',
+    'sessionRestore.abruptCloseRestoresWindows',
     'sessionRestore.recentActiveTabWins',
     'sessionRestore.activeTabDoesNotDuplicateResume',
     'sessionRestore.explicitCloseNotRestored',
@@ -115,6 +145,24 @@ export const browserSessionRestore = {
       await restartProfile.dispose();
     }
 
+    /* 用户直接关掉浏览器再打开：页面随即消失，来不及做任何收尾，也不在这里替它派发 pagehide 或多等一会儿。 */
+    result.abruptCloseRestoresWindows = await runCheck(async () => {
+      const profile = await createPersistentProfile({ engine: session.engine });
+      try {
+        const first = await openProfilePage(profile, origin);
+        await openOnly(first.page, first.helpers, 'Notes', 'notes');
+        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await first.context.close();
+
+        const restored = await openProfilePage(profile, origin, true);
+        const apps = await appIds(restored.page);
+        await restored.context.close();
+        return differences(apps, { has: ['notes'], lacks: ['finder'] });
+      } finally {
+        await profile.dispose();
+      }
+    });
+
     result.recentActiveTabWins = await runCheck(async () => {
       const profile = await createPersistentProfile({ engine: session.engine });
       try {
@@ -127,6 +175,7 @@ export const browserSessionRestore = {
         await secondPage.bringToFront();
         await secondPage.evaluate(() => window.dispatchEvent(new Event('focus')));
         await openOnly(secondPage, secondHelpers, 'Calculator', 'calculator');
+        await resumeSaved(first.context, origin, session.distRoot, ['calculator']);
         await closeProfilePage(first.page);
         await closeProfilePage(secondPage);
         await first.context.close();
@@ -134,7 +183,7 @@ export const browserSessionRestore = {
         const restored = await openProfilePage(profile, origin, true);
         const apps = await appIds(restored.page);
         await restored.context.close();
-        return apps.includes('calculator') && !apps.includes('notes');
+        return differences(apps, { has: ['calculator'], lacks: ['notes'] });
       } finally {
         await profile.dispose();
       }
@@ -152,7 +201,7 @@ export const browserSessionRestore = {
         const apps = await appIds(secondPage);
         await closeProfilePage(first.page);
         await first.context.close();
-        return apps.includes('finder') && !apps.includes('notes');
+        return differences(apps, { has: ['finder'], lacks: ['notes'] });
       } finally {
         await profile.dispose();
       }
@@ -172,7 +221,7 @@ export const browserSessionRestore = {
         const reopened = await openProfilePage(profile, origin);
         const apps = await appIds(reopened.page);
         await reopened.context.close();
-        return apps.includes('finder') && !apps.includes('notes');
+        return differences(apps, { has: ['finder'], lacks: ['notes'] });
       } finally {
         await profile.dispose();
       }
@@ -203,7 +252,7 @@ export const browserSessionRestore = {
         const restored = await openProfilePage(profile, origin, true);
         const apps = await appIds(restored.page);
         await restored.context.close();
-        return apps.includes('notes') && apps.includes('calculator') && !apps.includes('retired-window-app');
+        return differences(apps, { has: ['notes', 'calculator'], lacks: ['retired-window-app'] });
       } finally {
         await profile.dispose();
       }

@@ -4,10 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DesktopData } from '../data/desktop-data';
 import { Preferences } from '../data/preferences';
 import { SystemPreference } from '../data/system-preference.entity';
+import { TabSync } from '../data/tab-sync';
 import { configureServices } from '../testing/angular';
 import { stubLocks } from '../testing/browser';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
-import { FakeLifecycle } from '../testing/fake-tab-sync';
+import { FakeLifecycle, SilentChannel } from '../testing/fake-tab-sync';
 import {
   ACTIVE_TAB_LEASE_TTL,
   BROWSER_SESSION_LIFECYCLE,
@@ -49,6 +50,9 @@ function setup(rows: readonly { readonly key: string; readonly value: unknown }[
   ]);
   return { data, table, lifecycle, restore: TestBed.inject(BrowserSessionRestore) };
 }
+
+/** 另一个标签页此刻真的开着（只有租约、没有这个登记，说明它的页面已经不在了）。 */
+const openOtherTab = (): Promise<void> => new TabSync({ channel: new SilentChannel() }).markOpen(OTHER_TAB);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -96,10 +100,37 @@ describe('BrowserSessionRestore', () => {
       { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } },
       { key: 'windows:resume', value: resume }
     ]);
+    await openOtherTab();
 
     await expect(ctx.restore.prepare(false)).resolves.toMatchObject({
       resume: undefined,
       canPublish: false
+    });
+  });
+
+  it('页面已经不在的标签页不阻挡恢复：浏览器直接关掉时来不及释放租约', async () => {
+    const resume = { version: 1, updatedAt: NOW, activeAt: NOW, sourceTabId: OTHER_TAB, windows: [record()] };
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } },
+      { key: 'windows:resume', value: resume }
+    ]);
+
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume, canPublish: true });
+  });
+
+  it('页面已经不在的标签页即使最近更活跃，也不挡住本页保存快照', async () => {
+    const ctx = setup([
+      {
+        key: activeTabKey(OTHER_TAB),
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW + 100 }
+      }
+    ]);
+    await ctx.restore.prepare(false);
+    await ctx.restore.saveResume([record('calculator')]);
+
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      sourceTabId: TAB,
+      windows: [{ appId: 'calculator' }]
     });
   });
 
@@ -112,6 +143,7 @@ describe('BrowserSessionRestore', () => {
       },
       { key: 'windows:resume', value: resume }
     ]);
+    await openOtherTab();
 
     await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume, canPublish: true });
   });
@@ -181,6 +213,7 @@ describe('BrowserSessionRestore', () => {
     const ctx = setup([
       { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
     ]);
+    await openOtherTab();
     vi.setSystemTime(NOW + 1000);
     ctx.lifecycle.fire('focus');
     await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ canPublish: true });

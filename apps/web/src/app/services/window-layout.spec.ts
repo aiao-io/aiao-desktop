@@ -6,10 +6,12 @@ import { DESKTOP_APP_MANIFESTS } from '../apps/app-manifests';
 import { DesktopData } from '../data/desktop-data';
 import { Preferences } from '../data/preferences';
 import { SystemPreference } from '../data/system-preference.entity';
+import { TabSync } from '../data/tab-sync';
 import { configureServices } from '../testing/angular';
 import { stubLocks, stubViewport } from '../testing/browser';
 import { StubApp, testApps } from '../testing/desktop-apps';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
+import { SilentChannel } from '../testing/fake-tab-sync';
 import { ApplicationRuntime } from './application-runtime';
 import { BROWSER_SESSION_LIFECYCLE, BrowserSessionRestore, DESKTOP_LAYOUT_SESSION_ID } from './browser-session-restore';
 import { AppLoader, DESKTOP_APPS, DesktopAppId, DesktopAppRegistry } from './desktop-apps';
@@ -79,6 +81,8 @@ interface Options {
   readonly own?: unknown;
   /** 偏好表里的其他行（其他标签页的布局、别的偏好）。 */
   readonly others?: Readonly<Record<string, unknown>>;
+  /** 另一个此刻开着的标签页的标识。 */
+  readonly openTab?: string;
   /** 会话存储；`null` 是浏览器取不到会话存储。默认是已有标识 {@link TAB} 的存储。 */
   readonly storage?: TabStorage | null;
   /** 磁盘上存在的文件（卷内路径）。 */
@@ -93,6 +97,7 @@ function setup(options: Options = {}) {
   const [width, height] = options.viewport ?? [1440, 900];
   stubViewport(width, height);
   stubLocks();
+  if (options.openTab) void new TabSync({ channel: new SilentChannel() }).markOpen(options.openTab);
   const data = new FakeDesktopData();
   const table = data.table<{ id?: string; key: string; value: unknown }>(SystemPreference);
   if (options.own !== undefined) table.seed([{ key: OWN, value: options.own }]);
@@ -360,7 +365,8 @@ describe('WindowLayoutStore 恢复', () => {
           updatedAt: NOW,
           lastActiveAt: NOW
         }
-      }
+      },
+      openTab: 'tab-bbbb-0002'
     });
     expect(ctx.restored).toBe(0);
     expect(ctx.apps()).toEqual([]);
