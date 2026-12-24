@@ -896,6 +896,7 @@
     "sessionRestore.persistentChromiumProfile",
     "sessionRestore.recentActiveTabWins",
     "sessionRestore.returnedTabWins",
+    "sessionRestore.returnedToEmbeddedAppWins",
     "settingsWorkflow.accountMenu",
     "settingsWorkflow.accountMenuKeyboard",
     "settingsWorkflow.clearsSearch",
