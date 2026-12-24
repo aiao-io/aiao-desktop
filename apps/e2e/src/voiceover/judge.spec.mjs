@@ -39,7 +39,7 @@ test('没登记读法的角色要报出来，不当成通过', () => {
 
 test('按键语句带修饰键，未登记的键与修饰键直接报错', () => {
   assert.equal(keyStatement('Tab'), 'key code 48');
-  assert.equal(keyStatement('Control+Alt+F3'), 'key code 99 using {control down, option down}');
+  assert.equal(keyStatement('Shift+Meta+Tab'), 'key code 48 using {shift down, command down}');
   assert.throws(() => keyStatement('PageUp'), /没有登记键码/);
   assert.throws(() => keyStatement('Hyper+Tab'), /不认识的修饰键/);
 });

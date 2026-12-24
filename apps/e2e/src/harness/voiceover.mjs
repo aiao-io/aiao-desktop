@@ -19,8 +19,7 @@ const KEY_CODES = Object.freeze({
   ArrowRight: 124,
   ArrowDown: 125,
   ArrowUp: 126,
-  Backquote: 50,
-  F3: 99
+  Backquote: 50
 });
 const MODIFIERS = Object.freeze({
   Shift: 'shift down',
@@ -60,7 +59,7 @@ on now()
 end now
 set spoken to ""
 tell application "VoiceOver" to set previous to content of last phrase
-tell application "System Events" to ${statement}
+${statement}
 set startedAt to my now()
 set lastChange to startedAt
 set heard to false
@@ -126,7 +125,7 @@ export class VoiceOver {
 
   /** 按一次键并听完播报。 */
   async press(combination) {
-    return phrasesOf(await osascript(listenScript(keyStatement(combination))));
+    return phrasesOf(await osascript(listenScript(`tell application "System Events" to ${keyStatement(combination)}`)));
   }
 
   /** 按一次键，不听：只为到达下一个要听的位置。 */
@@ -136,12 +135,17 @@ export class VoiceOver {
 
   async type(text) {
     if (!/^[\w ]+$/.test(text)) throw new Error('只支持字母、数字与空格');
-    return phrasesOf(await osascript(listenScript(`keystroke "${text}"`)));
+    return phrasesOf(await osascript(listenScript(`tell application "System Events" to keystroke "${text}"`)));
   }
 
-  /** VO + F3：复读 VoiceOver 光标所在的项。 */
-  describe() {
-    return this.press('Control+Alt+F3');
+  /**
+   * 复读键盘焦点所在的项，等同 VO + F4。直接下 VoiceOver 的命令，不按组合键：连按两次 Control 会弹出系统的听写提示，
+   * 抢走焦点。
+   */
+  async describe() {
+    const command =
+      'tell application "VoiceOver" to tell commander to perform command "describe item with keyboard focus"';
+    return phrasesOf(await osascript(listenScript(command)));
   }
 
   async stop() {

@@ -5,7 +5,7 @@ const ROLE_WORDS = Object.freeze({
   button: /button/i,
   dialog: /dialog/i,
   alertdialog: /dialog/i,
-  option: /\(\d+ of \d+\)/,
+  option: /\(\d+ of \d+\)|selected/,
   combobox: /combo box/i,
   input: /edit text|checkbox/i,
   textbox: /text/i,

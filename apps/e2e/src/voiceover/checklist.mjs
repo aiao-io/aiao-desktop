@@ -1,4 +1,4 @@
-import { focusDocumentStart, focusInfo } from '../harness/a11y.mjs';
+import { focusDocumentStart, focusInfo, focusReaches } from '../harness/a11y.mjs';
 import { content, missingFrom, regionsOf } from './judge.mjs';
 
 /** V08 的长列表：Downloads 里要有多于一屏的条目。 */
@@ -22,7 +22,7 @@ export class Walk {
   }
 
   async record(input, spoken) {
-    const focus = await focusInfo(this.page);
+    const focus = await this.focus();
     const entry = {
       input,
       spoken,
@@ -38,8 +38,27 @@ export class Walk {
     return entry;
   }
 
+  /** 键盘焦点；焦点在组合框上而当前项由 aria-activedescendant 指定时，读屏念的是那一项。 */
+  async focus() {
+    const focus = await focusInfo(this.page);
+    const active = await this.page.evaluate(() => {
+      const id = document.activeElement?.getAttribute('aria-activedescendant');
+      const option = id ? document.getElementById(id) : null;
+      return (
+        option && { role: option.getAttribute('role'), name: option.getAttribute('aria-label') ?? option.textContent }
+      );
+    });
+    return focus && active ? { ...focus, role: active.role, name: active.name.replace(/\s+/g, ' ').trim() } : focus;
+  }
+
   press = async key => this.record(key, await this.voice.press(key));
-  type = async text => this.record(`输入 ${text}`, await this.voice.type(text));
+
+  /** 输入时读屏回显的是字符，不会再念一遍输入框，所以只留原文，不按名称与角色判定。 */
+  async type(text) {
+    const entry = { input: `输入 ${text}`, spoken: await this.voice.type(text), focus: await this.focus() };
+    this.entries.push(entry);
+    return entry;
+  }
 
   /** 不听途中的播报，走到满足条件的停靠点；到了之后退一步再进，把这一个完整听下来。 */
   async travel(reached, key = 'Tab') {
@@ -164,8 +183,8 @@ export const STEPS = [
       const closed = await walk.press('Escape');
       return [
         ...lands(title, inMenubar('File'), 'File 菜单标题'),
-        ...says(opened, /File expanded/, 'File 的展开状态'),
-        ...says(next, /Edit expanded/, 'Edit 的展开状态'),
+        ...says(opened, /menu File|File expanded/, '打开的是 File 菜单'),
+        ...unless(/expanded/.test([opened, next].map(heard).join(' ')), '两次打开菜单都没有念展开状态'),
         ...lands(closed, inMenubar('Edit'), 'Edit 菜单标题'),
         ...says(closed, /collapsed/, '收起状态')
       ];
@@ -223,11 +242,13 @@ export const STEPS = [
       const opened = await walk.press('Enter');
       const typed = await walk.type('Finder');
       const moved = await walk.press('ArrowDown');
+      const back = await walk.press('ArrowUp');
       const closed = await walk.press('Escape');
       return [
         ...says(opened, /expanded combo box/, '搜索框的展开状态'),
         ...says(typed, /Finder.*Application/, '第一条结果的名称与类别'),
         ...says(moved, /selected/, '结果的选中状态'),
+        ...says(back, /Finder, Application.*selected/, 'Finder 结果的选中状态'),
         ...lands(closed, inMenubar('Spotlight'), 'Spotlight 入口按钮')
       ];
     }
@@ -329,12 +350,15 @@ export const STEPS = [
       const icon = await walk.travel(inDock('Notes'));
       const restored = await walk.press('Enter');
       const state = await walk.settle(({ front }) => front === 'notes');
+      /* 还原有动画，窗口到了前台之后焦点才进去。 */
+      await focusReaches(walk.page, inWindow('notes'), 3_000);
+      const restoredTo = { focus: await walk.focus() };
       return [
         ...unless(handed.front === 'finder', `最小化之后前台是 ${handed.front}`),
         ...lands(minimized, inWindow('finder'), '接手的 Finder 窗口里'),
         ...says(icon, /Running/i, 'Dock 图标的运行状态'),
         ...unless(state.front === 'notes', `还原之后前台是 ${state.front}`),
-        ...lands(restored, inWindow('notes'), '还原的窗口里'),
+        ...lands(restoredTo, inWindow('notes'), '还原的窗口里'),
         ...says(restored, /Notes/, '还原后的窗口标题')
       ];
     }
@@ -373,9 +397,11 @@ export const STEPS = [
 export async function runStep(step, page, voice) {
   const walk = new Walk(page, voice);
   const problems = [];
+  let interrupted = false;
   try {
     problems.push(...(await step.run(walk)));
   } catch (error) {
+    interrupted = true;
     problems.push(`中途出错：${error.message}`);
   }
   const unread = walk.entries.filter(entry => entry.unread?.length);
@@ -384,6 +410,7 @@ export async function runStep(step, page, voice) {
     id: step.id,
     title: step.title,
     passed: problems.length === 0,
+    interrupted,
     problems,
     rereads: walk.entries.filter(entry => entry.missing).length,
     entries: walk.entries

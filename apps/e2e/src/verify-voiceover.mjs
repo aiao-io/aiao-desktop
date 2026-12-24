@@ -93,8 +93,10 @@ async function main([target]) {
       console.log(`${result.passed ? '✓' : '✗'} ${step.id} ${step.title}（复读 ${result.rereads} 次）`);
       for (const problem of result.problems) console.log(`    ${problem}`);
       read('/usr/sbin/screencapture', '-x', join(output, `${step.id}.png`));
+      /* 后面的步骤接着前一步的桌面往下走，中途断了再跑只会得到一串假失败。 */
+      if (result.interrupted) break;
     }
-    report.passed = report.steps.every(step => step.passed);
+    report.passed = report.steps.length === STEPS.length && report.steps.every(step => step.passed);
   } finally {
     await voice.stop();
     report.voiceOverStopped = !VoiceOver.isRunning();
