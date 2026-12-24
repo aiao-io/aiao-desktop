@@ -280,7 +280,7 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-26：浏览器关闭后只恢复最近活跃工作区
 
-2026-11-20，新增 [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)，2026-11-21 已按 AC 关闭：桌面 Chrome 持久上下文验收通过（最近活跃标签页、恢复权竞争、持久快照、显式关闭、损坏快照与单窗口失败恢复），见[验收台账](verification-report.md)。
+2026-11-20，新增 [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)，2026-11-21 已按 AC 关闭：桌面 Chrome 持久上下文验收通过（最近活跃标签页、恢复权竞争、持久快照、显式关闭、损坏快照与单窗口失败恢复），见[验收台账](verification-report.md)。2026-12-24 复查后因 AC#9 的保留重新列为进行中，见[复查记录](verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)。
 
 - 现有 `windows:layout:<tabId>` 继续负责单个标签页的刷新与浏览器保留标签页恢复。新增 `windows:resume` 作为最近一次可恢复工作区的独立快照，不改变新标签页从空桌面开始的约定。
 - 当前有活跃 Aiao Desktop 标签页时，新标签页不领取最近工作区。浏览器重新打开且没有可用标签页布局时，只有一个新标签页能取得恢复权，避免同一组窗口复制到多个标签页。

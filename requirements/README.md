@@ -1,6 +1,6 @@
 # Aiao Desktop 产品需求
 
-当前交付：[58/66 已交付](status-overview.md)。8 条进行中，无待评审与待开发。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
+当前交付：[57/66 已交付](status-overview.md)。9 条进行中，无待评审与待开发。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
 
 ## 产品定位
 
@@ -23,7 +23,7 @@ Aiao Desktop 当前是在浏览器里运行的 macOS 风格桌面，把本地文
 [ADESK-US-130 桌面冷启动与首次使用时加载](stories/desktop/ADESK-US-130-desktop-on-demand.md)已通过生产构建验收。默认桌面只加载当前所需内容，首次打开的应用与面板在同页重开时复用脚本。
 [ADESK-US-131 设置里的退出与重置本地数据](stories/desktop/ADESK-US-131-settings-sign-out-data-reset.md)已通过生产构建验收。设置头像的账户菜单提供确认后抹掉全部本地数据并刷新的退出入口，localStorage 不可用时也能清理。
 
-2026-11-21 [US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md) 已完成。持久浏览器上下文已验证最近活跃工作区、标签页竞争、显式关闭窗口、损坏快照和单窗口失败恢复。
+2026-11-21 [US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md) 通过持久浏览器上下文验收。2026-12-24 复查发现并[修复了直接关闭与多标签页的恢复缺陷](verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)，AC#9 有保留，重新列为进行中。
 
 2026-11-20 新增并完成 [US-129 Finder 仿真文件操作、虚拟列表与本地邮件分享](stories/desktop/ADESK-US-129-finder-parity-and-mail.md)，覆盖拖动移动/复制、剪切粘贴、列表与分栏虚拟滚动、列宽调整及 Finder Share 本地草稿。
 
