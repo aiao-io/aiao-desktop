@@ -1834,5 +1834,6 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.window.start': 'Start {name}',
   'shell.window.sidebar': 'Sidebar',
   'shell.window.tryAgain': 'Try Again',
+  'shell.window.widthPixels': '{width} pixels',
   'shell.window.zoom': 'Zoom'
 };

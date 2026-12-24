@@ -26,6 +26,7 @@ import { clamp } from './format';
         [attr.aria-valuemax]="maxWidth()"
         [attr.aria-valuemin]="minWidth()"
         [attr.aria-valuenow]="width()"
+        [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: width() })"
         (keydown)="resizeWithKeys($event)"
         (pointerdown)="startResize($event)"
         aria-orientation="vertical"

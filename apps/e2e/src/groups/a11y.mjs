@@ -88,6 +88,7 @@ const KEYS = [
   'a11y.github.addLocalRepositoryDialog',
   'a11y.github.repositorySettingsDialog',
   'a11y.github.syncOptions',
+  'a11y.github.toolbarSplitters',
   'a11y.windows.dialogsNamedByTitle',
   'a11y.windows.backgroundHidden',
   'a11y.windows.menubarShowsFrontApp',
@@ -973,6 +974,27 @@ export const a11y = {
             reachedOptions && expanded && inMenu ? [] : ['键盘无法打开同步菜单或聚焦 Fetch origin'],
             collapsed && returned ? [] : ['Esc 没有关闭同步菜单并还回焦点']
           );
+
+          /* 工具栏的分隔条：方向键调宽度，念出来的数值跟着变，End 到上限为止。 */
+          const splitter = githubWindow.locator('[data-github-toolbar-resizer="branch"]');
+          const speaks = text =>
+            expect(splitter)
+              .toHaveAttribute('aria-valuetext', text, { timeout: 5_000 })
+              .then(
+                () => [],
+                async () => [`期望 ${text}，实际 ${await splitter.getAttribute('aria-valuetext')}`]
+              );
+          await splitter.focus();
+          github.toolbarSplitters = await speaks('230 pixels');
+          for (const [key, text] of [
+            ['ArrowRight', '246 pixels'],
+            ['End', '480 pixels'],
+            ['ArrowLeft', '464 pixels'],
+            ['Home', '210 pixels']
+          ]) {
+            await press(key);
+            github.toolbarSplitters.push(...(await speaks(text)));
+          }
         } finally {
           await page.unroute(branchApi);
         }
