@@ -93,6 +93,8 @@ export class FocusTrap implements OnDestroy {
   /** 打开浮层之前拿着焦点的元素；页面上没有焦点时为 `null`。 */
   private opener = this.currentFocus();
   private released = false;
+  /** 关闭后焦点由新开的窗口接手（{@link handOver}）。 */
+  private handingOver = false;
   /** 浮层里最近拿到焦点的元素：它被移出文档时据此找回焦点。 */
   private focused: Element | null = null;
   private readonly removals = new MutationObserver(records => this.recover(records));
@@ -117,7 +119,16 @@ export class FocusTrap implements OnDestroy {
   ngOnDestroy(): void {
     TRAPS.delete(this.host);
     this.removals.disconnect();
+    this.handingOver = false;
     this.release();
+  }
+
+  /**
+   * 关闭浮层去打开一个应用之前调用：关闭动画期间焦点留在浮层里，由新窗口直接接手；到浮层移除时仍没有窗口接手才还给
+   * 打开它的元素。先还再被新窗口拿走，读屏会多念一句，有时还会把窗口标题盖掉。
+   */
+  handOver(): void {
+    this.handingOver = true;
   }
 
   protected track(event: FocusEvent): void {
@@ -171,6 +182,7 @@ export class FocusTrap implements OnDestroy {
 
   /** 关闭途中重新打开：重新记下打开它的元素（还在浮层里的焦点不算），需要时把焦点移进浮层。 */
   private engage(): void {
+    this.handingOver = false;
     if (!this.released) return;
     this.released = false;
     const current = this.currentFocus();
@@ -179,7 +191,7 @@ export class FocusTrap implements OnDestroy {
   }
 
   private release(): void {
-    if (this.released) return;
+    if (this.released || this.handingOver) return;
     this.released = true;
     const active = this.document.activeElement;
     const stillHere = !active || active === this.document.body || this.host.contains(active);

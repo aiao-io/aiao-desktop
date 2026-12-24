@@ -100,12 +100,13 @@ async function setup({ stored = {}, failing = [] }: Options = {}) {
   };
   const flow = { request: vi.fn(), confirm: vi.fn(async () => undefined), error: signal('') };
   const toast = { show: vi.fn() };
+  const launcher = { activate: vi.fn() };
   configureServices([
     Overlays,
     { provide: DOCUMENT, useValue: document },
     { provide: WindowManager, useValue: { focusFront: vi.fn() } },
     { provide: PopoverService, useValue: { close: vi.fn(), contextMenu: vi.fn(), openMenu: vi.fn() } },
-    { provide: AppLauncher, useValue: { activate: vi.fn() } },
+    { provide: AppLauncher, useValue: launcher },
     { provide: DockLayoutStore, useValue: { menuEntry: vi.fn() } },
     { provide: DockDragController, useValue: { state: signal(null), beginFromLaunchpad: vi.fn() } },
     { provide: Preferences, useValue: preferences },
@@ -134,13 +135,32 @@ async function setup({ stored = {}, failing = [] }: Options = {}) {
   const find = (selector: string) => root.querySelector<HTMLElement>(selector);
   const tile = (entry: string) => find(`[data-app="${entry}"]`);
   const launchpad = fixture.debugElement.query(By.directive(Launchpad)).componentInstance as Launchpad;
-  return { fixture, overlays, root, settle, find, tile, launchpad, preferences, toast, flow };
+  return { fixture, overlays, root, settle, find, tile, launchpad, launcher, preferences, toast, flow };
 }
 
 describe('Launchpad 文件夹与焦点（ADESK-US-108）', () => {
   it('打开动画走完焦点进搜索框', async () => {
     const { find } = await setup();
     expect(document.activeElement).toBe(find('[data-lq]'));
+  });
+
+  it('启动应用时焦点不先回到 Dock：等新窗口接手，没有窗口接手才还；关闭途中的重复按键不再启动一次', async () => {
+    const { find, launcher, settle } = await setup();
+    const focused: (string | null)[] = [];
+    const record = (event: Event) => focused.push((event.target as HTMLElement).id);
+    document.addEventListener('focusin', record);
+    const search = find('[data-lq]')!;
+    keydown(search, 'Enter');
+    keydown(search, 'Enter');
+    await settle();
+    expect(focused).toEqual([]);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(launcher.activate).toHaveBeenCalledTimes(1);
+    expect(focused).toEqual([]);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    await settle();
+    document.removeEventListener('focusin', record);
+    expect(focused).toEqual(['dock']);
   });
 
   it('键盘进出文件夹：瓦片随视图切换消失，进去落在第一个应用，返回落在这个文件夹的瓦片', async () => {

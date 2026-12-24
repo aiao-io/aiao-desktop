@@ -55,6 +55,7 @@ const KEYS = [
   'a11y.tabPath.enterAndSpaceActivate',
   'a11y.overlays.launchpadOpensByEnter',
   'a11y.overlays.launchpadTabStaysInside',
+  'a11y.overlays.launchGoesStraightToWindow',
   'a11y.overlays.launchpadSpaceLaunches',
   'a11y.overlays.launchpadEscapeRestoresFocus',
   'a11y.overlays.spotlightOpensByEnter',
@@ -213,6 +214,26 @@ export const a11y = {
     const isDockIcon = name => info => info.region === 'dock' && info.name === name;
     /** 纯键盘走到某个元素：从当前位置一路按 Tab（或 Shift+Tab）直到焦点落在它上面。 */
     const tabTo = (predicate, key = 'Tab') => pressUntil(page, predicate, { key });
+    /** 触发一个动作，记下焦点进入 `app` 的窗口之前还到过哪些元素。 */
+    const focusesUntilWindow = async (app, act) => {
+      await page.evaluate(() => {
+        window.__focusTrail = [];
+        window.__trackFocus = ({ target }) =>
+          window.__focusTrail.push({
+            app: target.closest('.win')?.getAttribute('data-app') ?? null,
+            name: target.getAttribute('aria-label') ?? target.textContent.trim().slice(0, 30)
+          });
+        document.addEventListener('focusin', window.__trackFocus, true);
+      });
+      await act();
+      await focusReaches(page, info => info.region === 'window' && info.app === app);
+      const trail = await page.evaluate(() => {
+        document.removeEventListener('focusin', window.__trackFocus, true);
+        return window.__focusTrail;
+      });
+      const entered = trail.findIndex(stop => stop.app === app);
+      return trail.slice(0, entered < 0 ? undefined : entered).map(stop => stop.name);
+    };
     /** 窗口（含正在关闭的）按无障碍属性的描述：应用、名称、是否对读屏隐藏。 */
     const windowStates = () =>
       page.evaluate(() =>
@@ -462,7 +483,7 @@ export const a11y = {
       });
       await press('Tab');
       const tileFocused = (await active())?.name === 'Notes';
-      await press('Space');
+      const straightFromLaunchpad = await focusesUntilWindow('notes', () => press('Space'));
       const launched = await appears(win('notes'), 15_000);
       const closed = await disappears(page.locator('#lpad'), 5_000);
       overlays.launchpadSpaceLaunches = problems(
@@ -558,12 +579,18 @@ export const a11y = {
         undefined,
         { timeout: 8_000 }
       );
-      await press('Enter');
+      const straightFromSpotlight = await focusesUntilWindow('calculator', () => press('Enter'));
       const calculatorOpened = await appears(win('calculator'), 15_000);
       const focusInCalculator = await focusReaches(page, info => info.region === 'window' && info.app === 'calculator');
       overlays.spotlightEnterOpensApp = problems(
         calculatorOpened ? [] : ['在聚焦搜索里选中 Calculator 按 Enter 没有打开它'],
         focusInCalculator ? [] : [`打开应用之后焦点没有进入新窗口：${brief(await active())}`]
+      );
+
+      /* 从浮层启动应用，焦点直接进新窗口：中途先回到打开浮层的图标，读屏会多念一句，有时还把窗口标题盖掉。 */
+      overlays.launchGoesStraightToWindow = problems(
+        straightFromLaunchpad.map(stop => `从启动台打开 Notes，焦点先到了 ${stop}`),
+        straightFromSpotlight.map(stop => `从聚焦搜索打开 Calculator，焦点先到了 ${stop}`)
       );
 
       /* 状态面板：Wi-Fi 面板用空格打开、Tab 只在面板里循环、开关用空格切换、Esc 关闭并回到图标。 */

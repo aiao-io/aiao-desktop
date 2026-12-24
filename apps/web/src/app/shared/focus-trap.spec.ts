@@ -3,7 +3,7 @@
 import '@angular/compiler';
 
 import { DOCUMENT } from '@angular/common';
-import { Component, Input, signal } from '@angular/core';
+import { Component, Input, ViewChild, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -25,7 +25,7 @@ for (const name of ['appFocusTrap', 'trapInitialFocus']) {
     <button id="outside" type="button">Outside</button>
     <button id="clock" type="button">Clock</button>
     @if (shown()) {
-      <div id="panel" [appFocusTrap]="open()">
+      <div id="panel" #trap="appFocusTrap" [appFocusTrap]="open()">
         <button id="head" type="button">Head</button>
         @if (cleared()) {
           <p>Empty</p>
@@ -41,6 +41,7 @@ for (const name of ['appFocusTrap', 'trapInitialFocus']) {
   `
 })
 class TrapHost {
+  @ViewChild('trap') trap!: FocusTrap;
   readonly shown = signal(false);
   readonly open = signal(true);
   readonly cleared = signal(false);
@@ -145,6 +146,30 @@ describe('FocusTrap 焦点陷阱', () => {
     host.open.set(false);
     await settle();
     expect(focused()).toBe('outside');
+  });
+
+  it('要交给新窗口时：关闭途中焦点留在浮层里，不先回到打开它的元素；有人接手就不再抢', async () => {
+    const { host, button, focused, open, settle } = await setup();
+    await open('clock');
+    host.trap.handOver();
+    host.open.set(false);
+    await settle();
+    expect(focused()).toBe('head');
+    button('outside').focus();
+    host.shown.set(false);
+    await settle();
+    expect(focused()).toBe('outside');
+  });
+
+  it('要交给新窗口、到浮层移除时仍没有人接手：焦点还给打开它的元素', async () => {
+    const { host, focused, open, settle } = await setup();
+    await open('clock');
+    host.trap.handOver();
+    host.open.set(false);
+    await settle();
+    host.shown.set(false);
+    await settle();
+    expect(focused()).toBe('clock');
   });
 
   it('打开前页面上没有焦点（没有可还的元素）时，关闭把焦点交给前台窗口', async () => {

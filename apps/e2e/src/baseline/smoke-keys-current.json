@@ -66,6 +66,7 @@
     "a11y.messages.sidebarSplitter",
     "a11y.nativeStartup.keyboardRetry",
     "a11y.notes.tableMenu",
+    "a11y.overlays.launchGoesStraightToWindow",
     "a11y.overlays.launchpadEscapeRestoresFocus",
     "a11y.overlays.launchpadOpensByEnter",
     "a11y.overlays.launchpadSpaceLaunches",
