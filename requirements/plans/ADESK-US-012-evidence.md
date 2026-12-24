@@ -2,6 +2,21 @@
 
 [用户故事](../stories/platform/ADESK-US-012-tauri-update-and-uninstall.md)
 
+2026-12-24，[引擎检查第 3 次运行](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上补齐 AC#2 与 AC#4 在 Windows 上缺的三项，两组各 13 步全部通过（Windows Server 2025 x64，隔离候选 `0.1.0` 与 `0.1.1`，未签名）：
+
+| AC  | 实测                                                                                                                                                         | 回执                                                                                              |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| #2  | 有未保存文稿时请求退出，在询问里选存储并指定文件名，存完应用正常退出；重开后文稿在桌面文件夹，工作区里的字节一致。                                           | [`exit.savingUnsavedDocumentThenQuits`](../evidence/2026-12-24/windows-exit-lifecycle-ci.json)    |
+| #2  | 导入 12 个 8 MiB 的文件，只写完 1 个时请求退出；应用等 12 个都写完才正常退出，重开后逐个比对字节，一份不少。                                                 | [`exit.waitsForRunningWrite`](../evidence/2026-12-24/windows-exit-lifecycle-ci.json)              |
+| #4  | schema `2026112101` 的旧库升级时，新代际的库一出现、还没有切换就结束进程；重开后迁移完成并读回数据，被中断的代际已清掉，只剩旧库与一个新代际，旧库字节不变。 | [`migration.killedHalfwayRecovers`](../evidence/2026-12-24/windows-migration-interrupted-ci.json) |
+
+连同已有记录，AC#2 与 AC#4 记为通过。各平台分别验过什么：
+
+- **AC#2**：取消与存储在 macOS（[12-05](../evidence/2026-12-05/macos-update-rejection-and-exit.json)）和 Windows 都验过；放弃更改、运行中拒绝安装器与卸载器、写入进行中退出只在 Windows 验过。
+- **AC#4**：迁移中途被杀在两端都验过；安装与升级中断在 Windows 由安装器自己恢复，macOS 上 Finder 覆盖到一半会移除旧版，要从同一份 DMG 重新复制，工作区不受影响（[12-05](../evidence/2026-12-05/macos-finder-replacement-interrupted.json)）；两个版本争用同一工作区，macOS 由新版提示占用，Windows 由安装器拒绝。
+
+边界：界面操作经 WebView2 调试端口合成，请求退出是真实的 `WM_CLOSE`；旧库是降级得到的夹具。官方更新源（#1）、正式签名包与两端真实设备（#8）仍待验收，故事保持进行中。
+
 2026-12-24，[Windows 数据迁移与恢复验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)补齐了前一天没有覆盖的几项（同一候选，提交 `71f3aa2`），[逐项回执](../evidence/2026-12-24/windows-recovery-ci.json)：
 
 | AC  | 实测                                                                                                                                                                                     |

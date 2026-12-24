@@ -25,6 +25,12 @@
 - 分隔条不念宽度，GitHub 工具栏的两条分隔条不能用键盘调整。
 - 股票、字体册与语言列表的自绘条目只支持 Enter，不支持空格。
 
+## 2026-12-24 US-012 Windows 退出与迁移中断
+
+[引擎检查](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上重跑两组 Windows 验收，各 13 步全部通过。新增三步：退出询问里选存储后正常退出并读回；12 个文件导入到第 1 个时请求退出，全部写完才退（[回执](evidence/2026-12-24/windows-exit-lifecycle-ci.json)）；旧库迁移中途结束进程，重开后清掉残留代际、完成迁移，旧库字节不变（[回执](evidence/2026-12-24/windows-migration-interrupted-ci.json)）。US-012 的 AC#2 与 AC#4 连同此前的 macOS 记录据此通过；AC#1 要官方更新源，AC#8 要两端真实设备与正式签名包，故事仍在进行中。逐平台的覆盖见 [US-012 记录](plans/ADESK-US-012-evidence.md)。
+
+首次运行在「写入中退出」报错，原因是脚本一次传给 Playwright 的数据超过它的上限，改为从磁盘选取后通过，不是产品缺陷。
+
 ## 2026-12-24 US-011 / US-012 Windows 数据迁移与恢复
 
 [引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)在提交 `71f3aa2` 上打出隔离候选 `0.1.1`，由一台没有构建过的 runner（Windows Server 2025 x64，浏览器版用同机的 Edge 159.0.4402.55）运行 `windows-recovery-acceptance`，12 步全部通过，[逐项回执](evidence/2026-12-24/windows-recovery-ci.json)：浏览器备份导入、六种坏包、导入时权限被撤与进程被杀、双向隔离、数据目录不可用、schema 迁移失败与原地重试、保留后显式恢复及失败重试、确认删除。US-011 的 AC#1～#6 与 US-012 的 AC#3、#5、#6、#7 据此（连同此前的 macOS 候选证据）记为通过。

@@ -40,7 +40,7 @@ pnpm nx run aiao-desktop-tauri:verify-embedded-web -- \
 
 ## Windows 安装生命周期验收
 
-`windows-lifecycle-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上静默安装两个版本，依次检查：首次安装中断与重试、首次断网启动、运行中拒绝覆盖与卸载、未保存文稿的退出确认、退出重开、升级中断与重试、卸载保留工作区、重装读回。CI 的 `windows-lifecycle` job（[aiao-desktop-engine-check.yml](../../.github/workflows/aiao-desktop-engine-check.yml)）在独立的干净 runner 上跑它，产出 `evidence.json` 与各步截图。
+`windows-lifecycle-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上静默安装两个版本，依次检查：首次安装中断与重试、首次断网启动、运行中拒绝覆盖与卸载、未保存文稿的退出确认（取消、放弃、存储）、写入进行中退出、退出重开、升级中断与重试、卸载保留工作区、重装读回。CI 的 `windows-lifecycle` job（[aiao-desktop-engine-check.yml](../../.github/workflows/aiao-desktop-engine-check.yml)）在独立的干净 runner 上跑它，产出 `evidence.json` 与各步截图。
 
 本机运行需要管理员权限、已开启的 Windows 防火墙，以及打安装器时那份 `browser` 产物。脚本发现已有同名安装或数据时拒绝运行，通过后删除自己建立的安装与数据：
 
@@ -60,7 +60,7 @@ pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance -- `
 - **导入**：用同机的 Microsoft Edge 打开正式网页，造一个文件、一条备忘录和深色外观，从磁盘工具导出备份，再导入安装版；取消不改数据，确认后重开读回。之后两边各改一次，互不影响。
 - **坏包**：从那份备份派生出损坏、截断、非法路径、超限与版本不兼容的包，逐个被拒绝，登记库与数据库代际不变。
 - **导入故障**：恢复途中撤销目录写权限，以及写到一半时结束进程；重开都回到原工作区，没有残留代际。
-- **schema 迁移**：把工作区副本降到旧 schema 并装上故障触发器（`migration-fixture.mjs`），升级失败时旧库逐字节不变；移除触发器后在同一个工作区重试成功。
+- **schema 迁移**：把工作区副本降到旧 schema 并装上故障触发器（`migration-fixture.mjs`），升级失败时旧库逐字节不变；移除触发器后在同一个工作区重试成功。另一份旧库在新代际刚出现时结束进程，重开后清掉残留并完成迁移。
 - **目录不可用**：撤销读写权限后启动，显示故障卡片，不改用浏览器存储。
 - **去留**：保留并退出、卸载、重装后要显式打开保留的工作区，第一次写登记失败时可以重试；确认删除只删工作区，导出的备份与旁边的文件还在，重装后能用备份恢复。
 

@@ -1,0 +1,223 @@
+{
+  "stories": [
+    "ADESK-US-010",
+    "ADESK-US-011",
+    "ADESK-US-012"
+  ],
+  "scope": "Isolated unsigned debug candidates installed silently on this machine. Offline means outbound firewall blocks for the app and WebView2, not a disconnected device. Synthetic page input over CDP; window close is WM_CLOSE.",
+  "installers": [
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.0_x64-setup.exe",
+      "version": "0.1.0",
+      "bytes": 112753697,
+      "sha256": "511f8f498cfd923c913670925587ab6fdd003997f2bf02977ae2f69884801500"
+    },
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.1_x64-setup.exe",
+      "version": "0.1.1",
+      "bytes": 112748977,
+      "sha256": "3d89d2c589caae999847501b3a3916c0561c2da95d2a9bb17cd145f94ed02fa6"
+    }
+  ],
+  "date": "2026-12-24T17:16:15.535Z",
+  "machine": {
+    "caption": "Microsoft Windows Server 2025 Datacenter",
+    "version": "10.0.26100",
+    "architecture": "64-bit",
+    "administrator": true,
+    "runnerImage": "20261213.340.1"
+  },
+  "steps": [
+    {
+      "id": "install.interruptedFirstInstallIsNotUsable",
+      "covers": [
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "path": ".incoming\\aiao-desktop.exe",
+        "bytesWhenInterrupted": 16531456,
+        "signal": "SIGKILL"
+      },
+      "durationMs": 10674
+    },
+    {
+      "id": "install.retryCompletes",
+      "covers": [
+        "US-010 AC#2",
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.0",
+        "executableSha256": "419d02677579a34fe715ba15f3068daee4d5911b8127d9891e0e33e2942381a0",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 13987
+    },
+    {
+      "id": "launch.offlineFirstLaunch",
+      "covers": [
+        "US-010 AC#3",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "network": {
+          "reached": false,
+          "error": "TypeError: Failed to fetch"
+        },
+        "webviews": [
+          "158.0.4370.61"
+        ],
+        "identity": {
+          "origin": "http://tauri.localhost",
+          "scripts": [
+            "main-WLIYO5ZJ.js"
+          ],
+          "entrySha256": "1f3704a61a91344b6bee9d9243d674f0488d7db5f58fe15694c8b9f841951ddc",
+          "crossOriginIsolated": true,
+          "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36 Edg/158.0.0.0"
+        }
+      },
+      "durationMs": 27088
+    },
+    {
+      "id": "guard.runningAppBlocksInstallerAndUninstaller",
+      "covers": [
+        "US-012 AC#2",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "upgrade": 1603,
+        "uninstall": 1603
+      },
+      "durationMs": 3514
+    },
+    {
+      "id": "exit.unsavedDocumentAsksFirst",
+      "covers": [
+        "US-012 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "exitCode": 0
+      },
+      "durationMs": 4117
+    },
+    {
+      "id": "exit.savingUnsavedDocumentThenQuits",
+      "covers": [
+        "US-012 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "exitCode": 0
+      },
+      "durationMs": 13612
+    },
+    {
+      "id": "exit.waitsForRunningWrite",
+      "covers": [
+        "US-012 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "exitCode": 0,
+        "files": 12,
+        "writtenWhenAskedToQuit": 1
+      },
+      "durationMs": 25978
+    },
+    {
+      "id": "launch.relaunchReadsBack",
+      "covers": [
+        "US-010 AC#4",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "network": {
+          "reached": true,
+          "status": 200
+        },
+        "exitCode": 0
+      },
+      "durationMs": 10192
+    },
+    {
+      "id": "workspace.fileBytesOnDisk",
+      "covers": [
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "files": 94
+      },
+      "durationMs": 272
+    },
+    {
+      "id": "upgrade.interruptedKeepsPreviousVersion",
+      "covers": [
+        "US-010 AC#5",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "path": ".incoming\\aiao-desktop.exe",
+        "bytesWhenInterrupted": 802816,
+        "signal": "SIGKILL"
+      },
+      "durationMs": 19715
+    },
+    {
+      "id": "upgrade.retryKeepsWorkspace",
+      "covers": [
+        "US-012 AC#1",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1",
+        "executableSha256": "e8a1c583a48d55c97f8aa6ffa1c9f2402b69b07a7c8669c23996218e994158a8",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 21671
+    },
+    {
+      "id": "uninstall.keepsWorkspace",
+      "covers": [
+        "US-012 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "retainedFiles": 94
+      },
+      "durationMs": 1920
+    },
+    {
+      "id": "reinstall.readsRetainedWorkspace",
+      "covers": [
+        "US-012 AC#7"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1",
+        "executableSha256": "e8a1c583a48d55c97f8aa6ffa1c9f2402b69b07a7c8669c23996218e994158a8",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 20919
+    }
+  ],
+  "passed": true
+}
