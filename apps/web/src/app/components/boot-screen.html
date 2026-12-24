@@ -5,7 +5,7 @@
       #off
       [attr.aria-label]="i18n.t('shell.boot.startUp')"
       (click)="session.restart()"
-      (keydown.enter)="session.restart()"
+      (keydown.enter)="$event.preventDefault(); session.restart()"
       (keydown.space)="restartByKey($event)"
       role="button"
       style="cursor: var(--cur-hand)"
