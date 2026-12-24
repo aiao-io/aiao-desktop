@@ -1,5 +1,5 @@
 import { type IRepository } from '@aiao/rx';
-import { DestroyRef, InjectionToken, Service, inject } from '@angular/core';
+import { DestroyRef, InjectionToken, Service, inject, signal } from '@angular/core';
 
 import { DesktopData, keyIs } from '../data/desktop-data';
 import { Preferences } from '../data/preferences';
@@ -38,11 +38,8 @@ export const BROWSER_SESSION_LIFECYCLE = new InjectionToken<LifecycleSource | un
   factory: browserLifecycle
 });
 
-/** 活跃标签页超过这个时间没有心跳（页面被浏览器冻结），就不再阻挡新的桌面标签页领取恢复权。 */
-export const ACTIVE_TAB_LEASE_TTL = 30_000;
-
-/** 活跃标签页心跳间隔。 */
-const ACTIVE_TAB_HEARTBEAT = 10_000;
+/** 用户在页面里的第一次操作：打开标签页时焦点事件可能早于监听，不能只靠它判断用户在用哪个标签页。 */
+const INPUT_EVENTS = ['pointerdown', 'keydown'] as const;
 
 const ALL = { combinator: 'and' as const, rules: [] };
 
@@ -60,8 +57,8 @@ export interface BrowserSessionRestorePlan {
 /**
  * 浏览器级最近工作区快照和活跃标签页租约的协调器。
  *
- * 租约算不算数，以那个标签页的页面还在不在为准（{@link TabSync.openTabs}），不靠它在关闭时释放：浏览器退出时页面随即消失，
- * 释放租约的写库多半来不及完成，否则关掉浏览器马上重开，会被一个已经不存在的标签页挡住恢复。
+ * 租约算不算数，以那个标签页的页面还在不在为准（{@link TabSync.openTabs}）。不靠它在关闭时释放：浏览器退出时页面随即消失，
+ * 释放租约的写库多半来不及完成。也不靠定时续期：后台页面的定时器会被浏览器放慢，开着的标签页会被当成已关闭。
  */
 @Service({ autoProvided: false })
 export class BrowserSessionRestore {
@@ -73,13 +70,16 @@ export class BrowserSessionRestore {
   private readonly destroyRef = inject(DestroyRef);
   private prepared: Promise<BrowserSessionRestorePlan> | null = null;
   private queue: Promise<void> = Promise.resolve();
-  private heartbeat: ReturnType<typeof setInterval> | undefined;
+  /** 本页「还开着」的登记，创建时就发起：数据库要排队启动，别的标签页可能先准备好，不能让它以为本页已经关了。 */
+  private readonly registered: Promise<void>;
+  private readonly activationsState = signal(0);
   private closing = false;
   private closed = false;
   private publishAllowed = false;
   private activeAt = 0;
-  /** 准备完成之前就收到的焦点：开机期间的焦点事件不能丢，准备好后照样把本页标为活跃来源。 */
-  private activatedBeforePrepare = false;
+
+  /** 本页成为活跃来源的次数；每次变化后，保存方把当前窗口发布成最近工作区（窗口可能一直没变）。 */
+  readonly activations = this.activationsState.asReadonly();
 
   /** 本标签页的会话标识；会话存储不可用时为 `null`。 */
   get tabId(): string | null {
@@ -87,11 +87,11 @@ export class BrowserSessionRestore {
   }
 
   constructor() {
+    this.registered = this.tabIdValue === null ? Promise.resolve() : this.data.tabs.markOpen(this.tabIdValue);
+    /* 登记失败由 prepare 处理（不恢复、也不发布），这里只避免它成为未处理的拒绝。 */
+    this.registered.catch(() => undefined);
     this.listenLifecycle();
-    this.destroyRef.onDestroy(() => {
-      clearInterval(this.heartbeat);
-      void this.close();
-    });
+    this.destroyRef.onDestroy(() => void this.close());
   }
 
   /** 页面是否已经收到不可恢复的 `pagehide`。 */
@@ -107,16 +107,14 @@ export class BrowserSessionRestore {
     return (this.prepared ??= this.prepareOnce(hasOwnLayout));
   }
 
-  /** 页面重新获得焦点后更新活跃来源，后续保存可以成为最近工作区。 */
+  /** 用户用到了本页（页面获得焦点、变为可见，或有了第一次操作）：更新活跃来源，之后的保存可以成为最近工作区。 */
   markActive(): void {
     if (this.closing || this.tabIdValue === null) return;
-    if (!this.prepared) {
-      this.activatedBeforePrepare = true;
-      return;
-    }
     this.activeAt = Date.now();
     this.publishAllowed = true;
-    void this.enqueue(() => this.touchLease(true));
+    /* 准备开始之前不写库，`prepare` 会把活跃时间写进租约；准备途中的排在它后面再写一次。 */
+    if (this.prepared) void this.enqueue(() => this.touchLease());
+    this.activationsState.update(count => count + 1);
   }
 
   /** 保存完整窗口快照；单行偏好更新保证不会出现半条窗口列表。 */
@@ -131,7 +129,6 @@ export class BrowserSessionRestore {
     this.closed = true;
     this.closing = true;
     this.publishAllowed = false;
-    clearInterval(this.heartbeat);
     return this.enqueue(() => this.releaseLease());
   }
 
@@ -140,24 +137,25 @@ export class BrowserSessionRestore {
     if (tabId === null) return { available: false, tabId: null, resume: undefined, canPublish: false };
     try {
       await this.preferences.ready;
-      /* 先登记再写租约：别的标签页看到这条租约时，一定也看得到本页还开着。 */
-      await this.data.tabs.markOpen(tabId);
+      /* 登记生效后才写租约：别的标签页看到本页写的租约时，一定也看得到本页还开着。 */
+      await this.registered;
       const result = await this.data.tabs.exclusive(async () => {
         const repository = await this.data.repository(SystemPreference);
         const rows = (await repository.find({ where: ALL })) as PreferenceRow[];
         const now = Date.now();
-        const leases = await this.activeLeases(rows, now);
+        const leases = await this.activeLeases(rows);
         const own = leases.find(lease => lease.tabId === tabId);
         const otherActive = leases.some(lease => lease.tabId !== tabId);
-        this.activeAt = this.activatedBeforePrepare ? now : (own?.lastActiveAt ?? now);
+        /* 旁边有别的标签页时，刚打开还没用过的本页不算最近活跃，否则原来的标签页不能再保存，本页又没有可保存的。 */
+        const activated = this.publishAllowed;
+        this.publishAllowed ||= hasOwnLayout || !otherActive;
+        this.activeAt = activated ? this.activeAt : (own?.lastActiveAt ?? (this.publishAllowed ? now : 0));
         await this.writeLease(repository, {
           version: ACTIVE_TAB_LEASE_VERSION,
           tabId,
           updatedAt: now,
           lastActiveAt: this.activeAt
         });
-        this.publishAllowed = hasOwnLayout || !otherActive || this.activatedBeforePrepare;
-        this.startHeartbeat();
         const resume =
           !hasOwnLayout && !otherActive ? rows.find(row => row.key === WINDOW_RESUME_KEY)?.value : undefined;
         return { resume, canPublish: this.publishAllowed };
@@ -183,7 +181,14 @@ export class BrowserSessionRestore {
     source.addEventListener('visibilitychange', onVisibility);
     source.addEventListener('pageshow', onPageShow);
     source.addEventListener('pagehide', onPageHide);
+    const stopInput = (): void => INPUT_EVENTS.forEach(type => source.removeEventListener(type, onInput));
+    const onInput = (): void => {
+      stopInput();
+      this.markActive();
+    };
+    INPUT_EVENTS.forEach(type => source.addEventListener(type, onInput));
     this.destroyRef.onDestroy(() => {
+      stopInput();
       source.removeEventListener('focus', onFocus);
       source.removeEventListener('visibilitychange', onVisibility);
       source.removeEventListener('pageshow', onPageShow);
@@ -191,27 +196,17 @@ export class BrowserSessionRestore {
     });
   }
 
-  private startHeartbeat(): void {
-    clearInterval(this.heartbeat);
-    this.heartbeat = setInterval(() => void this.enqueue(() => this.touchLease(false)), ACTIVE_TAB_HEARTBEAT);
-  }
-
-  private touchLease(active: boolean): Promise<void> {
+  private touchLease(): Promise<void> {
     const tabId = this.tabIdValue;
     if (tabId === null || this.closed) return Promise.resolve();
     return this.data.tabs.exclusive(async () => {
       const repository = await this.data.repository(SystemPreference);
-      const now = Date.now();
-      const [row] = await repository.find({ where: keyIs(activeTabKey(tabId)), limit: 1 });
-      const current = row ? parseActiveTabLease(row.value) : null;
-      const lease: ActiveTabLease = {
+      await this.writeLease(repository, {
         version: ACTIVE_TAB_LEASE_VERSION,
         tabId,
-        updatedAt: now,
-        lastActiveAt: active ? now : (current?.lastActiveAt ?? this.activeAt)
-      };
-      await this.writeLease(repository, lease);
-      if (active) this.activeAt = lease.lastActiveAt;
+        updatedAt: Date.now(),
+        lastActiveAt: this.activeAt
+      });
     });
   }
 
@@ -222,7 +217,7 @@ export class BrowserSessionRestore {
       const repository = await this.data.repository(SystemPreference);
       const rows = (await repository.find({ where: ALL })) as PreferenceRow[];
       const now = Date.now();
-      const winner = (await this.activeLeases(rows, now)).sort(compareLeases).at(-1);
+      const winner = (await this.activeLeases(rows)).sort(compareLeases).at(-1);
       if (winner && winner.tabId !== tabId) return;
       const existing = rows.find(row => row.key === WINDOW_RESUME_KEY)?.value;
       if (isResumeNewer(existing, this.activeAt, tabId)) return;
@@ -277,14 +272,14 @@ export class BrowserSessionRestore {
     }
   }
 
-  /** 仍然算数的租约：没释放、心跳没过期，而且那个标签页的页面还在。 */
-  private async activeLeases(rows: readonly PreferenceRow[], now: number): Promise<ActiveTabLease[]> {
+  /** 仍然算数的租约：没释放，而且那个标签页的页面还在。 */
+  private async activeLeases(rows: readonly PreferenceRow[]): Promise<ActiveTabLease[]> {
     const open = await this.data.tabs.openTabs();
     return rows
       .filter(row => row.key.startsWith(WINDOW_ACTIVE_PREFIX))
       .map(row => parseActiveTabLease(row.value))
       .filter(lease => lease !== null)
-      .filter(lease => !lease.released && now - lease.updatedAt <= ACTIVE_TAB_LEASE_TTL && open.has(lease.tabId));
+      .filter(lease => !lease.released && open.has(lease.tabId));
   }
 }
 

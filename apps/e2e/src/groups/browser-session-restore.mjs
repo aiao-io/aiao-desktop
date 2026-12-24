@@ -102,6 +102,7 @@ export const browserSessionRestore = {
     'sessionRestore.browserProcessRestartRestoresWindows',
     'sessionRestore.abruptCloseRestoresWindows',
     'sessionRestore.recentActiveTabWins',
+    'sessionRestore.returnedTabWins',
     'sessionRestore.activeTabDoesNotDuplicateResume',
     'sessionRestore.explicitCloseNotRestored',
     'sessionRestore.corruptSnapshotStartsFresh',
@@ -118,7 +119,7 @@ export const browserSessionRestore = {
       await openOnly(first.page, first.helpers, 'Notes', 'notes');
       await first.helpers.launch('Calculator');
       await first.helpers.win('calculator').waitFor();
-      await first.page.waitForTimeout(700);
+      await resumeSaved(first.context, origin, session.distRoot, ['notes', 'calculator']);
       const before = await appIds(first.page);
       await closeProfilePage(first.page);
       await first.context.close();
@@ -173,7 +174,6 @@ export const browserSessionRestore = {
         await secondPage.goto(`${origin}/?boot=0`, { waitUntil: 'load' });
         await secondHelpers.win('finder').waitFor();
         await secondPage.bringToFront();
-        await secondPage.evaluate(() => window.dispatchEvent(new Event('focus')));
         await openOnly(secondPage, secondHelpers, 'Calculator', 'calculator');
         await resumeSaved(first.context, origin, session.distRoot, ['calculator']);
         await closeProfilePage(first.page);
@@ -189,11 +189,38 @@ export const browserSessionRestore = {
       }
     });
 
+    /* 切回第一个标签页、不动任何窗口就关浏览器。无头浏览器切换标签页不发焦点事件，这里替它派发。 */
+    result.returnedTabWins = await runCheck(async () => {
+      const profile = await createPersistentProfile({ engine: session.engine });
+      try {
+        const first = await openProfilePage(profile, origin);
+        await openOnly(first.page, first.helpers, 'Notes', 'notes');
+        const secondPage = await first.context.newPage();
+        const secondHelpers = createHelpers(secondPage);
+        await secondPage.goto(`${origin}/?boot=0`, { waitUntil: 'load' });
+        await secondHelpers.win('finder').waitFor();
+        await openOnly(secondPage, secondHelpers, 'Calculator', 'calculator');
+        await resumeSaved(first.context, origin, session.distRoot, ['calculator']);
+        await first.page.bringToFront();
+        await first.page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await first.context.close();
+
+        const restored = await openProfilePage(profile, origin, true);
+        const apps = await appIds(restored.page);
+        await restored.context.close();
+        return differences(apps, { has: ['notes'], lacks: ['calculator'] });
+      } finally {
+        await profile.dispose();
+      }
+    });
+
     result.activeTabDoesNotDuplicateResume = await runCheck(async () => {
       const profile = await createPersistentProfile({ engine: session.engine });
       try {
         const first = await openProfilePage(profile, origin);
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
+        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
         const secondPage = await first.context.newPage();
         const secondHelpers = createHelpers(secondPage);
         await secondPage.goto(`${origin}/?boot=0`, { waitUntil: 'load' });
@@ -212,9 +239,10 @@ export const browserSessionRestore = {
       try {
         const first = await openProfilePage(profile, origin);
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
+        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
         await first.helpers.closeAll();
         await first.page.waitForFunction(() => document.querySelectorAll('.win:not(.closing)').length === 0);
-        await first.page.waitForTimeout(700);
+        await resumeSaved(first.context, origin, session.distRoot, []);
         await closeProfilePage(first.page);
         await first.context.close();
 
@@ -234,7 +262,7 @@ export const browserSessionRestore = {
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
         await first.helpers.launch('Calculator');
         await first.helpers.win('calculator').waitFor();
-        await first.page.waitForTimeout(700);
+        await resumeSaved(first.context, origin, session.distRoot, ['notes', 'calculator']);
         await closeProfilePage(first.page);
         await updateResumeSnapshot(first.context, origin, session.distRoot, current => ({
           ...current,

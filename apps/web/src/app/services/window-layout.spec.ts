@@ -11,7 +11,7 @@ import { configureServices } from '../testing/angular';
 import { stubLocks, stubViewport } from '../testing/browser';
 import { StubApp, testApps } from '../testing/desktop-apps';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
-import { SilentChannel } from '../testing/fake-tab-sync';
+import { FakeLifecycle, SilentChannel } from '../testing/fake-tab-sync';
 import { ApplicationRuntime } from './application-runtime';
 import { BROWSER_SESSION_LIFECYCLE, BrowserSessionRestore, DESKTOP_LAYOUT_SESSION_ID } from './browser-session-restore';
 import { AppLoader, DESKTOP_APPS, DesktopAppId, DesktopAppRegistry } from './desktop-apps';
@@ -126,6 +126,7 @@ function setup(options: Options = {}) {
     )
   };
   const session = { boot: signal<BootRun | null>(null), locked: signal(false) };
+  const lifecycle = new FakeLifecycle();
   /* 恢复时窗口之间让出主线程：用例手动放行每一次，才看得到“逐个”。 */
   const gates: (() => void)[] = [];
   const yielded = vi.fn(() => new Promise<void>(resolve => gates.push(resolve)));
@@ -144,7 +145,7 @@ function setup(options: Options = {}) {
     { provide: Session, useValue: session },
     { provide: TAB_STORAGE, useValue: storage },
     { provide: DESKTOP_LAYOUT_SESSION_ID, useValue: options.nativeSessionId ?? null },
-    { provide: BROWSER_SESSION_LIFECYCLE, useValue: undefined },
+    { provide: BROWSER_SESSION_LIFECYCLE, useValue: lifecycle },
     { provide: RESTORE_YIELD, useValue: yielded },
     { provide: DESKTOP_APPS, useValue: apps }
   ]);
@@ -168,6 +169,7 @@ function setup(options: Options = {}) {
     table,
     data,
     session,
+    lifecycle,
     fs,
     loads,
     yielded,
@@ -353,6 +355,20 @@ describe('WindowLayoutStore 恢复', () => {
 
     await vi.advanceTimersByTimeAsync(400);
     expect(ctx.savedApps()).toEqual(['notes', 'calculator']);
+  });
+
+  it('切回本标签页就成为最近的工作区：窗口没有变化也发布当前窗口', async () => {
+    const ctx = await started({
+      own: layoutOf(rec('notes')),
+      others: { [WINDOW_RESUME_KEY]: resumeOf(rec('calculator')) }
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['calculator']);
+
+    ctx.lifecycle.fire('focus');
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['notes']);
   });
 
   it('有其他活跃标签页时不领取浏览器会话快照', async () => {

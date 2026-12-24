@@ -9,12 +9,7 @@ import { configureServices } from '../testing/angular';
 import { stubLocks } from '../testing/browser';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
 import { FakeLifecycle, SilentChannel } from '../testing/fake-tab-sync';
-import {
-  ACTIVE_TAB_LEASE_TTL,
-  BROWSER_SESSION_LIFECYCLE,
-  BrowserSessionRestore,
-  TAB_STORAGE
-} from './browser-session-restore';
+import { BROWSER_SESSION_LIFECYCLE, BrowserSessionRestore, TAB_STORAGE } from './browser-session-restore';
 import { WINDOW_RESUME_KEY, WindowRecord, activeTabKey, windowLayoutKey } from './window-layout-model';
 
 const TAB = 'tab-aaaa-0001';
@@ -134,18 +129,66 @@ describe('BrowserSessionRestore', () => {
     });
   });
 
-  it('过期租约不阻挡新的浏览器会话恢复', async () => {
+  it('长时间在后台、很久没更新租约的标签页只要还开着，就照样阻挡：后台页面的定时器会被浏览器放慢', async () => {
     const resume = { version: 1, updatedAt: NOW, activeAt: NOW, sourceTabId: OTHER_TAB, windows: [record()] };
     const ctx = setup([
       {
         key: activeTabKey(OTHER_TAB),
-        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW - ACTIVE_TAB_LEASE_TTL - 1, lastActiveAt: NOW }
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW - 3_600_000, lastActiveAt: NOW - 3_600_000 }
       },
       { key: 'windows:resume', value: resume }
     ]);
     await openOtherTab();
 
-    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume, canPublish: true });
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume: undefined, canPublish: false });
+  });
+
+  it('一创建就登记本页开着，不等数据库启动完：别的标签页先准备好时，不会把本页留下的租约当成已关闭', async () => {
+    const ctx = setup();
+    await expect(ctx.data.tabs.openTabs()).resolves.toEqual(new Set([TAB]));
+  });
+
+  it('没被用过的新标签页不占最近活跃的位置，原来的标签页照常保存快照', async () => {
+    const ctx = setup([
+      {
+        key: activeTabKey(OTHER_TAB),
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW - 1000, lastActiveAt: NOW - 1000 }
+      }
+    ]);
+    await openOtherTab();
+    await ctx.restore.prepare(false);
+
+    const lease = ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value as { lastActiveAt: number };
+    expect(lease.lastActiveAt).toBeLessThan(NOW - 1000);
+  });
+
+  it.each(['pointerdown', 'keydown'])('用户在新标签页里有了操作（%s）就算活跃，不依赖焦点事件', async type => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    await openOtherTab();
+    await ctx.restore.prepare(false);
+    vi.setSystemTime(NOW + 1000);
+    ctx.lifecycle.fire(type);
+    await ctx.restore.saveResume([record('calculator')]);
+
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      sourceTabId: TAB,
+      windows: [{ appId: 'calculator' }]
+    });
+    expect(ctx.lifecycle.count(type)).toBe(0);
+  });
+
+  it('准备途中获得的焦点不会被准备结果盖掉', async () => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    await openOtherTab();
+    vi.setSystemTime(NOW + 1000);
+    const preparing = ctx.restore.prepare(false);
+    ctx.lifecycle.fire('focus');
+
+    await expect(preparing).resolves.toMatchObject({ canPublish: true });
   });
 
   it('保存快照是一个完整的单行值，并且较旧的活跃来源不能覆盖较新的快照', async () => {

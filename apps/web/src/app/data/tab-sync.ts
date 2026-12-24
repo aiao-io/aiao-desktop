@@ -72,17 +72,22 @@ export interface LifecycleSource {
   removeEventListener(type: string, listener: LifecycleListener): void;
 }
 
-/** 浏览器里的生命周期来源：`visibilitychange` 与 `resume` 在 `document` 上，`pageshow` 在 `window` 上。 */
+/** 用户操作的事件：在捕获阶段听，页面里的控件拦下冒泡也收得到。 */
+const INPUT_EVENTS: readonly string[] = ['pointerdown', 'keydown'];
+
+/** 浏览器里的生命周期来源：`visibilitychange`、`resume` 与用户操作在 `document` 上，`pageshow` 在 `window` 上。 */
 export function browserLifecycle(): LifecycleSource | undefined {
   if (typeof document === 'undefined') return undefined;
   const target = (type: string): EventTarget =>
     type === 'pageshow' || type === 'pagehide' || type === 'focus' ? window : document;
+  const capture = (type: string): boolean => INPUT_EVENTS.includes(type);
   return {
     get visibilityState() {
       return document.visibilityState;
     },
-    addEventListener: (type, listener) => target(type).addEventListener(type, listener as EventListener),
-    removeEventListener: (type, listener) => target(type).removeEventListener(type, listener as EventListener)
+    addEventListener: (type, listener) => target(type).addEventListener(type, listener as EventListener, capture(type)),
+    removeEventListener: (type, listener) =>
+      target(type).removeEventListener(type, listener as EventListener, capture(type))
   };
 }
 
