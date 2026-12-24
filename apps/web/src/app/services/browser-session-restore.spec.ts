@@ -233,10 +233,12 @@ describe('BrowserSessionRestore', () => {
     expect(ctx.restore.activations()).toBe(1);
 
     await openOtherTab();
-    ctx.table.rows.push({
-      key: activeTabKey(OTHER_TAB),
-      value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW + 5000 }
-    });
+    ctx.table.seed([
+      {
+        key: activeTabKey(OTHER_TAB),
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW + 5000 }
+      }
+    ]);
     await ctx.restore.saveResume([record('notes')]);
     expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)).toBeUndefined();
 
