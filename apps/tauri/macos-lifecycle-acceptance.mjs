@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
   closeSync,
@@ -34,7 +34,7 @@ const BUNDLE = 'Aiao Desktop Workspace Test.app';
 const EXECUTABLE = join('Contents', 'MacOS', 'aiao-desktop');
 const WORKSPACE = join('Library', 'Application Support', 'io.aiao.desktop.workspace-test', 'workspace');
 const SCOPE =
-  'Isolated ad-hoc signed debug candidates copied into a temporary folder with a temporary HOME. Process, bundle signature and on-disk workspace only: no UI, Gatekeeper, notarization, disk image or offline check.';
+  'Isolated ad-hoc signed debug candidates copied into a temporary folder with a temporary HOME. Process, bundle signature and on-disk workspace only; quit is AppKit terminate, as from the Dock. No UI, Gatekeeper, notarization, disk image or offline check.';
 
 /** 模拟复制到一半被打断：文件都在，可执行文件只写了一半。 */
 export function interruptedCopy(source, target) {
@@ -77,10 +77,23 @@ function seeded(workspace) {
   }
 }
 
-/** 与用户从菜单退出走同一条路；直接发信号会绕过应用的退出流程。 */
+/** 对运行中的应用取一个属性或发一个动作；进程还没在系统里登记时返回 `missing`。 */
+function runningApplication(pid, member) {
+  const script = `ObjC.import('AppKit');
+    const app = $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid});
+    app.isNil() ? 'missing' : String(app.${member})`;
+  return execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script], { encoding: 'utf8' }).trim();
+}
+
+/** 工作区可能是上次留下的，所以要看这个进程自己有没有打开它。 */
+function holdsWorkspace(pid, workspace) {
+  const { stdout } = spawnSync('/usr/sbin/lsof', ['-a', '-p', String(pid), '-F', 'n'], { encoding: 'utf8' });
+  return stdout.split('\n').includes(`n${join(workspace, 'rx-data', 'aiao-desktop.sqlite')}`);
+}
+
+/** 等同从 Dock 的图标菜单退出（AppKit terminate）；菜单栏的「退出」另走应用自己的确认，这里不覆盖。 */
 function requestQuit(pid) {
-  const script = `ObjC.import('AppKit'); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid}).terminate`;
-  execFileSync('/usr/bin/osascript', ['-l', 'JavaScript', '-e', script]);
+  assert.equal(runningApplication(pid, 'terminate'), 'true', 'The quit request was not delivered.');
 }
 
 function createDevice(output) {
@@ -111,7 +124,11 @@ function createDevice(output) {
       await waitUntil(
         () => {
           assert.equal(child.exitCode, null, `The app exited during startup (${child.exitCode}).`);
-          return seeded(workspace);
+          return (
+            seeded(workspace) &&
+            holdsWorkspace(child.pid, workspace) &&
+            runningApplication(child.pid, 'finishedLaunching') === 'true'
+          );
         },
         'The workspace was not ready in time.',
         { timeout: 120_000 }

@@ -69,7 +69,7 @@ gh workflow run aiao-desktop-engine-check.yml --ref <分支> -f platform=macos
 pnpm nx run aiao-desktop-tauri:macos-lifecycle-acceptance -- <旧版.app> <新版.app> <新建的回执目录>
 ```
 
-证据的边界：WKWebView 没有远程调试口，只核对进程、应用包签名和落盘的工作区（完整性检查、首次启动的种子、全部文件行），不核对界面，也没有用户自己建的内容；候选是 ad-hoc 签名，不覆盖磁盘映像、Gatekeeper、公证与断网；两个版本的 schema 相同。US-010～012 仍要求一次真实设备的人工记录。
+证据的边界：WKWebView 没有远程调试口，只核对进程、应用包签名和落盘的工作区（完整性检查、首次启动的种子、全部文件行），不核对界面，也没有用户自己建的内容；退出等同从 Dock 图标菜单退出，不覆盖菜单栏「退出」的未保存确认；候选是 ad-hoc 签名，不覆盖磁盘映像、Gatekeeper、公证与断网；两个版本的 schema 相同。US-010～012 仍要求一次真实设备的人工记录。
 
 ## Windows 数据迁移与恢复验收
 
