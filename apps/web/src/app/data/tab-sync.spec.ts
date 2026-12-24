@@ -243,6 +243,36 @@ describe('TabSync 默认依赖', () => {
     expect(() => sync.exclusive(async () => 1)).toThrow('Web Locks');
   });
 
+  it('登记过的标签页在关掉之前一直算开着，关掉之后立刻不算', async () => {
+    const locks = fakeLocks();
+    const a = new TabSync({ locks });
+    const b = new TabSync({ locks });
+    await a.markOpen('tab-a');
+    await b.markOpen('tab-b');
+    await expect(b.openTabs()).resolves.toEqual(new Set(['tab-a', 'tab-b']));
+
+    a.close();
+    await vi.waitFor(async () => expect(await b.openTabs()).toEqual(new Set(['tab-b'])));
+  });
+
+  it('复制出来的标签页共用一个标识：关掉其中一个，另一个仍算开着', async () => {
+    const locks = fakeLocks();
+    const a = new TabSync({ locks });
+    const copy = new TabSync({ locks });
+    await a.markOpen('tab-a');
+    await copy.markOpen('tab-a');
+
+    a.close();
+    await Promise.resolve();
+    await expect(copy.openTabs()).resolves.toEqual(new Set(['tab-a']));
+  });
+
+  it('openTabs 只认标签页的登记，不把别的锁算进来', async () => {
+    const sync = new TabSync({ locks: fakeLocks() });
+    const seen = await sync.exclusive(() => sync.openTabs());
+    expect(seen).toEqual(new Set());
+  });
+
   it('不传 locks 时每次用到才取 navigator.locks：后装的替身也生效', async () => {
     const sync = new TabSync();
     const request = vi.fn((_name: string, task: () => Promise<unknown>) => task());

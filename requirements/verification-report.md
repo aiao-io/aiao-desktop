@@ -1,5 +1,17 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-24 US-128 直接关掉浏览器后恢复
+
+[PR #28 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51634673116)中 `sessionRestore.recentActiveTabWins` 偶发失败，查下来是产品缺陷：关掉浏览器后 30 秒内重开，桌面只打开默认 Finder，不恢复窗口。
+
+- 原因：标签页靠关闭时写库来释放「我还活跃」的租约，而页面消失时这次异步写入来不及完成；重开的页面以为原标签页还在，按「已有活跃标签页」处理，要等租约 30 秒过期。
+- 此前没发现，是因为冒烟在关页面之前先派发 `pagehide` 并等待 0.7 秒，让写入有时间完成；机器慢时等不够，就表现为偶发失败。
+- 修复：每个页面存活期间占着一把以会话标识命名的 Web Lock，租约只有在页面还在时才算数。标签页关掉、浏览器退出时锁由浏览器收回。
+- 本机 macOS、Chromium 正式构建，打开备忘录、等快照保存后直接关掉再重开（一半先关标签页，一半直接关浏览器）：修复前 10 次都只有 Finder，修复后 10 次都恢复出备忘录。
+- 新增冒烟 `sessionRestore.abruptCloseRestoresWindows`，不替页面做任何收尾；在修复前的构建上失败，修复后通过。
+
+边界：旧版本页面不占这把锁。升级期间若旧版本的标签页还开着，新标签页会把它当成已关闭，可能多恢复一份同样的窗口，数据不受影响。
+
 ## 2026-12-23 终端 Python 命令提前退出
 
 [PR #24 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51435342212)中 `terminalRuntimes.black` 失败：`black --version` 退出码为 0，却没有输出。在插桩的正式产物上加压复现，消息顺序显示进程已经退出，Python 才写出结果。原因在 `@vivari/core`：只有 Pyodide 启动阶段登记为存活，之后若只剩未登记的宿主 Promise，事件循环就以 0 结束进程。任何 Python 命令都可能受影响，表现为输出被截断但显示成功。

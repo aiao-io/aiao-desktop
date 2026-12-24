@@ -5,7 +5,7 @@ status: Done
 priority: High
 epic: ADESK-EPIC-002
 created: 2026-11-20
-updated: 2026-11-23
+updated: 2026-12-24
 tags: [desktop, window, session, persistence]
 dependsOn: [ADESK-US-102, ADESK-US-104, ADESK-US-105, ADESK-US-106]
 capabilities: []
@@ -69,13 +69,14 @@ capabilities: []
 - 单元测试通过 `aiao-desktop-web:test`，`browser-session-restore.spec.ts` 覆盖标签页租约、最近活跃来源、快照并发写入、关闭释放和损坏数据边界；`window-layout.spec.ts` 覆盖从会话快照只装载最上层可见的 Terminal。
 - 正式构建上的 `aiao-desktop-e2e:e2e --group=browser-session-restore --parallel=1` 通过。报告见 [Aiao Desktop 验收台账](../../verification-report.md#adesk-us-128-浏览器关闭后恢复工作区)。
 - 持久浏览器上下文实际关闭 Chromium 进程后重新进入，浏览器窗口恢复、最近活跃标签页胜出、活跃标签页不重复领取、显式关闭窗口不恢复、损坏快照从新桌面启动、单窗口失败不阻塞其余窗口均通过。
+- 2026-12-24 更正：以上检查在关页面之前先替页面派发 `pagehide` 并等待 0.7 秒，真实浏览器不会这样。直接关掉浏览器、30 秒内重开时，AC#1 与 AC#9 实际不成立，只会打开默认 Finder；现已修复，并由冒烟 `sessionRestore.abruptCloseRestoresWindows` 守住。经过见[验收台账](../../verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)。
 - 本轮验收范围仍按 D-19 限定为桌面 Chrome。US-108 的 VoiceOver 人工播报验收继续按用户要求延期。
 
 ## 技术笔记
 
 - 沿用 `WindowLayoutStore` 的 `WindowRecord`、`buildWindows`、`parseLayout`、`restoreSteps` 和 `resolveOpenOptions`，避免为浏览器重启再造一套窗口序列化格式。
 - 在 `SystemPreference` 增加独立的持久化键 `windows:resume`，保存版本、写入时间、最近活跃标签页来源和完整窗口快照。它与 `windows:layout:<tabId>` 分开，不能让浏览器会话快照覆盖现有标签页布局。
-- 增加浏览器会话协调器，使用 `sessionStorage` 中的标签页标识、同源 `BroadcastChannel` 和带过期时间的活跃标签页租约判断“已有桌面标签页”与“可领取的浏览器会话”。领取和快照写入经现有 Web Locks / 偏好写入锁串行化。
+- 增加浏览器会话协调器，使用 `sessionStorage` 中的标签页标识、同源 `BroadcastChannel` 和带过期时间的活跃标签页租约判断“已有桌面标签页”与“可领取的浏览器会话”。领取和快照写入经现有 Web Locks / 偏好写入锁串行化。租约还要求那个标签页的页面仍在：每个页面存活期间占着一把以会话标识命名的共享锁，页面消失时由浏览器收回，不依赖关闭时来不及完成的写库。
 - 最近活跃标签页在 `focus`、`pageshow` 和可见性恢复时更新来源。多个标签页各自有布局时，浏览器关闭重进只选择最近活跃的一份作为无标签标识入口的恢复源，不拼接多个标签页的窗口。
 - 浏览器会话恢复成功后保留最新快照，下一次浏览器关闭仍按当前窗口状态生成新快照；显式关闭窗口会先从当前布局和最近工作区快照中移除，避免旧窗口反复出现。
 - 新增快照版本校验、未知版本保留、损坏记录跳过与原子替换路径，兼容 US-106 的升级和旧库保护。恢复期间继续禁止空桌面覆盖持久化快照。

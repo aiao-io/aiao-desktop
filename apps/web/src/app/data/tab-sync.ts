@@ -12,6 +12,9 @@ export const PREFERENCES_LOCK = 'aiao-desktop-preferences';
 /** 一个数据域的种子：检查完成标记与写入初始数据在同一把锁里，两个标签页不会各种一遍。 */
 export const seedLock = (domain: string): string => `aiao-desktop-seed:${domain}`;
 
+/** 一个标签页「还开着」的登记：页面存活期间一直占着，后缀是它的会话标识（见 {@link TabSync.markOpen}）。 */
+const OPEN_TAB_LOCK_PREFIX = 'aiao-desktop-tab:';
+
 /** 广播通道的名字：同源的标签页都订阅它。 */
 const CHANNEL_NAME = 'aiao-desktop:sync';
 
@@ -43,6 +46,9 @@ function isSyncMessage(value: unknown): value is SyncMessage {
 /** Web Locks 里用到的最小面：`navigator.locks` 满足它；单测里换成内存里的实现。 */
 export interface LocksLike {
   request<T>(name: string, task: () => Promise<T>): Promise<T>;
+  request<T>(name: string, options: { readonly mode: 'shared' }, task: () => Promise<T>): Promise<T>;
+  /** 同一个来源下所有页面此刻占着的锁。 */
+  query(): Promise<{ readonly held?: readonly { readonly name?: string }[] }>;
 }
 
 /** 广播通道的最小面，`BroadcastChannel` 满足它；单测里换成内存里的实现。 */
@@ -66,17 +72,22 @@ export interface LifecycleSource {
   removeEventListener(type: string, listener: LifecycleListener): void;
 }
 
-/** 浏览器里的生命周期来源：`visibilitychange` 与 `resume` 在 `document` 上，`pageshow` 在 `window` 上。 */
+/** 用户操作的事件：在捕获阶段听，页面里的控件拦下冒泡也收得到。 */
+const INPUT_EVENTS: readonly string[] = ['pointerdown', 'keydown'];
+
+/** 浏览器里的生命周期来源：`visibilitychange`、`resume` 与用户操作在 `document` 上，`pageshow` 在 `window` 上。 */
 export function browserLifecycle(): LifecycleSource | undefined {
   if (typeof document === 'undefined') return undefined;
   const target = (type: string): EventTarget =>
     type === 'pageshow' || type === 'pagehide' || type === 'focus' ? window : document;
+  const capture = (type: string): boolean => INPUT_EVENTS.includes(type);
   return {
     get visibilityState() {
       return document.visibilityState;
     },
-    addEventListener: (type, listener) => target(type).addEventListener(type, listener as EventListener),
-    removeEventListener: (type, listener) => target(type).removeEventListener(type, listener as EventListener)
+    addEventListener: (type, listener) => target(type).addEventListener(type, listener as EventListener, capture(type)),
+    removeEventListener: (type, listener) =>
+      target(type).removeEventListener(type, listener as EventListener, capture(type))
   };
 }
 
@@ -106,6 +117,7 @@ export interface TabSyncOptions {
 export class TabSync {
   private readonly options: TabSyncOptions;
   private readonly incoming = new Subject<SyncMessage>();
+  private readonly ended = Promise.withResolvers<void>();
   private channel: ChannelLike | undefined;
   private closed = false;
 
@@ -132,6 +144,29 @@ export class TabSync {
     return this.locks().request(lock, task);
   }
 
+  /**
+   * 登记 `tabId` 这个标签页开着，登记生效后兑现。靠的是一把占到页面消失为止的锁：标签页关掉、浏览器退出或崩溃时由浏览器收回，
+   * 不需要页面在关闭时再做什么（关闭时发起的异步写库多半来不及完成）。用共享模式：「复制标签页」会得到两个标识相同的页面。
+   */
+  markOpen(tabId: string): Promise<void> {
+    return new Promise((marked, failed) => {
+      const hold = (): Promise<void> => {
+        marked();
+        return this.ended.promise;
+      };
+      this.locks()
+        .request(OPEN_TAB_LOCK_PREFIX + tabId, { mode: 'shared' }, hold)
+        .catch(failed);
+    });
+  }
+
+  /** 此刻开着的标签页（含本页）的标识，即登记过 {@link markOpen} 而页面还在的那些。 */
+  async openTabs(): Promise<ReadonlySet<string>> {
+    const { held = [] } = await this.locks().query();
+    const names = held.map(lock => lock.name ?? '').filter(name => name.startsWith(OPEN_TAB_LOCK_PREFIX));
+    return new Set(names.map(name => name.slice(OPEN_TAB_LOCK_PREFIX.length)));
+  }
+
   /** 通知别的标签页：`topic` 这类数据被本标签页改过了。自己收不到；关闭之后什么也不发。 */
   notify(topic: SyncTopic): void {
     if (this.closed) return;
@@ -151,9 +186,10 @@ export class TabSync {
     });
   }
 
-  /** 关闭广播通道（测试与销毁用）。之后 {@link notify} 是空操作。 */
+  /** 关闭广播通道、撤回 {@link markOpen} 的登记（测试与销毁用）。之后 {@link notify} 是空操作。 */
   close(): void {
     this.closed = true;
+    this.ended.resolve();
     this.channel?.close();
     this.incoming.complete();
   }
