@@ -1,6 +1,8 @@
 # Code Scanning 告警跟踪
 
-> 数据源：GitHub CodeQL（本仓库的 Security → Code scanning 页面）。
+> **现状（2026-12-24）**：本仓库还没有启用 GitHub code scanning。默认设置是 `not-configured`，`.github/workflows` 里没有运行 CodeQL 的工作流，告警与分析接口都返回 404（`no analysis found`），所以目前没有任何 CodeQL 结果。下方的空表只表示没有跟踪条目，不表示扫描过且没有告警。
+>
+> 以下流程在启用扫描后适用。数据源：GitHub CodeQL（本仓库的 Security → Code scanning 页面）。
 > 本目录是**工作集，不是档案库**：只有 GitHub 上还 `open`、或本地处置尚未落地的告警才保留文件，一条告警一个文件。
 
 ## 生命周期

@@ -12,6 +12,8 @@ Aiao Desktop 使用 `ADESK-US-*` / `ADESK-EPIC-*` 编号，在本目录独立统
 
 产品根保留 `aiao-desktop` 这个 Nx 项目名，承载需求门禁、安全门禁与聚合验证 `verify`；子项目名加后缀（`aiao-desktop-web`、`aiao-desktop-e2e`）。e2e 只通过 web 的构建产物验证行为，不 import web 的源码。眼下没有跨应用共用的代码，不建产品私有包；出现真实的共用需要时，按治理办法建 `@aiao-desktop/*` 私有包。
 
+2026-12-24 注：Tauri 候选宿主与打包在 `apps/tauri`，背景见 [D-27](#d-27原生安装版使用-tauri)。
+
 US-213 的 Node 网关归 `apps/gateway`，交互终端入口与安装版 CLI 共用 `apps/gateway/src/core/`。产品根的私有 manifest 声明 Node 专用依赖。跨应用浏览器回归放在 `scripts/gateway-browser/`，由产品根 Nx 目标验收；web、e2e 不导入网关模块。
 
 ## D-03：只有前端，敏感密钥不进产物
@@ -34,9 +36,9 @@ Photos 的内置样片由桌面以同源 WebP 按需提供。Photos 的在线搜
 
 ## D-06：本地开发用固定端口与开发导航
 
-本地开发统一用 `pnpm nx dev aiao-desktop` 启动，做法参考 aiao-media 的开发入口（2026-11-12 用户要求）。端口固定：Web 开发服务器 4410、正式构建预览 4411、开发导航 4412，统一登记在 `scripts/dev/services.mjs`，与仓库里多数 Angular 应用的 4200、Web Desktop 与 aiao-media 的 4300 段、aiao-model-design 的 4400 段错开。端口被占用时直接失败，不自动换号，因为导航页上的链接依赖固定地址。
+本地开发统一用 `pnpm nx dev aiao-desktop` 启动，做法参考 aiao-media 的开发入口（2026-11-12 用户要求）。端口固定：Web 开发服务器 4410、正式构建预览 4411、开发导航 4412（2026-12-24 注：后来加入的 cladue 网关固定用 4413，登记在同一文件；它的端口被占用时只在导航页显示状态，其他开发入口仍可用），统一登记在 `scripts/dev/services.mjs`，与仓库里多数 Angular 应用的 4200、Web Desktop 与 aiao-media 的 4300 段、aiao-model-design 的 4400 段错开。端口被占用时直接失败，不自动换号，因为导航页上的链接依赖固定地址。
 
-产品没有服务端，开发导航由产品根的本地 Node 服务提供：只监听 `127.0.0.1`，只接受指向本机的 Host，不进入 web 的构建产物，页面里也不放任何密钥（[D-03](#d-03只有前端敏感密钥不进产物)）。正式构建预览不随代码热更新，不随 `nx dev` 启动，需要时单独运行。
+产品没有服务端（2026-12-24 注：这里指网页版；后来加入的 Node 网关见 [D-02](#d-02产品根目录与应用拆分)），开发导航由产品根的本地 Node 服务提供：只监听 `127.0.0.1`，只接受指向本机的 Host，不进入 web 的构建产物，页面里也不放任何密钥（[D-03](#d-03只有前端敏感密钥不进产物)）。正式构建预览不随代码热更新，不随 `nx dev` 启动，需要时单独运行。
 
 ## D-07：系统数据存在本地 SQLite
 
@@ -80,7 +82,7 @@ Vivari 1.3.0 的 fs-change 事件不报虚拟机里进程自己的写入，所�
 
 ## D-11：集成应用经 Orbit 隔离运行
 
-集成应用用仓库自己维护的 `@aiao/orbit` 运行（第一版 Web Desktop 也用它，但两个产品各自接线）：预装应用共用桌面页的运行内核，允许来源从登记表推导；批准目录应用每个窗口独立创建运行内核，只放行该已安装版本的精确 HTTPS 来源；每个窗口一个实例，应用在独立的 iframe 文档里运行，桌面不代理也不改写应用的 DOM 与样式。
+集成应用用仓库自己维护的 `@aiao/orbit`（2026-12-24 注：拆仓后源码在平台仓库 `aiao-io/aiao`，本仓库从 npm 安装）运行（第一版 Web Desktop 也用它，但两个产品各自接线）：预装应用共用桌面页的运行内核，允许来源从登记表推导；批准目录应用每个窗口独立创建运行内核，只放行该已安装版本的精确 HTTPS 来源；每个窗口一个实例，应用在独立的 iframe 文档里运行，桌面不代理也不改写应用的 DOM 与样式。
 
 窗口与实例一一对应：打开即装载，应用显式报告就绪后才算打开成功；最小化动画结束后通知应用隐藏，还原前通知显示，iframe 始终不移动、不重载；关闭即销毁。失败（加载失败、超时、应用自报失败、整页导航）只影响所在窗口，窗口给出原因与重试，重试新建实例。父页面无法感知焦点在两个跨源 iframe 之间移动，所以后台的集成应用窗口盖激活层，点一下只激活窗口，再把键盘焦点交给应用。
 
@@ -96,13 +98,13 @@ Orbit 是两个产品共用的包：Aiao Desktop 与 Web Desktop 各自接线、
 2. 接入 `@aiao/orbit/client`：在路由与业务初始化之前调用 `connectOrbitClient()`；真实渲染完成后调用 `ready()`；启动失败调用 `fail(原因)`。独立打开（不在桌面里）时 `connectOrbitClient()` 返回空，应用照常启动。握手令牌由嵌入方随地址传入，不是秘密；只接受特定桌面的应用在连接时传 `acceptHostOrigin`，信任宿主时以浏览器给出的 `orbit.context.hostOrigin` 为准，不信宿主自报的属性（2026-11-24 分支评审补充）。
 3. 不做整页导航（Orbit 视为失败）；不依赖弹窗与模态框；不依赖 `showOpenFilePicker()`、`showDirectoryPicker()` 这类文件句柄 API——它们在跨源 iframe 里被浏览器拒绝并抛 `SecurityError`（Aiao Code 的 `showDirectoryPicker` 已实测）；数据留在应用自己的来源里。
 
-普通 `<input type="file">` 不在第 3 条的限制里：HTML 标准给 `showPicker()` 保留了对 file / color 类型的跨源例外。它在 Orbit 的 sandbox 与桌面界面里能否使用没有验收，应用要依赖它之前先在桌面里实测；桌面不替应用代办浏览器的文件选择。
+普通 `<input type="file">` 不在第 3 条的限制里：HTML 标准给 `showPicker()` 保留了对 file / color 类型的跨源例外。它在 Orbit 的 sandbox 与桌面界面里能否使用没有验收，应用要依赖它之前先在桌面里实测（2026-12-24 注：Aiao Code 的本机文件夹输入已由 [US-208](stories/application/ADESK-US-208-aiao-code-file-copy.md) #5 在本地正式构建上验收，其他用法仍要先实测）；桌面不替应用代办浏览器的文件选择。
 
 接入说明写在[产品 README](../README.md#接入集成应用)。契约以后要放宽（例如放行弹窗、由桌面代办文件选择）时，先改 Orbit 与本条，再立故事。
 
 ## D-13：Aiao Code 用线上发布版本
 
-第一个集成应用是 Aiao Code（仓库里的 `apps/aiao-vscode`），桌面登记的入口是它的线上地址 `https://vscode.aiao.io/`（用户于 2026-11-13 指定），不打包进桌面，也不固定版本：Aiao Code 发布即生效，Orbit 的版本标识只是身份元数据。代价是 Aiao Code 的发布可能弄坏桌面里的接入，所以 Aiao Code 的发布流程在发布后要跑桌面的线上验收（`aiao-desktop-e2e:verify-aiao-code`）；冒烟拦截全部外网请求，用替身应用验证桌面这一侧，不依赖线上。
+第一个集成应用是 Aiao Code（仓库里的 `apps/aiao-vscode`；2026-12-24 注：拆仓后在独立仓库 `aiao-io/aiao-vscode`），桌面登记的入口是它的线上地址 `https://vscode.aiao.io/`（用户于 2026-11-13 指定），不打包进桌面，也不固定版本：Aiao Code 发布即生效，Orbit 的版本标识只是身份元数据。代价是 Aiao Code 的发布可能弄坏桌面里的接入，所以 Aiao Code 的发布流程在发布后要跑桌面的线上验收（`aiao-desktop-e2e:verify-aiao-code`）；冒烟拦截全部外网请求，用替身应用验证桌面这一侧，不依赖线上。
 
 Aiao Code 为接入补了 `Cross-Origin-Resource-Policy: cross-origin`，带 COEP 的任意站点都能嵌入它；嵌入范围本来就不受限（没有 `frame-ancestors`），这次没有收紧，避免打断第一版 Web Desktop 对它的嵌入。
 
@@ -152,7 +154,7 @@ Aiao Code 为接入补了 `Cross-Origin-Resource-Policy: cross-origin`，带 COE
 5. **不重复跑冒烟**：发布前的完整门禁是 `aiao-desktop:verify`（与 CI 同款），发布命令只守住托管相关的失败（响应头、文件内容、域名）。发布后用本次上传产物的 `index.html` SHA-256 约束 `aiao-desktop-e2e:verify-domains` 和 `aiao-desktop-e2e:verify-aiao-code --desktop-url=<线上地址>`，不把浏览器命中旧部署或边缘改写算作本次验收。验证双域名数据隔离，以及线上桌面加线上 Aiao Code 的真实组合；集成应用有页面错误或控制台错误即判失败。
 6. **从 Pages 确定生产回滚点**：已有生产部署时，核对其编号、独立地址、项目域名、生产分支与自定义域名绑定。可选的 `--previous-index-sha256` 使用独立留存的旧入口摘要，追加旧版独立地址、生产 Pages 别名与全部绑定域名的普通及 Chromium 入口核对。`aiao-desktop:preflight-production` 可在上传前单独查询现有项目与生产部署。主页通过 `Cache-Control: no-transform` 保持上传后的入口字节，发布后仍按实际产物验收页面和离线版本。
 7. **发布可绑定独立验收的完整产物**：`--expected-artifact-sha256` 使用事前留存的摘要，计算基准为按相对路径排序的 `{path,size,sha256}` 数组的紧凑 JSON（UTF-8），包含 Pages 配置与 PWA 文件。在复制上传副本或访问 Pages 前比较，不符立即拒绝；dry-run 可做同样的本机核对。它不等于旧版入口摘要，也不替代副本复核、密钥扫描、线上逐文件对账或浏览器验收。验收后应使用原产物，而非重新构建（哪怕首页相同且只变了 `ngsw.json` 时间戳）。见[冻结候选 dry-run 复验](evidence/2026-12-06/web-release-verified-artifact-dry-run.json)。
-8. **wrangler 子进程有时限**：查询与新建项目 5 分钟（首次含 `pnpm dlx` 下载），上传 10 分钟，超时终止整个进程组（`pnpm dlx` 之下还有 node 与 wrangler，只结束最外层会留下继续上传的孤儿）并失败；上传超时的信息提醒到 Pages 面板核对是否已产生部署。时限、传播等待与自定义域名都登记在 `scripts/deploy/config.mjs`。
+8. **wrangler 子进程有时限**：查询与新建项目 5 分钟（首次含 `pnpm dlx` 下载），上传 10 分钟（2026-12-24 注：wrangler 现在经 `pnpm exec` 取用，见第 2 点，发布时不再下载；时限不变，本条里的 `pnpm dlx` 是当时的做法），超时终止整个进程组（`pnpm dlx` 之下还有 node 与 wrangler，只结束最外层会留下继续上传的孤儿）并失败；上传超时的信息提醒到 Pages 面板核对是否已产生部署。时限、传播等待与自定义域名都登记在 `scripts/deploy/config.mjs`。
 
 回滚：命令在发布前读出当前的生产部署并在结尾打印，在 Pages 面板的部署页回滚到它。回滚只换静态产物，浏览器里已升级的数据不会跟着回滚：回滚目标早于具备降级保护的构建时，旧构建会直接打开新结构的库，所以数据升级过之后，回滚目标要先对照 [ADESK-US-106](stories/desktop/ADESK-US-106-database-upgrade-path.md) 的「回滚目标」表。
 
@@ -160,7 +162,7 @@ Pages 没有绑定自定义域名的 CLI，域名由用户在面板 Custom domai
 
 ## D-17：应用清单是唯一真相源，Applications 是系统投影
 
-**状态：已实现，待完成故事验收与依赖关闭**（[ADESK-US-205](stories/application/ADESK-US-205-application-management.md)）。
+**状态：已实现并验收，故事已关闭**（[ADESK-US-205](stories/application/ADESK-US-205-application-management.md)）。
 
 应用的身份、来源、运行类型、展示位置、Dock 默认固定状态和是否可移除，都登记在应用清单中。`/Applications` 里的 `.app` 是清单的系统投影：首次建库或清单升级时幂等生成包元数据，不能再维护一份独立的应用名称数组。包通过稳定的 `appId` / `bundleId` 回到清单，显示名只用于界面，不参与启动匹配。
 
@@ -187,7 +189,7 @@ Applications、Launchpad、Spotlight、Dock 和菜单栏都从同一个清单投
 
 ## D-18：应用懒加载与宿主系统能力统一
 
-**状态：已实现，待完成故事验收与依赖关闭**（[ADESK-US-206](stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）。
+**状态：已实现并验收，故事已关闭**（[ADESK-US-206](stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）。
 
 桌面启动优先保证 shell 轻量：菜单栏、窗口管理、Dock、清单元数据、应用目录和系统服务急切加载，Finder 也按壳层处理——桌面启动后会自动打开一个 Finder 窗口，其组件单独拆包，与连库并行预热，仍按壳层启动资源处理；其余任何应用实现、应用 seed、bundled HTML 入口和 remote-web iframe 都在真正打开时加载。预装描述的是安装与保护状态，不是加载策略。`registry.ts` 不再静态 import 所有内置组件，应用实现通过 dynamic import 拆成按应用加载的 chunk；应用数据初始化也按功能域延迟，触发点是该数据域第一次被读取，而不是第一次打开该应用：通知中心的小组件（日历、天气、股票、提醒事项）在壳层里读这些域，读取时触发对应域的种子。
 
@@ -237,7 +239,7 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-22：运营批准目录与版本切换
 
-2026-11-17，依据用户“完成所有不需要人工干预的任务”的授权，按 [US-207](stories/application/ADESK-US-207-approved-app-catalog.md) 实施。当前为未发布源码增量，交付状态以故事与证据为准。
+2026-11-17，依据用户“完成所有不需要人工干预的任务”的授权，按 [US-207](stories/application/ADESK-US-207-approved-app-catalog.md) 实施。当时为未发布源码增量，交付状态以故事与证据为准。
 
 - 目录与桌面同源，构建固定 SHA-256；缓存只有摘要在当前构建批准列表中且内容重新验真后才可授予能力。远程目录不能自行扩大来源、权限或版本。单项非法条目明确报告，重复版本和冲突身份一并拒绝。
 - 安装集只保存应用 ID、当前版本和上一版本。可运行入口、包标识和两层权限始终来自批准目录；可选应用 ID 使用 `catalog:` 前缀，不能替代预装应用。正式目录初始为空，实际条目和不可变历史入口由运营及发布方提供；测试目录是明示的受控夹具。
@@ -249,7 +251,7 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-23：受控游戏暂停与真实运行状态
 
-状态：本地正式构建自动验收完成，未发布（ADESK-US-112）。2026-11-17 按用户自动完成授权实施，范围与验证见[计划](plans/2026-11-17-runtime-capabilities.md)。
+状态：本地正式构建自动验收完成，当时未发布（ADESK-US-112）。2026-11-17 按用户自动完成授权实施，范围与验证见[计划](plans/2026-11-17-runtime-capabilities.md)。
 
 - 只对自带游戏增加明确的生命周期桥接：停止 `setAnimationLoop` 与 AudioContext，恢复绘制前重设时钟；最小化、锁屏、睡眠、页面不可见均隐藏。可见但未获焦点的窗口仍可绘制。
 - 暂停不卸载 iframe、不清空游戏状态；运行中的游戏进入自身暂停菜单，恢复窗口后由用户继续。音频仅恢复此前已允许播放的上下文，不绕过浏览器的用户手势要求。
@@ -321,7 +323,7 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 
 ## D-30：远程编码客户端的目标形态
 
-状态：已接受，尚未实现（[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)、[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[ADESK-US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[ADESK-US-215](stories/application/ADESK-US-215-remote-terminal.md)）。2026-12-01 用户拍板：先做 US-213 阶段 A；US-214 v1 采用网关协议，不用 RxDB 变更日志复制，且仅远程到本地；US-210 收窄为远程目标登记与连接底座。其余已接受选项与依据见[可行性研究](plans/remote-coding-client-feasibility.md)「开放决策点」：
+状态：已接受；本机档已实现并通过验收，真实授权目标的跨机连接与局域网延迟待验，四个故事仍为进行中（[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)、[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[ADESK-US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[ADESK-US-215](stories/application/ADESK-US-215-remote-terminal.md)）。2026-12-01 用户拍板：先做 US-213 阶段 A；US-214 v1 采用网关协议，不用 RxDB 变更日志复制，且仅远程到本地；US-210 收窄为远程目标登记与连接底座。其余已接受选项与依据见[可行性研究](plans/remote-coding-client-feasibility.md)「开放决策点」：
 
 - 客户端形态：登记为桌面内置应用（builtin 组件），从 Dock 与启动台打开；agent 网关是独立可部署产物（远程目标上跑的 Node 进程），客户端本体不写死桌面耦合，后续可提取为独立 B/S 产品。
 - overlay 协议与存储：US-214 v1 由远程网关通过应用层协议发送快照、带版本号的增量与回执；桌面以本地 RxDB 实体持久化，不把远端网关当作 RxDB replication backend。RxDB 网关远端角色另随平台 US-712 阶段 B 立项。文件字节不进入变更日志，按需走外置载荷通道（manifest + 字节区间拉取），以支持提交后清理。
@@ -334,6 +336,8 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 阶段 A 的编码网关只监听回环地址。每条连接都要核对精确的桌面来源与目标身份；来源校验不能代替用户配对。编码网关由操作者配置可重复使用的固定配对码。配对换取的会话凭据独立且限时，可立即撤销。固定码和会话凭据均不得进入 URL、日志或桌面备份。断线重连重新检查授权，未配对或已撤销时不得执行任何操作。
 
 连接成功不等于获得文件或命令权限。引擎运行在用户授权的隔离工作区中；没有可验证的 OS 隔离时不开放 shell。桌面不接收或中转 Claude.ai 登录凭据。阶段 B 的真实远程连接需额外验证传输加密、目标身份与权限撤销，不沿用本机 HTTP 的信任条件。
+
+2026-12-24 注：以上边界不变，补记实现现状。网关默认仍只监听回环地址；用 CLI 运行时，操作者指定私有 IPv4 接口并提供证书后，可改用 HTTPS 监听，目前只在同一台机器上测试过（回环，以及同机 Docker 私网里的 Linux 网关），跨机验收待真实授权设备（[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md) 阶段 B）。除固定配对码外，Mica 和未配置固定码的 CLI 签发一次性配对码，60 秒内有效、只能用一次。
 
 ## D-32：cladue 设置弹窗与退出
 

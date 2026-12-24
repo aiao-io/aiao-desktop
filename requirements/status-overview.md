@@ -2,7 +2,7 @@
 
 2026-12-24 更新。当前 58 条 Done、8 条 In Progress、0 条 In Review、0 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
 
-2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；本次没有生产发布。
+2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；当时没有生产发布，2026-12-06 已在两个生产域名上[复验断网重载](evidence/2026-12-06/web-production-75112ae0-readback.json)。
 
 ## 状态汇总
 
@@ -19,7 +19,7 @@
 
 A01～A06 已归档。内置应用的 66 组 Chromium 冒烟和产品 `verify` 通过。网页完整复跑通过 2821 项单测，行覆盖率 95.47%。Aiao Code 工作台拖拽已在后续全仓串行执行中通过。该轮发现的 OPFS 打开回归已修复，React、Vue 在 Chromium 上均复验通过。整仓串行门禁已于 2026-12-04 全绿并归档（59m32s，462 任务 0 失败，GATE_EXIT=0；冒烟 67 组全过）。[门禁归档](evidence/2026-12-04/full-gate.json)[逐应用台账](plans/2026-11-17-builtin-workflows.md) · [产品门禁汇总](evidence/2026-12-03/product-verification-builtin-workflows.json) · [OPFS 定向复验](evidence/2026-12-03/opfs-open-contention-regression.json)
 
-A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨标签页、中断、已有数据保留和复制日期验证。2026-12-04 独立复测当前产物冷启动 P95 为 2988 ms，3000 ms 门槛达成，A07 关闭。A08 全量门禁已通过、A09 逐项复核完成；自动完成计划关闭。剩余为用户/设备门控项（Tauri 拍板与签名、VoiceOver、双机局域网、生产发布放行等，见[自动完成计划](plans/2026-11-17-autonomous-completion.md)的外部条件登记）。[兼容性与性能样本](evidence/2026-12-03/initial-workspace-browser-compatibility.json) · [独立复测](evidence/2026-12-04/launch-latency.json) · [自动完成计划](plans/2026-11-17-autonomous-completion.md)
+A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨标签页、中断、已有数据保留和复制日期验证。2026-12-04 独立复测当前产物冷启动 P95 为 2988 ms，3000 ms 门槛达成，A07 关闭。A08 全量门禁已通过、A09 逐项复核完成；自动完成计划关闭。剩余为用户/设备门控项（Tauri 正式签名与真实设备、双机局域网、生产发布放行等，见[自动完成计划](plans/2026-11-17-autonomous-completion.md)的外部条件登记；VoiceOver 已于 2026-12-24 验收）。[兼容性与性能样本](evidence/2026-12-03/initial-workspace-browser-compatibility.json) · [独立复测](evidence/2026-12-04/launch-latency.json) · [自动完成计划](plans/2026-11-17-autonomous-completion.md)
 
 将普通种子文件也改为每四个共用一次事务的两次试验中，冷启动中位数分别从 5886 ms 升至 6235 ms、从 6012 ms 升至 6280 ms，已撤回该试验。[初始卷样本](evidence/2026-12-03/initial-volume-file-batch-trial.json)
 

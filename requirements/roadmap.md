@@ -6,7 +6,7 @@
 
 [ADESK-US-132 界面多语言](stories/desktop/ADESK-US-132-desktop-i18n.md)与 [ADESK-US-212 文件简介与打开方式](stories/desktop/ADESK-US-212-file-info-and-open-with.md)已按 AC 关闭，结果见[状态总览](status-overview.md)与[验收台账](verification-report.md)。往后按下面的顺序推进，前一项不阻塞后一项的地方单独写明：
 
-1. **下一次 Web 发布**：2026-12-06 14:44 起[只读复验](evidence/2026-12-06/web-production-75112ae0-readback.json)发现生产已是 `75112ae0`（Pages 报告分支 `main`、源码 `e7e2450`），不是本机最新候选。用事前冻结的 `main-PTWH67XJ.js` 取独立入口摘要：独立部署地址及两个生产域的普通、Chromium 请求头响应均通过；旧生产摘要仍被正确拒绝。本轮未再观察到自定义域 HTML 改写，不代表其配置永久修复。真实 Chromium 双域入口 6/6、数据隔离 14/14、PWA 两域断网重载和线上 Aiao Code 9/9 通过。与本机冻结候选严格对账：独立地址 **642/643**（首轮 636/643；两次重试补齐超时资源），两个别名 PWA 版本文件 **4/6**；三个线上 `ngsw.json` 字节相同，和本机候选仅差生成时间。严格字节对账未通过，不能从浏览器运行通过推断上传字节一致。另在三地址、两种请求头的 6 次首页响应中都实测到 `Cache-Control: no-transform`；不据此推定边缘配置的来源。下一次发布须先完成同候选的产品与全仓复验，通过 [D-16](decisions.md#d-16发布到-cloudflare-pages一键发布命令) 单独放行；发布前用独立摘要重查当时生产和回滚点，发布后逐文件核对独立地址，再复验双域、PWA 和线上 Aiao Code。旧 `fc005f99` 的[自定义域改写](evidence/2026-12-06/web-production-entry-current-readonly.json)与[634/635 文件对账](evidence/2026-12-06/web-production-asset-readback.json)保留为历史，不作当前部署结论。回滚见 [US-106](stories/desktop/ADESK-US-106-database-upgrade-path.md)。
+1. **下一次 Web 发布**（2026-12-24 注：两个生产域的入口已换成 `main-HRLVALZC.js`，2026-12-16（UTC）构建，源提交未知，仓库里没有这次发布的记录；以下复验只对应当时的 `75112ae0`）：2026-12-06 14:44 起[只读复验](evidence/2026-12-06/web-production-75112ae0-readback.json)发现生产已是 `75112ae0`（Pages 报告分支 `main`、源码 `e7e2450`），不是本机最新候选。用事前冻结的 `main-PTWH67XJ.js` 取独立入口摘要：独立部署地址及两个生产域的普通、Chromium 请求头响应均通过；旧生产摘要仍被正确拒绝。本轮未再观察到自定义域 HTML 改写，不代表其配置永久修复。真实 Chromium 双域入口 6/6、数据隔离 14/14、PWA 两域断网重载和线上 Aiao Code 9/9 通过。与本机冻结候选严格对账：独立地址 **642/643**（首轮 636/643；两次重试补齐超时资源），两个别名 PWA 版本文件 **4/6**；三个线上 `ngsw.json` 字节相同，和本机候选仅差生成时间。严格字节对账未通过，不能从浏览器运行通过推断上传字节一致。另在三地址、两种请求头的 6 次首页响应中都实测到 `Cache-Control: no-transform`；不据此推定边缘配置的来源。下一次发布须先完成同候选的产品与全仓复验，通过 [D-16](decisions.md#d-16发布到-cloudflare-pages一键发布命令) 单独放行；发布前用独立摘要重查当时生产和回滚点，发布后逐文件核对独立地址，再复验双域、PWA 和线上 Aiao Code。旧 `fc005f99` 的[自定义域改写](evidence/2026-12-06/web-production-entry-current-readonly.json)与[634/635 文件对账](evidence/2026-12-06/web-production-asset-readback.json)保留为历史，不作当前部署结论。回滚见 [US-106](stories/desktop/ADESK-US-106-database-upgrade-path.md)。
 2. **A06 内置应用验收**已完成 B03～B08。A07 冷启动门槛 2026-12-04 达成（独立复测 P95 2988 ms），12 月 5 日的[合并版严格复测](evidence/2026-12-05/launch-latency-integrated-candidate.json)测得 P95 2974 ms；更新产物 `main-63QY7E5C.js` 的[严格复测](evidence/2026-12-05/launch-latency-responsive-merge-candidate.json)也通过。A08 全仓门禁和 A09 证据复核均已于 12 月 4 日归档，自动完成计划关闭。当前 `main-6JRYQMC3.js` 的[独立 Brotli 冷启动门禁](evidence/2026-12-06/launch-latency-current-web-candidate.json)通过（P95 2810 ms、30 次）；产品聚合见第 1 项，当前提交的全仓门禁另验。[逐应用台账](plans/2026-11-17-builtin-workflows.md) · [自动完成计划](plans/2026-11-17-autonomous-completion.md)
 3. **[远程编码](epics/ADESK-EPIC-006.md)**：US-213 阶段 A 已完成。2026-12-20 [五段回环复验](evidence/2026-12-20/lan-latency-loopback.json)覆盖远程文件确认卡，另见[编辑器独立复测记录](plans/ADESK-US-214-evidence.md)。[US-213/214/215 的四段延迟套件已在本机回环跑通](evidence/2026-12-05/lan-latency-loopback-onrender.json)，终端使用 xterm 实际渲染回调，超标对照会失败。Aiao Code [独立访问回归](evidence/2026-12-05/aiao-code-standalone-overlay-boundary.json)已补验。下一步是在真实授权设备上验收连接、恢复与局域网延迟；[编辑器刷新延迟](plans/lan-acceptance-kit.md#单独取证us-413-编辑器局域网延迟)已有独立 30 次取样工具，不用桌面工作区行替代；最新 [HEAD 历史复用 A/B/B/A](evidence/2026-12-06/aiao-code-editor-head-history-qualification.json)的两轮候选同机回环 P95 为 443.36 / 440.31 ms（各 30 次），通过 500 ms 门槛；异机档继续验收。[ADESK-US-218 cladue 记住配对](stories/application/ADESK-US-218-cladue-remember-pairing.md)依赖 US-217 的设置弹窗与断开入口（其实现已随「整合 Gateway 与编码设置」合入），2026-12-08 起实现，口径按 [D-33](decisions.md#d-33cladue-记住本机配对码)；2026-12-09 两条故事 AC 全部关闭（含备份归档排除的浏览器验收，见[验收台账](verification-report.md)）。
 4. **[Tauri 安装版](epics/ADESK-EPIC-005.md)**：Finder 直接覆盖中断会移除旧版；[先暂存的 Finder 复制中断与重试](evidence/2026-12-05/macos-finder-staged-copy-retry.json)已在此前 Mac 候选实测，旧版保留且新旧版都能读回原数据。Mac 历史 `0.1.0` 旧库的留存快照已逐项核对 [186 条目录记录](evidence/2026-12-06/macos-real-cross-schema-directory-preservation.json)与 [95 个非出厂例外文件体](evidence/2026-12-06/macos-real-cross-schema-file-body-preservation.json)。[跨 schema 界面读回和两次正常退出](evidence/2026-12-06/macos-real-cross-schema-gui-and-clean-exit.json)已在这台 Mac 的另一份旧库完成，后台重开白窗已用[当前原生候选做正反对照并修复](evidence/2026-12-06/macos-inactive-window-paint.json)，未激活也显示登录。[浏览器备份导入当前 Mac 候选](evidence/2026-12-06/macos-current-browser-native-import.json)已验证文稿、备忘录和深色在退出重开后保留。还需这台 Mac 上的整机断网首启及重开，以及 Windows 验收：[CI runner 的安装、升级、卸载与重装](evidence/2026-12-23/windows-lifecycle-ci.json)已通过，[备份导入、跨 schema 迁移失败与重试、确认删除](evidence/2026-12-24/windows-recovery-ci.json)也已通过，仍缺至少一次真实设备的人工安装记录（AC#7 口径见故事）；首版只出内部测试包（ad-hoc 签名），正式签名、公证与官方更新源推迟到正式对外发布前，届时写明 Gatekeeper / SmartScreen 绕过步骤。Q6～Q8 已于 2026-12-09 拍板，见[评审记录](plans/2026-12-01-unfinished-stories-review.md#拍板结果)。[断网交接预检](evidence/2026-12-06/macos-offline-handoff-preflight.json)已确认当前套件、取证脚本及预留空 HOME，无需第二台 Mac；预检没有启动应用，也不算整机断网通过。[修复白窗的 Mac 候选](evidence/2026-12-06/macos-inactive-window-paint.json)已核验包完整性及内嵌 Web 入口，并另备空工作区；此前候选的[联网重开](evidence/2026-12-05/macos-candidate-adhoc-integrity.json)不计本轮[整机断网首启与重开](plans/macos-native-acceptance-kit.md)。[正式 DMG 权限门禁](evidence/2026-12-06/macos-final-dmg-executable-mode-gate.json)已验证 `0700` 拒绝、`0755` 通过；[macOS 发行构建演练](evidence/2026-12-06/macos-release-build-isolated-umask.json)已从严格 `umask` 和旧缓存下生成主程序为 `0755` 的 DMG，仅用 ad-hoc 应用签名，未做正式签名或公证，也未替换离线候选。[引擎矩阵自检](plans/ADESK-US-010-evidence.md)（US-010 AC#8）的 macOS 半边已于 2026-12-14 取证，自检查出的外链与下载静默失败、Safari 内嵌所需的 `credentialless` 缺失按 [D-34](decisions.md#d-34安装版的外部链接下载与网页内嵌) 补齐；WebView2 已有[双平台 CI 结果](plans/ADESK-US-010-evidence.md)，Windows 实机安装与手动点击仍待验收。Windows 已核对同一 Web 摘要及同 schema 的[双版本候选](evidence/2026-12-06/windows-native-current-startup-candidate-pair.json)；[实机交接](plans/windows-native-acceptance-kit.md)另附[真实旧库 → 最新候选的跨 schema 套件](evidence/2026-12-06/windows-cross-schema-current-startup-handoff.json)和独立的迁移故障夹具，均待 Windows 实跑。
@@ -16,7 +16,7 @@
 
 后续 overlay 修复产物 `main-UOEFY5E5.js` 已通过[本机双域隔离、线上 Aiao Code 嵌入、字节门禁与发布 dry-run](evidence/2026-12-05/web-release-overlay-preflight.json)。同指纹的[独立 Brotli 冷启动](evidence/2026-12-05/launch-latency-overlay-candidate.json) P95 2973 ms（30 次），通过 3000 ms 门槛；[产品聚合门禁](evidence/2026-12-05/product-verify-overlay.json)在 US-214 AC#14 失败，未发布。修复 Git 提交与快照字节读取竞争后，[聚合重跑](evidence/2026-12-05/product-verify-overlay-race.json)中 US-214 AC#14 与宿主页 5/5 通过；全量仍因真实 Docker 终端用例在发送首条命令时失败而未通过。只读复验确认既有生产版在普通 HTTP 下与已发布摘要一致，但 Chromium 收到的自定义域入口仍被改写。[复验证据](evidence/2026-12-05/web-release-production-edge-recheck.json)；[发布说明](../README.md#发布)登记了只排除此域名、先验旧版再发新版的顺序。
 
-终端首条命令与 Dock 焦点修复后的候选 `main-PXDCIVA2.js` 已通过[产品聚合](evidence/2026-12-05/product-verify-cursor-dock.json)，真实 Docker 浏览器 10/10、US-214 AC#14 通过。同一摘要的独立 Brotli 冷启动初测 P95 3019 ms，待其它重型验证结束后再测为 2886 ms，随后严格门禁复测 2861 ms（每轮 30 次、门槛 3000 ms）；[保留三轮结果](evidence/2026-12-05/launch-latency-cursor-dock-recheck.json)。自定义域摘要问题仍阻止发布。最新 [macOS `0.1.2` 隔离候选](evidence/2026-12-05/macos-offline-kit-current-candidate.json)已通过严格包完整性检查并暂存，留待本机断网验收。
+终端首条命令与 Dock 焦点修复后的候选 `main-PXDCIVA2.js` 已通过[产品聚合](evidence/2026-12-05/product-verify-cursor-dock.json)，真实 Docker 浏览器 10/10、US-214 AC#14 通过。同一摘要的独立 Brotli 冷启动初测 P95 3019 ms，待其它重型验证结束后再测为 2886 ms，随后严格门禁复测 2861 ms（每轮 30 次、门槛 3000 ms）；[保留三轮结果](evidence/2026-12-05/launch-latency-cursor-dock-recheck.json)。当时自定义域摘要问题仍阻止发布（2026-12-06 复验时未再观察到，见上面第 1 项）。最新 [macOS `0.1.2` 隔离候选](evidence/2026-12-05/macos-offline-kit-current-candidate.json)已通过严格包完整性检查并暂存，留待本机断网验收。
 
 更新后的本地候选 `main-PXDCIVA2.js` 修复远程终端误吞首条命令和 Dock 关窗后抢焦点；[修复证据](evidence/2026-12-05/terminal-cursor-and-dock-focus-regression.json)已登记，同一摘要的聚合与独立冷启动结果见上段。
 
@@ -32,7 +32,7 @@
 
 2026-11-18 进度：A01～A05 已完成本地自动验收，包括 US-112、US-113 与 US-208；A06 已完成 US-114～US-127 的本地自动验收，媒体、书架等应用流程及 React 自动验收仍继续，未作本轮生产发布。
 
-## 本次收尾
+## 2026-11-14 正式发布收尾（各项现已关闭）
 
 1. 按[D-20](decisions.md#d-20接受两项回溯基线例外并批准本次正式发布)接受US-008 #10与US-206 #7的一次历史流程例外。固定历史提交、数值门槛、回溯测量时间与首次拆分失败样本保留。
 2. 按依赖顺序关闭US-008、US-106、US-205、US-206，再关闭US-104、US-105与US-005。各故事AC与硬依赖均须满足。
@@ -75,21 +75,21 @@
 
 ## 远程应用仿真与调度
 
-[ADESK-US-210 远程目标登记、能力声明与连接会话](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 已开始目标登记开发，归入 [ADESK-EPIC-006](epics/ADESK-EPIC-006.md)。US-210 只负责目标登记、能力与连接；Finder、网络应用和通用调度留待后续阶段。该故事是产品未来扩大使用范围的立项入口，当前浏览器版和 PWA 不提供远程执行能力。
+[ADESK-US-210 远程目标登记、能力声明与连接会话](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 已完成目标登记与删除，连接会话已在同机回环上验收，跨机验收待真实授权设备，归入 [ADESK-EPIC-006](epics/ADESK-EPIC-006.md)。US-210 只负责目标登记、能力与连接；Finder、网络应用和通用调度留待后续阶段。该故事是产品未来扩大使用范围的立项入口，当前浏览器版和 PWA 要连接用户自己运行的网关才能远程执行，目前只在本机档验收。
 
 同一 Epic 下新立项 [ADESK-US-213 远程编码客户端](stories/application/ADESK-US-213-remote-coding-client.md)（连接远程目标上的 agent 网关，聊天式界面与实时状态）、[ADESK-US-214 工作区未提交变更回显与提交清理](stories/application/ADESK-US-214-working-tree-overlay-sync.md)（git 同步之外的未提交 overlay 同步）与 [ADESK-US-215 远程终端](stories/application/ADESK-US-215-remote-terminal.md)（Terminal 连接远程目标执行命令）。三者都先经阶段 A 在本机端到端验证，再接入远程目标；排序上 213 先于 214/215，214 的阶段 C 依赖 Aiao Code 侧 [US-413](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/requirements/stories/US-413-remote-code-echo.md) 的回显注入。低延迟按各故事 AC 的测量口径验收（见 US-213 AC#13～#16、US-214 AC#11/#12、US-215 AC#6/#7 与 US-413 的延迟行）。可行性研究见 [远程编码客户端可行性研究](plans/remote-coding-client-feasibility.md)。后续 [ADESK-US-217 cladue 设置与退出](stories/application/ADESK-US-217-cladue-settings-and-quit.md) 把本地 / 远程项目配置收进设置弹窗并提供退出入口，依赖 US-213 的客户端界面，不影响 213/214/215 的验收顺序。
 
 ## 扩大使用范围的条件
 
-扩大使用范围前，仍需完整文件工作流、备份恢复、保存失败与配额边界、明确的浏览器支持矩阵、升级与回滚边界。TextEdit 文档工作流、Finder 文件管理、完整备份和存储故障恢复已由 ADESK-US-109～111 完成；后续应用目录和运行能力按自动完成计划逐项立项和验收，原方向见[后续方向](future-requirements.md)。
+扩大使用范围前，仍需完整文件工作流、备份恢复、保存失败与配额边界、明确的浏览器支持矩阵、升级与回滚边界。TextEdit 文档工作流、Finder 文件管理、完整备份和存储故障恢复已由 ADESK-US-109～111 完成；应用目录（ADESK-US-207）和当时列出的运行能力（ADESK-US-112、ADESK-US-113、ADESK-US-208）也已按自动完成计划逐项立项，并通过本地正式构建验收，原方向见[后续方向](future-requirements.md)。
 
 新方向先补具体场景、验收范围和对冒烟的影响，再立故事。改变产品边界时同步更新[决策](decisions.md)。
 
 [ADESK-US-208 Aiao Code 文件复制与嵌入边界](stories/application/ADESK-US-208-aiao-code-file-copy.md) 已完成本地正式构建自动验收：单文件和项目归档显式复制、嵌入目录输入与登录限制；两个存储域独立，单次 512 KiB，真实账号与线上发布单列。
 
-A06 已建立[逐应用台账](plans/2026-11-17-builtin-workflows.md)，[US-114 内置内容复制与打印](stories/desktop/ADESK-US-114-content-actions.md)已完成，继续处理草稿保护及其余主要任务。
+A06 已建立[逐应用台账](plans/2026-11-17-builtin-workflows.md)，[US-114 内置内容复制与打印](stories/desktop/ADESK-US-114-content-actions.md)已完成，草稿保护及其余主要任务也已随 A06 验收。
 
-[US-115 提醒事项草稿保护](stories/desktop/ADESK-US-115-reminder-drafts.md)已完成：失败保留输入、稳定 ID 重试、关闭等待及五组关联回归通过；继续 Notes 等其余写入流程。
+[US-115 提醒事项草稿保护](stories/desktop/ADESK-US-115-reminder-drafts.md)已完成：失败保留输入、稳定 ID 重试、关闭等待及五组关联回归通过。
 
 [US-116 备忘录编辑保护](stories/desktop/ADESK-US-116-note-drafts.md)已完成：保存失败、导航等待、并发冲突、副本恢复与六组正式构建回归通过。
 
@@ -113,7 +113,7 @@ A06 已建立[逐应用台账](plans/2026-11-17-builtin-workflows.md)，[US-114 
 
 [US-126 Font Book 字体族搜索](stories/desktop/ADESK-US-126-fontbook-search.md)已完成自动验收：本地字体族支持名称搜索、空结果和清空恢复，筛选后的字体标题与示例文字保持一致；系统字体安装、删除和冲突管理仍未接入。
 
-[US-127 Settings 分区搜索](stories/desktop/ADESK-US-127-settings-search.md)已完成自动验收：本地设置分区支持名称搜索、空结果、清空恢复和面板联动；各面板完整系统 API、远程账号、权限中心和跨设备同步仍未接入。A06 剩余项见[逐应用台账](plans/2026-11-17-builtin-workflows.md)。
+[US-127 Settings 分区搜索](stories/desktop/ADESK-US-127-settings-search.md)已完成自动验收：本地设置分区支持名称搜索、空结果、清空恢复和面板联动；各面板完整系统 API、远程账号、权限中心和跨设备同步仍未接入。A06 已归档，各应用当时的实测结果见[逐应用台账](plans/2026-11-17-builtin-workflows.md)。
 
 ## Git 工作区增量（2026-11-22）
 
