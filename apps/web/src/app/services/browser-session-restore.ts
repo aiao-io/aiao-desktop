@@ -44,6 +44,9 @@ const INPUT_EVENTS = ['pointerdown', 'keydown'] as const;
 /** 连续操作时隔多久重新标记一次活跃（毫秒）：一直在用的标签页被别的标签页抢先后，靠它拿回来。 */
 const INPUT_ACTIVE_INTERVAL = 10_000;
 
+/** 隔多久看一次焦点有没有回到本页（毫秒）。 */
+const FOCUS_CHECK_INTERVAL = 1000;
+
 const ALL = { combinator: 'and' as const, rules: [] };
 
 type PreferenceRow = InstanceType<typeof SystemPreference>;
@@ -176,11 +179,21 @@ export class BrowserSessionRestore {
   private listenLifecycle(): void {
     const source = this.lifecycle;
     if (!source) return;
-    const onFocus = (): void => this.markActive();
-    /* 别的浏览器窗口移开、本页只是露出来时也会变为可见，那时用户用的还是别的标签页。 */
-    const onVisibility = (): void => {
-      if (source.visibilityState === 'visible' && source.hasFocus()) this.markActive();
+    let focused = source.hasFocus();
+    const onFocus = (): void => {
+      focused = true;
+      this.markActive();
     };
+    /*
+     * 焦点回到内嵌应用的 iframe 里时，桌面页收不到 focus，iframe 里的点击和按键也传不过来，变为可见的那一刻又还没有焦点，
+     * 所以定时看一次。别的浏览器窗口移开、本页只是露出来时一直没有焦点，不会算成活跃。
+     */
+    const checkFocus = (): void => {
+      const now = source.visibilityState === 'visible' && source.hasFocus();
+      if (now && !focused) this.markActive();
+      focused = now;
+    };
+    const focusTimer = setInterval(checkFocus, FOCUS_CHECK_INTERVAL);
     /* 普通加载也有 pageshow，在后台打开的标签页同样收到，不能当成用户在用；只认从往返缓存回来的。 */
     const onPageShow = (event: { readonly persisted?: boolean }): void => {
       if (event.persisted) this.markActive();
@@ -189,7 +202,7 @@ export class BrowserSessionRestore {
       if (!event.persisted) this.closing = true;
     };
     source.addEventListener('focus', onFocus);
-    source.addEventListener('visibilitychange', onVisibility);
+    source.addEventListener('visibilitychange', checkFocus);
     source.addEventListener('pageshow', onPageShow);
     source.addEventListener('pagehide', onPageHide);
     let inputAt = Number.NEGATIVE_INFINITY;
@@ -203,7 +216,8 @@ export class BrowserSessionRestore {
     this.destroyRef.onDestroy(() => {
       INPUT_EVENTS.forEach(type => source.removeEventListener(type, onInput));
       source.removeEventListener('focus', onFocus);
-      source.removeEventListener('visibilitychange', onVisibility);
+      clearInterval(focusTimer);
+      source.removeEventListener('visibilitychange', checkFocus);
       source.removeEventListener('pageshow', onPageShow);
       source.removeEventListener('pagehide', onPageHide);
     });
