@@ -353,6 +353,35 @@ test('网关可从自己独立的 Claude 转录目录分页读取会话与消息
   assert.deepEqual(await readHistory(other, { kind: 'messages', id: sessionId }), []);
 });
 
+test('从中断处续聊后，SDK 补进转录的占位回复不出现在回放里', async t => {
+  const { readHistory } = await import('./history-reader.mjs');
+  let finish = false;
+  const config = await modelFixture(t, (body, res) => textReply(body, res, finish));
+  const sessionId = crypto.randomUUID();
+  const controller = new AbortController();
+  for await (const event of runTextTurn({ ...config, prompt: 'Hold', conversation: { sessionId }, controller })) {
+    if (event.kind === 'text') controller.abort();
+  }
+  finish = true;
+  await Array.fromAsync(
+    runTextTurn({
+      ...config,
+      prompt: 'Continue',
+      conversation: { resume: sessionId },
+      controller: new AbortController()
+    })
+  );
+  const rows = await readHistory(config, { kind: 'messages', id: sessionId });
+  assert.deepEqual(
+    rows.map(row => [row.role, row.text]),
+    [
+      ['user', 'Hold'],
+      ['user', 'Continue'],
+      ['assistant', '桌面']
+    ]
+  );
+});
+
 for (const name of ['sample.txt', '.ssh']) {
   test(`真实 SDK 的文件请求由网关裁决 ${name}`, async t => {
     let asked = 0;
