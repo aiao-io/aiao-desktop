@@ -160,7 +160,7 @@ export function missionMoveIndex(current: number, columns: number, count: number
           [attr.aria-label]="win.title() === win.app.name ? appName(win.app) : win.title()"
           [class.mini]="win.minimized()"
           (click)="activate(win)"
-          (keydown.enter)="activate(win)"
+          (keydown.enter)="activateByKey($event, win)"
           (keydown.space)="activateByKey($event, win)"
           role="button"
           tabindex="0"

@@ -42,7 +42,7 @@
           (dragleave)="fileLeave($event)"
           (dragover)="fileOver($event, slot)"
           (drop)="fileDrop($event, slot)"
-          (keydown.enter)="activateSlot(slot)"
+          (keydown.enter)="activateByKey($event, slot)"
           (keydown.space)="activateByKey($event, slot)"
           (keydown)="iconKey($event, slot)"
           (pointerdown)="press($event, slot)"

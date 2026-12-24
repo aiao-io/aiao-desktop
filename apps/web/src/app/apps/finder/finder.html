@@ -756,7 +756,7 @@
       }
       @if (pathTail(); as tail) {
         <svg appIcon="g-chev-r" style="width: 11px; height: 11px"></svg>
-        <button (click)="jump(null)" tabindex="0" type="button">
+        <button (click)="openSelected()" tabindex="0" type="button">
           <span class="fx-crumb">{{ tail }}</span>
         </button>
       }

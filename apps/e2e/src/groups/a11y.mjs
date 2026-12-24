@@ -95,6 +95,7 @@ const KEYS = [
   'a11y.windows.cycleSwitchesFocusAndFront',
   'a11y.windows.minimizeHandsFocusToNext',
   'a11y.windows.restoreFromDockByKeyboard',
+  'a11y.windows.dockEnterOnlyActivates',
   'a11y.windows.closeHandsFocusOver',
   'a11y.windows.lastCloseFocusesDockIcon',
   'a11y.windows.tabIntoBackgroundRaises',
@@ -106,6 +107,7 @@ const KEYS = [
   'a11y.finder.enterOpensFolderKeepsFocus',
   'a11y.finder.backspaceGoesUp',
   'a11y.finder.commandUpGoesUp',
+  'a11y.finder.pathBarOpensSelection',
   'a11y.finder.listViewArrows',
   'a11y.finder.columnViewArrows',
   'a11y.finder.sidebarKeyboardReorder',
@@ -1204,6 +1206,18 @@ export const a11y = {
         (await menubarFirstApp()) === 'Finder' ? [] : [`菜单栏应显示 Finder，实际 ${await menubarFirstApp()}`]
       );
 
+      /* 窗口里上次停在关闭按钮上，再从 Dock 按 Enter 打开：焦点回到那颗按钮，但同一次 Enter 不能又把它按下去。 */
+      await page.locator('.win[data-app="finder"] .tl .c').focus();
+      await page.locator('#dock .di[data-app="finder"]').focus();
+      await press('Enter');
+      const backOnClose = await focusReaches(page, info => is(info, 'window', 'Close'), 5_000);
+      windows.dockEnterOnlyActivates = problems(
+        backOnClose ? [] : [`从 Dock 打开后焦点应回到 Finder 的关闭按钮，实际 ${brief(await active())}`],
+        (await page.locator('.win[data-app="finder"]:not(.closing)').count()) === 1 ?
+          []
+        : ['在 Dock 图标上按 Enter 把刚打开的窗口关掉了']
+      );
+
       /* ⌘W：关掉前台窗口，焦点交给下一个窗口；关到最后一个，焦点落在它的 Dock 图标上。 */
       await press('Meta+w');
       await until(page, () => !document.querySelector('.win[data-app="finder"]:not(.closing)'), undefined, 5_000);
@@ -1375,6 +1389,28 @@ export const a11y = {
         wentUp ? [] : ['Backspace 没有回到上一级目录'],
         reselected ? [] : [`回到上一级之后应选中刚才所在的 Documents，实际 ${await selectedName()}`],
         (await focusReaches(page, info => info.role === 'option', 5_000)) ? [] : ['回到上一级之后焦点没有留在条目上']
+      );
+      /* 路径栏末尾是选中的条目：打开它，与双击条目一样；不能跳到一个不存在的位置。 */
+      const tail = finderWin.locator('[data-path] button').last();
+      const tailName = (await tail.innerText()).trim();
+      await tail.focus();
+      await press('Enter');
+      const openedFromPath = await until(
+        page,
+        () =>
+          document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Documents'
+      );
+      finder.pathBarOpensSelection = problems(
+        tailName === 'Documents' ? [] : [`路径栏末尾应是选中的 Documents，实际 ${tailName}`],
+        openedFromPath ? [] : ['在路径栏的 Documents 上按 Enter 没有进入这个文件夹'],
+        (await finderWin.locator('.si[aria-current]').count()) <= 1 ? [] : ['侧栏同时有多个项目标成当前位置']
+      );
+      await finderWin.locator('[role="option"]').first().focus();
+      await press('Backspace');
+      await until(
+        page,
+        () =>
+          document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Steve Jobs'
       );
       await press('Meta+ArrowUp');
       const wentUpAgain = await until(

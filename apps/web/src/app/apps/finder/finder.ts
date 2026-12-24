@@ -1073,8 +1073,8 @@ export class FinderApp implements FinderCommands {
     }
   }
 
-  protected jump(index: number | null): void {
-    this.nav(index === null ? [] : this.path().slice(0, index + 1));
+  protected jump(index: number): void {
+    this.nav(this.path().slice(0, index + 1));
   }
 
   protected sortMenu(anchor: HTMLElement, event: MouseEvent): void {
