@@ -146,7 +146,10 @@ test('cladue 退出或刷新后自动恢复本机运行时，显式断开时忘�
   const saved = app.getByRole('list', { name: 'Saved runtimes' });
   await expect(saved.getByRole('button')).toHaveCount(2);
   const firstName = new RegExp(first.port + '$', 'u');
-  await saved.getByRole('button', { name: firstName }).press('Enter');
+  const firstRuntime = saved.getByRole('button', { name: firstName });
+  /* 读取历史期间按钮是禁用的，而 press 不等可用，按早了没有效果。 */
+  await expect(firstRuntime).toBeEnabled();
+  await firstRuntime.press('Enter');
   await expect(model).toHaveText(first.model);
   await expect(saved.getByRole('button').first()).toHaveAccessibleName(firstName);
   await reopenCladue(page, app, actions);
