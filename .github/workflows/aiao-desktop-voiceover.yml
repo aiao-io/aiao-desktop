@@ -1,0 +1,65 @@
+name: Aiao Desktop VoiceOver
+
+# ADESK-US-108 AC#6：在 macOS runner 的 Google Chrome 里用真实的 VoiceOver 走一遍正式构建（apps/e2e/VOICEOVER.md 的
+# V01～V14），按键经 System Events 发出，播报原文从 VoiceOver 取回并逐次核对名称与角色，结果作为 artifact 上传。
+#
+# 由工具驱动，不是人按真实键盘。全程约十几分钟，还要排 macOS runner，所以不随每个 PR 跑：只在走查脚本或本文件改动时跑，
+# 其余按需手动触发（发布前、改了焦点管理或外壳组件之后）。
+#
+# 「允许 AppleScript 控制 VoiceOver」与自动化授权只写在这台用完即弃的 runner 上；不要在自己的机器上照做。
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/aiao-desktop-voiceover.yml'
+      - 'apps/e2e/src/verify-voiceover.mjs'
+      - 'apps/e2e/src/voiceover/**'
+      - 'apps/e2e/src/harness/voiceover.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aiao-desktop-voiceover-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CI: true
+  NX_DAEMON: false
+  NX_TUI: false
+  NX_NO_CLOUD: true
+
+jobs:
+  voiceover:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm exec nx run aiao-desktop-web:build --output-style=stream
+      - name: Allow this disposable runner to script VoiceOver
+        run: |
+          defaults write com.apple.VoiceOver4/default SCREnableAppleScript -bool true
+          defaults write com.apple.VoiceOverTraining doNotShowSplashScreen -bool true
+          printf a | sudo tee /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled >/dev/null
+          now=$(date +%s)
+          columns='service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified'
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" '/Library/Application Support/com.apple.TCC/TCC.db'; do
+            for client in /bin/bash /usr/bin/osascript /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner "$(which node)"; do
+              for target in com.apple.VoiceOver com.apple.systemevents com.google.Chrome; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access($columns) VALUES('kTCCServiceAppleEvents','$client',1,2,3,1,0,'$target',0,$now);"
+              done
+              for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access($columns) VALUES('$service','$client',1,2,3,1,NULL,'UNUSED',0,$now);"
+              done
+            done
+          done
+      - name: Walk V01–V14 with VoiceOver
+        run: node apps/e2e/src/verify-voiceover.mjs "$PWD/voiceover"
+        timeout-minutes: 30
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voiceover
+          path: voiceover/

@@ -1,0 +1,52 @@
+/** VoiceOver（英文界面）对各角色的说法；听到的话里至少要有一种。 */
+const ROLE_WORDS = Object.freeze({
+  menuitem: /submenu|menu item/i,
+  menuitemcheckbox: /menu item/i,
+  button: /button/i,
+  dialog: /dialog/i,
+  alertdialog: /dialog/i,
+  option: /\(\d+ of \d+\)/,
+  combobox: /combo box/i,
+  input: /edit text|checkbox/i,
+  textbox: /text/i,
+  separator: /splitter/i,
+  switch: /switch/i,
+  slider: /slider/i
+});
+/** 只比较名称的开头：长名称（笔记摘要、正文）会被读屏截断或插入停顿。 */
+const NAME_PREFIX = 24;
+
+const letters = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/** 菜单项的文字末尾带着快捷键（`New Finder Window⌘N`），读屏不念它。 */
+const withoutShortcut = name => name.replace(/[⌃⌥⇧⌘].*$/u, '');
+
+/** 停留片刻后 VoiceOver 会补一句操作提示，里面也有角色词，不算对控件本身的播报。 */
+const HINT = /^You are currently on/;
+
+/** 去掉操作提示后的播报全文。 */
+export const content = phrases => phrases.filter(phrase => !HINT.test(phrase)).join(' ');
+
+/**
+ * 听到的话里缺了什么：空数组表示名称与角色都念到了。
+ *
+ * @param {{ role: string | null, tag: string, name: string } | null} focus 键盘焦点所在的元素
+ * @param {readonly string[]} phrases 这次按键之后 VoiceOver 说的话
+ */
+export function missingFrom(focus, phrases) {
+  if (!focus) return ['焦点不在页面的任何控件上'];
+  const heard = content(phrases);
+  if (!heard) return ['没有播报'];
+  const role = focus.role ?? focus.tag;
+  const words = ROLE_WORDS[role];
+  if (!words) return [`没有登记 ${role} 的读法`];
+  return [
+    letters(heard).includes(letters(withoutShortcut(focus.name)).slice(0, NAME_PREFIX)) ?
+      null
+    : `没念名称「${focus.name}」`,
+    words.test(heard) ? null : `没念角色 ${role}`
+  ].filter(Boolean);
+}
+
+/** 连续相同的区域折叠成一个：menubar×15, window×30 → menubar, window。 */
+export const regionsOf = entries =>
+  entries.map(entry => entry.focus?.region ?? 'none').filter((region, index, all) => region !== all[index - 1]);

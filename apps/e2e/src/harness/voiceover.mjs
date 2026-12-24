@@ -3,9 +3,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
-/** 一次按键之后，播报静默多久算说完；以及最多等多久。 */
-const QUIET_SECONDS = 0.9;
-const LISTEN_SECONDS = 8;
+/** 按键之后最多等多久才算没有播报；开口之后静默多久算说完；一次最多听多久。 */
+const FIRST_PHRASE_SECONDS = 3;
+const QUIET_SECONDS = 0.7;
+const LISTEN_SECONDS = 9;
 const SEPARATOR = '\u001e';
 
 /** 美式键盘的虚拟键码：按键经 System Events 走系统事件，不是浏览器协议。 */
@@ -18,12 +19,20 @@ const KEY_CODES = Object.freeze({
   ArrowRight: 124,
   ArrowDown: 125,
   ArrowUp: 126,
-  Backquote: 50
+  Backquote: 50,
+  F3: 99
 });
-const MODIFIERS = Object.freeze({ Shift: 'shift down', Meta: 'command down', Control: 'control down', Alt: 'option down' });
+const MODIFIERS = Object.freeze({
+  Shift: 'shift down',
+  Meta: 'command down',
+  Control: 'control down',
+  Alt: 'option down'
+});
 
-async function osascript(script, { language, timeout = 20_000 } = {}) {
-  const { stdout } = await run('/usr/bin/osascript', [...(language ? ['-l', language] : []), '-e', script], { timeout });
+async function osascript(script, { language, timeout = 30_000 } = {}) {
+  const { stdout } = await run('/usr/bin/osascript', [...(language ? ['-l', language] : []), '-e', script], {
+    timeout
+  });
   return stdout.replace(/\n$/, '');
 }
 
@@ -40,36 +49,48 @@ export function keyStatement(combination) {
 }
 
 /**
- * 发一次输入，再把 VoiceOver 随后播报的短语按先后记下来，直到静默。与输入前相同的短语也算（`last phrase` 只给内容，
- * 分不出「又说了一遍」），这时返回空数组，由调用方按没有新播报处理。
+ * 发一次输入，再把 VoiceOver 随后播报的短语按先后记下来，直到静默。`last phrase` 只给内容，分不出「同一句又说了一遍」，
+ * 那种情况返回空数组，由调用方用 {@link VoiceOver.describe} 复读确认。
  */
 const listenScript = statement => `
+use framework "Foundation"
+use scripting additions
+on now()
+  return (current application's NSDate's timeIntervalSinceReferenceDate()) as real
+end now
 set spoken to ""
 tell application "VoiceOver" to set previous to content of last phrase
 tell application "System Events" to ${statement}
-set quietSince to current date
-set quietFor to 0
-set elapsed to 0
-repeat while elapsed < ${LISTEN_SECONDS} and quietFor < ${QUIET_SECONDS}
-  delay 0.05
-  set elapsed to elapsed + 0.05
-  set quietFor to quietFor + 0.05
+set startedAt to my now()
+set lastChange to startedAt
+set heard to false
+repeat
+  delay 0.03
   tell application "VoiceOver" to set phrase to content of last phrase
+  set moment to my now()
   if phrase is not equal to previous then
     set spoken to spoken & phrase & (character id 30)
     set previous to phrase
-    set quietFor to 0
+    set lastChange to moment
+    set heard to true
   end if
+  if heard and moment - lastChange > ${QUIET_SECONDS} then exit repeat
+  if not heard and moment - startedAt > ${FIRST_PHRASE_SECONDS} then exit repeat
+  if moment - startedAt > ${LISTEN_SECONDS} then exit repeat
 end repeat
 return spoken`;
 
-const phrasesOf = output =>
+/** 驱动取回的原文 → 逐条短语。 */
+export const phrasesOf = output =>
   output
     .split(SEPARATOR)
     .map(phrase => phrase.replace(/\s+/g, ' ').trim())
     .filter(Boolean);
 
-/** 真实的 VoiceOver：启动、按键、逐条取回播报。只在 macOS 上可用，调用方负责先开启「允许用 AppleScript 控制」。 */
+/**
+ * 真实的 VoiceOver：启动、按键、逐条取回播报。只在 macOS 上可用；调用方负责先允许 AppleScript 控制 VoiceOver
+ * （VOICEOVER.md「在托管 runner 上运行」）。
+ */
 export class VoiceOver {
   static isRunning() {
     try {
@@ -89,7 +110,11 @@ export class VoiceOver {
       { language: 'JavaScript' }
     );
     for (let attempt = 0; attempt < 60; attempt++) {
-      if (await this.lastPhrase().then(() => true, () => false)) return;
+      const answered = await this.lastPhrase().then(
+        () => true,
+        () => false
+      );
+      if (answered) return;
       await delay(1_000);
     }
     throw new Error('VoiceOver 启动后 60 秒内没有响应 AppleScript');
@@ -99,18 +124,24 @@ export class VoiceOver {
     return osascript('tell application "VoiceOver" to return content of last phrase');
   }
 
-  /** VoiceOver 光标所在项的文字：核对它跟上了键盘焦点。 */
-  itemText() {
-    return osascript('tell application "VoiceOver" to return text under cursor of vo cursor');
-  }
-
+  /** 按一次键并听完播报。 */
   async press(combination) {
     return phrasesOf(await osascript(listenScript(keyStatement(combination))));
+  }
+
+  /** 按一次键，不听：只为到达下一个要听的位置。 */
+  async tap(combination) {
+    await osascript(`tell application "System Events" to ${keyStatement(combination)}`);
   }
 
   async type(text) {
     if (!/^[\w ]+$/.test(text)) throw new Error('只支持字母、数字与空格');
     return phrasesOf(await osascript(listenScript(`keystroke "${text}"`)));
+  }
+
+  /** VO + F3：复读 VoiceOver 光标所在的项。 */
+  describe() {
+    return this.press('Control+Alt+F3');
   }
 
   async stop() {
