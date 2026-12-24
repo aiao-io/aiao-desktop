@@ -147,6 +147,18 @@ pub fn erase(root: &Path) -> io::Result<()> {
     remove_directory(&root.join(FILES))
 }
 
+/// 给用户看的路径。Windows 上 `canonicalize` 带 `\\?\` 前缀，资源管理器的地址栏不认它。
+pub fn shown_path(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => match rest.strip_prefix(r"UNC\") {
+            Some(share) => format!(r"\\{share}"),
+            None => rest.to_owned(),
+        },
+        None => text.into_owned(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -172,6 +184,17 @@ mod tests {
     impl Drop for Fixture {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn shows_paths_the_way_a_file_manager_accepts_them() {
+        for (path, shown) in [
+            (r"\\?\C:\Users\me\workspace", r"C:\Users\me\workspace"),
+            (r"\\?\UNC\server\share\me", r"\\server\share\me"),
+            ("/Users/me/workspace", "/Users/me/workspace"),
+        ] {
+            assert_eq!(shown_path(Path::new(path)), shown);
         }
     }
 

@@ -86,6 +86,15 @@ export async function readProblem(page) {
   };
 }
 
+/** 应用的 WebView 自己的浏览器存储里，属于桌面数据的条目；安装版的数据只该在工作区里。 */
+export function desktopDataInWebview(page) {
+  return page.evaluate(async () => {
+    const root = await navigator.storage.getDirectory();
+    const names = await Array.fromAsync(root.keys());
+    return names.filter(name => name.startsWith('aiao-desktop') || name.includes('sqlite'));
+  });
+}
+
 /** 点「打开保留的工作区」；失败时卡片留在原处并写明原因。 */
 export async function failToResume(page) {
   await resumeButton(page).click();

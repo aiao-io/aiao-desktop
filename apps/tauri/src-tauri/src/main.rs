@@ -42,7 +42,7 @@ impl WorkspaceState {
 #[tauri::command]
 async fn desktop_workspace_path(app: tauri::AppHandle) -> Result<String, String> {
     workspace_io(app, |workspace, _| {
-        Ok(workspace.root.to_string_lossy().into_owned())
+        Ok(workspace::shown_path(&workspace.root))
     })
     .await
 }

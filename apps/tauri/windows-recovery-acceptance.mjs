@@ -30,6 +30,7 @@ import {
 import {
   chooseBackup,
   confirmRestore,
+  desktopDataInWebview,
   discardChosenBackup,
   exitThroughUninstallPanel,
   exportBackup,
@@ -340,18 +341,14 @@ async function unavailableDirectory(run) {
     const page = await run.launch(problemCard);
     const problem = await readProblem(page);
     assert.equal(problem.title, 'The installed workspace is unavailable');
-    const elsewhere = await page.evaluate(async () => {
-      const root = await navigator.storage.getDirectory();
-      return Array.fromAsync(root.keys());
-    });
-    assert.ok(!elsewhere.some(name => /sqlite|rx-/u.test(name)), `Fell back to browser storage: ${elsewhere}`);
+    assert.deepEqual(await desktopDataInWebview(page), [], 'The app fell back to browser storage.');
     await run.screenshot('workspace-denied');
     await run.close();
     run.restoreAccess();
     assert.deepEqual(await snapshotDirectory(run.paths.workspace), before, 'The denied workspace changed.');
     await expectDesktopFiles(await run.launch(), { present: [BROWSER.file] });
     await run.close();
-    return { problem, browserStorage: elsewhere };
+    return { problem };
   });
 }
 
@@ -371,6 +368,10 @@ async function retainAndResume(run) {
     const choices = await exitThroughUninstallPanel(await run.launch(), 'keep');
     await run.waitForExit();
     assert.equal(readRegistry(run.paths.workspace).retained, true, 'The workspace was not marked as retained.');
+    assert.ok(
+      choices.some(text => text.endsWith(` ${run.paths.workspace}`)),
+      `The panel must show the folder as Explorer does: ${choices}`
+    );
     await run.uninstall();
     const kept = await snapshotDirectory(run.paths.workspace);
     await run.install();
@@ -408,6 +409,7 @@ async function eraseWorkspace(run) {
       assert.equal(readText(outside), 'not ours\n');
       await run.install();
       const page = await run.launch();
+      assert.deepEqual(await desktopDataInWebview(page), [], 'Desktop data outlived the deletion.');
       await expectDesktopFiles(page, { absent: [BROWSER.file, NATIVE.file] });
       // 删除之后，外部备份仍能在重装的应用里恢复。
       await chooseBackup(page, run.archive, run.browserOrigin);
