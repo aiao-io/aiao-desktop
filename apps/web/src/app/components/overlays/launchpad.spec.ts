@@ -104,7 +104,7 @@ async function setup({ stored = {}, failing = [] }: Options = {}) {
   configureServices([
     Overlays,
     { provide: DOCUMENT, useValue: document },
-    { provide: WindowManager, useValue: { focusFront: vi.fn() } },
+    { provide: WindowManager, useValue: { focusFront: vi.fn(), frontAwaitsFocus: () => false } },
     { provide: PopoverService, useValue: { close: vi.fn(), contextMenu: vi.fn(), openMenu: vi.fn() } },
     { provide: AppLauncher, useValue: launcher },
     { provide: DockLayoutStore, useValue: { menuEntry: vi.fn() } },

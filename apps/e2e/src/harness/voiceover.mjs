@@ -50,6 +50,7 @@ export function keyStatement(combination) {
 /**
  * 发一次输入，再把 VoiceOver 随后播报的短语按先后记下来，直到静默。`last phrase` 只给内容，分不出「同一句又说了一遍」，
  * 那种情况返回空数组，由调用方用 {@link VoiceOver.describe} 复读确认。
+ * VoiceOver 开口前常先换成一个空短语，它不算播报，也不能当成已经开口。
  */
 const listenScript = statement => `
 use framework "Foundation"
@@ -68,10 +69,12 @@ repeat
   tell application "VoiceOver" to set phrase to content of last phrase
   set moment to my now()
   if phrase is not equal to previous then
-    set spoken to spoken & phrase & (character id 30)
     set previous to phrase
-    set lastChange to moment
-    set heard to true
+    if phrase is not "" then
+      set spoken to spoken & phrase & (character id 30)
+      set lastChange to moment
+      set heard to true
+    end if
   end if
   if heard and moment - lastChange > ${QUIET_SECONDS} then exit repeat
   if not heard and moment - startedAt > ${FIRST_PHRASE_SECONDS} then exit repeat

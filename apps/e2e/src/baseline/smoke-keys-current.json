@@ -119,6 +119,7 @@
     "a11y.windows.dialogsNamedByTitle",
     "a11y.windows.dockEnterOnlyActivates",
     "a11y.windows.focusEntersExposedWindow",
+    "a11y.windows.focusWaitsForContent",
     "a11y.windows.lastCloseFocusesDockIcon",
     "a11y.windows.menubarShowsFrontApp",
     "a11y.windows.minimizeHandsFocusToNext",

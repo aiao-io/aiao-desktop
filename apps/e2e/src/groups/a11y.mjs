@@ -99,6 +99,7 @@ const KEYS = [
   'a11y.windows.restoreFromDockByKeyboard',
   'a11y.windows.dockEnterOnlyActivates',
   'a11y.windows.focusEntersExposedWindow',
+  'a11y.windows.focusWaitsForContent',
   'a11y.windows.closeHandsFocusOver',
   'a11y.windows.lastCloseFocusesDockIcon',
   'a11y.windows.tabIntoBackgroundRaises',
@@ -1145,7 +1146,8 @@ export const a11y = {
             title: entered.getAttribute('aria-label'),
             control:
               target === entered ? '窗口' : target.getAttribute('aria-label') || target.textContent.trim().slice(0, 30),
-            hidden: entered.getAttribute('aria-hidden') === 'true'
+            hidden: entered.getAttribute('aria-hidden') === 'true',
+            loading: Boolean(entered.querySelector('app-window-status'))
           });
         });
       });
@@ -1292,6 +1294,11 @@ export const a11y = {
           .filter(entry => entry.hidden)
           .map(entry => `焦点进入「${entry.title}」的「${entry.control}」时窗口还对读屏隐藏`)
       );
+
+      /* 装载占位被应用换掉时，读屏正在念的窗口标题会被打断：焦点等应用挂上再进来。 */
+      windows.focusWaitsForContent = focusEntries
+        .filter(entry => entry.loading)
+        .map(entry => `焦点进入「${entry.title}」时窗口里还是装载占位`);
 
       /* ⌘W：关掉前台窗口，焦点交给下一个窗口；关到最后一个，焦点落在它的 Dock 图标上。 */
       await press('Meta+w');

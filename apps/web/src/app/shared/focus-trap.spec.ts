@@ -49,7 +49,7 @@ class TrapHost {
 }
 
 async function setup() {
-  const windows = { focusFront: vi.fn() };
+  const windows = { focusFront: vi.fn(), frontAwaitsFocus: vi.fn(() => false) };
   configureServices([
     { provide: DOCUMENT, useValue: document },
     { provide: WindowManager, useValue: windows }
@@ -170,6 +170,18 @@ describe('FocusTrap 焦点陷阱', () => {
     host.shown.set(false);
     await settle();
     expect(focused()).toBe('clock');
+  });
+
+  it('浮层移除时新窗口还在装载：焦点留给它，不先还回去', async () => {
+    const { host, windows, focused, open, settle } = await setup();
+    await open('clock');
+    windows.frontAwaitsFocus.mockReturnValue(true);
+    host.trap.handOver();
+    host.open.set(false);
+    await settle();
+    host.shown.set(false);
+    await settle();
+    expect(focused()).toBe('');
   });
 
   it('打开前页面上没有焦点（没有可还的元素）时，关闭把焦点交给前台窗口', async () => {

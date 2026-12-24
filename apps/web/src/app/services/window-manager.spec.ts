@@ -65,7 +65,8 @@ function attachFrame(wm: WindowManager, win: DesktopWindow) {
     keepOnScreen: vi.fn(),
     requestFullscreen: vi.fn(),
     focusContent: vi.fn(),
-    holdsFocus
+    holdsFocus,
+    awaitsFocus: vi.fn(() => false)
   };
   win.frame = frame;
   return frame;

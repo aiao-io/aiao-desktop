@@ -119,12 +119,13 @@ export class FocusTrap implements OnDestroy {
   ngOnDestroy(): void {
     TRAPS.delete(this.host);
     this.removals.disconnect();
+    if (this.handingOver && this.windows.frontAwaitsFocus()) return;
     this.handingOver = false;
     this.release();
   }
 
   /**
-   * 关闭浮层去打开一个应用之前调用：关闭动画期间焦点留在浮层里，由新窗口直接接手；到浮层移除时仍没有窗口接手才还给
+   * 关闭浮层去打开一个应用之前调用：关闭动画期间焦点留在浮层里，由新窗口直接接手；到浮层移除时没有窗口要接手才还给
    * 打开它的元素。先还再被新窗口拿走，读屏会多念一句，有时还会把窗口标题盖掉。
    */
   handOver(): void {

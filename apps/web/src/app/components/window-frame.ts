@@ -42,6 +42,8 @@ const CURSORS: Readonly<Record<ResizeEdge, string>> = {
 };
 /** 开窗弹出动画的时长（与样式表里 `.win.opening` 一致）。 */
 const OPENING_MS = 320;
+/** 应用装载超过这么久，键盘焦点就不再等它，先进窗口。 */
+const LOADING_FOCUS_MS = 1_000;
 /** 打开窗口时窗口比视口窄、矮的余量（与 `WindowManager.open` 一致）：最小尺寸也以此为上限。 */
 const OPEN_WIDTH_MARGIN = 60;
 const OPEN_HEIGHT_MARGIN = 90;
@@ -138,6 +140,8 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   );
   /** 窗口里上次拿过键盘焦点的元素：回到这个窗口时焦点交还给它。 */
   private lastFocus: HTMLElement | null = null;
+  /** 新开的窗口在等应用装载好再接过焦点；`from` 是开始等待时拿着焦点的元素。 */
+  private awaiting: { readonly from: Element | null; readonly timer: ReturnType<typeof setTimeout> } | null = null;
   protected readonly edges = EDGES;
   protected readonly status = WindowStatus;
   protected readonly i18n = useI18n();
@@ -146,6 +150,8 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   protected readonly ariaHidden = computed(() =>
     windowAriaHidden({ focused: this.focused(), minimized: this.win().minimized(), closing: this.win().closing() })
   );
+  /** 应用还没装载好，窗口里显示的是装载占位。 */
+  protected readonly loading = computed(() => this.win().state() === 'loading' && !this.win().content());
   protected readonly contentInjector = computed(() =>
     Injector.create({
       providers: [{ provide: DesktopWindow, useValue: this.win() }, ...(this.win().app.windowProviders?.() ?? [])],
@@ -166,7 +172,13 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
     /* 用户新开的前台窗口：键盘焦点进到窗口里（应用组件随后自己要焦点，比如终端，则由它覆盖）；
        桌面启动期间建出的窗口是 quiet 的，不抢焦点。 */
     afterNextRender(() => {
-      if (this.focused() && !this.win().quiet) this.focusContent();
+      if (!this.focused() || this.win().quiet) return;
+      if (this.loading()) this.awaitContent();
+      else this.focusContent();
+    });
+    /* 登记在应用组件的挂载回调之前：应用挂载时焦点已经在窗口上，它再决定要不要移到自己的控件上。 */
+    afterRenderEffect(() => {
+      if (!this.loading()) untracked(() => this.contentArrived());
     });
     afterRenderEffect({
       earlyRead: () => {
@@ -198,9 +210,11 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
     this.titlePointer?.abort();
     this.host.ownerDocument.removeEventListener('fullscreenchange', this.onFullscreenChange);
     cancelAnimationFrame(this.zoomAnimation);
+    this.stopAwaiting();
   }
 
   focusContent(): void {
+    this.stopAwaiting();
     this.syncAriaHidden();
     const last = this.lastFocus;
     const target = last?.isConnected && this.host.contains(last) && last.getClientRects().length > 0 ? last : this.host;
@@ -210,7 +224,11 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   holdsFocus(): boolean {
     const active = this.host.ownerDocument.activeElement;
     if (active && this.host.contains(active)) return true;
-    return this.focused() && (!active || active === this.host.ownerDocument.body);
+    return this.focused() && (!active || active === this.host.ownerDocument.body || active === this.awaiting?.from);
+  }
+
+  awaitsFocus(): boolean {
+    return this.awaiting !== null;
   }
 
   minimize(): void {
@@ -405,6 +423,34 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   private syncAriaHidden(): void {
     if (this.ariaHidden()) this.renderer.setAttribute(this.host, 'aria-hidden', 'true');
     else this.renderer.removeAttribute(this.host, 'aria-hidden');
+  }
+
+  /**
+   * 等应用换下装载占位再让焦点进窗口。占位被换掉时，读屏正在念的窗口标题会被打断（实测约三成的打开听不到标题）；
+   * 装载太久就不等了，让用户先知道窗口已经打开。
+   */
+  private awaitContent(): void {
+    const document = this.host.ownerDocument;
+    /* 接下来的输入属于新窗口：原来那个窗口里的控件不再收键。 */
+    if (document.activeElement?.closest('.win')) (document.activeElement as HTMLElement).blur();
+    this.awaiting = {
+      from: document.activeElement,
+      timer: setTimeout(() => this.contentArrived(), LOADING_FOCUS_MS)
+    };
+  }
+
+  private contentArrived(): void {
+    if (!this.awaiting) return;
+    const { from } = this.awaiting;
+    this.stopAwaiting();
+    const { activeElement: active, body } = this.host.ownerDocument;
+    /* 等待期间用户把焦点移到了别处：不抢。 */
+    if (this.focused() && (!active || active === body || active === from)) this.focusContent();
+  }
+
+  private stopAwaiting(): void {
+    clearTimeout(this.awaiting?.timer);
+    this.awaiting = null;
   }
 
   private finishRestore(): void {

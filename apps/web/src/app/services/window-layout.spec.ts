@@ -461,7 +461,8 @@ describe('WindowLayoutStore 恢复', () => {
       requestFullscreen: vi.fn(),
       keepOnScreen: vi.fn(),
       focusContent: vi.fn(),
-      holdsFocus: vi.fn(() => false)
+      holdsFocus: vi.fn(() => false),
+      awaitsFocus: vi.fn(() => false)
     };
     ctx.wm.unminimize(notes.id);
     await settle();
