@@ -7,6 +7,8 @@ const run = promisify(execFile);
 const FIRST_PHRASE_SECONDS = 3;
 const QUIET_SECONDS = 0.7;
 const LISTEN_SECONDS = 9;
+/** 焦点停留约 5 秒后 VoiceOver 会补一句操作提示；最多等它这么久。 */
+const HINT_SECONDS = 6.5;
 const SEPARATOR = '\u001e';
 
 /** 美式键盘的虚拟键码：按键经 System Events 走系统事件，不是浏览器协议。 */
@@ -124,6 +126,12 @@ export class VoiceOver {
 
   lastPhrase() {
     return osascript('tell application "VoiceOver" to return content of last phrase');
+  }
+
+  /** 等最后一句播报满足条件；到时仍不满足也返回（有些元素没有操作提示）。 */
+  async waitForPhrase(matches) {
+    const deadline = Date.now() + HINT_SECONDS * 1_000;
+    while (Date.now() < deadline && !matches(await this.lastPhrase())) await delay(200);
   }
 
   /** 按一次键并听完播报。 */

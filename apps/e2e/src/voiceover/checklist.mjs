@@ -1,5 +1,5 @@
 import { focusDocumentStart, focusInfo, focusReaches } from '../harness/a11y.mjs';
-import { content, missingFrom, regionsOf } from './judge.mjs';
+import { content, HINT, missingFrom, regionsOf } from './judge.mjs';
 
 /** V08 的长列表：Downloads 里要有多于一屏的条目。 */
 export const LONG_LIST = 60;
@@ -51,7 +51,14 @@ export class Walk {
     return focus && active ? { ...focus, role: active.role, name: active.name.replace(/\s+/g, ' ').trim() } : focus;
   }
 
-  press = async key => this.record(key, await this.voice.press(key));
+  /**
+   * 按键并听播报。回车会打开窗口或执行命令，它的播报没法复读：先等上一处焦点的操作提示说完再按，否则提示紧跟在
+   * 新播报后面，「最后一句」里只剩提示。
+   */
+  async press(key) {
+    if (key === 'Enter') await this.voice.waitForPhrase(phrase => HINT.test(phrase));
+    return this.record(key, await this.voice.press(key));
+  }
 
   /** 输入时读屏回显的是字符，不会再念一遍输入框，所以只留原文，不按名称与角色判定。 */
   async type(text) {
@@ -143,20 +150,6 @@ async function fromDock(walk, name, app) {
   return { entry, state: await walk.settle(({ front }) => front === app) };
 }
 
-/**
- * 从 Dock 图标打开启动台。`last phrase` 只留最后一句，开场播报偶尔还没取到就被随后的操作提示替换，复读又只念焦点所在的
- * 输入框；只取到提示时收起再打开一次，按第二次判定，两次的原文都留在回执里。
- */
-async function openLaunchpad(walk) {
-  const first = await walk.press('Enter');
-  if (!first.spoken.length || content(first.spoken)) return first;
-  first.note = '开场播报被操作提示替换，没有取到；收起启动台再打开一次';
-  await walk.press('Escape');
-  /* 关闭动画期间不接受再次打开，等节点移除。 */
-  await walk.page.locator('#lpad').waitFor({ state: 'detached' });
-  return walk.press('Enter');
-}
-
 /** 循环切换：先试快捷键，没有到达页面就走菜单里的同一命令。 */
 async function cycleWindows(walk, from) {
   const changed = ({ title }) => title !== from;
@@ -225,13 +218,14 @@ export const STEPS = [
     id: 'V04',
     title: '从 Dock 打开启动台',
     async run(walk) {
-      const opened = await openLaunchpad(walk);
-      const walked = [opened];
-      for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab'])
-        walked.push(await walk.press(key));
+      const opened = await walk.press('Enter');
+      for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) await walk.press(key);
       return [
         ...says(opened, /Launchpad.*dialog/, '启动台对话框'),
-        ...unless(regionsOf(walked).join() === 'launchpad', `Tab 离开了启动台：${regionsOf(walked).join(' → ')}`)
+        ...unless(
+          regionsOf(walk.entries).join() === 'launchpad',
+          `Tab 离开了启动台：${regionsOf(walk.entries).join(' → ')}`
+        )
       ];
     }
   },

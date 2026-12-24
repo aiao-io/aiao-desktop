@@ -23,7 +23,7 @@ const letters = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const withoutShortcut = name => name.replace(/[⌃⌥⇧⌘].*$/u, '');
 
 /** 停留片刻后 VoiceOver 会补一句操作提示，里面也有角色词，不算对控件本身的播报。 */
-const HINT = /^(Shortcuts available: .*)?You are currently on/;
+export const HINT = /^(Shortcuts available: .*)?You are currently on/;
 
 /** 去掉操作提示后的播报全文。 */
 export const content = phrases => phrases.filter(phrase => !HINT.test(phrase)).join(' ');
