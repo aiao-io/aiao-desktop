@@ -68,6 +68,8 @@ export type LifecycleListener = (event: { readonly persisted?: boolean }) => voi
 export interface LifecycleSource {
   /** 当前的可见性（`visible` / `hidden`）。 */
   readonly visibilityState?: string;
+  /** 页面（含内嵌的 iframe）此刻有没有键盘焦点；窗口只是露出来时可见但没有焦点。 */
+  hasFocus(): boolean;
   addEventListener(type: string, listener: LifecycleListener): void;
   removeEventListener(type: string, listener: LifecycleListener): void;
 }
@@ -85,6 +87,7 @@ export function browserLifecycle(): LifecycleSource | undefined {
     get visibilityState() {
       return document.visibilityState;
     },
+    hasFocus: () => document.hasFocus(),
     addEventListener: (type, listener) => target(type).addEventListener(type, listener as EventListener, capture(type)),
     removeEventListener: (type, listener) =>
       target(type).removeEventListener(type, listener as EventListener, capture(type))

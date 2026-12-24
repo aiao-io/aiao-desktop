@@ -93,11 +93,18 @@ export function fakeLocks(): FakeLocks {
   return { request, query: async () => ({ held: [...held] }) } as unknown as FakeLocks;
 }
 
-/** 页面生命周期的替身：`fire` 触发已登记的监听，`visibilityState` 可改。 */
+/** 页面生命周期的替身：`fire` 触发已登记的监听，`visibilityState` 与 `focused` 可改。 */
 export class FakeLifecycle implements LifecycleSource {
   private readonly listeners = new Map<string, Set<LifecycleListener>>();
 
   visibilityState: 'visible' | 'hidden' = 'visible';
+
+  /** 页面此刻有没有键盘焦点；窗口只是露出来时可见但没有焦点。 */
+  focused = true;
+
+  hasFocus(): boolean {
+    return this.focused;
+  }
 
   addEventListener(type: string, listener: LifecycleListener): void {
     const set = this.listeners.get(type) ?? new Set();

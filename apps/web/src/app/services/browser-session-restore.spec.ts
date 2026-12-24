@@ -176,6 +176,7 @@ describe('BrowserSessionRestore', () => {
       sourceTabId: TAB,
       windows: [{ appId: 'calculator' }]
     });
+    TestBed.resetTestingModule();
     expect(ctx.lifecycle.count(type)).toBe(0);
   });
 
@@ -190,6 +191,96 @@ describe('BrowserSessionRestore', () => {
     ctx.lifecycle.fire('pageshow', { persisted });
 
     await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ canPublish });
+  });
+
+  it('没用过的标签页沿用领取到的快照的活跃时间，不会排到用户正在用的标签页前面', async () => {
+    const resume = {
+      version: 1,
+      updatedAt: NOW - 5000,
+      activeAt: NOW - 5000,
+      sourceTabId: OTHER_TAB,
+      windows: [record()]
+    };
+    const ctx = setup([{ key: WINDOW_RESUME_KEY, value: resume }]);
+
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume, canPublish: true });
+    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({
+      lastActiveAt: NOW - 5000
+    });
+  });
+
+  it('窗口只是露出来、没有焦点时不算活跃；带着焦点变为可见才算', async () => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    await openOtherTab();
+    await ctx.restore.prepare(false);
+
+    ctx.lifecycle.focused = false;
+    ctx.lifecycle.fire('visibilitychange');
+    expect(ctx.restore.activations()).toBe(0);
+
+    ctx.lifecycle.focused = true;
+    ctx.lifecycle.fire('visibilitychange');
+    expect(ctx.restore.activations()).toBe(1);
+  });
+
+  it('用户一直在用的标签页隔一段时间重新标记活跃，被别的标签页抢先后能拿回来；间隔内的操作不重复写库', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    ctx.lifecycle.fire('pointerdown');
+    ctx.lifecycle.fire('keydown');
+    expect(ctx.restore.activations()).toBe(1);
+
+    await openOtherTab();
+    ctx.table.rows.push({
+      key: activeTabKey(OTHER_TAB),
+      value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW + 5000 }
+    });
+    await ctx.restore.saveResume([record('notes')]);
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)).toBeUndefined();
+
+    vi.setSystemTime(NOW + 10_000);
+    ctx.lifecycle.fire('keydown');
+    await ctx.restore.saveResume([record('notes')]);
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      activeAt: NOW + 10_000,
+      sourceTabId: TAB
+    });
+  });
+
+  it('准备失败后不发布：没读到的旧快照不会被默认窗口盖掉', async () => {
+    const resume = {
+      version: 1,
+      updatedAt: NOW - 5000,
+      activeAt: NOW - 5000,
+      sourceTabId: OTHER_TAB,
+      windows: [record()]
+    };
+    const ctx = setup([{ key: WINDOW_RESUME_KEY, value: resume }]);
+    const repository = vi.spyOn(ctx.data, 'repository').mockRejectedValueOnce(new Error('disk full'));
+    const preparing = ctx.restore.prepare(false);
+    ctx.lifecycle.fire('pointerdown');
+    await expect(preparing).resolves.toMatchObject({ available: false, canPublish: false });
+    repository.mockRestore();
+
+    ctx.lifecycle.fire('focus');
+    await ctx.restore.saveResume([record('finder')]);
+
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toEqual(resume);
+    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))).toBeUndefined();
+  });
+
+  it('复制出来的标签页与原页共用会话标识，其中一个关掉后，另一个仍算开着', async () => {
+    const ctx = setup([
+      {
+        key: activeTabKey(OTHER_TAB),
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW, released: true }
+      }
+    ]);
+    await openOtherTab();
+
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ resume: undefined, canPublish: false });
   });
 
   it('准备途中获得的焦点不会被准备结果盖掉', async () => {
@@ -226,21 +317,19 @@ describe('BrowserSessionRestore', () => {
     });
   });
 
-  it('关闭流程先提交最后一份窗口快照，再释放标签页租约', async () => {
+  it('关闭流程等最后一份窗口快照提交完', async () => {
     const ctx = setup();
     await ctx.restore.prepare(false);
-    const saving = ctx.restore.saveResume([record('notes')]);
-    const closing = ctx.restore.close();
-    await Promise.all([saving, closing]);
+    void ctx.restore.saveResume([record('notes')]);
+    await ctx.restore.close();
 
     expect(ctx.table.rows.find(row => row.key === 'windows:resume')?.value).toMatchObject({
       sourceTabId: TAB,
       windows: [{ appId: 'notes' }]
     });
-    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({ released: true });
   });
 
-  it('租约释放后忽略迟到的快照保存', async () => {
+  it('关闭后忽略迟到的快照保存', async () => {
     const ctx = setup();
     await ctx.restore.prepare(false);
     await ctx.restore.close();
@@ -250,7 +339,7 @@ describe('BrowserSessionRestore', () => {
     expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)).toBeUndefined();
   });
 
-  it('页面关闭时释放租约，恢复到前台时重新标记活跃来源', async () => {
+  it('获得焦点时标记活跃来源，页面关闭后不再标记', async () => {
     const ctx = setup();
     await ctx.restore.prepare(false);
 
@@ -261,8 +350,10 @@ describe('BrowserSessionRestore', () => {
     });
 
     ctx.lifecycle.fire('pagehide');
+    vi.setSystemTime(NOW + 1000);
+    ctx.lifecycle.fire('focus');
     await ctx.restore.close();
-    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({ released: true });
+    expect(ctx.table.rows.find(row => row.key === activeTabKey(TAB))?.value).toMatchObject({ lastActiveAt: NOW });
   });
 
   it('准备完成前就获得焦点的标签页，准备好后照样成为活跃来源，可以发布快照', async () => {

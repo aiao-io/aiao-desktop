@@ -200,11 +200,12 @@ describe('browserLifecycle', () => {
   it('visibilitychange 与 resume 挂在文档上，pageshow 挂在窗口上，可见性实时取文档的', () => {
     const documentTarget = new EventTarget();
     const windowTarget = new EventTarget();
-    Object.assign(documentTarget, { visibilityState: 'hidden' });
+    Object.assign(documentTarget, { visibilityState: 'hidden', hasFocus: () => true });
     vi.stubGlobal('document', documentTarget);
     vi.stubGlobal('window', windowTarget);
     const source = browserLifecycle();
     expect(source?.visibilityState).toBe('hidden');
+    expect(source?.hasFocus()).toBe(true);
     const heard: string[] = [];
     const onVisibility = (): void => void heard.push('document');
     const onPageShow = (): void => void heard.push('window');
