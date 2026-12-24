@@ -1120,11 +1120,10 @@ export const a11y = {
           []
         : ['无障碍树里没有名叫 Calculator 的菜单标题']
       );
-      const focusedNow = await active();
+      /* 窗口先出现，焦点要等应用装载好才进去（装载慢时最多等 1 秒），所以等焦点到，不在窗口刚出现时就读。 */
+      const inCalculator = await focusReaches(page, info => info.region === 'window' && info.app === 'calculator');
       windows.openMovesFocusIn =
-        focusedNow?.region === 'window' && focusedNow.app === 'calculator' ?
-          []
-        : [`打开 Calculator 后焦点应在它的窗口里，实际 ${brief(focusedNow)}`];
+        inCalculator ? [] : [`打开 Calculator 后焦点应在它的窗口里，实际 ${brief(await active())}`];
 
       /* ⌘反引号只循环前台应用的窗口（macOS 语义）：先把 Finder 置前（Dock 图标），
          ⌘N 再开一个 Finder，两个 Finder 之间把最底层的提到最前，焦点、菜单栏与 aria-hidden 一起换。 */
