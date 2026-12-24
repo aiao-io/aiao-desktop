@@ -222,9 +222,10 @@ export class RemoteCodingApp {
   protected readonly settingsVisible = signal(false);
   protected readonly environmentDialog = signal(false);
   protected readonly workspaceAvailable = computed(() => this.chat.canInspect() || this.savedCheckouts().length > 0);
-  protected readonly workspaceEntry = linkedSignal<'workspace' | 'hostProject' | null>(() => {
-    this.chat.connectionId();
-    return null;
+  /** 工作区面板从哪里打开。连接断开或换掉时收起；离线打开的（看登记过的分支）在连上之后保留。 */
+  protected readonly workspaceEntry = linkedSignal<string | null, 'workspace' | 'hostProject' | null>({
+    source: () => this.chat.connectionId(),
+    computation: (_, previous) => (previous?.source === null ? previous.value : null)
   });
   protected readonly workspaceVisible = computed(() => this.workspaceEntry() !== null);
   protected readonly sidePanel = signal<'auto' | 'session' | 'changes' | 'files' | null>('auto');

@@ -428,7 +428,7 @@ async function mixedWindows({ session, result, requests, loadedSince, gameEntryS
     (await appears(shellPrompt, 30_000)) &&
     loadedSince(typed, 'app-terminal') &&
     (await terminalWin.locator('.xterm-helper-textarea:focus').count()) === 1;
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 async function closeFinderToStartTerminal({ session, result }) {
@@ -454,7 +454,7 @@ async function closeFinderToStartTerminal({ session, result }) {
     (await appears(shellPrompt, 30_000)) &&
     (await terminal.evaluate(node => node.classList.contains('front'))) &&
     (await terminal.locator('.xterm-helper-textarea:focus').count()) === 1;
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -516,7 +516,7 @@ async function twoFindersAndZoom({ session, result }) {
     sameBox(unzoomed, zoomedBefore, 3);
   if (!result.zoomedWindowUnzoomsToSavedBox)
     console.error('窗口取消缩放几何诊断', JSON.stringify({ zoomedBefore, unzoomed, stack: await stackOf(page) }));
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -568,7 +568,13 @@ async function integratedApp({ session, result, requests }, mode) {
       (await disappears(vscodeWin.locator('.tb'), 5_000)) &&
       (await appears(vscodeWin.locator('[data-webapp-drag]'), 5_000));
   session.aiaoCode.mode = 'standard';
-  await page.close();
+  /* 透明窗口没有桌面的关闭按钮，从应用菜单退出。 */
+  if (mode === 'transparent') {
+    await page.locator('#menubar .mb-item.app').dispatchEvent('mousedown');
+    await page.locator('#layer-menu .pop .mi', { hasText: 'Quit Aiao Code' }).click();
+    await vscodeWin.waitFor({ state: 'detached' });
+  }
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -608,7 +614,7 @@ async function closedAndFront({ session, result }) {
     menuName === 'Calculator';
   result.stackOrderPreserved =
     before.join() === 'notes,calculator' && after.map(item => item.app).join() === before.join();
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -646,7 +652,7 @@ async function minimizedOnly({ session, result, requests, loadedSince }) {
   await page.locator('#dock .di[data-app="notes"]').click();
   result.dockRestoreShowsWindow = await appears(win('notes').locator('[data-items]'), 15_000);
   result.dockRestoreLoadsPayloadFirstTime = loadedSince(restoreMark, 'app-notes') && (await win('notes').isVisible());
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -700,7 +706,7 @@ async function retiredApp({ session, result }) {
       () => true,
       () => false
     );
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -748,7 +754,7 @@ async function noticeAfterBoot({ session, result, origin }) {
   await page.locator('#lock').click();
   result.noticeWaitsForUnlockedDesktop =
     earlyToasts.every(text => !text.includes('Podcasts Pro')) && (await toastShown(page, 'Podcasts Pro'));
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -779,7 +785,7 @@ async function shrunkViewport({ session, result, origin }) {
   /* 左边缘正好拉到 视口宽 - 120；上沿落在视口内（下沿至少留 40px）。默认位置的 Finder（left 约 160）过不了这条。 */
   result.restoredWindowPulledOnScreen =
     near(pulled.left, 800 - 120, 1) && pulled.top >= 400 && pulled.top <= 600 - 40 && pulled.width === edge.width;
-  await page.close();
+  await session.closeDesktopPage({ page, helpers });
 }
 
 /**
@@ -843,7 +849,8 @@ async function separateTabs({ session, result, origin }) {
   await createHelpers(pageC).win('finder').waitFor();
   await pageC.waitForTimeout(1_500);
   result.newTabStartsFromEmptyDesktop = (await stackOf(pageC)).map(item => item.app).join() === 'finder';
-  await Promise.all([pageA.close(), pageB.close(), pageC.close()]);
+  await Promise.all([pageA.close(), pageC.close()]);
+  await session.closeDesktopPage({ page: pageB, helpers: helpersB });
 }
 
 /**

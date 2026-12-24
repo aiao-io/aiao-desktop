@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, lstatSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { chromium } from 'playwright';
@@ -11,10 +22,13 @@ import {
   createSampleData,
   discardUnsavedExit,
   enterDesktop,
+  expectDesktopFiles,
   probeNetwork,
   readPageIdentity,
   readSampleData,
   SAMPLE,
+  saveUnsavedExit,
+  startImport,
   startUnsavedDraft
 } from './windows-lifecycle-desktop.mjs';
 import {
@@ -39,6 +53,7 @@ export const PRODUCT = 'Aiao Desktop Workspace Test';
 export const IDENTIFIER = 'io.aiao.desktop.workspace-test';
 /** windows/setup.nsh 拒绝安装或卸载时的退出码。 */
 const REFUSED = 1603;
+const SAVED_ON_EXIT = Object.freeze({ file: 'Saved-On-Exit.txt', body: 'saved while quitting' });
 const ORIGIN = 'http://tauri.localhost';
 const USAGE =
   'Usage: windows-lifecycle-acceptance.mjs <older-setup.exe> <newer-setup.exe> <built-web-directory> <new-evidence-directory>';
@@ -49,6 +64,15 @@ export function installerVersion(path) {
   assert.ok(match, `Pass an isolated candidate installer, not ${basename(path)}.`);
   return match[1];
 }
+
+/** 一批互不相同的文件：第一份落盘后还有很多份没写，这时请求退出就是「写入进行中」。 */
+export const importBatch = (count = 12, bytes = 8 * 1024 * 1024) =>
+  Array.from({ length: count }, (_, index) => ({
+    name: `Running-Write-${String(index + 1).padStart(2, '0')}.bin`,
+    buffer: Buffer.alloc(bytes, index + 1)
+  }));
+
+const sizeOf = path => lstatSync(path, { throwIfNoEntry: false })?.size;
 
 const versionParts = version => version.split('.').map(Number);
 
@@ -141,6 +165,18 @@ export class Lifecycle {
   async prepareDebugging() {
     this.port = await freePort();
     this.disableDebugging = enableWebviewDebugging(this.paths.executable, this.port);
+  }
+
+  /** 工作区里全部文件体的路径。 */
+  fileBodies() {
+    return readdirSync(join(this.paths.workspace, 'rx-files'), { recursive: true, withFileTypes: true })
+      .filter(entry => entry.isFile())
+      .map(entry => join(entry.parentPath, entry.name));
+  }
+
+  /** 内容恰好是 `bytes` 的文件体有几份。 */
+  copiesOf(bytes) {
+    return this.fileBodies().filter(path => sizeOf(path) === bytes.length && readFileSync(path).equals(bytes)).length;
   }
 
   screenshot(name) {
@@ -296,6 +332,43 @@ async function refuseWhileRunning(run) {
     requestClose(child.pid);
     await discardUnsavedExit(page);
     return run.waitForExit();
+  });
+  await run.step('exit.savingUnsavedDocumentThenQuits', ['US-012 AC#2'], async () => {
+    const page = await run.launch();
+    await startUnsavedDraft(page, SAVED_ON_EXIT.body);
+    requestClose(run.app.child.pid);
+    await saveUnsavedExit(page, SAVED_ON_EXIT.file);
+    const exit = await run.waitForExit();
+    await expectDesktopFiles(await run.launch(), { present: [SAVED_ON_EXIT.file] });
+    await run.screenshot('saved-on-exit');
+    await run.close();
+    assert.equal(run.copiesOf(Buffer.from(SAVED_ON_EXIT.body)), 1, 'The saved document is not in the workspace.');
+    return exit;
+  });
+  await run.step('exit.waitsForRunningWrite', ['US-012 AC#2'], async () => {
+    const batch = importBatch();
+    // 只看大小，不打开应用正在写的文件。
+    const written = () => run.fileBodies().filter(path => sizeOf(path) === batch[0].buffer.length).length;
+    const page = await run.launch();
+    assert.equal(written(), 0, 'The workspace already holds files of the batch size.');
+    // 总量超过 Playwright 直接传内存数据的上限，先落到临时目录再选路径。
+    const source = mkdtempSync(join(tmpdir(), 'aiao-running-write-'));
+    for (const { name, buffer } of batch) writeFileSync(join(source, name), buffer);
+    await startImport(
+      page,
+      batch.map(({ name }) => join(source, name))
+    );
+    let before = 0;
+    await waitUntil(() => (before = written()) > 0, 'The import never started writing.', { interval: 5 });
+    requestClose(run.app.child.pid);
+    assert.ok(before < batch.length, 'The import finished before the app was asked to quit.');
+    const exit = await run.waitForExit();
+    rmSync(source, { recursive: true });
+    for (const { name, buffer } of batch) assert.equal(run.copiesOf(buffer), 1, `Quitting cut ${name} short.`);
+    await expectDesktopFiles(await run.launch(), { present: batch.map(({ name }) => name) });
+    await run.screenshot('import-survived-exit');
+    await run.close();
+    return { ...exit, files: batch.length, writtenWhenAskedToQuit: before };
   });
 }
 

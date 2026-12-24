@@ -134,6 +134,23 @@ export async function discardUnsavedExit(page) {
   await unsavedPrompt(page).getByRole('button', { name: 'Don’t Save', exact: true }).click();
 }
 
+/** 退出询问里选存储：把新文稿存到桌面文件夹，存完应用自己继续退出。 */
+export async function saveUnsavedExit(page, name) {
+  await unsavedPrompt(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
+  const panel = page.locator('[data-file-panel]');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Desktop', exact: true }).click();
+  await panel.locator('[data-fp-name]').fill(name);
+  await panel.locator('[data-fp-confirm]').click();
+}
+
+/** 开始把一批本机文件导入桌面文件夹，不等它完成。 */
+export async function startImport(page, paths) {
+  await closeWindows(page);
+  const finder = await openDesktopFolder(page);
+  await finder.locator('input[type="file"]').setInputFiles(paths);
+}
+
 export function probeNetwork(page) {
   return page.evaluate(async url => {
     try {

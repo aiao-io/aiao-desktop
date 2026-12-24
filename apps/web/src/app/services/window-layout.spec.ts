@@ -6,10 +6,12 @@ import { DESKTOP_APP_MANIFESTS } from '../apps/app-manifests';
 import { DesktopData } from '../data/desktop-data';
 import { Preferences } from '../data/preferences';
 import { SystemPreference } from '../data/system-preference.entity';
+import { TabSync } from '../data/tab-sync';
 import { configureServices } from '../testing/angular';
 import { stubLocks, stubViewport } from '../testing/browser';
 import { StubApp, testApps } from '../testing/desktop-apps';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
+import { FakeLifecycle, SilentChannel } from '../testing/fake-tab-sync';
 import { ApplicationRuntime } from './application-runtime';
 import { BROWSER_SESSION_LIFECYCLE, BrowserSessionRestore, DESKTOP_LAYOUT_SESSION_ID } from './browser-session-restore';
 import { AppLoader, DESKTOP_APPS, DesktopAppId, DesktopAppRegistry } from './desktop-apps';
@@ -79,6 +81,8 @@ interface Options {
   readonly own?: unknown;
   /** 偏好表里的其他行（其他标签页的布局、别的偏好）。 */
   readonly others?: Readonly<Record<string, unknown>>;
+  /** 另一个此刻开着的标签页的标识。 */
+  readonly openTab?: string;
   /** 会话存储；`null` 是浏览器取不到会话存储。默认是已有标识 {@link TAB} 的存储。 */
   readonly storage?: TabStorage | null;
   /** 磁盘上存在的文件（卷内路径）。 */
@@ -93,6 +97,7 @@ function setup(options: Options = {}) {
   const [width, height] = options.viewport ?? [1440, 900];
   stubViewport(width, height);
   stubLocks();
+  if (options.openTab) void new TabSync({ channel: new SilentChannel() }).markOpen(options.openTab);
   const data = new FakeDesktopData();
   const table = data.table<{ id?: string; key: string; value: unknown }>(SystemPreference);
   if (options.own !== undefined) table.seed([{ key: OWN, value: options.own }]);
@@ -121,6 +126,7 @@ function setup(options: Options = {}) {
     )
   };
   const session = { boot: signal<BootRun | null>(null), locked: signal(false) };
+  const lifecycle = new FakeLifecycle();
   /* 恢复时窗口之间让出主线程：用例手动放行每一次，才看得到“逐个”。 */
   const gates: (() => void)[] = [];
   const yielded = vi.fn(() => new Promise<void>(resolve => gates.push(resolve)));
@@ -139,7 +145,7 @@ function setup(options: Options = {}) {
     { provide: Session, useValue: session },
     { provide: TAB_STORAGE, useValue: storage },
     { provide: DESKTOP_LAYOUT_SESSION_ID, useValue: options.nativeSessionId ?? null },
-    { provide: BROWSER_SESSION_LIFECYCLE, useValue: undefined },
+    { provide: BROWSER_SESSION_LIFECYCLE, useValue: lifecycle },
     { provide: RESTORE_YIELD, useValue: yielded },
     { provide: DESKTOP_APPS, useValue: apps }
   ]);
@@ -163,6 +169,7 @@ function setup(options: Options = {}) {
     table,
     data,
     session,
+    lifecycle,
     fs,
     loads,
     yielded,
@@ -350,6 +357,20 @@ describe('WindowLayoutStore 恢复', () => {
     expect(ctx.savedApps()).toEqual(['notes', 'calculator']);
   });
 
+  it('切回本标签页就成为最近的工作区：窗口没有变化也发布当前窗口', async () => {
+    const ctx = await started({
+      own: layoutOf(rec('notes')),
+      others: { [WINDOW_RESUME_KEY]: resumeOf(rec('calculator')) }
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['calculator']);
+
+    ctx.lifecycle.fire('focus');
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['notes']);
+  });
+
   it('有其他活跃标签页时不领取浏览器会话快照', async () => {
     const ctx = await started({
       others: {
@@ -360,7 +381,8 @@ describe('WindowLayoutStore 恢复', () => {
           updatedAt: NOW,
           lastActiveAt: NOW
         }
-      }
+      },
+      openTab: 'tab-bbbb-0002'
     });
     expect(ctx.restored).toBe(0);
     expect(ctx.apps()).toEqual([]);

@@ -63,25 +63,48 @@ export class SilentChannel implements ChannelLike {
 /** 假 Web Locks：满足 {@link LocksLike}，`request` 同时是个 spy。 */
 export type FakeLocks = LocksLike & { readonly request: Mock };
 
-/** 按名字排队的假 Web Locks：同一个名字同一时刻只放一个任务进去，与浏览器的独占锁一致。 */
+type LockTask = () => Promise<unknown>;
+
+/**
+ * 按名字排队的假 Web Locks：同一个名字同一时刻只放一个任务进去，与浏览器的独占锁一致；带选项（共享锁）的不排队。
+ * `query` 列出任务还没结束的锁。
+ */
 export function fakeLocks(): FakeLocks {
   const tails = new Map<string, Promise<unknown>>();
-  const request = vi.fn((name: string, task: () => Promise<unknown>): Promise<unknown> => {
-    const run = (tails.get(name) ?? Promise.resolve()).then(task);
+  const held: { readonly name: string }[] = [];
+  const hold = async (name: string, task: LockTask): Promise<unknown> => {
+    const lock = { name };
+    held.push(lock);
+    try {
+      return await task();
+    } finally {
+      held.splice(held.indexOf(lock), 1);
+    }
+  };
+  const request = vi.fn((name: string, ...rest: [LockTask] | [object, LockTask]): Promise<unknown> => {
+    if (rest.length === 2) return hold(name, rest[1]);
+    const run = (tails.get(name) ?? Promise.resolve()).then(() => hold(name, rest[0]));
     tails.set(
       name,
       run.catch(() => undefined)
     );
     return run;
   });
-  return { request } as unknown as FakeLocks;
+  return { request, query: async () => ({ held: [...held] }) } as unknown as FakeLocks;
 }
 
-/** 页面生命周期的替身：`fire` 触发已登记的监听，`visibilityState` 可改。 */
+/** 页面生命周期的替身：`fire` 触发已登记的监听，`visibilityState` 与 `focused` 可改。 */
 export class FakeLifecycle implements LifecycleSource {
   private readonly listeners = new Map<string, Set<LifecycleListener>>();
 
   visibilityState: 'visible' | 'hidden' = 'visible';
+
+  /** 页面此刻有没有键盘焦点；窗口只是露出来时可见但没有焦点。 */
+  focused = true;
+
+  hasFocus(): boolean {
+    return this.focused;
+  }
 
   addEventListener(type: string, listener: LifecycleListener): void {
     const set = this.listeners.get(type) ?? new Set();

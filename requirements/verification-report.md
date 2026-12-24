@@ -1,5 +1,28 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-24 US-128 直接关掉浏览器后恢复
+
+[PR #28 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51634673116)两次都败在 `sessionRestore.recentActiveTabWins`，查下来是产品缺陷，不是检查太急。随后的独立审查又找出两处相关缺陷，在真实 Chromium 里重现后一起修复：
+
+- 关掉浏览器后 30 秒内重开，只打开默认 Finder。标签页靠关闭时写库释放「我还活跃」的租约，页面消失时这次异步写入来不及完成，重开的页面以为原标签页还在。
+- 新开的标签页里工作，恢复的却是旧标签页的窗口。页面的焦点事件可能早于监听，新标签页就一直不被当成最近活跃。
+- 切回旧标签页但不动窗口，恢复的是另一个标签页的窗口。成为最近活跃时没有发布当前窗口。
+
+现在每个页面从创建起占着一把以会话标识命名的共享 Web Lock，页面消失由浏览器收回，「标签页还开着」只看这把锁，不再靠定时续期和 30 秒过期；用户的操作也算活跃，成为最近活跃时就发布当前窗口。
+
+第二轮审查只读代码和用替身推演，又收紧了四处，由单元测试守住，没有在真实浏览器里重现：没用过的标签页不再用当前时间登记，免得排到正在用的标签页前面；窗口只是露出来、没有焦点时不算活跃；读取会话失败的页面不再发布，免得默认 Finder 盖掉旧快照；复制出来的标签页关掉后，原页仍算开着。
+
+此前没发现，是因为冒烟替页面派发 `focus` 和 `pagehide`，关页面前再等 0.7 秒。检查组已改为等快照落库，并直接关掉浏览器。`window-layout` 与 `applications-upgrade` 两组原来假定关掉最后一个标签页再开新的就只有默认 Finder，靠的正是这个缺陷，也已改为先关光窗口。
+
+- 环境：2026-12-24，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建。
+- 命令：在 `apps/e2e` 运行 `node src/smoke.mjs --dist=<产物> --group=browser-session-restore --parallel=1 --channel=chromium`。
+- 修复后（`e27649e`）：[全组通过](evidence/2026-12-24/session-restore-after-fix.json)。
+- 修复前（`a9c36c5` 的 CI 产物，网页源码与 main 的 `649cbb6` 相同，用 `e27649e` 的检查组）：[三项不通过](evidence/2026-12-24/session-restore-before-fix.json)，为 `abruptCloseRestoresWindows`、`recentActiveTabWins` 和 `returnedTabWins`。
+
+尚未做到：AC#9 要求正常关闭时补写最后的改动。`pagehide` 的补写同样是异步写库，关掉浏览器前 0.4 秒内的改动会丢，恢复的是上一次提交的完整快照；本机试了 3 次都是如此，没有落成脚本。
+
+边界：无头浏览器切换标签页不发焦点事件，`returnedTabWins` 由脚本派发。升级期间若旧版本的标签页还开着，新旧两边可能把对方当成已关闭，可能多恢复一份同样的窗口，数据不受影响。标签页刷新时有一小段没有登记，恰好此时启动的另一个标签页也可能这样。
+
 ## 2026-12-23 终端 Python 命令提前退出
 
 [PR #24 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51435342212)中 `terminalRuntimes.black` 失败：`black --version` 退出码为 0，却没有输出。在插桩的正式产物上加压复现，消息顺序显示进程已经退出，Python 才写出结果。原因在 `@vivari/core`：只有 Pyodide 启动阶段登记为存活，之后若只剩未登记的宿主 Promise，事件循环就以 0 结束进程。任何 Python 命令都可能受影响，表现为输出被截断但显示成功。
@@ -24,6 +47,12 @@
 - 在 Dock 图标上按 Enter 打开窗口时，同一次按键还会落到新窗口里的按钮上；Finder 路径栏的末段会打开空路径。
 - 分隔条不念宽度，GitHub 工具栏的两条分隔条不能用键盘调整。
 - 股票、字体册与语言列表的自绘条目只支持 Enter，不支持空格。
+
+## 2026-12-24 US-012 Windows 退出与迁移中断
+
+[引擎检查](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上重跑两组 Windows 验收，各 13 步全部通过。新增三步：退出询问里选存储后正常退出并读回；12 个文件导入到第 1 个时请求退出，全部写完才退（[回执](evidence/2026-12-24/windows-exit-lifecycle-ci.json)）；旧库迁移中途结束进程，重开后清掉残留代际、完成迁移，旧库字节不变（[回执](evidence/2026-12-24/windows-migration-interrupted-ci.json)）。US-012 的 AC#2 与 AC#4 连同此前的 macOS 记录据此通过；AC#1 要官方更新源，AC#8 要两端真实设备与正式签名包，故事仍在进行中。逐平台的覆盖见 [US-012 记录](plans/ADESK-US-012-evidence.md)。
+
+首次运行在「写入中退出」报错，原因是脚本一次传给 Playwright 的数据超过它的上限，改为从磁盘选取后通过，不是产品缺陷。
 
 ## 2026-12-24 US-011 / US-012 Windows 数据迁移与恢复
 

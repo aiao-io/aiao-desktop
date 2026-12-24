@@ -103,7 +103,7 @@ export class WindowLayoutStore {
   private readonly notice = signal<string | null>(null);
   private started: Promise<number> | null = null;
   /** 恢复完成才开始记录变化。 */
-  private armed = false;
+  private readonly armed = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** 最近一次观察到（已写或待写）的窗口记录的 JSON；`null` 表示库里的内容需要被覆盖。 */
   private latest: string | null = null;
@@ -122,6 +122,11 @@ export class WindowLayoutStore {
       const collected = this.collect();
       untracked(() => this.observe(collected));
     });
+    /* 用户切回本页就算最近在用：窗口没有变化时不会触发保存，这里把当前窗口发布成最近工作区。 */
+    effect(() => {
+      if (!this.armed() || this.browserSession.activations() === 0) return;
+      untracked(() => this.publish(this.collect().windows));
+    });
     effect(() => this.showNotice());
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
@@ -137,7 +142,7 @@ export class WindowLayoutStore {
 
   /** 把待写的布局立刻写出去：页面隐藏、关闭时调用，免得停手之前的改动随页面一起丢了。 */
   flush(): void {
-    if (!this.armed) return;
+    if (!this.armed()) return;
     const collected = this.collect();
     this.observe(collected);
     if (this.timer !== undefined) this.save();
@@ -147,7 +152,7 @@ export class WindowLayoutStore {
 
   /** 宿主退出前等待当前布局真实落盘，不靠页面销毁事件完成异步写入。 */
   async saveBeforeExit(): Promise<void> {
-    if (!this.armed || this.key === null) return;
+    if (!this.armed() || this.key === null) return;
     clearTimeout(this.timer);
     this.timer = undefined;
     await this.preferences.set(this.key, this.snapshot());
@@ -185,7 +190,7 @@ export class WindowLayoutStore {
       : fromResume ? null
       : parsed.unreadable || skipped.length > 0 ? null
       : JSON.stringify(parsed.windows);
-    this.armed = true;
+    this.armed.set(true);
     this.observe(this.collect());
     this.prune(key).catch((error: unknown) => console.error('清理遗留的窗口布局失败', error));
     return planned.windows.length;
@@ -252,7 +257,7 @@ export class WindowLayoutStore {
 
   /** 快照有实质变化才动作：有窗口被关闭立即写，其余防抖。 */
   private observe({ windows, ids }: Collected): void {
-    if (!this.armed) return;
+    if (!this.armed()) return;
     const json = JSON.stringify(windows);
     const closed = [...this.openIds].some(id => !ids.has(id));
     this.openIds = ids;
@@ -279,6 +284,11 @@ export class WindowLayoutStore {
       },
       () => this.reportSaveFailure()
     );
+    this.publish(windows);
+  }
+
+  /** 把窗口发布成浏览器级的最近工作区；本页不是最近活跃的标签页时由协调器忽略。 */
+  private publish(windows: readonly WindowRecord[]): void {
     void this.browserSession.saveResume(windows).catch(() => this.reportSaveFailure());
   }
 

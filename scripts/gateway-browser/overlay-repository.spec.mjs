@@ -95,8 +95,17 @@ test('已授权目标按实际 GitHub origin 和检出分支匹配本地工作�
   await restored.getByRole('combobox', { name: 'Target', exact: true }).click();
   await page.getByRole('option').filter({ hasText: gateway.url }).click();
   await restored.locator('input[type="password"]').fill(gateway.issue());
+  /* 有登记分支的目标不用连上就能打开工作区；扣住配对响应，让面板一定先于连接完成打开，连上之后它要还在。 */
+  const pairing = Promise.withResolvers();
+  await page.route(`${gateway.url}/pair`, async route => {
+    await pairing.promise;
+    await route.fallback();
+  });
   await restored.getByRole('button', { name: 'Connect', exact: true }).click();
   await restored.getByRole('button', { name: 'Workspace', exact: true }).click();
+  await expect(restored.getByRole('dialog', { name: 'Workspace', exact: true })).toBeVisible();
+  await expect(inspect).toHaveCount(0);
+  pairing.resolve();
   await inspect.click();
   await sync.click();
   await expect(overlay).toContainText('Gone from the remote working tree');

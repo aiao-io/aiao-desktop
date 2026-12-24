@@ -1,6 +1,7 @@
 import { engineOf } from '../fixtures/engines.mjs';
 import { installArtifactOrigin } from './artifact-origin.mjs';
 import { collectPageErrors } from './console-failures.mjs';
+import { resumeSaved } from './database.mjs';
 import { createHelpers } from './helpers.mjs';
 import { STANDIN_ORIGIN, installAiaoCodeStandin, installGameStandin } from './standin.mjs';
 
@@ -119,6 +120,19 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
       const pageHelpers = createHelpers(opened);
       if (waitForFinder) await pageHelpers.win('finder').waitFor();
       return { page: opened, helpers: pageHelpers };
+    },
+    /**
+     * 关掉桌面页，让下一个新标签页从默认的 Finder 开始。直接关页面的话，没有别的标签页开着时，下一个新标签页会恢复
+     * 这一页的窗口（ADESK-US-128）；所以先关光窗口，等空的工作区落库再关页面。先按一下 Shift 算作用户在用这一页：
+     * 没用过的标签页不改最近工作区。
+     *
+     * @param {{ page: import('playwright').Page, helpers: ReturnType<typeof createHelpers> }} desktop
+     */
+    async closeDesktopPage({ page: target, helpers: targetHelpers }) {
+      await target.keyboard.press('Shift');
+      await targetHelpers.closeAll();
+      await resumeSaved({ context, origin, distRoot }, []);
+      await target.close();
     },
     /**
      * 刷新桌面，回到干净的起点。刷新会把开着的窗口恢复出来（ADESK-US-104）——上一轮的窗口会盖在这一轮要点的东西上，

@@ -1,8 +1,12 @@
+import { setTimeout as delay } from 'node:timers/promises';
+
 import { openSqliteShell, scriptsOf } from '../fixtures/sqlite-shell.mjs';
 
 /** 系统偏好表的物理表名（命名空间加表名）。 */
 export const PREFERENCES = 'desktop$system_preference';
 export const SCHEMA_KEY = 'schema:desktop';
+/** 最近工作区快照（ADESK-US-128）的偏好键。 */
+export const RESUME_KEY = 'windows:resume';
 
 /**
  * 构建里的 schema 版本：产物脚本里最大的、形如 `YYYYMMDDNN` 的十位数字字面量（`DESKTOP_SCHEMA_VERSION`）。
@@ -95,5 +99,27 @@ export function tableCounts(session, tables) {
     const counts = [];
     for (const table of tables) counts.push(await db.count(table));
     return counts;
+  });
+}
+
+/**
+ * 等最近工作区快照（ADESK-US-128）正好是这些窗口；超时抛错。
+ *
+ * @param {Parameters<typeof surgery>[0]} session 桌面会话
+ * @param {readonly string[]} expected 应用标识，按层叠从后到前；空数组表示没有可恢复的窗口
+ */
+export async function resumeSaved(session, expected) {
+  await surgery(session, async db => {
+    const saved = async () => {
+      const rows = await db.shell.rows(`SELECT "value" FROM ${quote(PREFERENCES)} WHERE "key" = ?`, [RESUME_KEY]);
+      return rows[0] ? JSON.parse(rows[0][0]).windows.map(window => window.appId) : [];
+    };
+    const deadline = Date.now() + 15_000;
+    let apps = await saved();
+    while (String(apps) !== String(expected)) {
+      if (Date.now() > deadline) throw new Error(`最近工作区快照应是 [${expected}]，实际 [${apps}]`);
+      await delay(100);
+      apps = await saved();
+    }
   });
 }

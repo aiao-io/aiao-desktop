@@ -9,6 +9,7 @@ import {
   assertUpgradeOrder,
   builtEntry,
   IDENTIFIER,
+  importBatch,
   installerVersion,
   parseArguments,
   PRODUCT
@@ -45,6 +46,14 @@ test('证据目录已存在时拒绝运行', () => {
   } finally {
     rmSync(root, { recursive: true });
   }
+});
+
+test('写入中退出用的一批文件互不相同，总量在单次导入上限之内', () => {
+  const batch = importBatch();
+  assert.equal(new Set(batch.map(({ name }) => name)).size, batch.length);
+  assert.equal(new Set(batch.map(({ buffer }) => buffer[0])).size, batch.length);
+  assert.ok(batch.every(({ buffer }) => buffer.length === batch[0].buffer.length));
+  assert.ok(batch.reduce((sum, { buffer }) => sum + buffer.length, 0) < 256 * 1024 * 1024);
 });
 
 test('入口脚本只能有一个', () => {

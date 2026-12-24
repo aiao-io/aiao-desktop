@@ -54,7 +54,7 @@ export const applicationsUpgrade = {
     /* 用户自己放进包里的文件：包里除了系统写的文件还有用户的东西（不在保护范围内，可以直接写）。 */
     await helpers.runInShell('echo mine > /Applications/Maps.app/Contents/my-notes.txt');
     await page.waitForTimeout(4_500);
-    await page.close();
+    await session.closeDesktopPage(desktop);
 
     /* 2) 改库：Mail 与 Maps 的 Info.plist 换成旧格式的文件体（把旧格式文件的引用挪过去、删掉它在桌面上的那一行，
      *    文件体只被包里这一行引用，对账重写它时不会误删别处还在用的文件体）、删掉 Notes.app、把 Clock.app 换成同名的普通文件。 */
