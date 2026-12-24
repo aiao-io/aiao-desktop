@@ -45,7 +45,7 @@ describe('NoteDocument', () => {
     expect(await doc.save()).toBe(false);
     expect(doc.value()).toEqual({ ...original, ...changed });
     expect(doc.dirty()).toBe(true);
-    expect(doc.error()).toContain('storage is full');
+    expect(doc.error()).toContain('Storage is full');
     expect(await doc.save()).toBe(true);
     expect(write.mock.calls).toEqual([
       [{ base: original, value: { ...original, ...changed } }],
@@ -154,7 +154,7 @@ describe('noteFailureMessage', () => {
       'Local storage could not complete this change. Try again.'
     );
     expect(noteFailureMessage(new DOMException('full', 'QuotaExceededError'))).toBe(
-      'Browser storage is full. Free some space, then retry.'
+      'Storage is full. Free some space, then retry.'
     );
   });
 });

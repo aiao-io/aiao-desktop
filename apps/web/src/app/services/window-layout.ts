@@ -47,7 +47,7 @@ const SAVE_DELAY = 400;
 
 const UNAVAILABLE_NOTICE = 'Window positions won’t be remembered: this browser blocks tab storage.';
 const UNREADABLE_NOTICE = 'Couldn’t read the saved window layout, so the desktop starts fresh.';
-const RESUME_UNREADABLE_NOTICE = 'Couldn’t read the saved browser session, so the desktop starts fresh.';
+const RESUME_UNREADABLE_NOTICE = 'Couldn’t read the windows from last time, so the desktop starts fresh.';
 const SAVE_FAILED_NOTICE = 'Couldn’t save the window layout.';
 
 type StoredJson = object | string | number | boolean | null;

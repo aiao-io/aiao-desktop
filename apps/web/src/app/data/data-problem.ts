@@ -11,33 +11,55 @@ export interface DataProblemView {
   /** 是否提供「抹掉本地数据」。数据没问题的情形（版本更新、更旧）绝不提供。 */
   readonly canErase: boolean;
   readonly canResume?: true;
+  /** 确认抹掉时的说明。 */
+  readonly eraseConfirm: string;
 }
 
 /**
  * 把本地数据的问题翻成界面文字（ADESK-US-106）：说清发生了什么、数据有没有动过、下一步怎么做。
  * 只有数据确实不可用的情形才给「抹掉」；降级保护与另一个标签页升级后的拒绝写入，数据都是好的，只让刷新。
  * 文案走目录（命名空间 `desktop`，key 前缀 shell.dataProblem），`t` 由调用方提供。
+ * 安装版（`native`）没有站点、标签页和刷新升级，用各自的说法。
  */
 export function describeProblem(
   problem: DataProblem,
-  t: (key: string, params?: Record<string, unknown>) => string
+  t: (key: string, params?: Record<string, unknown>) => string,
+  native = false
 ): DataProblemView {
+  const eraseConfirm = t(native ? 'shell.dataProblem.nativeEraseConfirm' : 'shell.dataProblem.eraseConfirm');
+  return { ...problemText(problem, t, native), eraseConfirm };
+}
+
+function problemText(
+  problem: DataProblem,
+  t: (key: string, params?: Record<string, unknown>) => string,
+  native: boolean
+): Omit<DataProblemView, 'eraseConfirm'> {
   const reload = t('shell.dataProblem.adviceReload');
-  const erase = t('shell.dataProblem.adviceErase');
+  const erase = t(native ? 'shell.dataProblem.nativeAdviceErase' : 'shell.dataProblem.adviceErase');
   switch (problem.kind) {
     case 'too-new':
       return {
         title: t('shell.dataProblem.tooNewTitle'),
-        message: t('shell.dataProblem.tooNewMessage', { found: problem.found, current: problem.current }),
-        advice: [t('shell.dataProblem.tooNewAdviceLatest'), t('shell.dataProblem.tooNewAdviceRollback')],
+        message: t(native ? 'shell.dataProblem.nativeTooNewMessage' : 'shell.dataProblem.tooNewMessage', {
+          found: problem.found,
+          current: problem.current
+        }),
+        advice:
+          native ?
+            [t('shell.dataProblem.nativeTooNewAdvice')]
+          : [t('shell.dataProblem.tooNewAdviceLatest'), t('shell.dataProblem.tooNewAdviceRollback')],
         details: [],
         canErase: false
       };
     case 'stale':
       return {
-        title: t('shell.dataProblem.staleTitle'),
-        message: t('shell.dataProblem.staleMessage', { found: problem.found, current: problem.current }),
-        advice: [t('shell.dataProblem.staleAdvice')],
+        title: t(native ? 'shell.dataProblem.nativeStaleTitle' : 'shell.dataProblem.staleTitle'),
+        message: t(native ? 'shell.dataProblem.nativeStaleMessage' : 'shell.dataProblem.staleMessage', {
+          found: problem.found,
+          current: problem.current
+        }),
+        advice: [t(native ? 'shell.dataProblem.nativeStaleAdvice' : 'shell.dataProblem.staleAdvice')],
         details: [],
         canErase: false
       };
@@ -52,7 +74,9 @@ export function describeProblem(
     case 'incompatible':
       return {
         title: t('shell.dataProblem.incompatibleTitle'),
-        message: t('shell.dataProblem.incompatibleMessage', { from: problem.from }),
+        message: t(native ? 'shell.dataProblem.nativeIncompatibleMessage' : 'shell.dataProblem.incompatibleMessage', {
+          from: problem.from
+        }),
         advice: [reload, erase],
         details: [],
         canErase: true

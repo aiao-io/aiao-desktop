@@ -10,6 +10,8 @@ export const SETTINGS_EN = {
   'settings.account.signOut': 'Sign Out',
   'settings.account.signOutAction': 'Sign Out…',
   'settings.account.signOutError': 'Couldn’t sign out: {reason}',
+  'settings.account.nativeSignOutWarning':
+    'Signing out erases the workspace on this device: files, settings, app records and previous restore copies are permanently removed. Remote apps and exported backups are kept. Quit any other running copy of Aiao Desktop first.',
   'settings.account.signOutWarning':
     'Signing out erases all desktop data: files, settings, app records and previous restore copies are permanently removed. Games, terminal runtime images, remote apps and downloaded backups are kept. Close other desktop tabs first.',
   'settings.account.signingOut': 'Signing Out…',
@@ -123,6 +125,8 @@ export const SETTINGS_ZH = {
   'settings.account.signOut': '退出登录',
   'settings.account.signOutAction': '退出登录…',
   'settings.account.signOutError': '无法退出登录：{reason}',
+  'settings.account.nativeSignOutWarning':
+    '退出登录会抹掉本机工作区。文件、设置、应用记录和先前的恢复副本将被永久删除。远程应用和已导出的备份会保留。请先退出其他正在运行的 Aiao Desktop。',
   'settings.account.signOutWarning':
     '退出登录会抹掉所有桌面数据。文件、设置、应用记录和先前的恢复副本将被永久删除。游戏、终端运行时镜像、远程应用和已下载的备份会保留。请先关闭其他桌面标签页。',
   'settings.account.signingOut': '正在退出登录…',
