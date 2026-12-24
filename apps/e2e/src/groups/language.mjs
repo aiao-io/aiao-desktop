@@ -170,12 +170,16 @@ export const language = {
     await expect(reloadedWin.locator('[data-sec]').filter({ hasText: '语言与地区' })).toHaveCount(1);
     result.reloadKeepsChinese = true;
 
-    /* AC13：FaceTime 通话记录在 zh 下为中文相对时间（种子记录含今天两条）。 */
+    /*
+     * AC13：FaceTime 通话记录在 zh 下为中文相对时间。只断言「昨天」：种子里「今天」的两条取 10 / 20 分钟前，
+     * 午夜刚过时会落到昨天；而「昨天」在一天里的任何时刻都有。
+     */
     await helpers.closeAll();
     await helpers.launch('FaceTime');
     const facetimeWin = helpers.win('facetime');
     await expect(facetimeWin).toBeVisible();
-    await expect(facetimeWin).toContainText('今天');
+    await expect(facetimeWin).toContainText('昨天');
+    await expect(facetimeWin).not.toContainText(/Today|Yesterday/);
     await expect(facetimeWin.getByRole('button', { name: '新建模拟通话', exact: true })).toBeVisible();
     await expect(facetimeWin.getByRole('button', { name: '开始模拟通话', exact: true })).toBeVisible();
     await page.getByRole('menubar').getByRole('menuitem', { name: '帮助', exact: true }).click();
