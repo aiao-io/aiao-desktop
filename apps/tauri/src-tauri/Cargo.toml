@@ -5,7 +5,7 @@ edition = "2021"
 rust-version = "1.90"
 
 [build-dependencies]
-tauri-build = { version = "=2.7.4", features = [] }
+tauri-build = { version = "=2.7.6", features = [] }
 
 [dependencies]
 base64 = "0.22"
