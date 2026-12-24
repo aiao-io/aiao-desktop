@@ -173,7 +173,10 @@ export class BrowserSessionRestore {
     const onVisibility = (): void => {
       if (source.visibilityState === 'visible') this.markActive();
     };
-    const onPageShow = (): void => this.markActive();
+    /* 普通加载也有 pageshow，在后台打开的标签页同样收到，不能当成用户在用；只认从往返缓存回来的。 */
+    const onPageShow = (event: { readonly persisted?: boolean }): void => {
+      if (event.persisted) this.markActive();
+    };
     const onPageHide = (event: { readonly persisted?: boolean }): void => {
       if (!event.persisted) this.closing = true;
     };

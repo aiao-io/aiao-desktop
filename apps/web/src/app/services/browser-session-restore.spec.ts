@@ -179,6 +179,19 @@ describe('BrowserSessionRestore', () => {
     expect(ctx.lifecycle.count(type)).toBe(0);
   });
 
+  it.each([
+    { persisted: false, canPublish: false, name: '普通加载的 pageshow 不算：在后台打开的标签页也会收到' },
+    { persisted: true, canPublish: true, name: '从往返缓存回来的 pageshow 算活跃' }
+  ])('$name', async ({ persisted, canPublish }) => {
+    const ctx = setup([
+      { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
+    ]);
+    await openOtherTab();
+    ctx.lifecycle.fire('pageshow', { persisted });
+
+    await expect(ctx.restore.prepare(false)).resolves.toMatchObject({ canPublish });
+  });
+
   it('准备途中获得的焦点不会被准备结果盖掉', async () => {
     const ctx = setup([
       { key: activeTabKey(OTHER_TAB), value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW } }
