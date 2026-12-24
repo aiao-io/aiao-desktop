@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect } from 'playwright/test';
 
+import { dropFiles } from '../harness/user-file.mjs';
+
 async function checkBooks(session) {
   const { helpers, page } = session;
   await helpers.launch('Books');
@@ -207,13 +209,13 @@ async function checkTvLibrary(session) {
   await page.keyboard.press('Escape');
   await expect(sample).toBeFocused();
 
-  await library.drop({ files: { name: 'notes.txt', mimeType: 'text/plain', buffer } });
+  await dropFiles(library, { name: 'notes.txt', mimeType: 'text/plain', buffer });
   await expect(page.locator('#toast')).toHaveText('Drop MP4, MOV or WebM video files.');
   const payload = (name, data) => ({ name, mimeType: 'video/mp4', buffer: data });
-  await library.drop({ files: [payload('movie.mp4', buffer), payload('broken.mp4', Buffer.from('broken video'))] });
+  await dropFiles(library, [payload('movie.mp4', buffer), payload('broken.mp4', Buffer.from('broken video'))]);
   const first = library.getByRole('button', { name: /^movie\.mp4/ });
   await expect(first).toBeVisible();
-  await library.drop({ files: payload('movie.mp4', buffer) });
+  await dropFiles(library, payload('movie.mp4', buffer));
   const duplicate = library.getByRole('button', { name: /^movie 2\.mp4/ });
   await expect(duplicate).toBeVisible();
   await expect(library.getByRole('listitem')).toHaveCount(4);
