@@ -1,6 +1,6 @@
 ---
 id: ADESK-EPIC-002
-status: In Progress
+status: Done
 startDate: 2026-11-11
 targetDate: TBD
 owner: jimmy
@@ -38,7 +38,7 @@ owner: jimmy
 - [x] 界面语言跟随系统（中英双语）并可在「语言与地区」分区切换（[ADESK-US-132](../stories/desktop/ADESK-US-132-desktop-i18n.md)）。
 - [x] 「显示简介」面板与按扩展名设置的默认打开方式；html 交给内置 Safari 沙盒渲染，Preview 按页渲染 PDF（[ADESK-US-212](../stories/desktop/ADESK-US-212-file-info-and-open-with.md)）。
 
-当前未勾选项包含已经实现、等待验收或依赖关闭的故事，具体保留项见状态总览。
+上面的目标都已勾选，对应故事均为 Done，状态见[状态总览](../status-overview.md)。
 
 ## 故事
 
