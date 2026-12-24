@@ -210,7 +210,7 @@ const startLogin = page => page.locator('#lock .lk-pw').click({ timeout: 60_000 
 
 /**
  * 从旧 schema 的工作区启动，新代际的库一出现就结束进程。迁移可能抢先完成，那一次不算数，换一份新的副本再来。
- * 返回用了几次。
+ * 返回用了几次，以及被中断的是哪个代际。
  */
 async function killDuringMigration(run) {
   const { workspace } = run.paths;
@@ -222,7 +222,7 @@ async function killDuringMigration(run) {
     await waitUntil(() => run.generations().length > before.length, 'The migration never started.', { interval: 2 });
     await run.kill();
     const finished = readRegistry(workspace).records[DATA_LOCATION]?.active;
-    if (!finished) return attempt;
+    if (!finished) return { attempt, partial: run.generations().filter(name => !before.includes(name)) };
     console.log(`  the migration finished before attempt ${attempt} was killed`);
   }
   return assert.fail('The migration always finished before it could be killed.');
@@ -255,13 +255,16 @@ async function migration(run) {
     return verifyMigrationWorkspace(workspace, run.fixture, 'same-workspace-retry', base);
   });
   await run.step('migration.killedHalfwayRecovers', ['US-012 AC#4'], async () => {
-    const attempts = await killDuringMigration(run);
+    const killed = await killDuringMigration(run);
+    assert.equal(killed.partial.length, 1, 'The killed migration left no unfinished generation.');
     const page = await run.launch();
     await expectNative(page);
     await run.screenshot('after-killed-migration');
     await run.close();
-    // 只剩原库与一个新代际：被中断的那一份已经清掉，原库字节不变。
-    return { attempts, disk: verifyMigrationWorkspace(workspace, run.fixture, 'retry') };
+    // 只剩原库与一个新代际，原库字节不变；被中断的那一份已经清掉。
+    const disk = verifyMigrationWorkspace(workspace, run.fixture, 'retry');
+    assert.ok(!run.generations().includes(killed.partial[0]), 'The unfinished generation was not cleaned up.');
+    return { ...killed, disk };
   });
   // 后面的步骤回到迁移前的工作区，不建立在夹具之上。
   rmSync(workspace, { recursive: true });
