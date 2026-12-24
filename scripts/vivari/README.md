@@ -1,6 +1,6 @@
 # Vivari 终端资源
 
-桌面固定使用 Vivari 1.3.0。SDK 自带的命令还需要宿主提供 `/vendor/` 资源；SDK worker 已存在不代表 Python、TypeScript 或 SQLite 已能执行。
+桌面固定使用 Vivari 1.4.0。SDK 自带的命令还需要宿主提供 `/vendor/` 资源；SDK worker 已存在不代表 Python、TypeScript 或 SQLite 已能执行。
 
 `aiao-desktop-web:prepare-vendor` 在构建和开发前运行：
 
@@ -9,7 +9,7 @@
 - `python-lock.json` 源自同版本 Pyodide 的锁文件，补入固定版本的纯 Python wheel，修正上游脚本列出的 mypy / rich 依赖，再解析完整传递依赖。同源 wheel 保留相对路径；其余 Pyodide 索引中的包使用固定版本 CDN 地址，使用它们仍需要网络。
 - 资源生成到 `node_modules/.cache/aiao-desktop/vivari/vendor`，随后复制到正式产物。合格缓存完全离线复用；损坏缓存直接失败。发布前逐文件复核，缺失、HTML 替身、版本错误与内容变更均拒绝。
 
-源码依据是 `tools.json` 的 `sourceCommit`，对应 Vivari 的 `vendor-tsgo.mjs`、`vendor-pyodide.mjs`、`vendor-ruff.mjs` 与 `vendor-sqlite.mjs`。llhttp 已嵌入 SDK worker，不另复制。SDK 的 pnpm 补丁固定在 `tools.json` 的 `sdkPatch`：宿主同源 `/vendor/` 请求使用浏览器网络，其余 localhost 请求继续走虚拟机；Ruff 的 ESM 资源使用宿主加载器。Python 的每个入口在运行期间都登记为存活，进程不会在等包加载或宿主 Promise 时提前以 0 退出、丢掉后面的输出；正常 `SystemExit` 保留退出码，pip 的 wheel 加载失败会返回失败；Python REPL 复用脚本会话，stdin 按完整行读取；Bun `-e` 的 `require()` 从项目目录解析依赖；两个 worker URL 带补丁版本参数，避免浏览器复用旧缓存。上游 Studio 的工程模板锁和预热缓存不属于终端运行时。
+源码依据是 `tools.json` 的 `sourceCommit`，对应 Vivari 的 `vendor-tsgo.mjs`、`vendor-pyodide.mjs`、`vendor-ruff.mjs` 与 `vendor-sqlite.mjs`。llhttp 已嵌入 SDK worker，不另复制。SDK 的 pnpm 补丁固定在 `tools.json` 的 `sdkPatch`：宿主同源 `/vendor/` 请求使用浏览器网络，其余 localhost 请求继续走虚拟机；Ruff 的 ESM 资源使用宿主加载器；文件系统 worker 收到解不开的请求时，答复一个带偏移和长度的错误并照常上报，不让调用方一直等下去。Python 的每个入口在运行期间都登记为存活，进程不会在等包加载或宿主 Promise 时提前以 0 退出、丢掉后面的输出；正常 `SystemExit` 保留退出码，pip 的 wheel 加载失败会返回失败；Python REPL 复用脚本会话，stdin 按完整行读取；Bun `-e` 的 `require()` 从项目目录解析依赖；两个 worker URL 带补丁版本参数，避免浏览器复用旧缓存。上游 Studio 的工程模板锁和预热缓存不属于终端运行时。
 
 全部资源按命令或 import 首次使用加载，不进入桌面首屏。`.mjs` 必须以 JavaScript 类型返回，WASM 必须保留二进制内容，托管方需要全站跨源隔离响应头。
 

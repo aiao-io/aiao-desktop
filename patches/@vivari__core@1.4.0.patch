@@ -1,5 +1,5 @@
 diff --git a/dist/assets/fs-worker-BjcAtdl6.js b/dist/assets/fs-worker-BjcAtdl6.js
-index e029e9e26a3edc72f8a5937705ea48c1b08d627e..3489e694641ca7f3dfc5c0dca445fafa3090f510 100644
+index e029e9e26a3edc72f8a5937705ea48c1b08d627e..43fbff9e8e39b4f47f8063aa81f8b09470703ca3 100644
 --- a/dist/assets/fs-worker-BjcAtdl6.js
 +++ b/dist/assets/fs-worker-BjcAtdl6.js
 @@ -555,7 +555,8 @@ async function __wbg_load(module, imports) {
@@ -12,6 +12,59 @@ index e029e9e26a3edc72f8a5937705ea48c1b08d627e..3489e694641ca7f3dfc5c0dca445fafa
  	if (wasm !== void 0) return wasm;
  	if (module_or_path !== void 0) if (Object.getPrototypeOf(module_or_path) === Object.prototype) ({module_or_path} = module_or_path);
  	else console.warn("using deprecated parameters for the initialization function; pass a single object instead");
+@@ -606,13 +607,23 @@ const WINDOW_OVERFLOW_ERROR = "EFBIG: response exceeds shared window";
+ /** Decode a request frame back into { flags, fields: Uint8Array[] }. */
+ function decodeRequest(bytes) {
+ 	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+-	const flags = dv.getUint32(0, true);
+-	const count = dv.getUint32(4, true);
+ 	const fields = [];
+-	let off = 8;
+-	for (let i = 0; i < count; i++) {
+-		const len = dv.getUint32(off, true);
++	let count = "?";
++	let off = 0;
++	const need = (n) => {
++		if (off + n > bytes.length) throw new Error(`count=${count} field=${count === "?" ? "?" : fields.length} offset=${off} need=${n} length=${bytes.length}`);
++	};
++	const u32 = () => {
++		need(4);
++		const value = dv.getUint32(off, true);
+ 		off += 4;
++		return value;
++	};
++	const flags = u32();
++	count = u32();
++	for (let i = 0; i < count; i++) {
++		const len = u32();
++		need(len);
+ 		fields.push(bytes.subarray(off, off + len));
+ 		off += len;
+ 	}
+@@ -835,7 +846,22 @@ var FsServer = class {
+ 		if (!c) return;
+ 		const { ctrl, data } = c;
+ 		const opcode = Atomics.load(ctrl, 1);
+-		const { flags, fields } = decodeRequest(data.slice(0, Atomics.load(ctrl, 2)));
++		let request;
++		try {
++			request = decodeRequest(data.slice(0, Atomics.load(ctrl, 2)));
++		} catch (err) {
++			const state = Atomics.load(ctrl, 0);
++			const error = /* @__PURE__ */ new Error(`EPROTO: undecodable fs request (client=${clientId} opcode=${opcode} state=${state} ${err.message})`);
++			if (state === 1) {
++				const bytes = encodeString(error.message);
++				data.set(bytes, 0);
++				Atomics.store(ctrl, 3, bytes.length);
++				Atomics.store(ctrl, 0, 3);
++				Atomics.notify(ctrl, 0);
++			}
++			throw error;
++		}
++		const { flags, fields } = request;
+ 		try {
+ 			const bytes = this.dispatch(opcode, flags, fields, clientId);
+ 			if (bytes.length > data.length) {
 diff --git a/dist/assets/kernel-worker-D2cnr00A.js b/dist/assets/kernel-worker-D2cnr00A.js
 index 512fa8622da8ec69f88258d97c0418cf1a7142f1..aa0604ed1505a6def9bae7d112b74a58e8e5c544 100644
 --- a/dist/assets/kernel-worker-D2cnr00A.js
