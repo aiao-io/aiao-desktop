@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { on } from 'node:events';
 import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -30,6 +31,7 @@ const PRELUDE = `
   globalThis.self = globalThis;
   globalThis.postMessage = message => parentPort.postMessage(message);
   parentPort.on('message', data => {
+    if (data.type === 'flush') return parentPort.postMessage({ type: 'flushed' });
     try { globalThis.onmessage({ data }); }
     catch (error) { parentPort.postMessage({ type: 'uncaught', message: String(error) }); }
   });
@@ -42,13 +44,18 @@ async function startFsWorker(t) {
   });
   t.after(() => worker.terminate());
   const uncaught = [];
-  await new Promise((resolve, reject) => {
-    worker.once('error', reject);
-    worker.on('message', message => {
-      if (message.type === 'ready') resolve();
-      if (message.type === 'uncaught') uncaught.push(message.message);
-    });
-  });
+  worker.on('message', message => message.type === 'uncaught' && uncaught.push(message.message));
+  const received = async type => {
+    for await (const [message] of on(worker, 'message')) if (message.type === type) return;
+  };
+  await received('ready');
+  /** 答复经共享内存唤醒，上报走消息，后者可能晚到；消息按序送达，等到冲刷回执时之前的上报都已收下。 */
+  const reported = async () => {
+    const flushed = received('flushed');
+    worker.postMessage({ type: 'flush' });
+    await flushed;
+    return uncaught;
+  };
   const buffer = new SharedArrayBuffer(HEADER_BYTES + DATA_BYTES);
   const ctrl = new Int32Array(buffer, 0, HEADER_BYTES / 4);
   const data = new Uint8Array(buffer, HEADER_BYTES, DATA_BYTES);
@@ -61,13 +68,11 @@ async function startFsWorker(t) {
     worker.postMessage({ type: 'fs', client: 7 });
   };
   return {
-    uncaught,
+    reported,
     /** 状态不是「已请求」时响铃，等 worker 处理完再读窗口。 */
     async ringWithoutRequest(opcode, frame) {
       ring(opcode, frame, OK);
-      await new Promise(resolve => {
-        worker.on('message', message => message.type === 'uncaught' && resolve());
-      });
+      await reported();
       return { state: Atomics.load(ctrl, STATE), bytes: Buffer.from(data.slice(0, frame.length)) };
     },
     async request(opcode, frame) {
@@ -113,12 +118,12 @@ for (const [name, broken, detail] of [
     const fs = await startFsWorker(t);
     const expected = `EPROTO: undecodable fs request (client=7 opcode=${EXISTS} state=${REQUESTED} ${detail})`;
     const { state, reply } = await fs.request(EXISTS, broken);
-    assert.equal(state, FAILED, `没有答复；worker 里未捕获的错误：${fs.uncaught.join('；')}`);
+    assert.equal(state, FAILED, `没有答复；worker 里未捕获的错误：${(await fs.reported()).join('；')}`);
     assert.equal(reply.toString(), expected);
 
     const next = await fs.request(EXISTS, frame(['/']));
     assert.equal(next.state, OK, '答复错误之后，同一个客户端的下一条请求照常工作');
-    assert.deepEqual(fs.uncaught, [`Error: ${expected}`], '错误同时照常上报，冒烟才能发现它再次出现');
+    assert.deepEqual(await fs.reported(), [`Error: ${expected}`], '错误同时照常上报，冒烟才能发现它再次出现');
   });
 
 test('客户端没有在等答复时，解不开的内容只上报，不改写它的窗口', async t => {
@@ -127,5 +132,5 @@ test('客户端没有在等答复时，解不开的内容只上报，不改写�
   const window = await fs.ringWithoutRequest(EXISTS, broken);
   assert.equal(window.state, OK);
   assert.deepEqual(window.bytes, broken);
-  assert.match(fs.uncaught.join(), /state=2 count=9/);
+  assert.match((await fs.reported()).join(), /state=2 count=9/);
 });
