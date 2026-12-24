@@ -144,11 +144,11 @@ export async function saveUnsavedExit(page, name) {
   await panel.locator('[data-fp-confirm]').click();
 }
 
-/** 开始把一批文件导入桌面文件夹，不等它完成。 */
-export async function startImport(page, files) {
+/** 开始把一批本机文件导入桌面文件夹，不等它完成。 */
+export async function startImport(page, paths) {
   await closeWindows(page);
   const finder = await openDesktopFolder(page);
-  await finder.locator('input[type="file"]').setInputFiles(files);
+  await finder.locator('input[type="file"]').setInputFiles(paths);
 }
 
 export function probeNetwork(page) {

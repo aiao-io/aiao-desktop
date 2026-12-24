@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import { chromium } from 'playwright';
@@ -58,7 +69,6 @@ export function installerVersion(path) {
 export const importBatch = (count = 12, bytes = 8 * 1024 * 1024) =>
   Array.from({ length: count }, (_, index) => ({
     name: `Running-Write-${String(index + 1).padStart(2, '0')}.bin`,
-    mimeType: 'application/octet-stream',
     buffer: Buffer.alloc(bytes, index + 1)
   }));
 
@@ -341,12 +351,19 @@ async function refuseWhileRunning(run) {
     const written = () => run.fileBodies().filter(path => sizeOf(path) === batch[0].buffer.length).length;
     const page = await run.launch();
     assert.equal(written(), 0, 'The workspace already holds files of the batch size.');
-    await startImport(page, batch);
+    // 总量超过 Playwright 直接传内存数据的上限，先落到临时目录再选路径。
+    const source = mkdtempSync(join(tmpdir(), 'aiao-running-write-'));
+    for (const { name, buffer } of batch) writeFileSync(join(source, name), buffer);
+    await startImport(
+      page,
+      batch.map(({ name }) => join(source, name))
+    );
     let before = 0;
     await waitUntil(() => (before = written()) > 0, 'The import never started writing.', { interval: 5 });
     requestClose(run.app.child.pid);
     assert.ok(before < batch.length, 'The import finished before the app was asked to quit.');
     const exit = await run.waitForExit();
+    rmSync(source, { recursive: true });
     for (const { name, buffer } of batch) assert.equal(run.copiesOf(buffer), 1, `Quitting cut ${name} short.`);
     await expectDesktopFiles(await run.launch(), { present: batch.map(({ name }) => name) });
     await run.screenshot('import-survived-exit');
