@@ -46,6 +46,7 @@ import { Overlays } from '../../services/overlays';
 import { PopoverService } from '../../services/popover';
 import { Toast } from '../../services/toast';
 import { ContextMenuTrigger } from '../../shared/context-menu-trigger';
+import { FocusTrap } from '../../shared/focus-trap';
 import { clamp } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import type { ContextMenuRequest } from '../../shared/touch-context-menu';
@@ -111,7 +112,7 @@ interface LaunchpadDrag {
           class="back"
           [attr.aria-label]="i18n.t('shell.overlay.backToAllApplications')"
           (click)="openFolder(null)"
-          (keydown.enter)="openFolder(null)"
+          (keydown.enter)="backByKey($event)"
           (keydown.space)="backByKey($event)"
           data-lback
           tabindex="0"
@@ -130,7 +131,7 @@ interface LaunchpadDrag {
             [attr.data-app]="entry"
             (appContextMenu)="menu($event, entry)"
             (click)="launch(entry)"
-            (keydown.enter)="launch(entry)"
+            (keydown.enter)="launchByKey($event, entry)"
             (keydown.space)="launchByKey($event, entry)"
             (keydown)="tileKey($event, entry)"
             (pointerdown)="dockDrag.beginFromLaunchpad($event, entry)"
@@ -145,7 +146,7 @@ interface LaunchpadDrag {
             class="app folder"
             [attr.data-app]="entry"
             (click)="openFolder(folderTileName(entry))"
-            (keydown.enter)="openFolder(folderTileName(entry))"
+            (keydown.enter)="folderByKey($event, folderTileName(entry))"
             (keydown.space)="folderByKey($event, folderTileName(entry))"
             role="button"
             tabindex="0"
@@ -258,6 +259,7 @@ interface LaunchpadDrag {
 })
 export class Launchpad {
   private readonly launcher = inject(AppLauncher);
+  private readonly trap = inject(FocusTrap, { self: true });
   private readonly popover = inject(PopoverService);
   private readonly dockLayout = inject(DockLayoutStore);
   private readonly preferences = inject(Preferences);
@@ -420,6 +422,9 @@ export class Launchpad {
   }
 
   protected launch(id: DesktopAppId): void {
+    /* 关闭动画期间焦点还在这里，按住不放的 Enter 不再启动一次。 */
+    if (this.overlays.launchpad() !== 'open') return;
+    this.trap.handOver();
     this.overlays.closeLaunchpad();
     setTimeout(() => this.launcher.activate(id), 90);
   }
@@ -643,6 +648,7 @@ export class Launchpad {
         id: 'o',
         label: this.i18n.t('shell.dock.open'),
         run: () => {
+          this.trap.handOver();
           this.overlays.closeLaunchpad();
           this.launcher.activate(id);
         }

@@ -45,6 +45,7 @@ import {
 import { ThemeService } from '../../services/theme';
 import { WindowManager } from '../../services/window-manager';
 import { diskKindLabel } from '../../shared/disk-kind-label';
+import { FocusTrap } from '../../shared/focus-trap';
 import { Icon } from '../../shared/icon';
 
 interface SpotlightHit {
@@ -151,6 +152,7 @@ export class Spotlight {
   private readonly appOrder = inject(ApplicationRegistry).launchOrder;
   private readonly apps = inject(ApplicationRegistry).apps;
   private readonly launcher = inject(AppLauncher);
+  private readonly trap = inject(FocusTrap, { self: true });
   private readonly fs = inject(FileSystem);
   private readonly opener = inject(FileOpener);
   private readonly wm = inject(WindowManager);
@@ -228,6 +230,9 @@ export class Spotlight {
   }
 
   protected fire(hit: SpotlightHit): void {
+    /* 关闭动画期间焦点还在这里，按住不放的 Enter 不再执行一次。 */
+    if (this.overlays.spotlight() !== 'open') return;
+    this.trap.handOver();
     this.overlays.closeSpotlight();
     setTimeout(hit.run, 60);
   }

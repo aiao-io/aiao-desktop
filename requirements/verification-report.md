@@ -8,6 +8,29 @@
 - 修复在[仓库的 SDK 补丁](../patches/@vivari__core@1.4.0.patch)里：Python 的每个入口在运行期间都登记为存活。补丁的单测见 `aiao-desktop:runtime-test`。
 - 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 368 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
 
+## 2026-12-24 US-108 真实 VoiceOver 播报
+
+[VoiceOver 工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51586374476)在提交 `4dea3201142e517112fee664bd3cae6480dfa984` 的正式构建上走完 V01～V14，14 步全部通过，[逐次原文](evidence/2026-12-24/voiceover-ci.json)。环境是托管的 macOS runner：macOS 26.7.3 (25G342)、Google Chrome 159.0.8154.59、VoiceOver 10，英文界面；回执里的 `commit` 是 PR 的合并提交。194 次按键逐次核对焦点元素的名称与角色，其中 15 次在按键后的播报里没有取全，由 VoiceOver 复读一次后取到，没有漏报。US-108 的 AC#6 据此记为通过，故事转为 Done。
+
+边界：按键由 System Events 发出，播报取自 VoiceOver 的「最后一句」，由脚本判定；不是人工收听，也不是真实物理键盘，没有在用户自己的机器上跑。这是多轮走查里第一次 14 步全过，此前每轮有 1～2 步未过：多数是下列产品缺陷，另有几次是判定或时序问题，为此改过走查脚本（窗口可按应用名播报、忽略空短语、按回车前先等上一处的操作提示说完）。2026-11-15「VoiceOver 跳过，未来再说」的延期到此结束。
+
+走查途中发现并修复的问题，都已由冒烟的 `a11y` 组或单测守住：
+
+- 打开应用时常听不到窗口标题：焦点在装载占位阶段就进了窗口，占位换成应用时，正在念的标题被打断。现在等应用挂上再进。在 macOS 26 的真实 VoiceOver 上交错对比打开备忘录，原来 10 次念到 3 次，等应用挂上再进 10 次全念到；正式实现另在 macOS 15 上连开 40 次，念到 36 次（两组系统版本不同，不能直接相比）。没念到的 4 次里，2 次只听到操作提示，2 次在约 0.8 秒后又收到一次焦点事件，原因没有查明，所以打开窗口时仍可能偶尔听不到标题。
+- 从启动台或聚焦搜索打开应用时，焦点先回到打开浮层的图标，再被新窗口拿走，多念一句；现在直接进新窗口。
+- 焦点停在 Finder 窗口上时用「前往」菜单换目录，焦点留在原处，可能只念旧目录名；现在交给新目录的条目。
+- 从 Dock 或菜单切换、还原窗口时听不到窗口标题：焦点先进入窗口，`aria-hidden` 要到下一轮渲染才去掉。现在移焦点前同步去掉。
+- Finder 状态栏是实时区域，剩余空间算出来后会盖掉正在念的标题或条目；改为普通文字。
+- 在 Dock 图标上按 Enter 打开窗口时，同一次按键还会落到新窗口里的按钮上；Finder 路径栏的末段会打开空路径。
+- 分隔条不念宽度，GitHub 工具栏的两条分隔条不能用键盘调整。
+- 股票、字体册与语言列表的自绘条目只支持 Enter，不支持空格。
+
+## 2026-12-24 US-011 / US-012 Windows 数据迁移与恢复
+
+[引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)在提交 `71f3aa2` 上打出隔离候选 `0.1.1`，由一台没有构建过的 runner（Windows Server 2025 x64，浏览器版用同机的 Edge 159.0.4402.55）运行 `windows-recovery-acceptance`，12 步全部通过，[逐项回执](evidence/2026-12-24/windows-recovery-ci.json)：浏览器备份导入、六种坏包、导入时权限被撤与进程被杀、双向隔离、数据目录不可用、schema 迁移失败与原地重试、保留后显式恢复及失败重试、确认删除。US-011 的 AC#1～#6 与 US-012 的 AC#3、#5、#6、#7 据此（连同此前的 macOS 候选证据）记为通过。
+
+首轮发现安装版把图片缩略图写进 WebView 的 OPFS，而不是工作区；收紧断言后，[修复前的候选](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969764)在「数据目录不可用」这一步失败（[回执](evidence/2026-12-24/windows-recovery-before-fix.json)），修复后通过。选包走文件输入框而不是系统文件面板，旧库是降级得到的夹具，候选未签名；真实设备、正式签名包、官方更新源与 Windows 上的空间不足仍待验收。逐条结果见 [US-011](plans/ADESK-US-011-evidence.md)、[US-012](plans/ADESK-US-012-evidence.md) 的记录。
+
 ## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
 
 [引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台 Windows runner 上打出 `0.1.0` 与 `0.1.1` 两个隔离候选，再由独立的干净 runner（Windows Server 2025 x64、WebView2 158.0.4370.61）运行 `windows-lifecycle-acceptance`，11 步全部通过：安装中断与重试、断网首启、运行中拒绝覆盖与卸载、未保存文稿的退出确认、重开读回、升级中断与重试、保留数据卸载、重装读回。[逐项回执](evidence/2026-12-23/windows-lifecycle-ci.json)
@@ -1587,3 +1610,7 @@ AC#6 仍缺真实VoiceOver逐条播报记录。已提供14步操作清单；2026
 ### 2026-11-15 人工验收延期
 
 用户明确要求「VoiceOver 跳过 未来再说」，本轮停止 AC#6 的真实读屏验收，V01～V14 未执行。故事保持 In Review，AC#6 保持未验收；该决定不豁免验收标准，也不构成读屏通过的证据。后续按 [VOICEOVER.md](../apps/e2e/VOICEOVER.md) 重新记录环境、初始设置与逐条实际播报，见[延期记录](evidence/2026-11-15/voiceover-deferral.json)。
+
+### 2026-12-24 VoiceOver 走查完成
+
+延期结束，V01～V14 由工具驱动真实 VoiceOver 走完并通过，见[记录](#2026-12-24-us-108-真实-voiceover-播报)。

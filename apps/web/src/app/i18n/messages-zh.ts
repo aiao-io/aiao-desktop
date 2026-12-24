@@ -1797,5 +1797,6 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.window.start': '启动 {name}',
   'shell.window.sidebar': '边栏',
   'shell.window.tryAgain': '重试',
+  'shell.window.widthPixels': '{width} 像素',
   'shell.window.zoom': '缩放'
 };

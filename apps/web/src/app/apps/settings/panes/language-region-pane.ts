@@ -34,7 +34,8 @@ export const effectiveLanguageOf = (locale: string): string =>
           [attr.aria-label]="i18n.t(option.labelKey)"
           [attr.data-lang]="option.locale"
           (click)="select(option.locale)"
-          (keydown.enter)="select(option.locale)"
+          (keydown.enter)="$event.preventDefault(); select(option.locale)"
+          (keydown.space)="$event.preventDefault(); select(option.locale)"
           role="button"
           tabindex="0"
         >

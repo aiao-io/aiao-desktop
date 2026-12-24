@@ -281,6 +281,11 @@ export class WindowManager {
     win.zIndex.set(++this.z);
   }
 
+  /** 前台是刚打开、还在装载的窗口：它随后会接过键盘焦点，别处不用再安排焦点。 */
+  frontAwaitsFocus(): boolean {
+    return this.front()?.frame?.awaitsFocus() ?? false;
+  }
+
   focusFront(): void {
     const front = this.front();
     if (front) this.focus(front.id);

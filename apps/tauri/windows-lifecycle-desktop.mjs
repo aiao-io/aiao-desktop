@@ -10,12 +10,17 @@ export const SAMPLE = Object.freeze({
 /** 允许跨域读取的公开地址：断网时 fetch 必须失败，放行后必须能拿到响应（状态码不限）。 */
 const NETWORK_PROBE = 'https://api.github.com/zen';
 
-const windowOf = (page, app) => page.locator(`.win[data-app="${app}"]:not(.closing)`);
+export const windowOf = (page, app) => page.locator(`.win[data-app="${app}"]:not(.closing)`);
 
 /** 登录壳 → 桌面：等登录壳退场，再等窗口恢复稳定。 */
 export async function enterDesktop(page) {
   await page.locator('#lock .lk-pw').click({ timeout: 60_000 });
   await expect(page.locator('app-startup-shell')).toHaveCount(0, { timeout: 120_000 });
+  await windowsSettled(page);
+}
+
+/** 恢复出来的窗口数量稳定、内容都已载入。 */
+export async function windowsSettled(page) {
   await page.waitForFunction(
     holdFor => {
       const count = document.querySelectorAll('.win:not(.closing)').length;
@@ -29,7 +34,7 @@ export async function enterDesktop(page) {
   );
 }
 
-async function openApp(page, name, app) {
+export async function openApp(page, name, app) {
   await page.locator('#dock .di[data-app="launchpad"]').click();
   const search = page.locator('#lpad:not(.out) [data-lq]');
   await expect(search).toBeFocused();
@@ -38,7 +43,7 @@ async function openApp(page, name, app) {
   await expect(windowOf(page, app).last()).toBeVisible();
 }
 
-async function closeWindows(page) {
+export async function closeWindows(page) {
   const buttons = page.locator('.win:not(.closing) .tl .c');
   for (let left = await buttons.count(); left > 0; left--) {
     await buttons.last().evaluate(button => button.click());
@@ -52,22 +57,42 @@ async function openDesktopFolder(page) {
   return windowOf(page, 'finder').last();
 }
 
-/** 首次启动后建立一个文件、一条备忘录和一项系统设置。 */
-export async function createSampleData(page) {
+const fileIn = (finder, name) => finder.locator(`[role="option"][data-name="${name}"]`);
+
+/** 从 Finder 把一个文本文件导入桌面文件夹。 */
+export async function importTextFile(page, name, body) {
   await closeWindows(page);
   const finder = await openDesktopFolder(page);
-  await finder
-    .locator('input[type="file"]')
-    .setInputFiles({ name: SAMPLE.file, mimeType: 'text/plain', buffer: Buffer.from(SAMPLE.body) });
-  await expect(finder.locator(`[role="option"][data-name="${SAMPLE.file}"]`)).toBeVisible();
+  await finder.locator('input[type="file"]').setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from(body) });
+  await expect(fileIn(finder, name)).toBeVisible();
+}
+
+/** 桌面文件夹里必须有 `present`、没有 `absent`。 */
+export async function expectDesktopFiles(page, { present = [], absent = [] }) {
+  await closeWindows(page);
+  const finder = await openDesktopFolder(page);
+  for (const name of present) await expect(fileIn(finder, name)).toBeVisible();
+  for (const name of absent) await expect(fileIn(finder, name)).toHaveCount(0);
+}
+
+/** 建一条备忘录；`storage` 是侧栏必须写明的数据所在（安装版不能说在浏览器里，US-011 AC#4）。 */
+export async function createNote(page, text, storage) {
   await openApp(page, 'Notes', 'notes');
   const notes = windowOf(page, 'notes');
-  // 安装版的数据不在浏览器里，界面不能这么说（US-011 AC#4）。
-  await expect(notes.locator('.gh').first()).toHaveText('On This Device');
+  await expect(notes.locator('.gh').first()).toHaveText(storage);
   await notes.locator('[data-new]').click();
   await expect(notes.locator('[data-doc] h1')).toHaveText('New Note');
-  await notes.locator('[data-doc]').fill(SAMPLE.note);
-  await expect(notes.locator('[data-items]')).toContainText(SAMPLE.note);
+  await notes.locator('[data-doc]').fill(text);
+  await expect(notes.locator('[data-items]')).toContainText(text);
+}
+
+export async function expectNote(page, text) {
+  await openApp(page, 'Notes', 'notes');
+  await expect(windowOf(page, 'notes').locator('[data-items]')).toContainText(text);
+}
+
+/** 从聚焦搜索切到深色外观。 */
+export async function switchToDark(page) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.keyboard.press('Meta+Space');
   await expect(page.locator('#spot [data-sq]')).toBeFocused();
@@ -76,14 +101,18 @@ export async function createSampleData(page) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 }
 
+/** 首次启动后建立一个文件、一条备忘录和一项系统设置。 */
+export async function createSampleData(page) {
+  await importTextFile(page, SAMPLE.file, SAMPLE.body);
+  await createNote(page, SAMPLE.note, 'On This Device');
+  await switchToDark(page);
+}
+
 /** 从界面读回三项数据；任何一项不在都抛错。 */
 export async function readSampleData(page) {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await closeWindows(page);
-  const finder = await openDesktopFolder(page);
-  await expect(finder.locator(`[role="option"][data-name="${SAMPLE.file}"]`)).toBeVisible();
-  await openApp(page, 'Notes', 'notes');
-  await expect(windowOf(page, 'notes').locator('[data-items]')).toContainText(SAMPLE.note);
+  await expectDesktopFiles(page, { present: [SAMPLE.file] });
+  await expectNote(page, SAMPLE.note);
 }
 
 const unsavedPrompt = page => page.getByRole('alertdialog', { name: 'Save changes before closing?' });

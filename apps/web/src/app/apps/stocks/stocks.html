@@ -45,13 +45,16 @@
       @for (ticker of visibleTickers(); track ticker.s; let i = $index) {
         <div
           class="si"
+          [attr.aria-current]="ticker.s === current()?.s ? 'true' : null"
           [attr.data-ti]="i"
           [class.on]="ticker.s === current()?.s"
           (appContextMenu)="rowMenu($event, ticker)"
           (click)="selected.set(ticker.s)"
-          (keydown.enter)="selected.set(ticker.s)"
+          (keydown.enter)="$event.preventDefault(); selected.set(ticker.s)"
+          (keydown.space)="$event.preventDefault(); selected.set(ticker.s)"
           (keydown)="rowKey($event, i)"
           (pointerdown)="dragStart($event, i)"
+          role="button"
           style="height: 52px; align-items: center"
           tabindex="0"
         >

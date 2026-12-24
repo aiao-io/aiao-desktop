@@ -53,6 +53,27 @@ pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance -- `
 
 证据的边界：断网是对应用与 WebView2 进程的出站防火墙阻断，不是拔掉整机网络；界面操作经 WebView2 调试端口合成，关窗是真实的 `WM_CLOSE`；安装走静默模式，不覆盖安装向导、SmartScreen 与签名；两个版本的 schema 相同，不覆盖 schema 迁移。US-010～012 仍要求一次真实设备的人工记录。
 
+## Windows 数据迁移与恢复验收
+
+`windows-recovery-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上安装一个版本，验收数据怎样进来、出错时怎样保住、最后怎样留下或删掉：
+
+- **导入**：用同机的 Microsoft Edge 打开正式网页，造一个文件、一条备忘录和深色外观，从磁盘工具导出备份，再导入安装版；取消不改数据，确认后重开读回。之后两边各改一次，互不影响。
+- **坏包**：从那份备份派生出损坏、截断、非法路径、超限与版本不兼容的包，逐个被拒绝，登记库与数据库代际不变。
+- **导入故障**：恢复途中撤销目录写权限，以及写到一半时结束进程；重开都回到原工作区，没有残留代际。
+- **schema 迁移**：把工作区副本降到旧 schema 并装上故障触发器（`migration-fixture.mjs`），升级失败时旧库逐字节不变；移除触发器后在同一个工作区重试成功。
+- **目录不可用**：撤销读写权限后启动，显示故障卡片，不改用浏览器存储。
+- **去留**：保留并退出、卸载、重装后要显式打开保留的工作区，第一次写登记失败时可以重试；确认删除只删工作区，导出的备份与旁边的文件还在，重装后能用备份恢复。
+
+CI 的 `windows-recovery` job 在独立的干净 runner 上跑它。本机运行需要管理员权限、Microsoft Edge 和打安装器时那份 `browser` 产物：
+
+```powershell
+pnpm nx run aiao-desktop-tauri:windows-recovery-acceptance -- `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.1_x64-setup.exe" `
+  dist\apps\web\browser C:\candidates\recovery-evidence
+```
+
+证据的边界：备份经页面的文件输入框选中，不经过系统文件对话框；旧 schema 的工作区由当前版本的数据降级得来，不是旧版本写出的数据；故障由访问控制列表、SQLite 触发器和结束进程制造，不是磁盘写满或断电。
+
 ## 引擎矩阵自检
 
 [US-010 AC#8](../../requirements/stories/platform/ADESK-US-010-tauri-install-and-launch.md) 要求在 macOS 的 WKWebView 与 Windows 的 WebView2 上逐项取得引擎能力证据。安装包自带自检模式：设置 `AIAO_DESKTOP_ENGINE_CHECK_REPORT`（尚不存在的报告文件绝对路径）启动应用后，宿主在主窗口加载完成时注入探针，逐项探测并写出 JSON 报告后退出。探针运行在正常启动的同一页面里，CSP 与跨源隔离响应头不变；探针清单与依赖它的产品功能见 [`engine-check-probes.json`](engine-check-probes.json)。不读取、不记录剪贴板内容。两个自检命令不在随包发布的 capability 里，只在自检模式下由宿主在运行时授权。

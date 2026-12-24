@@ -368,6 +368,7 @@
                 class="hd-sep"
                 [attr.aria-label]="i18n.t('apps.finder.resizeDateModifiedColumn')"
                 [attr.aria-valuenow]="listWidth('date')"
+                [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: listWidth('date') })"
                 (keydown)="headerKey($event, 'date')"
                 (lostpointercapture)="endHeaderDrag($event)"
                 (pointercancel)="endHeaderDrag($event)"
@@ -394,6 +395,7 @@
                 class="hd-sep"
                 [attr.aria-label]="i18n.t('apps.finder.resizeSizeColumn')"
                 [attr.aria-valuenow]="listWidth('size')"
+                [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: listWidth('size') })"
                 (keydown)="headerKey($event, 'size')"
                 (lostpointercapture)="endHeaderDrag($event)"
                 (pointercancel)="endHeaderDrag($event)"
@@ -420,6 +422,7 @@
                 class="hd-sep"
                 [attr.aria-label]="i18n.t('apps.finder.resizeKindColumn')"
                 [attr.aria-valuenow]="listWidth('kind')"
+                [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: listWidth('kind') })"
                 (keydown)="headerKey($event, 'kind')"
                 (lostpointercapture)="endHeaderDrag($event)"
                 (pointercancel)="endHeaderDrag($event)"
@@ -604,6 +607,7 @@
                     class="finder-column-divider"
                     [attr.aria-label]="i18n.t('apps.finder.columnWidth')"
                     [attr.aria-valuenow]="columnWidth()"
+                    [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: columnWidth() })"
                     (keydown)="columnKey($event)"
                     (lostpointercapture)="endColumnDrag($event)"
                     (pointercancel)="endColumnDrag($event)"
@@ -725,18 +729,11 @@
       }
     </div>
     @if (isTrash()) {
-      <div class="fx-status" data-trash-status role="status">
+      <div class="fx-status" data-trash-status>
         {{ i18n.t(trashCount() === 1 ? 'apps.finder.itemCount' : 'apps.finder.itemsCount', { count: trashCount() }) }}
       </div>
     } @else {
-      <div class="fx-status" data-status role="status">
-        {{
-          i18n.t(items().length === 1 ? 'apps.finder.itemCount' : 'apps.finder.itemsCount', { count: items().length })
-        }}
-        @if (diskAvailable(); as available) {
-          {{ i18n.t('apps.finder.availableSpace', { size: available }) }}
-        }
-      </div>
+      <div class="fx-status" data-status>{{ statusText() }}</div>
     }
     <div
       class="fx-path"
@@ -756,7 +753,7 @@
       }
       @if (pathTail(); as tail) {
         <svg appIcon="g-chev-r" style="width: 11px; height: 11px"></svg>
-        <button (click)="jump(null)" tabindex="0" type="button">
+        <button (click)="openSelected()" tabindex="0" type="button">
           <span class="fx-crumb">{{ tail }}</span>
         </button>
       }

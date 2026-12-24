@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DesktopData } from '../data/desktop-data';
+import * as desktopDatabase from '../data/desktop-database';
 import { TabSync } from '../data/tab-sync';
 import { configureServices } from '../testing/angular';
 import { fakeLocks } from '../testing/fake-tab-sync';
@@ -85,6 +86,22 @@ describe('图片缩略图缓存', () => {
     expect(await connect().get('photo')).toBe(src);
     expect(storage.read).toHaveBeenCalledTimes(1);
     expect(encode).toHaveBeenCalledTimes(1);
+  });
+
+  it('安装版的缩略图写进安装版工作区，不碰浏览器存储', async () => {
+    const { cache, files, filesystem } = setup();
+    const native = vi.fn(() => filesystem);
+    const resolve = vi
+      .spyOn(desktopDatabase, 'desktopBackendOf')
+      .mockReturnValue({ kind: 'tauri', filesystem: native } as unknown as desktopDatabase.DesktopNativeBackend);
+    try {
+      expect(await cache.get('photo')).toBe(src);
+    } finally {
+      resolve.mockRestore();
+    }
+    expect(native).toHaveBeenCalledExactlyOnceWith(ROOT);
+    expect(files.get(entry('photo'))).toBe(png);
+    expect(opfs).not.toHaveBeenCalled();
   });
 
   it('新内容 ID 使用新缩略图，原文件释放时删除对应缓存', async () => {

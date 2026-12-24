@@ -1,9 +1,9 @@
-import { StorageFilesystem, createOpfsStorageFilesystem } from '@aiao/rx-plugin-storage';
+import type { StorageFilesystem } from '@aiao/rx-plugin-storage';
 import { Service, inject } from '@angular/core';
 
 import { DesktopData } from '../data/desktop-data';
 import { THUMBNAIL_DIRECTORY } from '../data/desktop-data-location';
-import { DESKTOP_ADAPTER } from '../data/desktop-database';
+import { desktopBackendOf } from '../data/desktop-database';
 import { THUMBNAIL_MIME_TYPE, generateImageThumbnail } from '../shared/image-thumbnail';
 import { imageDataUrl } from '../shared/image-url';
 
@@ -12,7 +12,7 @@ const thumbnailPath = (id: string): string => `${THUMBNAIL_DIRECTORY}/v1-${encod
 const thumbnailUrl = async (blob: Blob): Promise<string> =>
   imageDataUrl(new Uint8Array(await blob.arrayBuffer()), THUMBNAIL_MIME_TYPE);
 
-/** 按内容 ID 缓存可重建的缩略图，不占用文件元数据。 */
+/** 按内容 ID 缓存可重建的缩略图，不占用文件元数据。与文件体放在同一个后端：安装版删除工作区时要一起删掉。 */
 @Service({ autoProvided: false })
 export class ImageThumbnailCache {
   private readonly data = inject(DesktopData);
@@ -69,7 +69,7 @@ export class ImageThumbnailCache {
     return this.data.tabs.exclusive(
       () =>
         guard.write(() => {
-          this.filesystem ??= createOpfsStorageFilesystem(root, { localAdapterName: DESKTOP_ADAPTER });
+          this.filesystem ??= desktopBackendOf(this.data.database).filesystem(root);
           return task(this.filesystem);
         }),
       `aiao-desktop-thumbnails:${root}`

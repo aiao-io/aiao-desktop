@@ -1,8 +1,15 @@
-# 本机读屏验收
+# 读屏验收
 
 对应 ADESK-US-108 AC#6。浏览器里的 `ariaSnapshot` 和 axe 通过，只证明自动断言通过。本清单验收真实的 VoiceOver 播报；真实键盘是否被 macOS / 浏览器截获，另用 `verify-keyboard` 验收，不能拿浏览器协议事件替代。
 
-## 环境与准备
+有两种做法，记录里要写明用的是哪一种：
+
+- **工具驱动**（常用）：[aiao-desktop-voiceover 工作流](../../.github/workflows/aiao-desktop-voiceover.yml)在 macOS runner 的 Chrome 里打开真实的 VoiceOver，由 [verify-voiceover.mjs](src/verify-voiceover.mjs) 按下表走完 V01～V14，按键经 System Events 发出，播报原文从 VoiceOver 取回，逐次核对名称与角色。改了走查脚本会自动跑；发布前、改了焦点管理或外壳组件之后手动触发。它会接管前台并写入自动化授权，不要在正在使用的机器上运行。
+- **人工**：在本机按下一节准备，自己按键、自己听。
+
+工具判定的口径：按键后 3 秒内取播报；没念到名称或角色时让 VoiceOver 复读一次焦点所在的项，两次都没有才算漏报。停留后补的操作提示（「You are currently on…」）不算播报；按回车之前先等上一处的提示说完，免得它盖掉新窗口的标题。列表选项只要求名称：VoiceOver 不念选项的角色，改念位置或选中状态，由各步单独核对。窗口可以念应用名代替标题（刚打开、标题还没写入时），角色也可以出现在提示里（「inside of a dialog」）。原文全部留在回执里，判定有疑问时以原文为准。
+
+## 人工验收的环境与准备
 
 在仓库根执行 `pnpm nx run aiao-desktop-web:serve-static`，用本机 Chrome 的普通标签页打开 `http://127.0.0.1:4411/?boot=0`。它托管正式构建，具备 COOP / COEP。记录构建提交和工作区是否有修改，不使用开发服务器的结果替代。
 
@@ -14,22 +21,22 @@
 
 ## 核心路径
 
-| 编号 | 操作                                                                               | 应当能读到的内容与行为                                                                                           | 实际播报 | 结论   |
-| ---- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------- | ------ |
-| V01  | 页面加载完，Tab 进入菜单栏                                                         | Apple 与当前应用名称，有菜单项角色；能继续移动，不只报「组」                                                     | 待实测   | 未执行 |
-| V02  | 左右方向键切换菜单标题，向下打开菜单                                               | 当前标题、展开状态、条目名称与菜单项角色；Esc 回到原菜单标题                                                     | 待实测   | 未执行 |
-| V03  | Tab 遍历当前 Finder 窗口，再到 Dock                                                | 窗口标题、工具栏按钮名称、目录列表或条目；随后是 Dock 的应用按钮和名称，不进入后台窗口                           | 待实测   | 未执行 |
-| V04  | 在 Dock 的 Launchpad 上按 Enter                                                    | 启动台搜索框与应用名称可读；Tab 不漏到下层桌面                                                                   | 待实测   | 未执行 |
-| V05  | 在启动台输入 Notes 并按 Enter                                                      | Notes 窗口标题与对话框角色；启动台关闭，焦点进入应用窗口                                                         | 待实测   | 未执行 |
-| V06  | 从菜单栏打开 Spotlight，输入 Finder                                                | 搜索框、展开状态、当前结果的名称与选中状态可读；Esc 回到入口                                                     | 待实测   | 未执行 |
-| V07  | 在 Dock 的 Finder 上按 Enter                                                       | Finder 窗口与当前位置可读；焦点进入窗口                                                                          | 待实测   | 未执行 |
-| V08  | 键盘到 Finder 的目录列表，方向键选择文件夹，Enter 就地改名；Esc 取消后再按 ⌘↓ 打开 | 条目名称、option 角色和选择变化；Enter 后名字输入框出现且焦点在里面，Esc 回到条目；⌘↓ 打开后目录与当前选中项更新 | 待实测   | 未执行 |
-| V09  | 键盘进入「Go」菜单，选 Desktop 并确认                                              | 菜单名称与条目角色；选中 Desktop 后目录改变，焦点有明确落点                                                      | 待实测   | 未执行 |
-| V10  | 用菜单或页面可收到的快捷键关闭 Finder 窗口                                         | 关闭后焦点交到下一窗口；后台窗口不再隐藏当前焦点，读出接收焦点的名称与角色                                       | 待实测   | 未执行 |
-| V11  | 保持两个窗口，用页面可收到的窗口循环快捷键切换                                     | 前台、焦点、菜单栏应用名称同步变化；能读到新前台窗口的标题                                                       | 待实测   | 未执行 |
-| V12  | 键盘最小化前台窗口，再到 Dock 还原                                                 | 最小化时焦点立即交接；Dock 应用名称、运行状态与还原后的窗口标题可读                                              | 待实测   | 未执行 |
-| V13  | 关闭最后一个窗口                                                                   | 焦点落回所属 Dock 应用按钮；名称和按钮角色可读，Enter 可重新打开                                                 | 待实测   | 未执行 |
-| V14  | Shift+Tab 反向走查上述菜单栏、窗口、Dock                                           | 反向顺序可用，没有无名称停靠点或死循环                                                                           | 待实测   | 未执行 |
+| 编号 | 操作                                                                                    | 应当能读到的内容与行为                                                                                           | 实际播报                                                                                                                                                           | 结论 |
+| ---- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---- |
+| V01  | 页面加载完，Tab 进入菜单栏                                                              | Apple 与当前应用名称，有菜单项角色；能继续移动，不只报「组」                                                     | `Apple collapsed submenu (1 of 8) menu bar`；`Finder collapsed submenu (2 of 8)`                                                                                   | 通过 |
+| V02  | 左右方向键切换菜单标题，向下打开菜单                                                    | 当前标题、展开状态、条目名称与菜单项角色；Esc 回到原菜单标题                                                     | `File collapsed submenu (3 of 8)`；`New Finder Window menu item`；`Edit collapsed submenu (4 of 8)`                                                                | 通过 |
+| V03  | Tab 遍历当前 Finder 窗口，再到 Dock                                                     | 窗口标题、工具栏按钮名称、目录列表或条目；随后是 Dock 的应用按钮和名称，不进入后台窗口                           | `Steve Jobs dialog`；`Desktop, Folder selected (1 of 7)`；`Finder Running button`                                                                                  | 通过 |
+| V04  | 在 Dock 的 Launchpad 上按 Enter                                                         | 启动台搜索框与应用名称可读；Tab 不漏到下层桌面                                                                   | `Launchpad Search dialog`；`Search Launchpad edit text`；`Finder button Applications group`                                                                        | 通过 |
+| V05  | 在启动台输入 Notes 并按 Enter                                                           | Notes 窗口标题与对话框角色；启动台关闭，焦点进入应用窗口                                                         | `Notes dialog Close and 2 more items`                                                                                                                              | 通过 |
+| V06  | 从菜单栏打开 Spotlight，输入 Finder                                                     | 搜索框、展开状态、当前结果的名称与选中状态可读；Esc 回到入口                                                     | `Spotlight Search list box pop up expanded combo box`；`Finder, Application Top Hit group (1 of 2)`；`Safari selected`；`Spotlight dialog pop up collapsed button` | 通过 |
+| V07  | 在 Dock 的 Finder 上按 Enter                                                            | Finder 窗口与当前位置可读；焦点进入窗口                                                                          | `Finder Running button`；`Steve Jobs dialog Desktop button Path navigation`                                                                                        | 通过 |
+| V08  | 键盘到 Finder 的目录列表，方向键选择文件夹，Enter 就地改名；Esc 取消后再按 ⌘↓ 打开      | 条目名称、option 角色和选择变化；Enter 后名字输入框出现且焦点在里面，Esc 回到条目；⌘↓ 打开后目录与当前选中项更新 | `Downloads, Folder selected (3 of 7)`；`Downloads Name edit text`；`Item 01.txt, Plain text selected (1 of 60)`；`Item 55.txt, Plain text selected (55 of 60)`     | 通过 |
+| V09  | 键盘进入「Go」菜单，选 Desktop 并确认                                                   | 菜单名称与条目角色；选中 Desktop 后目录改变，焦点有明确落点                                                      | `Go expanded submenu (6 of 8)`；`Desktop menu item (3 of 7)`；`Projects, Folder selected (1 of 4)`                                                                 | 通过 |
+| V10  | 用菜单或页面可收到的快捷键关闭 Finder 窗口                                              | 关闭后焦点交到下一窗口；后台窗口不再隐藏当前焦点，读出接收焦点的名称与角色                                       | `Close Window menu item (5 of 10)`；`Notes dialog Task item checkbox`                                                                                              | 通过 |
+| V11  | 同一应用开两个窗口（Finder 的 Desktop 与 Steve Jobs），用页面可收到的窗口循环快捷键切换 | 前台与焦点一起换到另一个窗口，菜单栏仍是这个应用；能读到新前台窗口的标题                                         | `Steve Jobs dialog`；`Desktop dialog Projects, Folder selected (1 of 4)`                                                                                           | 通过 |
+| V12  | 键盘最小化前台窗口，再到 Dock 还原                                                      | 最小化时焦点立即交接；Dock 应用名称、运行状态与还原后的窗口标题可读                                              | `Minimize menu item`；`Notes Running button`；`Notes dialog Task item checkbox`                                                                                    | 通过 |
+| V13  | 关闭最后一个窗口                                                                        | 焦点落回所属 Dock 应用按钮；名称和按钮角色可读，Enter 可重新打开                                                 | `Finder button`；`Steve Jobs dialog`                                                                                                                               | 通过 |
+| V14  | Shift+Tab 反向走查上述菜单栏、窗口、Dock                                                | 反向顺序可用，没有无名称停靠点或死循环                                                                           | `Steve Jobs button`；`Search edit text`；`menu bar`                                                                                                                | 通过 |
 
 V08 另在项目多于一屏的 Finder 列表中，以方向键越过首屏，记录焦点项名称、播报的位置与总数；漏报或焦点丢失按实际记录，不以 DOM 条目数代替播报。
 
@@ -45,4 +52,4 @@ V08 另在项目多于一屏的 Finder 列表中，以方向键越过首屏，�
 - 是人工操作还是由工具驱动真实 VoiceOver；不要把工具驱动称为真实物理键盘。
 - 开关、焦点与测试数据的恢复结果。
 
-截至 2026-11-14，本表尚未填写真实逐步播报，AC#6 保持待验收；自动冒烟通过不能把这里改成「通过」。
+表中的「实际播报」摘自 2026-12-24 的工具驱动运行（macOS 26.7.3、Chrome 159.0.8154.59、VoiceOver 10，英文界面），逐次原文见[回执](../../requirements/evidence/2026-12-24/voiceover-ci.json)。它不是人工操作，也没有用真实物理键盘；自动冒烟通过不能把这里改成「通过」。

@@ -35,6 +35,8 @@ export interface WindowFrameHandle {
    * 焦点不会凭空消失）。关闭、最小化之后据此决定要不要把焦点交给下一个窗口。
    */
   holdsFocus(): boolean;
+  /** 新开的窗口还在装载应用，装载好后会自己接过键盘焦点。 */
+  awaitsFocus(): boolean;
 }
 
 /**

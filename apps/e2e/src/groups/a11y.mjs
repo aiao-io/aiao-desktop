@@ -12,6 +12,7 @@ import {
   brief,
   eventually,
   exposedSvgs,
+  focusDocumentStart,
   focusInfo,
   focusReaches,
   missingInOrder,
@@ -39,15 +40,6 @@ const problems = (...found) => found.flat().filter(Boolean);
 /** 连续相同的区域折叠成一个：menubar×15, window×30 → menubar, window。 */
 const collapse = list => list.filter((item, index) => index === 0 || item !== list[index - 1]);
 
-/** 把顺序焦点导航的起点放回文档开头（页面刚加载时就在那里）：之后的第一个 Tab 落在文档里的第一个可聚焦元素上。 */
-const focusDocumentStart = page =>
-  page.evaluate(() => {
-    document.activeElement?.blur();
-    document.body.tabIndex = -1;
-    document.body.focus();
-    document.body.removeAttribute('tabindex');
-  });
-
 /** 本检查组的全部检查项键（每个检查项的值是问题清单，空数组表示通过）。 */
 const KEYS = [
   'a11y.tabPath.startsInMenubar',
@@ -63,6 +55,7 @@ const KEYS = [
   'a11y.tabPath.enterAndSpaceActivate',
   'a11y.overlays.launchpadOpensByEnter',
   'a11y.overlays.launchpadTabStaysInside',
+  'a11y.overlays.launchGoesStraightToWindow',
   'a11y.overlays.launchpadSpaceLaunches',
   'a11y.overlays.launchpadEscapeRestoresFocus',
   'a11y.overlays.spotlightOpensByEnter',
@@ -96,6 +89,7 @@ const KEYS = [
   'a11y.github.addLocalRepositoryDialog',
   'a11y.github.repositorySettingsDialog',
   'a11y.github.syncOptions',
+  'a11y.github.toolbarSplitters',
   'a11y.windows.dialogsNamedByTitle',
   'a11y.windows.backgroundHidden',
   'a11y.windows.menubarShowsFrontApp',
@@ -103,6 +97,9 @@ const KEYS = [
   'a11y.windows.cycleSwitchesFocusAndFront',
   'a11y.windows.minimizeHandsFocusToNext',
   'a11y.windows.restoreFromDockByKeyboard',
+  'a11y.windows.dockEnterOnlyActivates',
+  'a11y.windows.focusEntersExposedWindow',
+  'a11y.windows.focusWaitsForContent',
   'a11y.windows.closeHandsFocusOver',
   'a11y.windows.lastCloseFocusesDockIcon',
   'a11y.windows.tabIntoBackgroundRaises',
@@ -114,6 +111,9 @@ const KEYS = [
   'a11y.finder.enterOpensFolderKeepsFocus',
   'a11y.finder.backspaceGoesUp',
   'a11y.finder.commandUpGoesUp',
+  'a11y.finder.menuNavigationMovesFocus',
+  'a11y.finder.pathBarOpensSelection',
+  'a11y.finder.statusBarIsQuiet',
   'a11y.finder.listViewArrows',
   'a11y.finder.columnViewArrows',
   'a11y.finder.sidebarKeyboardReorder',
@@ -215,6 +215,26 @@ export const a11y = {
     const isDockIcon = name => info => info.region === 'dock' && info.name === name;
     /** 纯键盘走到某个元素：从当前位置一路按 Tab（或 Shift+Tab）直到焦点落在它上面。 */
     const tabTo = (predicate, key = 'Tab') => pressUntil(page, predicate, { key });
+    /** 触发一个动作，记下焦点进入 `app` 的窗口之前还到过哪些元素。 */
+    const focusesUntilWindow = async (app, act) => {
+      await page.evaluate(() => {
+        window.__focusTrail = [];
+        window.__trackFocus = ({ target }) =>
+          window.__focusTrail.push({
+            app: target.closest('.win')?.getAttribute('data-app') ?? null,
+            name: target.getAttribute('aria-label') ?? target.textContent.trim().slice(0, 30)
+          });
+        document.addEventListener('focusin', window.__trackFocus, true);
+      });
+      await act();
+      await focusReaches(page, info => info.region === 'window' && info.app === app);
+      const trail = await page.evaluate(() => {
+        document.removeEventListener('focusin', window.__trackFocus, true);
+        return window.__focusTrail;
+      });
+      const entered = trail.findIndex(stop => stop.app === app);
+      return trail.slice(0, entered < 0 ? undefined : entered).map(stop => stop.name);
+    };
     /** 窗口（含正在关闭的）按无障碍属性的描述：应用、名称、是否对读屏隐藏。 */
     const windowStates = () =>
       page.evaluate(() =>
@@ -464,7 +484,7 @@ export const a11y = {
       });
       await press('Tab');
       const tileFocused = (await active())?.name === 'Notes';
-      await press('Space');
+      const straightFromLaunchpad = await focusesUntilWindow('notes', () => press('Space'));
       const launched = await appears(win('notes'), 15_000);
       const closed = await disappears(page.locator('#lpad'), 5_000);
       overlays.launchpadSpaceLaunches = problems(
@@ -560,12 +580,18 @@ export const a11y = {
         undefined,
         { timeout: 8_000 }
       );
-      await press('Enter');
+      const straightFromSpotlight = await focusesUntilWindow('calculator', () => press('Enter'));
       const calculatorOpened = await appears(win('calculator'), 15_000);
       const focusInCalculator = await focusReaches(page, info => info.region === 'window' && info.app === 'calculator');
       overlays.spotlightEnterOpensApp = problems(
         calculatorOpened ? [] : ['在聚焦搜索里选中 Calculator 按 Enter 没有打开它'],
         focusInCalculator ? [] : [`打开应用之后焦点没有进入新窗口：${brief(await active())}`]
+      );
+
+      /* 从浮层启动应用，焦点直接进新窗口：中途先回到打开浮层的图标，读屏会多念一句，有时还把窗口标题盖掉。 */
+      overlays.launchGoesStraightToWindow = problems(
+        straightFromLaunchpad.map(stop => `从启动台打开 Notes，焦点先到了 ${stop}`),
+        straightFromSpotlight.map(stop => `从聚焦搜索打开 Calculator，焦点先到了 ${stop}`)
       );
 
       /* 状态面板：Wi-Fi 面板用空格打开、Tab 只在面板里循环、开关用空格切换、Esc 关闭并回到图标。 */
@@ -979,6 +1005,27 @@ export const a11y = {
             reachedOptions && expanded && inMenu ? [] : ['键盘无法打开同步菜单或聚焦 Fetch origin'],
             collapsed && returned ? [] : ['Esc 没有关闭同步菜单并还回焦点']
           );
+
+          /* 工具栏的分隔条：方向键调宽度，念出来的数值跟着变，End 到上限为止。 */
+          const splitter = githubWindow.locator('[data-github-toolbar-resizer="branch"]');
+          const speaks = text =>
+            expect(splitter)
+              .toHaveAttribute('aria-valuetext', text, { timeout: 5_000 })
+              .then(
+                () => [],
+                async () => [`期望 ${text}，实际 ${await splitter.getAttribute('aria-valuetext')}`]
+              );
+          await splitter.focus();
+          github.toolbarSplitters = await speaks('230 pixels');
+          for (const [key, text] of [
+            ['ArrowRight', '246 pixels'],
+            ['End', '480 pixels'],
+            ['ArrowLeft', '464 pixels'],
+            ['Home', '210 pixels']
+          ]) {
+            await press(key);
+            github.toolbarSplitters.push(...(await speaks(text)));
+          }
         } finally {
           await page.unroute(branchApi);
         }
@@ -1088,6 +1135,22 @@ export const a11y = {
         undefined,
         5_000
       );
+      /* 读屏对隐藏节点上的焦点事件不出声：焦点进窗口的那一刻，窗口就不能再是 aria-hidden。 */
+      await page.evaluate(() => {
+        window.__focusEntries = [];
+        window.addEventListener('focusin', ({ target }) => {
+          const entered = target instanceof Element ? target.closest('.win') : null;
+          /* 正在最小化的窗口（下面会把这段动画定格）本来就该对读屏隐藏。 */
+          if (!entered || entered.classList.contains('mini')) return;
+          window.__focusEntries.push({
+            title: entered.getAttribute('aria-label'),
+            control:
+              target === entered ? '窗口' : target.getAttribute('aria-label') || target.textContent.trim().slice(0, 30),
+            hidden: entered.getAttribute('aria-hidden') === 'true',
+            loading: Boolean(entered.querySelector('app-window-status'))
+          });
+        });
+      });
       await press('Meta+n');
       await until(
         page,
@@ -1211,6 +1274,31 @@ export const a11y = {
         : [`还原之后焦点应进入 Finder 窗口，实际 ${brief(await active())}`],
         (await menubarFirstApp()) === 'Finder' ? [] : [`菜单栏应显示 Finder，实际 ${await menubarFirstApp()}`]
       );
+
+      /* 窗口里上次停在关闭按钮上，再从 Dock 按 Enter 打开：焦点回到那颗按钮，但同一次 Enter 不能又把它按下去。 */
+      await page.locator('.win[data-app="finder"] .tl .c').focus();
+      await page.locator('#dock .di[data-app="finder"]').focus();
+      await press('Enter');
+      const backOnClose = await focusReaches(page, info => is(info, 'window', 'Close'), 5_000);
+      windows.dockEnterOnlyActivates = problems(
+        backOnClose ? [] : [`从 Dock 打开后焦点应回到 Finder 的关闭按钮，实际 ${brief(await active())}`],
+        (await page.locator('.win[data-app="finder"]:not(.closing)').count()) === 1 ?
+          []
+        : ['在 Dock 图标上按 Enter 把刚打开的窗口关掉了']
+      );
+
+      const focusEntries = await page.evaluate(() => window.__focusEntries);
+      windows.focusEntersExposedWindow = problems(
+        focusEntries.length >= 4 ? [] : [`应记到新开、循环、最小化与还原的焦点，实际 ${focusEntries.length} 次`],
+        focusEntries
+          .filter(entry => entry.hidden)
+          .map(entry => `焦点进入「${entry.title}」的「${entry.control}」时窗口还对读屏隐藏`)
+      );
+
+      /* 装载占位被应用换掉时，读屏正在念的窗口标题会被打断：焦点等应用挂上再进来。 */
+      windows.focusWaitsForContent = focusEntries
+        .filter(entry => entry.loading)
+        .map(entry => `焦点进入「${entry.title}」时窗口里还是装载占位`);
 
       /* ⌘W：关掉前台窗口，焦点交给下一个窗口；关到最后一个，焦点落在它的 Dock 图标上。 */
       await press('Meta+w');
@@ -1384,12 +1472,59 @@ export const a11y = {
         reselected ? [] : [`回到上一级之后应选中刚才所在的 Documents，实际 ${await selectedName()}`],
         (await focusReaches(page, info => info.role === 'option', 5_000)) ? [] : ['回到上一级之后焦点没有留在条目上']
       );
+      /* 状态栏的条数与剩余空间在窗口打开后才算出来；它是实时区域的话，会盖掉读屏正在念的窗口标题或条目。 */
+      finder.statusBarIsQuiet = problems(
+        (await finderWin.locator('[data-status]').getAttribute('role')) === null ? [] : ['状态栏不该是实时区域'],
+        /^\d+ items?(, .+ available)?$/.test((await finderWin.locator('[data-status]').innerText()).trim()) ?
+          []
+        : [`状态栏文字应是「N items, X available」，实际 ${await finderWin.locator('[data-status]').innerText()}`]
+      );
+      /* 路径栏末尾是选中的条目：打开它，与双击条目一样；不能跳到一个不存在的位置。 */
+      const tail = finderWin.locator('[data-path] button').last();
+      const tailName = (await tail.innerText()).trim();
+      await tail.focus();
+      await press('Enter');
+      const openedFromPath = await until(
+        page,
+        () =>
+          document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Documents'
+      );
+      finder.pathBarOpensSelection = problems(
+        tailName === 'Documents' ? [] : [`路径栏末尾应是选中的 Documents，实际 ${tailName}`],
+        openedFromPath ? [] : ['在路径栏的 Documents 上按 Enter 没有进入这个文件夹'],
+        (await finderWin.locator('.si[aria-current]').count()) <= 1 ? [] : ['侧栏同时有多个项目标成当前位置']
+      );
+      await finderWin.locator('[role="option"]').first().focus();
+      await press('Backspace');
+      await until(
+        page,
+        () =>
+          document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Steve Jobs'
+      );
       await press('Meta+ArrowUp');
       const wentUpAgain = await until(
         page,
         () => document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Users'
       );
       finder.commandUpGoesUp = wentUpAgain ? [] : ['⌘↑ 没有回到上一级目录'];
+
+      /* 焦点停在窗口本身时用「前往」菜单换目录：焦点交给新目录的条目，读屏念出那里的内容，不停在旧位置上。 */
+      await session.reloadDesktop();
+      await page.locator('.win[data-app="finder"] [role="option"]').first().waitFor();
+      await page.locator('#dock .di[data-app="finder"]').focus();
+      await press('Enter');
+      const onWindow = await focusReaches(page, info => info.region === 'window' && info.role === 'dialog');
+      await focusDocumentStart(page);
+      await tabTo(info => is(info, 'menubar', 'Go'));
+      await press('ArrowDown');
+      await focusReaches(page, info => info.region === 'popover');
+      await tabTo(info => info.name.startsWith('Desktop'), 'ArrowDown');
+      await press('Enter');
+      const onItem = await focusReaches(page, info => info.region === 'window' && info.name === 'Projects, Folder');
+      finder.menuNavigationMovesFocus = problems(
+        onWindow ? [] : ['从 Dock 激活后焦点没有停在窗口上，这一项的前提不成立'],
+        onItem ? [] : [`换到 Desktop 之后焦点应在第一个条目上，实际 ${brief(await active())}`]
+      );
 
       /* 列表视图：键盘切换视图，上下方向键移动选择，Enter 打开。 */
       await session.reloadDesktop();

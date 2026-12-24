@@ -86,7 +86,8 @@ describe('DesktopWindow', () => {
       requestFullscreen: vi.fn(),
       keepOnScreen: vi.fn(),
       focusContent: vi.fn(),
-      holdsFocus: vi.fn(() => false)
+      holdsFocus: vi.fn(() => false),
+      awaitsFocus: vi.fn(() => false)
     };
     win.frame = frame;
     win.frame.minimize();

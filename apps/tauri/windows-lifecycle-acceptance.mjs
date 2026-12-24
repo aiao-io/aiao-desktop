@@ -87,7 +87,7 @@ function locations() {
 }
 
 /** 一次安装生命周期验收：步骤按顺序执行，共用同一台设备上的同一份工作区。 */
-class Lifecycle {
+export class Lifecycle {
   steps = [];
   app = null;
   unblock = null;
@@ -110,7 +110,8 @@ class Lifecycle {
     console.log(`✔ ${id} (${entry.durationMs} ms)`);
   }
 
-  async launch() {
+  /** `ready` 等到界面进入期望状态；默认是登录后的桌面，启动故障的用例等故障卡片。 */
+  async launch(ready = enterDesktop) {
     const log = openSync(join(this.options.output, `app-${++this.shots}.log`), 'wx');
     const child = spawn(this.paths.executable, [], {
       cwd: dirname(this.paths.executable),
@@ -127,13 +128,13 @@ class Lifecycle {
         );
       },
       'WebView2 did not expose its debugging endpoint.',
-      120_000
+      { timeout: 120_000 }
     );
-    this.app.browser = await chromium.connectOverCDP(endpoint, { noDefaults: true });
+    this.app.browser = await chromium.connectOverCDP(endpoint, { noDefaults: true, isLocal: true });
     const pages = () => this.app.browser.contexts().flatMap(context => context.pages());
     await waitUntil(() => pages().some(page => page.url().startsWith(ORIGIN)), 'The desktop page did not open.');
     this.app.page = pages().find(page => page.url().startsWith(ORIGIN));
-    await enterDesktop(this.app.page);
+    await ready(this.app.page);
     return this.app.page;
   }
 
@@ -154,12 +155,31 @@ class Lifecycle {
     ]);
     this.app = null;
     assert.deepEqual({ code, signal }, { code: 0, signal: null }, 'The app did not quit normally.');
+    await this.webviewGone();
     return { exitCode: code };
   }
 
   close() {
     requestClose(this.app.child.pid);
     return this.waitForExit();
+  }
+
+  /** 不经退出流程，直接结束应用进程：模拟断电或被强制结束。 */
+  async kill() {
+    this.app.child.kill('SIGKILL');
+    await this.app.exited;
+    this.app = null;
+    await this.webviewGone();
+  }
+
+  /** WebView2 的进程随宿主退出，但要慢一拍；它还占着调试端口时，下一次启动会连到旧进程。 */
+  webviewGone() {
+    const answers = () =>
+      fetch(`http://127.0.0.1:${this.port}/json/version`).then(
+        () => true,
+        () => false
+      );
+    return waitUntil(async () => !(await answers()), 'WebView2 outlived the app.');
   }
 
   /** 启动、读回三项数据、正常退出。 */
@@ -194,17 +214,21 @@ class Lifecycle {
     return { version, executableSha256: executable, shortcuts: targets.map(([folder]) => folder) };
   }
 
+  /** 与「设置 → 应用」一致：卸载器把自己复制到临时目录后立刻返回，等程序目录消失才算完成。 */
+  async uninstall() {
+    assert.equal(runSilently(this.paths.uninstaller), 0, 'The uninstaller failed to start.');
+    await waitUntil(() => !existsSync(this.paths.directory), 'The program directory was not removed.');
+    await waitUntil(() => readInstallation(PRODUCT).registration === null, 'The app is still registered.');
+    this.expectNotInstalled();
+  }
+
   expectNotInstalled() {
     assert.deepEqual(readInstallation(PRODUCT), { registration: null, shortcuts: [] });
     assert.ok(!existsSync(this.paths.executable), 'The app executable must not exist.');
   }
 
   async cleanUp() {
-    if (this.app) {
-      this.app.child.kill('SIGKILL');
-      await this.app.exited;
-      this.app = null;
-    }
+    if (this.app) await this.kill();
     this.unblock?.();
     this.unblock = null;
     this.disableDebugging?.();
@@ -329,11 +353,7 @@ async function upgrade(run) {
 async function uninstallAndReinstall(run) {
   await run.step('uninstall.keepsWorkspace', ['US-012 AC#5'], async () => {
     run.saved = await snapshotDirectory(run.paths.workspace);
-    // 与「设置 → 应用」一致：卸载器把自己复制到临时目录后立刻返回，等程序目录消失才算完成。
-    assert.equal(runSilently(run.paths.uninstaller), 0, 'The uninstaller failed to start.');
-    await waitUntil(() => !existsSync(run.paths.directory), 'The program directory was not removed.');
-    await waitUntil(() => readInstallation(PRODUCT).registration === null, 'The app is still registered.');
-    run.expectNotInstalled();
+    await run.uninstall();
     assert.deepEqual(await snapshotDirectory(run.paths.workspace), run.saved, 'Uninstalling changed the workspace.');
     return { retainedFiles: Object.keys(run.saved).length };
   });
@@ -351,39 +371,39 @@ function removeOwnInstallation(run) {
   for (const path of [run.paths.directory, run.paths.data]) rmSync(path, { recursive: true, force: true });
 }
 
-const describeInstaller = async path => ({
+export const describeInstaller = async path => ({
   name: basename(path),
   version: installerVersion(path),
   bytes: lstatSync(path).size,
   sha256: await sha256File(path)
 });
 
-async function main(argv) {
+/**
+ * 在干净的 Windows 账户上按顺序跑完各阶段并写出回执；失败也写，附截图。结束时删除自己建立的安装与数据。
+ *
+ * @param {Lifecycle} run
+ * @param {object} description 回执里说明本次验收的字段：stories、scope、installers
+ * @param {readonly ((run: Lifecycle) => Promise<void>)[]} phases
+ */
+export async function runAcceptance(run, description, phases) {
   assert.equal(process.platform, 'win32', 'This acceptance runs on Windows.');
-  const options = parseArguments(argv);
   const machine = readMachine();
-  assert.ok(machine.administrator, 'The offline check adds firewall rules: run as an administrator.');
-  const run = new Lifecycle(options);
+  assert.ok(machine.administrator, 'Debugging policy and firewall rules need an administrator.');
   // 预检：已有同名安装或数据时拒绝，验收结束会删除自己建立的这两处。
   run.expectNotInstalled();
   for (const path of [run.paths.directory, run.paths.data])
     assert.ok(!existsSync(path), `Use a clean Windows account: ${path} already exists.`);
-  mkdirSync(options.output, { recursive: true });
+  mkdirSync(run.options.output, { recursive: true });
   const evidence = {
-    stories: ['ADESK-US-010', 'ADESK-US-011', 'ADESK-US-012'],
+    ...description,
     date: new Date().toISOString(),
-    scope:
-      'Isolated unsigned debug candidates installed silently on this machine. Offline means outbound firewall blocks for the app and WebView2, not a disconnected device. Synthetic page input over CDP; window close is WM_CLOSE.',
     machine: { ...machine, runnerImage: process.env.ImageVersion ?? null },
-    installers: [await describeInstaller(options.older), await describeInstaller(options.newer)],
     steps: run.steps,
     passed: false
   };
   try {
     await run.prepareDebugging();
-    for (const phase of [firstInstall, offlineFirstLaunch, refuseWhileRunning, relaunchOnline, upgrade])
-      await phase(run);
-    await uninstallAndReinstall(run);
+    for (const phase of phases) await phase(run);
     removeOwnInstallation(run);
     evidence.passed = true;
   } catch (error) {
@@ -391,9 +411,27 @@ async function main(argv) {
     if (run.app?.page) await run.screenshot('failure').catch(() => undefined);
     throw error;
   } finally {
-    writeFileSync(join(options.output, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
+    writeFileSync(join(run.options.output, 'evidence.json'), `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
     await run.cleanUp();
   }
+}
+
+async function main(argv) {
+  const options = parseArguments(argv);
+  const description = {
+    stories: ['ADESK-US-010', 'ADESK-US-011', 'ADESK-US-012'],
+    scope:
+      'Isolated unsigned debug candidates installed silently on this machine. Offline means outbound firewall blocks for the app and WebView2, not a disconnected device. Synthetic page input over CDP; window close is WM_CLOSE.',
+    installers: [await describeInstaller(options.older), await describeInstaller(options.newer)]
+  };
+  await runAcceptance(new Lifecycle(options), description, [
+    firstInstall,
+    offlineFirstLaunch,
+    refuseWhileRunning,
+    relaunchOnline,
+    upgrade,
+    uninstallAndReinstall
+  ]);
 }
 
 if (import.meta.main) {

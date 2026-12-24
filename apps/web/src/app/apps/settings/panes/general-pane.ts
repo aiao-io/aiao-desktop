@@ -28,7 +28,7 @@ interface GeneralRow {
           [attr.role]="row.run ? 'button' : null"
           [attr.tabindex]="row.run ? 0 : null"
           (click)="row.run?.()"
-          (keydown.enter)="row.run?.()"
+          (keydown.enter)="$event.preventDefault(); row.run?.()"
           (keydown.space)="$event.preventDefault(); row.run?.()"
         >
           <span

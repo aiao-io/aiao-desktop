@@ -1,0 +1,192 @@
+{
+  "stories": [
+    "ADESK-US-011",
+    "ADESK-US-012"
+  ],
+  "scope": "Isolated unsigned debug candidate installed silently on this machine. Backups come from the production web build in Microsoft Edge on the same machine and are chosen through the file input over CDP, not the system file dialog. The old-schema workspace is a downgraded copy (migration-fixture.mjs), not data written by an old release. Failures are injected with ACLs, SQLite triggers and process termination.",
+  "installers": [
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.1_x64-setup.exe",
+      "version": "0.1.1",
+      "bytes": 112767196,
+      "sha256": "10134a89cc27e5f93be572fe12a7be6e4cf4e5c8b30b6ea8b6d5644fee2a4eb5"
+    }
+  ],
+  "date": "2026-12-24T02:51:30.895Z",
+  "machine": {
+    "caption": "Microsoft Windows Server 2025 Datacenter",
+    "version": "10.0.26100",
+    "architecture": "64-bit",
+    "administrator": true,
+    "runnerImage": "20261213.340.1"
+  },
+  "steps": [
+    {
+      "id": "browser.exportBackup",
+      "covers": [
+        "US-011 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "browser": "159.0.4402.55",
+        "origin": "http://127.0.0.1:63550",
+        "archiveSha256": "42f4e4a65f44ed540090b14b4b87b3131d089e650c66ffab3999c092263b7e92"
+      },
+      "durationMs": 12116
+    },
+    {
+      "id": "native.createWorkspace",
+      "covers": [
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1",
+        "executableSha256": "b7ab17b78fb13ddda635a69635c56cd45260e04632770a34ec8d014149623aea",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 39797
+    },
+    {
+      "id": "migration.failureKeepsOldWorkspace",
+      "covers": [
+        "US-012 AC#3"
+      ],
+      "passed": true,
+      "detail": {
+        "problem": {
+          "title": "The workspace upgrade could not finish",
+          "message": "Aiao Desktop could not upgrade the workspace from schema 2026112101 to 2026120502.",
+          "advice": "Reload this page to try again.\nOpen the original workspace with the previous compatible version of Aiao Desktop."
+        },
+        "disk": {
+          "phase": "blocked",
+          "registryQuickCheck": "ok",
+          "base": {
+            "schema": 2026112101,
+            "home": "prasenjit",
+            "quickCheck": "ok",
+            "dbSha256": "22aef944efc756fd576e890f9c1c19ad472a5f7a4f3ab9c19b8cb88331ae4922",
+            "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+          },
+          "active": null,
+          "runtime": "not-verified"
+        }
+      },
+      "durationMs": 4390
+    },
+    {
+      "id": "migration.retryInPlaceSucceeds",
+      "covers": [
+        "US-012 AC#3",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "phase": "same-workspace-retry",
+        "registryQuickCheck": "ok",
+        "base": {
+          "schema": 2026112101,
+          "home": "prasenjit",
+          "quickCheck": "ok",
+          "dbSha256": "ed2324238a0f2eb7abd9d13a55d7cab053e676f151e88aa4286f901a8828758e",
+          "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+        },
+        "active": {
+          "schema": 2026120502,
+          "home": "stevejobs",
+          "quickCheck": "ok",
+          "dbSha256": "9c983d3597075191ca6ed4f9905a76a522172410906ae5fd1c537da9a027d10a",
+          "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+        },
+        "runtime": "not-verified"
+      },
+      "durationMs": 9262
+    },
+    {
+      "id": "import.brokenPackagesAreRefused",
+      "covers": [
+        "US-011 AC#3"
+      ],
+      "passed": true,
+      "detail": {
+        "refused": {
+          "damaged": "The backup is invalid or damaged. Export a new backup and try again.",
+          "truncated": "The backup is invalid or damaged. Export a new backup and try again.",
+          "illegal-path": "The backup is invalid or damaged. Export a new backup and try again.",
+          "oversized": "Desktop backups are limited to 256 MiB. Reduce the backup size and try again.",
+          "incompatible": "This backup requires a matching version of Aiao Desktop.",
+          "not-a-backup": "The backup is invalid or damaged. Export a new backup and try again."
+        }
+      },
+      "durationMs": 14791
+    },
+    {
+      "id": "import.permissionDeniedKeepsWorkspace",
+      "covers": [
+        "US-011 AC#5",
+        "US-011 AC#6"
+      ],
+      "passed": true,
+      "detail": {
+        "error": "Native workspace metadata: unable to open database file"
+      },
+      "durationMs": 16911
+    },
+    {
+      "id": "import.killedHalfwayKeepsWorkspace",
+      "covers": [
+        "US-011 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "partial": [
+          "aiao-desktop-357171537c34.sqlite"
+        ],
+        "pending": {
+          "aiao-desktop:restore-pending": {
+            "version": 1,
+            "generation": "357171537c34"
+          }
+        }
+      },
+      "durationMs": 13373
+    },
+    {
+      "id": "import.replacesWorkspaceAfterConfirmation",
+      "covers": [
+        "US-011 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "location": {
+          "version": 1,
+          "active": "957ce44b4c4c",
+          "previous": null
+        }
+      },
+      "durationMs": 25471
+    },
+    {
+      "id": "isolation.bothWorkspacesStaySeparate",
+      "covers": [
+        "US-011 AC#4"
+      ],
+      "passed": true,
+      "detail": {},
+      "durationMs": 20180
+    },
+    {
+      "id": "workspace.deniedDirectoryIsReported",
+      "covers": [
+        "US-011 AC#6"
+      ],
+      "passed": false
+    }
+  ],
+  "passed": false,
+  "failure": "AssertionError [ERR_ASSERTION]: The app fell back to browser storage.\n+ actual - expected\n\n+ [\n+   'aiao-desktop-files-957ce44b4c4c',\n+   'aiao-desktop-files-390ddae3bb64',\n+   'aiao-desktop-files'\n+ ]\n- []\n\n    at file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-recovery-acceptance.mjs:344:12\n    at async Recovery.step (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:107:21)\n    at async unavailableDirectory (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-recovery-acceptance.mjs:338:3)\n    at async runAcceptance (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-lifecycle-acceptance.mjs:406:33)\n    at async main (file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-recovery-acceptance.mjs:434:3)\n    at async file:///D:/a/aiao-desktop/aiao-desktop/apps/tauri/windows-recovery-acceptance.mjs:449:5"
+}

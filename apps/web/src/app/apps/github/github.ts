@@ -13,7 +13,8 @@ import {
   signal,
   untracked,
   viewChild,
-  ViewEncapsulation
+  ViewEncapsulation,
+  type WritableSignal
 } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
@@ -178,8 +179,14 @@ type GithubContextMenu = GithubContextMenuTarget & {
   readonly touchAnchor?: HTMLElement;
 };
 
-const ASIDE_WIDTH_MIN = 240;
-const ASIDE_WIDTH_MAX = 560;
+/** 可拖动的三栏宽度范围；仓库一栏与左侧边栏同宽。 */
+const PANE_WIDTHS = {
+  repository: { min: 240, max: 560 },
+  worktree: { min: 160, max: 340 },
+  branch: { min: 210, max: 480 }
+} as const;
+type PaneName = keyof typeof PANE_WIDTHS;
+const PANE_KEY_STEP = 16;
 
 function bytesOf(value: string): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
@@ -443,6 +450,7 @@ export class GithubApp {
   protected readonly changeKindOpen = signal(false);
   protected readonly contextMenu = signal<GithubContextMenu | null>(null);
   protected readonly changeKinds: readonly GithubChangeKind[] = ['all', 'added', 'modified', 'deleted'];
+  protected readonly paneWidths = PANE_WIDTHS;
   protected readonly asideWidth = signal(250);
   protected readonly worktreeWidth = signal(230);
   protected readonly branchWidth = signal(230);
@@ -1118,15 +1126,17 @@ export class GithubApp {
     );
   }
 
-  protected startAsideResize(event: PointerEvent): void {
+  protected paneWidth(pane: PaneName): WritableSignal<number> {
+    if (pane === 'worktree') return this.worktreeWidth;
+    return pane === 'branch' ? this.branchWidth : this.asideWidth;
+  }
+
+  protected resizePane(event: PointerEvent, pane: PaneName): void {
     if (event.button !== 0) return;
     event.preventDefault();
     const startX = event.clientX;
-    const startWidth = this.asideWidth();
-    const move = (moveEvent: PointerEvent): void => {
-      const next = startWidth + moveEvent.clientX - startX;
-      this.asideWidth.set(Math.max(ASIDE_WIDTH_MIN, Math.min(ASIDE_WIDTH_MAX, next)));
-    };
+    const startWidth = this.paneWidth(pane)();
+    const move = (moveEvent: PointerEvent): void => this.setPaneWidth(pane, startWidth + moveEvent.clientX - startX);
     const stop = (): void => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', stop);
@@ -1135,43 +1145,17 @@ export class GithubApp {
     addEventListener('pointerup', stop);
   }
 
-  protected handleAsideResizeKey(event: KeyboardEvent): void {
-    const step = 16;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.asideWidth.update(width => Math.max(ASIDE_WIDTH_MIN, width - step));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.asideWidth.update(width => Math.min(ASIDE_WIDTH_MAX, width + step));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.asideWidth.set(ASIDE_WIDTH_MIN);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      this.asideWidth.set(ASIDE_WIDTH_MAX);
-    }
-  }
-
-  protected startToolbarResize(event: PointerEvent, target: 'repository' | 'worktree' | 'branch'): void {
-    if (event.button !== 0) return;
+  protected resizePaneWithKeys(event: KeyboardEvent, pane: PaneName): void {
+    const width = this.paneWidth(pane)();
+    const next = {
+      ArrowLeft: width - PANE_KEY_STEP,
+      ArrowRight: width + PANE_KEY_STEP,
+      Home: PANE_WIDTHS[pane].min,
+      End: PANE_WIDTHS[pane].max
+    }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    const startX = event.clientX;
-    const startWidth =
-      target === 'repository' ? this.asideWidth()
-      : target === 'worktree' ? this.worktreeWidth()
-      : this.branchWidth();
-    const move = (moveEvent: PointerEvent): void => {
-      const next = startWidth + moveEvent.clientX - startX;
-      if (target === 'repository') this.asideWidth.set(Math.max(ASIDE_WIDTH_MIN, Math.min(ASIDE_WIDTH_MAX, next)));
-      if (target === 'worktree') this.worktreeWidth.set(Math.max(160, Math.min(340, next)));
-      if (target === 'branch') this.branchWidth.set(Math.max(210, Math.min(480, next)));
-    };
-    const stop = (): void => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', stop);
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', stop);
+    this.setPaneWidth(pane, next);
   }
 
   protected async searchRemoteRepositories(): Promise<void> {
@@ -1860,6 +1844,11 @@ export class GithubApp {
     } finally {
       this.settingsSaving.set(false);
     }
+  }
+
+  private setPaneWidth(pane: PaneName, width: number): void {
+    const { min, max } = PANE_WIDTHS[pane];
+    this.paneWidth(pane).set(Math.max(min, Math.min(max, width)));
   }
 
   private async changeAccount(action: () => Promise<void>, notice: string): Promise<void> {
