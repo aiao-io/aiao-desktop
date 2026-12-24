@@ -337,6 +337,15 @@ export class FinderApp implements FinderCommands {
   protected readonly items = computed(() =>
     folderContents(this.fs, this.path(), this.query(), this.sort(), this.showHidden(), this.sortDirection())
   );
+  /** 状态栏文字。不做成实时区域：剩余空间在窗口打开后才算出来，一更新就会盖掉读屏正在念的窗口标题或条目。 */
+  protected readonly statusText = computed(() => {
+    const count = this.items().length;
+    const available = this.diskAvailable();
+    return (
+      this.i18n.t(count === 1 ? 'apps.finder.itemCount' : 'apps.finder.itemsCount', { count }) +
+      (available === null ? '' : this.i18n.t('apps.finder.availableSpace', { size: available }))
+    );
+  });
   protected readonly selectedItems = computed(() => {
     if (this.view() === 'column') {
       const index = this.selectedColumnIndex();

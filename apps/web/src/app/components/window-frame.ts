@@ -10,6 +10,7 @@ import {
   afterNextRender,
   afterRenderEffect,
   computed,
+  effect,
   inject,
   input,
   untracked
@@ -89,7 +90,6 @@ const pointerDistance = (a: PointerEvent, b: PointerEvent): number =>
     role: 'dialog',
     tabindex: '-1',
     '[inert]': 'win().closing()',
-    '[attr.aria-hidden]': 'ariaHidden() ? "true" : null',
     '[attr.aria-label]': 'win().title() === win().app.name ? appName(win().app) : win().title()',
     '[attr.id]': 'win().id',
     '[attr.data-app]': 'win().appId',
@@ -160,6 +160,7 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   readonly win = input.required<DesktopWindow>();
 
   constructor() {
+    effect(() => this.syncAriaHidden());
     /* 捕获阶段聚焦：内部按钮弹出的菜单要落在已经抬到最前的窗口上。 */
     this.host.addEventListener('pointerdown', event => this.focusOnPress(event), true);
     /* 用户新开的前台窗口：键盘焦点进到窗口里（应用组件随后自己要焦点，比如终端，则由它覆盖）；
@@ -200,6 +201,7 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   }
 
   focusContent(): void {
+    this.syncAriaHidden();
     const last = this.lastFocus;
     const target = last?.isConnected && this.host.contains(last) && last.getClientRects().length > 0 ? last : this.host;
     target.focus({ preventScroll: true });
@@ -309,6 +311,7 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
   protected focusEntered(event: FocusEvent): void {
     if (event.target !== this.host) this.lastFocus = event.target as HTMLElement;
     if (this.wm.tabbing && !this.focused()) this.wm.focus(this.win().id, { dom: false });
+    this.syncAriaHidden();
   }
 
   protected startDrag(event: PointerEvent): void {
@@ -394,6 +397,15 @@ export class WindowFrame implements OnDestroy, OnInit, WindowFrameHandle {
       win.fullscreenMode.set(null);
     }
   };
+
+  /**
+   * 写入 `aria-hidden`。平时跟着状态走；移焦点之前要先同步写一次，不能等下一轮渲染：读屏对隐藏节点上的焦点事件不出声，
+   * 窗口标题就念不出来。
+   */
+  private syncAriaHidden(): void {
+    if (this.ariaHidden()) this.renderer.setAttribute(this.host, 'aria-hidden', 'true');
+    else this.renderer.removeAttribute(this.host, 'aria-hidden');
+  }
 
   private finishRestore(): void {
     this.renderer.removeClass(this.host, 'mini');

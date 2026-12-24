@@ -97,6 +97,7 @@ const KEYS = [
   'a11y.windows.minimizeHandsFocusToNext',
   'a11y.windows.restoreFromDockByKeyboard',
   'a11y.windows.dockEnterOnlyActivates',
+  'a11y.windows.focusEntersExposedWindow',
   'a11y.windows.closeHandsFocusOver',
   'a11y.windows.lastCloseFocusesDockIcon',
   'a11y.windows.tabIntoBackgroundRaises',
@@ -109,6 +110,7 @@ const KEYS = [
   'a11y.finder.backspaceGoesUp',
   'a11y.finder.commandUpGoesUp',
   'a11y.finder.pathBarOpensSelection',
+  'a11y.finder.statusBarIsQuiet',
   'a11y.finder.listViewArrows',
   'a11y.finder.columnViewArrows',
   'a11y.finder.sidebarKeyboardReorder',
@@ -1104,6 +1106,21 @@ export const a11y = {
         undefined,
         5_000
       );
+      /* 读屏对隐藏节点上的焦点事件不出声：焦点进窗口的那一刻，窗口就不能再是 aria-hidden。 */
+      await page.evaluate(() => {
+        window.__focusEntries = [];
+        window.addEventListener('focusin', ({ target }) => {
+          const entered = target instanceof Element ? target.closest('.win') : null;
+          /* 正在最小化的窗口（下面会把这段动画定格）本来就该对读屏隐藏。 */
+          if (!entered || entered.classList.contains('mini')) return;
+          window.__focusEntries.push({
+            title: entered.getAttribute('aria-label'),
+            control:
+              target === entered ? '窗口' : target.getAttribute('aria-label') || target.textContent.trim().slice(0, 30),
+            hidden: entered.getAttribute('aria-hidden') === 'true'
+          });
+        });
+      });
       await press('Meta+n');
       await until(
         page,
@@ -1238,6 +1255,14 @@ export const a11y = {
         (await page.locator('.win[data-app="finder"]:not(.closing)').count()) === 1 ?
           []
         : ['在 Dock 图标上按 Enter 把刚打开的窗口关掉了']
+      );
+
+      const focusEntries = await page.evaluate(() => window.__focusEntries);
+      windows.focusEntersExposedWindow = problems(
+        focusEntries.length >= 4 ? [] : [`应记到新开、循环、最小化与还原的焦点，实际 ${focusEntries.length} 次`],
+        focusEntries
+          .filter(entry => entry.hidden)
+          .map(entry => `焦点进入「${entry.title}」的「${entry.control}」时窗口还对读屏隐藏`)
       );
 
       /* ⌘W：关掉前台窗口，焦点交给下一个窗口；关到最后一个，焦点落在它的 Dock 图标上。 */
@@ -1411,6 +1436,13 @@ export const a11y = {
         wentUp ? [] : ['Backspace 没有回到上一级目录'],
         reselected ? [] : [`回到上一级之后应选中刚才所在的 Documents，实际 ${await selectedName()}`],
         (await focusReaches(page, info => info.role === 'option', 5_000)) ? [] : ['回到上一级之后焦点没有留在条目上']
+      );
+      /* 状态栏的条数与剩余空间在窗口打开后才算出来；它是实时区域的话，会盖掉读屏正在念的窗口标题或条目。 */
+      finder.statusBarIsQuiet = problems(
+        (await finderWin.locator('[data-status]').getAttribute('role')) === null ? [] : ['状态栏不该是实时区域'],
+        /^\d+ items?(, .+ available)?$/.test((await finderWin.locator('[data-status]').innerText()).trim()) ?
+          []
+        : [`状态栏文字应是「N items, X available」，实际 ${await finderWin.locator('[data-status]').innerText()}`]
       );
       /* 路径栏末尾是选中的条目：打开它，与双击条目一样；不能跳到一个不存在的位置。 */
       const tail = finderWin.locator('[data-path] button').last();

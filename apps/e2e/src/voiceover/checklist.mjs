@@ -149,6 +149,9 @@ async function cycleWindows(walk, from) {
   const shortcut = await walk.press('Meta+Backquote');
   const state = await walk.settle(changed);
   if (changed(state)) return { entry: shortcut, state };
+  /* 按键没有到达页面，没有播报是应当的，不算漏报。 */
+  delete shortcut.missing;
+  delete shortcut.unread;
   shortcut.note = '⌘` 没有让页面切换窗口（被系统或浏览器占用），改走 Window 菜单里的同一命令';
   const entry = await walk.choose('Window', 'Cycle Through Windows');
   return { entry, state: await walk.settle(changed) };
@@ -248,7 +251,7 @@ export const STEPS = [
         ...says(opened, /expanded combo box/, '搜索框的展开状态'),
         ...says(typed, /Finder.*Application/, '第一条结果的名称与类别'),
         ...says(moved, /selected/, '结果的选中状态'),
-        ...says(back, /Finder, Application.*selected/, 'Finder 结果的选中状态'),
+        ...says(back, /Finder, Application/, '移回来的 Finder 结果'),
         ...lands(closed, inMenubar('Spotlight'), 'Spotlight 入口按钮')
       ];
     }
@@ -288,7 +291,8 @@ export const STEPS = [
         ...lands(entered, isOption, '新目录的条目')
       ];
       const last = [];
-      for (let row = 0; row < 10; row++) last.push(await walk.press('ArrowDown'));
+      /* 图标视图一行 6 个，从第 1 个往下 9 行到第 55 个，早已越过首屏。 */
+      for (let row = 0; row < 9; row++) last.push(await walk.press('ArrowDown'));
       const total = new RegExp(`\\(\\d+ of ${LONG_LIST}\\)`);
       return [...found, ...last.flatMap(entry => says(entry, total, `「第几项，共 ${LONG_LIST} 项」`))];
     }

@@ -27,6 +27,13 @@ test('菜单项的快捷键不要求念出来，长名称只比开头', () => {
   assert.deepEqual(missingFrom(focus(null, note, 'button'), ['Window shadow recipe 26/07/26 One shadow, button']), []);
 });
 
+test('选项只要求名称：VoiceOver 不念选项的角色', () => {
+  assert.deepEqual(missingFrom(focus('option', 'Finder, Application'), ['Finder, Application']), []);
+  assert.deepEqual(missingFrom(focus('option', 'Finder, Application'), ['60 items']), [
+    '没念名称「Finder, Application」'
+  ]);
+});
+
 test('操作提示不算播报', () => {
   const hint = 'You are currently on a button. To click this button, press Control-Option-Space.';
   assert.deepEqual(missingFrom(focus(null, 'Green', 'button'), [hint]), ['没有播报']);

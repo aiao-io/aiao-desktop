@@ -729,18 +729,11 @@
       }
     </div>
     @if (isTrash()) {
-      <div class="fx-status" data-trash-status role="status">
+      <div class="fx-status" data-trash-status>
         {{ i18n.t(trashCount() === 1 ? 'apps.finder.itemCount' : 'apps.finder.itemsCount', { count: trashCount() }) }}
       </div>
     } @else {
-      <div class="fx-status" data-status role="status">
-        {{
-          i18n.t(items().length === 1 ? 'apps.finder.itemCount' : 'apps.finder.itemsCount', { count: items().length })
-        }}
-        @if (diskAvailable(); as available) {
-          {{ i18n.t('apps.finder.availableSpace', { size: available }) }}
-        }
-      </div>
+      <div class="fx-status" data-status>{{ statusText() }}</div>
     }
     <div
       class="fx-path"

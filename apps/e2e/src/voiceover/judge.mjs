@@ -1,11 +1,13 @@
-/** VoiceOver（英文界面）对各角色的说法；听到的话里至少要有一种。 */
+/**
+ * VoiceOver（英文界面）对各角色的说法；听到的话里至少要有一种。选项不在内：VoiceOver 不念它的角色，只念名称，
+ * 再加位置或选中状态，后两项由走查各步自己核对。
+ */
 const ROLE_WORDS = Object.freeze({
   menuitem: /submenu|menu item/i,
   menuitemcheckbox: /menu item/i,
   button: /button/i,
   dialog: /dialog/i,
   alertdialog: /dialog/i,
-  option: /\(\d+ of \d+\)|selected/,
   combobox: /combo box/i,
   input: /edit text|checkbox/i,
   textbox: /text/i,
@@ -37,7 +39,7 @@ export function missingFrom(focus, phrases) {
   const heard = content(phrases);
   if (!heard) return ['没有播报'];
   const role = focus.role ?? focus.tag;
-  const words = ROLE_WORDS[role];
+  const words = ROLE_WORDS[role] ?? (role === 'option' ? /./ : null);
   if (!words) return [`没有登记 ${role} 的读法`];
   return [
     letters(heard).includes(letters(withoutShortcut(focus.name)).slice(0, NAME_PREFIX)) ?
