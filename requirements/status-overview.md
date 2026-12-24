@@ -1,6 +1,6 @@
 # Aiao Desktop 状态总览
 
-2026-12-20 更新。当前 57 条 Done、8 条 In Progress、1 条 In Review、0 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
+2026-12-24 更新。当前 58 条 Done、8 条 In Progress、0 条 In Review、0 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
 
 2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；本次没有生产发布。
 
@@ -8,9 +8,9 @@
 
 | 状态           | 数量 |
 | -------------- | ---- |
-| ✅ Done        | 57   |
+| ✅ Done        | 58   |
 | 🚧 In Progress | 8    |
-| 👀 In Review   | 1    |
+| 👀 In Review   | 0    |
 | 📝 Backlog     | 0    |
 | 🚫 Blocked     | 0    |
 | **合计**       | 66   |
@@ -42,9 +42,9 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 - [ADESK-US-219 远程文件管理：浏览、操作与复制](stories/application/ADESK-US-219-remote-files.md)：2026-12-14 按设计稿 Q1～Q8 拍板立项（[D-35](decisions.md#d-35远程文件管理的协议与授权边界)），独立内置应用「远程文件」，索引走网关游标 + 本地 RxDB；阶段 A（本机档）2026-12-14 通过 AC#1～AC#9（[证据](evidence/2026-12-14/remote-files-local-browser.json)），阶段 B 的上传、整理、未授权目标提示与断线补齐已实现并通过本机档回归（[证据](evidence/2026-12-14/remote-files-stage-b-local-browser.json)），[同机确认卡延迟](evidence/2026-12-20/lan-latency-loopback.json)已复验，局域网档待两机取证。
 
-## 待评审（1 条）
+## 待评审（0 条）
 
-- [ADESK-US-108 无障碍：读屏与纯键盘路径](stories/desktop/ADESK-US-108-accessibility.md)：VoiceOver V01～V14 实际播报验收按用户要求延期，AC#6 保持未验收。
+当前没有待评审的故事。
 
 ## 按 Epic 索引
 
@@ -71,7 +71,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 - ✅ [ADESK-US-105 多标签页实时互通](stories/desktop/ADESK-US-105-multi-tab-sync.md)
 - ✅ [ADESK-US-106 旧库升级路径](stories/desktop/ADESK-US-106-database-upgrade-path.md)
 - ✅ [ADESK-US-107 外壳交互验收补齐](stories/desktop/ADESK-US-107-shell-interaction-coverage.md)
-- 👀 [ADESK-US-108 无障碍：读屏与纯键盘路径](stories/desktop/ADESK-US-108-accessibility.md)
+- ✅ [ADESK-US-108 无障碍：读屏与纯键盘路径](stories/desktop/ADESK-US-108-accessibility.md)
 
 - ✅ [ADESK-US-109 文档保存、冲突与未保存内容保护](stories/desktop/ADESK-US-109-document-workflow.md)
 

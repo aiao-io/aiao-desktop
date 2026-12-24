@@ -58,7 +58,8 @@ scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的
 - **焦点环**用 `:focus-visible`：只在键盘操作时出现，鼠标点击不出现。全局默认样式在 `styles.scss` 的「键盘焦点环」一节（优先级为 0，组件自己写的焦点样式直接覆盖它）；不要用 `:focus` 画环，也不要写 `outline: none` 去掉它而不补替代样式。
 - **名称与角色**：图标按钮必须有 `aria-label`；装饰性 SVG 必须 `aria-hidden="true"`（`appIcon` 指令已自带）；自绘部件按 WAI-ARIA 给角色与状态（菜单 `menu` / `menuitem`、开关 `switch` + `aria-checked`、列表 `listbox` / `option`、滑块 `slider`）。窗口是 `role="dialog"`、名称是窗口标题，后台窗口 `aria-hidden`（不用 `inert`：它会让鼠标点后台窗口无法把它调到前台）。
 - **浮层**（启动台、聚焦搜索、通知中心、阻断界面）打开时焦点进入浮层、Tab 不漏到下面的桌面、关闭时焦点回到打开它的元素：加 `FocusTrap` 指令（`src/app/shared/focus-trap.ts`）。弹出菜单与面板走 `PopoverService`：键盘打开的传 `focus: true`，`onClose` 带着关闭原因（Esc、Tab、执行命令、点外面……）决定焦点去哪里。盖住整个桌面的东西（锁屏、开机画面、阻断界面）出现时，桌面层整体 `inert`。
-- 新增交互界面时，在冒烟的 `a11y` 检查组里补无障碍树（role / name）与纯键盘路径的检查项；本机读屏实测的清单与结论记录表见 [apps/e2e/VOICEOVER.md](apps/e2e/VOICEOVER.md)。
+- 新增交互界面时，在冒烟的 `a11y` 检查组里补无障碍树（role / name）与纯键盘路径的检查项；真实 VoiceOver 的走查清单、判定口径与结论见 [apps/e2e/VOICEOVER.md](apps/e2e/VOICEOVER.md)；改了焦点管理或外壳组件后，手动触发 [aiao-desktop-voiceover 工作流](.github/workflows/aiao-desktop-voiceover.yml)。
+- **读屏的时序**：移焦点到窗口之前，先同步去掉窗口的 `aria-hidden`（`WindowFrame.syncAriaHidden`），读屏对隐藏节点上的焦点事件不出声。焦点只移一次、直接到最终位置，到达时内容已经渲染好：紧挨着的两次移动，或到达后内容整体换掉，都会打断正在念的标题。`role="status"` 只给用户需要立刻知道的结果；随数据自己变化的文字（条数、剩余空间）不做实时区域，会盖掉正在念的内容。
 
 ## 需求
 
@@ -80,6 +81,7 @@ pnpm nx run aiao-desktop-e2e:e2e-firefox    # Firefox / WebKit 上的冒烟：D-
 pnpm nx run aiao-desktop-e2e:e2e-webkit     # 同上
 pnpm nx run aiao-desktop-e2e:verify-saltline   # 本机 Chrome（有 GPU）里的游戏实测，不进 CI
 pnpm nx run aiao-desktop-e2e:verify-keyboard   # 本机真实键盘实测（要有人按键），不进 CI
+pnpm nx run aiao-desktop-e2e:verify-voiceover  # 真实 VoiceOver 走查：会接管前台并要求自动化授权，只在 aiao-desktop-voiceover 工作流的 runner 上跑，不在自己的机器上跑
 pnpm nx run aiao-desktop-e2e:verify-aiao-code  # 线上验收（要外网，--desktop-url 验已发布的桌面），不进 CI；应用有控制台错误即判失败
 pnpm nx run aiao-desktop:deploy             # 一键发布到 Cloudflare Pages（--dry-run 只检查，--preview 发到 Preview 分支）
 pnpm nx run aiao-desktop-tauri:tauri-candidate # 本机原生候选包，安装与真实设备验收另跑

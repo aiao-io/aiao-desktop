@@ -1,6 +1,6 @@
 # Aiao Desktop 产品需求
 
-当前交付：[57/66 已交付](status-overview.md)。8 条进行中、1 条待评审，无待开发。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
+当前交付：[58/66 已交付](status-overview.md)。8 条进行中，无待评审与待开发。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
 
 ## 产品定位
 
@@ -33,7 +33,7 @@ Aiao Desktop 当前是在浏览器里运行的 macOS 风格桌面，把本地文
 
 2026-12-02：A06 中的 B05（本地通信与演示边界）和 B07（可搜索的桌面帮助）已通过正式构建回归；Preview 可播放导入的本地影片并报告解码失败。详见[逐应用台账](plans/2026-11-17-builtin-workflows.md)。
 
-浏览器范围按[D-19](decisions.md#d-19只验收桌面-chrome)收敛为桌面Chrome，两项历史基线例外已按[D-20](decisions.md#d-20接受两项回溯基线例外并批准本次正式发布)接受，本次正式发布与线上对账已完成，物理键盘已逐项记录并关闭 US-107。该轮的 US-108 VoiceOver AC 按用户要求延期；US-128 与 US-209 的本地正式构建验收已完成，详见[验收台账](verification-report.md)。
+浏览器范围按[D-19](decisions.md#d-19只验收桌面-chrome)收敛为桌面Chrome，两项历史基线例外已按[D-20](decisions.md#d-20接受两项回溯基线例外并批准本次正式发布)接受，本次正式发布与线上对账已完成，物理键盘已逐项记录并关闭 US-107。该轮延期的 US-108 VoiceOver AC 已于 2026-12-24 完成；US-128 与 US-209 的本地正式构建验收已完成，详见[验收台账](verification-report.md)。
 
 ### 已验收能力
 

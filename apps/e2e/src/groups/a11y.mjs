@@ -1508,7 +1508,7 @@ export const a11y = {
       );
       finder.commandUpGoesUp = wentUpAgain ? [] : ['⌘↑ 没有回到上一级目录'];
 
-      /* 焦点停在窗口本身时用「前往」菜单换目录：焦点交给新目录的条目，读屏据此念出新标题，不停在旧位置上。 */
+      /* 焦点停在窗口本身时用「前往」菜单换目录：焦点交给新目录的条目，读屏念出那里的内容，不停在旧位置上。 */
       await session.reloadDesktop();
       await page.locator('.win[data-app="finder"] [role="option"]').first().waitFor();
       await page.locator('#dock .di[data-app="finder"]').focus();
