@@ -31,7 +31,7 @@ test('真实 SDK 的运行环境、上下文快照与工具前后的对话可按
     assert.equal(complete.text, 'I will ask which theme.The theme is dark.');
     const { environment } = events.find(frame => frame.kind === 'environment');
     assert.equal(environment.cwd, await realpath(config.cwd));
-    assert.equal(environment.model, 'claude-opus-5-5');
+    assert.equal(environment.model, 'claude-opus-5-6');
     assert.equal(environment.permissionMode, 'default');
     assert.match(environment.version, /^2\./u);
     assert.ok(environment.tools.includes('AskUserQuestion'));
@@ -506,14 +506,14 @@ test('本机 Console 模式通过 SDK 读取模型与强度，遵守白名单并
   delete env.ANTHROPIC_API_KEY;
   env.ANTHROPIC_CONFIG_DIR = await consoleFixture(join(cwd, 'isolated-user'));
   const done = Promise.withResolvers();
-  const channel = turnChannel({ cwd, env, models: ['claude-opus-5-5'], efforts: ['low'] }, frame => {
+  const channel = turnChannel({ cwd, env, models: ['claude-opus-5-6'], efforts: ['low'] }, frame => {
     if (frame.kind === 'complete') done.resolve(frame);
     if (frame.kind === 'failed' || frame.kind === 'error') done.reject(new Error(frame.reason));
   });
   t.after(() => channel.cancel());
   await channel.command({ kind: 'settings', refreshModels: true });
   assert.equal(channel.settings().modelCatalog, 'ready');
-  assert.deepEqual(channel.settings().models, ['claude-opus-5-5']);
+  assert.deepEqual(channel.settings().models, ['claude-opus-5-6']);
   assert.deepEqual(channel.settings().efforts, ['low']);
   assert.equal(requests.length, 0);
   channel.command({ kind: 'prompt', text: 'hello' });
