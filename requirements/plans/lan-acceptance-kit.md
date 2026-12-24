@@ -10,72 +10,72 @@
 
 ## 第 1 步：B 机启动网关
 
-先在 B 机的单独终端启动延迟测试用的模型替身。它只监听本机回环，提供模型列表、流式回复与建文件确认。不要向它提供实际模型凭据。网关拒绝非回环的明文 HTTP 模型地址。
+在 B 机检出目录的交互终端里运行一条命令。终端段另需先设置 `AIAO_SHELL_DOCKER_SOCKET` 和 `AIAO_SHELL_IMAGE_ID`。
 
 ```bash
-node scripts/gateway-browser/lan-support.mjs --latency-model
+LAN_IP=<B 机局域网 IPv4> node scripts/gateway-browser/lan-target.mjs
 ```
 
-在 B 机的另一个交互终端设置 `LAN_IP`、`AIAO_SHELL_DOCKER_SOCKET` 和 `AIAO_SHELL_IMAGE_ID`。以下命令使用全新的测试目录，生成的私钥只留在 B 机。
+它依次准备好全新的合成 Git 工作树、含 IP SAN 的一次性自签证书（一天有效）和只监听 B 机回环的模型替身，再以 TLS 启动插桩网关，桌面来源固定为 `https://desktop.aiao.io`（A 机脚本让该来源返回本地构建）。不需要也不要提供真实模型凭据。终端里可用的操作：
 
-```bash
-# B 机，工作树根目录
-kit=$(mktemp -d)
-mkdir "$kit/tree" && git -C "$kit/tree" init -b main
-git -C "$kit/tree" remote add origin git@github.com:Example/Notebook.git
-echo original > "$kit/tree/edit.txt" && git -C "$kit/tree" add -A
-git -C "$kit/tree" -c user.name=Fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -m base
-# 生成含 IP SAN 的自签证书（SAN 必须是 B 机局域网 IP；网关强制私网地址）
-openssl req -x509 -newkey rsa:2048 -nodes -keyout "$kit/key.pem" -out "$kit/cert.pem" \
-  -days 1 -subj /CN=lan-gateway -addext "subjectAltName=IP:$LAN_IP"
-echo "$kit/cert.pem"
-# 以 TLS 启动插桩网关，跨机宿主页必须用 HTTPS。
-# AIAO_DESKTOP_ORIGIN 填 A 机桌面的实际来源：生产桌面填 https://desktop.aiao.io，本机回环冒烟同样填它
-# A 侧脚本用路由拦截让该来源返回本地构建，工作台握手只信任该宿主。
-# lan-instrument 使用一次性配对码，时间戳端点与编辑驱动由步骤 4、5 共用。
-AIAO_DESKTOP_ORIGIN=https://desktop.aiao.io AIAO_GATEWAY_BIND="$LAN_IP" AIAO_GATEWAY_PORT=4499 \
-AIAO_GATEWAY_CERT="$kit/cert.pem" AIAO_GATEWAY_KEY="$kit/key.pem" \
-AIAO_OVERLAY_WORKTREE="$kit/tree" LAN_TS_PORT=4601 \
-ANTHROPIC_API_KEY=fixture-not-a-credential ANTHROPIC_BASE_URL=http://127.0.0.1:4599 \
-AIAO_SHELL_DOCKER_SOCKET="$AIAO_SHELL_DOCKER_SOCKET" AIAO_SHELL_IMAGE_ID="$AIAO_SHELL_IMAGE_ID" \
-node scripts/gateway-browser/lan-instrument.mjs
-```
+| 输入    | 作用                                           |
+| ------- | ---------------------------------------------- |
+| 回车    | 签发一个配对码，只显示在这个终端               |
+| `stop`  | 直接结束网关进程，模型替身和会话历史保留       |
+| `start` | 在原地址、原证书、原历史目录上重启网关         |
+| `quit`  | 退出，删除临时目录，连同私钥、工作树和合成历史 |
 
-把输出路径指向的公开证书复制到 A 机，在 A 机设置 `LAN_CERT` 为副本的绝对路径。若 4599 已占用，在 B 机启动替身时设置 `LAN_MODEL_PORT`，并同步更改网关的 `ANTHROPIC_BASE_URL` 端口。
+端口默认 4499（网关）和 4601（时间戳），可用 `LAN_GATEWAY_PORT`、`LAN_TS_PORT` 改。把打印路径指向的公开证书复制到 A 机，在 A 机设置 `LAN_CERT` 为副本的绝对路径；私钥只留在 B 机。
 
 配对码每次签发后 60 秒有效，只能用一次；第 2 步用过的码不能给第 4 步。仅在隔离验收网段临时开放 4499 和 4601 给 A 机，完成后关闭插桩。时间戳服务随网关绑定指定接口，`/edit` 只用于合成 Git 工作树，不得把插桩服务用于生产。终端验收须同时提供 Docker 套接字与已安装镜像的完整 ID。
 
 ## 第 2 步：A 机登记目标并配对
 
-1. 打开受验的 HTTPS 桌面，进入 Settings → Remote targets → Add target。地址栏的来源必须与 B 机 `AIAO_DESKTOP_ORIGIN` 完全一致（协议、域名和端口）。按第 1 步原样启动时，`pnpm nx serve` 默认的本地 HTTP 来源不是可用替代。只使用按本套件限制作用域的可信测试证书，不关闭系统证书验证。
+1. 打开受验的 HTTPS 桌面，进入 Settings → Remote targets → Add target。地址栏的来源必须是第 1 步固定的 `https://desktop.aiao.io`，`pnpm nx serve` 默认的本地 HTTP 来源不是可用替代。只使用按本套件限制作用域的可信测试证书，不关闭系统证书验证。
 2. 名称任意、系统环境选 B 机系统、网关地址填 `https://LAN_IP:4499`，按本次范围勾选 Coding、工作区回显、Terminal 和 Files。
 3. 勾选授权声明后点击 Register target。授权 Coding 的目标在该行点 Pair…，输入一次性配对码并点 Connect，确认行显示 Connected 和会话 ID。只授权 Files 或 Terminal 时，在 Remote Files 或 Terminal 内选择该目标并配对。
 
 ## 第 3 步：US-210 AC#3 / AC#4（连接、断开、重连、未授权）
 
-| 操作                     | 预期                                                                   |
-| ------------------------ | ---------------------------------------------------------------------- |
-| B 机停掉网关进程         | 目标行显示不可达，状态不是 Connected；正在进行的会话明确失败           |
-| 重新启动网关             | 目标行显示未连接；旧配对码不能复用，由 B 机签发新码后手动 Connect 恢复 |
-| 换一个错误配对码 Connect | 配对被拒绝，行不进入 Connected                                         |
-| 打开会话后查看目标关联   | 会话标出登记目标的名字与地址                                           |
+连接、断开、重连与会话恢复由同一个脚本逐步验收。B 机改用恢复模式启动第 1 步的命令（`lan-target.mjs --recovery`），A 机完成正式构建后，在交互终端里运行：
+
+```bash
+LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_CERT="$LAN_CERT" \
+  node scripts/gateway-browser/lan-recovery.mjs --receipt=<回执文件.json>
+```
+
+脚本在 A 机操作桌面，需要 B 机动作时提示操作者去 B 机终端回车取码、输入 `stop` 或 `start`；配对码由人抄写，不经网络取。它依次核对：
+
+| 步骤       | 通过条件                                         |
+| ---------- | ------------------------------------------------ |
+| 错误配对码 | 显示配对被拒绝，目标行没有连接 ID                |
+| 新配对码   | 连接成功，会话标出登记目标的名字与地址           |
+| 网关停掉   | 会话与目标行都变为未连接；重连显示明确的失败原因 |
+| 网关重启   | 旧配对码被拒绝，新码可以恢复，目标身份不变       |
 
 ### 在途编码会话恢复（US-213 AC#11 / #12）
 
-不要拿延迟套件的 `Connected` 或自动重试当作会话恢复证据。此段在独立的测试工作区执行，登记目标沿用已授权的 B 机。先停止延迟替身，在 B 机 checkout 根目录启动只监听 B 机回环的模型替身，无需真实模型凭据：
+同一次运行里，脚本在断线前发送两条固定提示：第一条取得完整回复，点「Continue this conversation」后在同一会话发送第二条，模型替身送达正文但不结束。不点继续就是另开会话。延迟采样里的 `Connected` 或自动重试不能当作会话恢复的证据。
+
+| 步骤                             | 通过条件                                                              |
+| -------------------------------- | --------------------------------------------------------------------- |
+| 一轮完成、同一会话另一轮停在半路 | 两轮正文都可见，第二轮仍在进行中                                      |
+| 会话回放                         | 两轮各出现一次、保留原文，分别标为 `Completed` 与 `Reply interrupted` |
+| 继续同一会话                     | 取得完整回复；重新打开后三轮都在同一会话里，没有多余的回复            |
+
+回执记录每一步的结果、时间与 A 机环境，旁边留断线前、断线中、重连、续聊四张截图，失败时另留现场。`scope` 由网关地址判定：地址属于本机时是 `same-machine`，`accepts` 为空，不能用来关闭故事；只有 `two-devices` 且全部通过才列出覆盖的验收条款。B 机的设备型号、系统版本与检出提交由操作者补进归档。
+
+改脚本后先在本机演练，全程自动：
 
 ```bash
-node scripts/gateway-browser/lan-support.mjs --recovery-model
+node scripts/gateway-browser/lan-recovery.mjs --loopback
 ```
 
-1. 在 B 机用第 1 步的 TLS、地址、端口及桌面来源启动网关。为本轮额外设置 `AIAO_CODING_HISTORY_ROOT`（私有、空的绝对路径，重启时保留）和 `ANTHROPIC_BASE_URL=http://127.0.0.1:4599`。不要同时开第二个写同一历史目录的网关。
-2. 在 A 机从 Remote Coding 选择已登记的 B 机并配对，记录显示的目标名字、地址及连接状态。发送 `LAN recovery: complete`，等待完整回复「桌面」。同一会话再发送 `LAN recovery: hold`；替身会送达「桌面」但保持流打开。等到正文可见、请求仍进行中，记录两轮提示、回复及状态，不存配对码或连接票据。
-3. 只在 B 机终止**本轮专用网关**，不关闭模型替身、不删除历史目录。A 机应显示断开或明确失败，不能继续显示已连接。在相同地址、来源和历史目录重启网关后，确认旧配对码被明确拒绝，再签发新码；A 机重选时，同一目标身份应保持不变。
-4. 检查原会话回放：完成轮只出现一次、保留原回复，未完整结束的回合保留浏览器在断线前已看到的文字，明确标为 `Reply interrupted`，不能标为完成、主动取消或无声消失。检查继续会话入口，向可恢复会话发送下一条 `LAN recovery: complete` 并取得完整回复，已完成记录仍可读。不可恢复的回合不得假装续上旧流；记录界面的状态和实际提供的处理入口。归档断线前、断线中、重连和续聊四个检查点的截图及设备/版本，按实际结果登记。回环跑通也不抵扣 A/B 两机结果。
+脚本的浏览器只钉住 B 机这张证书并关闭了本地网络访问检查，证明不了真实浏览器的一次性授权提示；这一项仍按第 2 步人工确认。
 
 ## 第 4 步：延迟采样（US-213 AC#14/16、US-215 AC#7、US-214 AC#12、US-219 AC#14 局域网档）
 
-延迟口径的起算点都在 B 机（网关进程内的时间戳），第 1 步的 lan-instrument.mjs 已带时间戳 SSE 端点与编辑驱动，沿用即可。text 和 permission 段需要确定的响应内容和样本数，使用第 1 步配置的模型替身，不使用真实模型凭据。若执行过恢复测试，停止恢复替身并按第 1 步重新启动延迟替身及独立临时网关。
+延迟口径的起算点都在 B 机（网关进程内的时间戳），第 1 步启动的插桩网关已带时间戳 SSE 端点与编辑驱动，沿用即可。text 和 permission 段需要确定的响应内容和样本数，由第 1 步的模型替身提供，不使用真实模型凭据。若 B 机还在恢复模式，先 `quit`，再不带 `--recovery` 重新启动。
 
 在 A 机设置 `LAN_IP` 和 `LAN_CERT` 并完成正式构建。再在 B 机按回车签发新码，在 A 机终端输入后立即开始采样。
 

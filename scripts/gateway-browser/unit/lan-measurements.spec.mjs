@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { modelBase } from '../../../apps/gateway/src/core/operator.mjs';
-import { lanModelServer, latencySamples, overBudget, p95 } from '../lan-support.mjs';
+import { acceptanceScope, lanModelServer, latencySamples, overBudget, p95 } from '../lan-support.mjs';
 import { editorLatency, gitBlobIds } from '../overlay-host/lan-editor.mjs';
 
 test('终端按键和命令输出任一 P95 超过预算即失败，不四舍五入后再判定', () => {
@@ -11,6 +11,13 @@ test('终端按键和命令输出任一 P95 超过预算即失败，不四舍五
   assert.equal(overBudget({ key: 100, output: 300.001 }, 300), true);
   assert.equal(overBudget(1000, 1000), false);
   assert.equal(overBudget(1000.001, 1000), true);
+});
+
+test('网关地址属于本机时只算同机演练，回环或本机的局域网地址都不例外', () => {
+  const interfaces = { lo0: [{ address: '127.0.0.1' }], en0: [{ address: '192.168.1.20' }] };
+  for (const host of ['127.0.0.1', '127.0.0.2', 'localhost', '192.168.1.20'])
+    assert.equal(acceptanceScope(`https://${host}:4499`, interfaces), 'same-machine');
+  assert.equal(acceptanceScope('https://192.168.1.21:4499', interfaces), 'two-devices');
 });
 
 test('P95 使用恰好 30 个有效样本，不剔除离群值', () => {

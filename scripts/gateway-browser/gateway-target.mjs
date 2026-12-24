@@ -38,11 +38,10 @@ export async function registerTarget({ launch, win }, gatewayUrl, name, capabili
 
 export async function connectTarget(page, scope, gatewayUrl, code) {
   await scope.getByLabel('Pairing code').fill(code);
-  const exchange = page.waitForResponse(
-    response => response.url() === `${gatewayUrl}/pair` && response.request().method() === 'POST'
-  );
-  await scope.getByRole('button', { name: 'Connect', exact: true }).click();
-  const paired = await exchange;
+  const [paired] = await Promise.all([
+    page.waitForResponse(response => response.url() === `${gatewayUrl}/pair` && response.request().method() === 'POST'),
+    scope.getByRole('button', { name: 'Connect', exact: true }).click()
+  ]);
   if (!paired.ok()) throw new Error(`Pairing failed: ${paired.status()}`);
   return (await paired.json()).token;
 }
