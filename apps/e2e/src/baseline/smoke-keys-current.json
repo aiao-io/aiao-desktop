@@ -27,6 +27,7 @@
     "a11y.finder.hiddenFilesMenu",
     "a11y.finder.listViewArrows",
     "a11y.finder.listboxRoles",
+    "a11y.finder.menuNavigationMovesFocus",
     "a11y.finder.pathBarOpensSelection",
     "a11y.finder.sidebarKeyboard",
     "a11y.finder.sidebarKeyboardRemove",

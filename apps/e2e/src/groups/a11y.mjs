@@ -109,6 +109,7 @@ const KEYS = [
   'a11y.finder.enterOpensFolderKeepsFocus',
   'a11y.finder.backspaceGoesUp',
   'a11y.finder.commandUpGoesUp',
+  'a11y.finder.menuNavigationMovesFocus',
   'a11y.finder.pathBarOpensSelection',
   'a11y.finder.statusBarIsQuiet',
   'a11y.finder.listViewArrows',
@@ -1472,6 +1473,24 @@ export const a11y = {
         () => document.querySelector('.win[data-app="finder"]:not(.closing)')?.getAttribute('aria-label') === 'Users'
       );
       finder.commandUpGoesUp = wentUpAgain ? [] : ['⌘↑ 没有回到上一级目录'];
+
+      /* 焦点停在窗口本身时用「前往」菜单换目录：焦点交给新目录的条目，读屏据此念出新标题，不停在旧位置上。 */
+      await session.reloadDesktop();
+      await page.locator('.win[data-app="finder"] [role="option"]').first().waitFor();
+      await page.locator('#dock .di[data-app="finder"]').focus();
+      await press('Enter');
+      const onWindow = await focusReaches(page, info => info.region === 'window' && info.role === 'dialog');
+      await focusDocumentStart(page);
+      await tabTo(info => is(info, 'menubar', 'Go'));
+      await press('ArrowDown');
+      await focusReaches(page, info => info.region === 'popover');
+      await tabTo(info => info.name.startsWith('Desktop'), 'ArrowDown');
+      await press('Enter');
+      const onItem = await focusReaches(page, info => info.region === 'window' && info.name === 'Projects, Folder');
+      finder.menuNavigationMovesFocus = problems(
+        onWindow ? [] : ['从 Dock 激活后焦点没有停在窗口上，这一项的前提不成立'],
+        onItem ? [] : [`换到 Desktop 之后焦点应在第一个条目上，实际 ${brief(await active())}`]
+      );
 
       /* 列表视图：键盘切换视图，上下方向键移动选择，Enter 打开。 */
       await session.reloadDesktop();

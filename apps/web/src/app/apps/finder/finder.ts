@@ -280,7 +280,7 @@ export class FinderApp implements FinderCommands {
   private menuKeyboard = false;
   /** 最近一次右键/键盘菜单的位置与触发方式，简介面板贴着它开、按触发方式决定焦点去向。 */
   private menuPoint: { x: number; y: number } | null = null;
-  /** 导航之前键盘焦点在内容区里：导航之后条目重新渲染，焦点要交还给新的 Tab 停靠点。 */
+  /** 导航之前键盘焦点在内容区里（或停在窗口本身）：导航之后条目重新渲染，焦点要交给新的 Tab 停靠点。 */
   private refocus = false;
   private readonly displayPath = computed(() => {
     const path = this.path();
@@ -2144,10 +2144,14 @@ export class FinderApp implements FinderCommands {
     this.body().nativeElement.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }
 
-  /** 导航之前记下键盘焦点是不是在内容区里：导航会让条目重新渲染，焦点随旧节点丢掉。 */
+  /**
+   * 导航之前记下键盘焦点是不是在内容区里：导航会让条目重新渲染，焦点随旧节点丢掉。焦点停在窗口本身（刚打开、刚切到前台）
+   * 时也交给新目录的条目：留在原地的话，读屏只念过旧标题，听不出已经换了目录。
+   */
   private keepFocus(): void {
     const body = this.body().nativeElement;
-    this.refocus = body.contains(body.ownerDocument.activeElement);
+    const active = body.ownerDocument.activeElement;
+    this.refocus = body.contains(active) || (active !== null && active === body.closest('.win'));
   }
 
   /** Quick Look 浮层（QL 契约）：传兄弟条目给方向键切换；空格与右键菜单项共用。 */
