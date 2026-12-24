@@ -12,6 +12,7 @@ import {
   brief,
   eventually,
   exposedSvgs,
+  focusDocumentStart,
   focusInfo,
   focusReaches,
   missingInOrder,
@@ -38,15 +39,6 @@ const problems = (...found) => found.flat().filter(Boolean);
 
 /** 连续相同的区域折叠成一个：menubar×15, window×30 → menubar, window。 */
 const collapse = list => list.filter((item, index) => index === 0 || item !== list[index - 1]);
-
-/** 把顺序焦点导航的起点放回文档开头（页面刚加载时就在那里）：之后的第一个 Tab 落在文档里的第一个可聚焦元素上。 */
-const focusDocumentStart = page =>
-  page.evaluate(() => {
-    document.activeElement?.blur();
-    document.body.tabIndex = -1;
-    document.body.focus();
-    document.body.removeAttribute('tabindex');
-  });
 
 /** 本检查组的全部检查项键（每个检查项的值是问题清单，空数组表示通过）。 */
 const KEYS = [

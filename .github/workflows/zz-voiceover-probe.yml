@@ -1,0 +1,47 @@
+name: voiceover probe
+on:
+  push:
+    branches: [test/voiceover-windows-acceptance]
+permissions:
+  contents: read
+env:
+  CI: true
+  NX_DAEMON: false
+  NX_TUI: false
+  NX_NO_CLOUD: true
+jobs:
+  probe:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - run: pnpm exec nx run aiao-desktop-web:build --output-style=stream
+      - name: Allow scripting VoiceOver
+        run: |
+          set -x
+          sw_vers; csrutil status || true
+          ls -la /private/var/db/Accessibility || true
+          defaults write com.apple.VoiceOver4/default SCREnableAppleScript -bool true
+          defaults write com.apple.VoiceOverTraining doNotShowSplashScreen -bool true
+          printf a | sudo tee /private/var/db/Accessibility/.VoiceOverAppleScriptEnabled >/dev/null
+          epoch=$(date +%s)
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "/Library/Application Support/com.apple.TCC/TCC.db"; do
+            sudo sqlite3 "$db" "select client,indirect_object_identifier from access where service='kTCCServiceAppleEvents'" || true
+            sudo sqlite3 "$db" ".schema access" || true
+            for client in /bin/bash /usr/bin/osascript /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner "$(which node)"; do
+              for target in com.apple.VoiceOver com.apple.systemevents com.google.Chrome; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type,indirect_object_identifier,indirect_object_code_identity,flags,last_modified) VALUES('kTCCServiceAppleEvents','$client',1,2,3,1,NULL,NULL,0,'$target',NULL,NULL,$epoch);" || true
+              done
+              for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access(service,client,client_type,auth_value,auth_reason,auth_version,csreq,policy_id,indirect_object_identifier_type,indirect_object_identifier,indirect_object_code_identity,flags,last_modified) VALUES('$service','$client',1,2,3,1,NULL,NULL,NULL,'UNUSED',NULL,0,$epoch);" || true
+              done
+            done
+          done
+      - run: node apps/e2e/src/verify-voiceover.mjs "$PWD/voiceover"
+        timeout-minutes: 20
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: voiceover
+          path: voiceover/
