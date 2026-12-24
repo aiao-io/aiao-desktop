@@ -93,6 +93,14 @@
         "command": "node apps/tauri/engine-check.mjs"
       }
     },
+    "macos-lifecycle-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/macos-lifecycle-acceptance.mjs"
+      }
+    },
     "windows-lifecycle-acceptance": {
       "executor": "nx:run-commands",
       "cache": false,

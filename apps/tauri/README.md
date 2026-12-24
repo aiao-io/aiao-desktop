@@ -53,6 +53,24 @@ pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance -- `
 
 证据的边界：断网是对应用与 WebView2 进程的出站防火墙阻断，不是拔掉整机网络；界面操作经 WebView2 调试端口合成，关窗是真实的 `WM_CLOSE`；安装走静默模式，不覆盖安装向导、SmartScreen 与签名；两个版本的 schema 相同，不覆盖 schema 迁移。US-010～012 仍要求一次真实设备的人工记录。
 
+## macOS 安装生命周期验收
+
+`macos-lifecycle-acceptance.mjs` 用两个版本的隔离候选，在临时的安装目录和 HOME 里依次检查：复制中断的包不算安装、重试完成安装、首次启动建立工作区、退出重开、升级中断后旧版照常可用、重试升级保留工作区、删除应用保留工作区、重装读回。升级按[暂存路径](../../requirements/plans/macos-native-acceptance-kit.md#升级应先暂存原地覆盖只作故障对照us-012-4-的-macos-部分)做：新包先放在旁边，签名校验通过才换上。
+
+它并在 CI 的 macOS 引擎自检任务末尾，只在手动触发时跑（要再打一个版本，而 macOS runner 紧张），可以不带 Windows：
+
+```bash
+gh workflow run aiao-desktop-engine-check.yml --ref <分支> -f platform=macos
+```
+
+本机运行会在当前桌面上反复打开、退出候选应用，不碰 `/Applications` 与正式安装版：
+
+```bash
+pnpm nx run aiao-desktop-tauri:macos-lifecycle-acceptance -- <旧版.app> <新版.app> <新建的回执目录>
+```
+
+证据的边界：WKWebView 没有远程调试口，只核对进程、应用包签名和落盘的工作区（完整性检查、首次启动的种子、全部文件行），不核对界面，也没有用户自己建的内容；候选是 ad-hoc 签名，不覆盖磁盘映像、Gatekeeper、公证与断网；两个版本的 schema 相同。US-010～012 仍要求一次真实设备的人工记录。
+
 ## Windows 数据迁移与恢复验收
 
 `windows-recovery-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上安装一个版本，验收数据怎样进来、出错时怎样保住、最后怎样留下或删掉：
