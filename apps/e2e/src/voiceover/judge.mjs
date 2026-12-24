@@ -23,7 +23,7 @@ const letters = text => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const withoutShortcut = name => name.replace(/[⌃⌥⇧⌘].*$/u, '');
 
 /** 停留片刻后 VoiceOver 会补一句操作提示，里面也有角色词，不算对控件本身的播报。 */
-const HINT = /^You are currently on/;
+const HINT = /^(Shortcuts available: .*)?You are currently on/;
 
 /** 去掉操作提示后的播报全文。 */
 export const content = phrases => phrases.filter(phrase => !HINT.test(phrase)).join(' ');
@@ -31,7 +31,10 @@ export const content = phrases => phrases.filter(phrase => !HINT.test(phrase)).j
 /**
  * 听到的话里缺了什么：空数组表示名称与角色都念到了。
  *
- * @param {{ role: string | null, tag: string, name: string } | null} focus 键盘焦点所在的元素
+ * 窗口有两处不同：刚打开时以应用名念出，标题随后才由应用写入；标题改变时只念新标题，角色在随后的提示里
+ * （inside of a dialog）。
+ *
+ * @param {{ role: string | null, tag: string, name: string, app?: string | null } | null} focus 键盘焦点所在的元素
  * @param {readonly string[]} phrases 这次按键之后 VoiceOver 说的话
  */
 export function missingFrom(focus, phrases) {
@@ -41,11 +44,12 @@ export function missingFrom(focus, phrases) {
   const role = focus.role ?? focus.tag;
   const words = ROLE_WORDS[role] ?? (role === 'option' ? /./ : null);
   if (!words) return [`没有登记 ${role} 的读法`];
+  const isWindow = role === 'dialog' && Boolean(focus.app);
+  const names = isWindow ? [focus.name, focus.app] : [focus.name];
+  const named = names.some(name => letters(heard).includes(letters(withoutShortcut(name)).slice(0, NAME_PREFIX)));
   return [
-    letters(heard).includes(letters(withoutShortcut(focus.name)).slice(0, NAME_PREFIX)) ?
-      null
-    : `没念名称「${focus.name}」`,
-    words.test(heard) ? null : `没念角色 ${role}`
+    named ? null : `没念名称「${focus.name}」`,
+    words.test(isWindow ? phrases.join(' ') : heard) ? null : `没念角色 ${role}`
   ].filter(Boolean);
 }
 

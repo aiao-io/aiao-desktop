@@ -7,7 +7,7 @@
 - **工具驱动**（常用）：[aiao-desktop-voiceover 工作流](../../.github/workflows/aiao-desktop-voiceover.yml)在 macOS runner 的 Chrome 里打开真实的 VoiceOver，由 [verify-voiceover.mjs](src/verify-voiceover.mjs) 按下表走完 V01～V14，按键经 System Events 发出，播报原文从 VoiceOver 取回，逐次核对名称与角色。改了走查脚本会自动跑；发布前、改了焦点管理或外壳组件之后手动触发。它会接管前台并写入自动化授权，不要在正在使用的机器上运行。
 - **人工**：在本机按下一节准备，自己按键、自己听。
 
-工具判定的口径：按键后 3 秒内取播报；没念到名称或角色时用 VO + F3 复读一次，两次都没有才算漏报。停留后补的操作提示（「You are currently on…」）不算播报。
+工具判定的口径：按键后 3 秒内取播报；没念到名称或角色时让 VoiceOver 复读一次焦点所在的项，两次都没有才算漏报。停留后补的操作提示（「You are currently on…」）不算播报。列表选项只要求名称：VoiceOver 不念选项的角色，改念位置或选中状态，由各步单独核对。窗口可以念应用名代替标题（刚打开、标题还没写入时），角色也可以出现在提示里（「inside of a dialog」）。原文全部留在回执里，判定有疑问时以原文为准。
 
 ## 人工验收的环境与准备
 

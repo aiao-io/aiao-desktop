@@ -34,6 +34,16 @@ test('选项只要求名称：VoiceOver 不念选项的角色', () => {
   ]);
 });
 
+test('窗口：刚打开时先念应用名，改标题时只念新标题、角色在提示里', () => {
+  const opened = { role: 'dialog', name: 'Steve Jobs', tag: 'div', app: 'finder' };
+  assert.deepEqual(missingFrom(opened, ['Finder dialog with 2 items']), []);
+  assert.deepEqual(missingFrom(opened, ['Notes dialog with 2 items']), ['没念名称「Steve Jobs」']);
+  const hint = 'You are currently on a button, inside of a dialog.';
+  assert.deepEqual(missingFrom({ ...opened, name: 'Desktop' }, ['Desktop', hint]), []);
+  assert.deepEqual(missingFrom({ ...opened, name: 'Desktop' }, ['Desktop']), ['没念角色 dialog']);
+  assert.deepEqual(missingFrom({ ...opened, name: 'Desktop' }, [hint]), ['没有播报']);
+});
+
 test('操作提示不算播报', () => {
   const hint = 'You are currently on a button. To click this button, press Control-Option-Space.';
   assert.deepEqual(missingFrom(focus(null, 'Green', 'button'), [hint]), ['没有播报']);
