@@ -101,6 +101,14 @@
         "command": "node apps/tauri/windows-lifecycle-acceptance.mjs"
       }
     },
+    "windows-recovery-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/windows-recovery-acceptance.mjs"
+      }
+    },
     "verify-embedded-web": {
       "executor": "nx:run-commands",
       "cache": false,

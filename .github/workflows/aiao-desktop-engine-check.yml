@@ -11,6 +11,8 @@ name: Aiao Desktop Engine Check
 #
 # Windows 上另打一个更新版本的候选，交给 windows-lifecycle：在一台没有构建过的干净 runner 上静默安装，
 # 逐项验收首次断网启动、退出重开、运行中拒绝覆盖、中断重试、升级、卸载保留数据与重装（US-010～012）。
+# windows-recovery 在另一台干净 runner 上验收数据迁移与故障：从同机 Edge 里的浏览器版导出备份再导入、坏包、
+# 权限被撤、导入被终止、schema 迁移失败与原地重试、保留后显式恢复、确认删除（US-011、US-012）。
 #
 # 不代替安装包的实机安装验收，也不代替人工点击：runner 上没有用户，需要用户激活的三项
 # （指针锁定、新窗口、带激活的剪贴板读取）在 Windows 记为 not-run，在 macOS 用宿主进程内
@@ -130,9 +132,9 @@ jobs:
         run: |
           set -euo pipefail
           pnpm exec nx run aiao-desktop-tauri:tauri-candidate --excludeTaskDependencies --output-style=stream -- --isolated
-          mkdir -p windows-candidates/web
+          mkdir -p windows-candidates
           cp apps/tauri/src-tauri/target/debug/bundle/nsis/*-setup.exe windows-candidates/
-          cp dist/apps/web/browser/index.html dist/apps/web/browser/main-*.js windows-candidates/web/
+          cp -r dist/apps/web/browser windows-candidates/web
 
       - name: Hand the installers to the lifecycle job
         if: ${{ !cancelled() && steps.newer.outcome == 'success' }}
@@ -215,5 +217,41 @@ jobs:
         with:
           name: windows-lifecycle
           path: windows-lifecycle/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-recovery:
+    name: windows-recovery
+    needs: engine-check-windows
+    if: ${{ !cancelled() }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-candidates
+          path: windows-candidates
+
+      - name: Run the workspace recovery acceptance
+        id: recovery
+        shell: bash
+        run: >-
+          node apps/tauri/windows-recovery-acceptance.mjs
+          "windows-candidates/Aiao Desktop Workspace Test_0.1.1_x64-setup.exe"
+          windows-candidates/web windows-recovery
+
+      - name: Upload the recovery evidence
+        if: ${{ !cancelled() && steps.recovery.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-recovery
+          path: windows-recovery/
           if-no-files-found: error
           retention-days: 30

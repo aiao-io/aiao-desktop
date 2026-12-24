@@ -198,12 +198,27 @@ export async function freePort() {
   return port;
 }
 
-export async function waitUntil(check, message, timeout = 60_000) {
+export async function waitUntil(check, message, { timeout = 60_000, interval = 250 } = {}) {
   const deadline = Date.now() + timeout;
   while (!(await check())) {
     assert.ok(Date.now() < deadline, message);
-    await delay(250);
+    await delay(interval);
   }
+}
+
+/**
+ * 对当前账户拒绝目录及其全部内容的指定权限（icacls 的缩写，如 `WD,AD` 是写文件与建目录）；返回撤销函数。
+ * 拒绝项优先于允许项，管理员账户同样受限；只加、只删这一条，不动原有权限。
+ */
+export function denyAccess(directory, rights) {
+  const account = `*${powershell('ConvertTo-Json -Compress ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value)')}`;
+  const icacls = args => {
+    const result = spawnSync('icacls.exe', [directory, ...args, '/Q'], { encoding: 'utf8' });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, `icacls failed: ${result.stdout}${result.stderr}`);
+  };
+  icacls(['/deny', `${account}:(OI)(CI)(${rights})`]);
+  return () => icacls(['/remove:d', account]);
 }
 
 export const readText = path => readFileSync(path, 'utf8');
