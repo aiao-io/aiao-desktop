@@ -89,6 +89,7 @@ capabilities: []
 - 冲突语义对齐本仓库已接受的「同步冲突与 git 一致」决策：依托分支与工作树，冲突停在合并状态由用户裁决，不做 CRDT、不改进 LWW。引擎没有逐实体挂起冲突存储（`MERGE`/`DEFER` 整轮 fail-closed 回滚），v1 冲突走应用层：overlay 行冲突标志 + 裁决流，不依赖引擎 conflictResolver；overlay 行也避开默认 LWW（按 `createdAt` 决胜）。
 - 复制通道、大文件上限与断线补齐的具体选型见 [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)（传输走网关 WebSocket，宿主页 + 一次性票据，Q9 拍板；单文件超过 512 KiB 拒收并提示原因）。
 - 风险：内容哈希对重命名与 CRLF 的判定、`.gitignore` 外文件、大仓库变更捕获的性能；实现阶段以真实仓库规模验证。
+- 有登记分支的目标不用连上就能打开工作区面板。连接完成后面板保留，连接断开或换掉时收起，由[浏览器用例](../../../scripts/gateway-browser/overlay-repository.spec.mjs)守住。
 
 ## 实现文件
 
