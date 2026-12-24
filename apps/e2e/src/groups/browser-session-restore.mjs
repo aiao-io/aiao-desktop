@@ -1,12 +1,8 @@
-import { setTimeout as delay } from 'node:timers/promises';
-
 import { createPersistentProfile } from '../fixtures/persistent-profile.mjs';
-import { PREFERENCES, surgery } from '../harness/database.mjs';
+import { PREFERENCES, RESUME_KEY, resumeSaved, surgery } from '../harness/database.mjs';
 import { createHelpers } from '../harness/helpers.mjs';
 
 const APP_ORIGIN_PATTERN = /^https?:\/\//;
-const RESUME_KEY = 'windows:resume';
-const SAVED_TIMEOUT = 15_000;
 
 async function appIds(page) {
   return page.evaluate(() =>
@@ -59,23 +55,6 @@ async function updateResumeSnapshot(context, origin, distRoot, update) {
   });
 }
 
-/** 等浏览器会话快照里正好是这些应用：窗口变化停手 0.4 秒后才写库，慢机器上更久，所以等结果，不等固定的时间。 */
-async function resumeSaved(context, origin, distRoot, expected) {
-  await surgery({ context, origin, distRoot }, async db => {
-    const saved = async () => {
-      const rows = await db.shell.rows(`SELECT "value" FROM "${PREFERENCES}" WHERE "key" = ?`, [RESUME_KEY]);
-      return rows[0] ? JSON.parse(rows[0][0]).windows.map(window => window.appId) : [];
-    };
-    const deadline = Date.now() + SAVED_TIMEOUT;
-    let apps = await saved();
-    while (String(apps) !== String(expected)) {
-      if (Date.now() > deadline) throw new Error(`会话快照应是 ${expected}，实际 ${apps}`);
-      await delay(100);
-      apps = await saved();
-    }
-  });
-}
-
 /** 恢复出来的窗口与预期的出入；没有出入返回空列表。 */
 function differences(apps, { has = [], lacks = [] }) {
   return [
@@ -119,7 +98,7 @@ export const browserSessionRestore = {
       await openOnly(first.page, first.helpers, 'Notes', 'notes');
       await first.helpers.launch('Calculator');
       await first.helpers.win('calculator').waitFor();
-      await resumeSaved(first.context, origin, session.distRoot, ['notes', 'calculator']);
+      await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes', 'calculator']);
       const before = await appIds(first.page);
       await closeProfilePage(first.page);
       await first.context.close();
@@ -152,7 +131,7 @@ export const browserSessionRestore = {
       try {
         const first = await openProfilePage(profile, origin);
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
-        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes']);
         await first.context.close();
 
         const restored = await openProfilePage(profile, origin, true);
@@ -175,7 +154,7 @@ export const browserSessionRestore = {
         await secondHelpers.win('finder').waitFor();
         await secondPage.bringToFront();
         await openOnly(secondPage, secondHelpers, 'Calculator', 'calculator');
-        await resumeSaved(first.context, origin, session.distRoot, ['calculator']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['calculator']);
         await closeProfilePage(first.page);
         await closeProfilePage(secondPage);
         await first.context.close();
@@ -200,10 +179,10 @@ export const browserSessionRestore = {
         await secondPage.goto(`${origin}/?boot=0`, { waitUntil: 'load' });
         await secondHelpers.win('finder').waitFor();
         await openOnly(secondPage, secondHelpers, 'Calculator', 'calculator');
-        await resumeSaved(first.context, origin, session.distRoot, ['calculator']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['calculator']);
         await first.page.bringToFront();
         await first.page.evaluate(() => window.dispatchEvent(new Event('focus')));
-        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes']);
         await first.context.close();
 
         const restored = await openProfilePage(profile, origin, true);
@@ -220,7 +199,7 @@ export const browserSessionRestore = {
       try {
         const first = await openProfilePage(profile, origin);
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
-        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes']);
         const secondPage = await first.context.newPage();
         const secondHelpers = createHelpers(secondPage);
         await secondPage.goto(`${origin}/?boot=0`, { waitUntil: 'load' });
@@ -239,10 +218,10 @@ export const browserSessionRestore = {
       try {
         const first = await openProfilePage(profile, origin);
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
-        await resumeSaved(first.context, origin, session.distRoot, ['notes']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes']);
         await first.helpers.closeAll();
         await first.page.waitForFunction(() => document.querySelectorAll('.win:not(.closing)').length === 0);
-        await resumeSaved(first.context, origin, session.distRoot, []);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, []);
         await closeProfilePage(first.page);
         await first.context.close();
 
@@ -262,7 +241,7 @@ export const browserSessionRestore = {
         await openOnly(first.page, first.helpers, 'Notes', 'notes');
         await first.helpers.launch('Calculator');
         await first.helpers.win('calculator').waitFor();
-        await resumeSaved(first.context, origin, session.distRoot, ['notes', 'calculator']);
+        await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes', 'calculator']);
         await closeProfilePage(first.page);
         await updateResumeSnapshot(first.context, origin, session.distRoot, current => ({
           ...current,
