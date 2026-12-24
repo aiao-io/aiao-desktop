@@ -1,6 +1,6 @@
 # Windows x64 安装版验收交接
 
-适用 [US-010 安装启动](ADESK-US-010-evidence.md)、[US-011 本地工作区](ADESK-US-011-evidence.md)和 [US-012 升级卸载](ADESK-US-012-evidence.md)。这是操作清单，不是 Windows 通过记录。macOS 交叉构建只检查产物结构，不能验证 Windows 安装、WebView2 或工作区生命周期。
+适用 [US-010 安装启动](ADESK-US-010-evidence.md)、[US-011 本地工作区](ADESK-US-011-evidence.md)和 [US-012 升级卸载](ADESK-US-012-evidence.md)。这是真实设备上的操作清单，不是 Windows 通过记录；同样的场景在 CI runner 上的自动化结果见上面三份记录（2026-12-23 安装生命周期、2026-12-24 数据迁移与恢复）。macOS 交叉构建只检查产物结构，不能验证 Windows 安装、WebView2 或工作区生命周期。
 
 同 schema 的安装、断网首启、升级中断、保留卸载与重装已有 [CI runner 的自动验收](../evidence/2026-12-23/windows-lifecycle-ci.json)，做法见 [apps/tauri](../../apps/tauri/README.md#windows-安装生命周期验收)。真实设备仍按本清单走一遍，重点是自动验收没有覆盖的部分：安装向导、整机断网、系统选包导入、跨 schema 迁移、删除数据和手动激活的引擎探针。
 

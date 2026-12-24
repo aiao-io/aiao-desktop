@@ -8,6 +8,12 @@
 - 修复在[仓库的 SDK 补丁](../patches/@vivari__core@1.4.0.patch)里：Python 的每个入口在运行期间都登记为存活。补丁的单测见 `aiao-desktop:runtime-test`。
 - 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 368 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
 
+## 2026-12-24 US-011 / US-012 Windows 数据迁移与恢复
+
+[引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)在提交 `71f3aa2` 上打出隔离候选 `0.1.1`，由一台没有构建过的 runner（Windows Server 2025 x64，浏览器版用同机的 Edge 159.0.4402.55）运行 `windows-recovery-acceptance`，12 步全部通过，[逐项回执](evidence/2026-12-24/windows-recovery-ci.json)：浏览器备份导入、六种坏包、导入时权限被撤与进程被杀、双向隔离、数据目录不可用、schema 迁移失败与原地重试、保留后显式恢复及失败重试、确认删除。US-011 的 AC#1～#6 与 US-012 的 AC#3、#5、#6、#7 据此（连同此前的 macOS 候选证据）记为通过。
+
+首轮发现安装版把图片缩略图写进 WebView 的 OPFS，而不是工作区；收紧断言后，[修复前的候选](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969764)在「数据目录不可用」这一步失败（[回执](evidence/2026-12-24/windows-recovery-before-fix.json)），修复后通过。选包走文件输入框而不是系统文件面板，旧库是降级得到的夹具，候选未签名；真实设备、正式签名包、官方更新源与 Windows 上的空间不足仍待验收。逐条结果见 [US-011](plans/ADESK-US-011-evidence.md)、[US-012](plans/ADESK-US-012-evidence.md) 的记录。
+
 ## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
 
 [引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台 Windows runner 上打出 `0.1.0` 与 `0.1.1` 两个隔离候选，再由独立的干净 runner（Windows Server 2025 x64、WebView2 158.0.4370.61）运行 `windows-lifecycle-acceptance`，11 步全部通过：安装中断与重试、断网首启、运行中拒绝覆盖与卸载、未保存文稿的退出确认、重开读回、升级中断与重试、保留数据卸载、重装读回。[逐项回执](evidence/2026-12-23/windows-lifecycle-ci.json)

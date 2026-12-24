@@ -1,0 +1,232 @@
+{
+  "stories": [
+    "ADESK-US-011",
+    "ADESK-US-012"
+  ],
+  "scope": "Isolated unsigned debug candidate installed silently on this machine. Backups come from the production web build in Microsoft Edge on the same machine and are chosen through the file input over CDP, not the system file dialog. The old-schema workspace is a downgraded copy (migration-fixture.mjs), not data written by an old release. Failures are injected with ACLs, SQLite triggers and process termination.",
+  "installers": [
+    {
+      "name": "Aiao Desktop Workspace Test_0.1.1_x64-setup.exe",
+      "version": "0.1.1",
+      "bytes": 112755836,
+      "sha256": "97415b3106399baadfd1657904606fed6c7a12a5db5e1eca74e45f5fb3df8957"
+    }
+  ],
+  "date": "2026-12-24T03:01:08.676Z",
+  "machine": {
+    "caption": "Microsoft Windows Server 2025 Datacenter",
+    "version": "10.0.26100",
+    "architecture": "64-bit",
+    "administrator": true,
+    "runnerImage": "20261213.340.1"
+  },
+  "steps": [
+    {
+      "id": "browser.exportBackup",
+      "covers": [
+        "US-011 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "browser": "159.0.4402.55",
+        "origin": "http://127.0.0.1:59097",
+        "archiveSha256": "a8b7a44a1000aec1cd908b533e8ef788c0921e11b2879ab99e9fce7c37ce2273"
+      },
+      "durationMs": 12418
+    },
+    {
+      "id": "native.createWorkspace",
+      "covers": [
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1",
+        "executableSha256": "24aee79b98bdaa91125873e960c8a5e005c3eb9e995bdfef5b07860fecec64c8",
+        "shortcuts": [
+          "Programs",
+          "Desktop"
+        ]
+      },
+      "durationMs": 40440
+    },
+    {
+      "id": "migration.failureKeepsOldWorkspace",
+      "covers": [
+        "US-012 AC#3"
+      ],
+      "passed": true,
+      "detail": {
+        "problem": {
+          "title": "The workspace upgrade could not finish",
+          "message": "Aiao Desktop could not upgrade the workspace from schema 2026112101 to 2026120502.",
+          "advice": "Reload this page to try again.\nOpen the original workspace with the previous compatible version of Aiao Desktop."
+        },
+        "disk": {
+          "phase": "blocked",
+          "registryQuickCheck": "ok",
+          "base": {
+            "schema": 2026112101,
+            "home": "prasenjit",
+            "quickCheck": "ok",
+            "dbSha256": "60097e8e3140fcce86e933bfcdab291d8dbbe4d92929614d446672bf44b41bd7",
+            "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+          },
+          "active": null,
+          "runtime": "not-verified"
+        }
+      },
+      "durationMs": 4448
+    },
+    {
+      "id": "migration.retryInPlaceSucceeds",
+      "covers": [
+        "US-012 AC#3",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "phase": "same-workspace-retry",
+        "registryQuickCheck": "ok",
+        "base": {
+          "schema": 2026112101,
+          "home": "prasenjit",
+          "quickCheck": "ok",
+          "dbSha256": "b6be766787ba5b488c94935330b469d5b5899976415d8083422767965639ffde",
+          "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+        },
+        "active": {
+          "schema": 2026120502,
+          "home": "stevejobs",
+          "quickCheck": "ok",
+          "dbSha256": "cf1acc41d83aaf436813a7d99bc8b814ae128d2d4dd6a9ba8ff01b66ac3fc934",
+          "probeBodySha256": "0e0149fc12641cf6eea9fc6dafc352eec381dfc9bf1dd151f527b53e15f7bfc7"
+        },
+        "runtime": "not-verified"
+      },
+      "durationMs": 9192
+    },
+    {
+      "id": "import.brokenPackagesAreRefused",
+      "covers": [
+        "US-011 AC#3"
+      ],
+      "passed": true,
+      "detail": {
+        "refused": {
+          "damaged": "The backup is invalid or damaged. Export a new backup and try again.",
+          "truncated": "The backup is invalid or damaged. Export a new backup and try again.",
+          "illegal-path": "The backup is invalid or damaged. Export a new backup and try again.",
+          "oversized": "Desktop backups are limited to 256 MiB. Reduce the backup size and try again.",
+          "incompatible": "This backup requires a matching version of Aiao Desktop.",
+          "not-a-backup": "The backup is invalid or damaged. Export a new backup and try again."
+        }
+      },
+      "durationMs": 16062
+    },
+    {
+      "id": "import.permissionDeniedKeepsWorkspace",
+      "covers": [
+        "US-011 AC#5",
+        "US-011 AC#6"
+      ],
+      "passed": true,
+      "detail": {
+        "error": "Native workspace metadata: unable to open database file"
+      },
+      "durationMs": 15888
+    },
+    {
+      "id": "import.killedHalfwayKeepsWorkspace",
+      "covers": [
+        "US-011 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "partial": [
+          "aiao-desktop-faec8e6d4dd9.sqlite"
+        ],
+        "pending": {
+          "aiao-desktop:restore-pending": {
+            "version": 1,
+            "generation": "faec8e6d4dd9"
+          }
+        }
+      },
+      "durationMs": 14452
+    },
+    {
+      "id": "import.replacesWorkspaceAfterConfirmation",
+      "covers": [
+        "US-011 AC#2"
+      ],
+      "passed": true,
+      "detail": {
+        "location": {
+          "version": 1,
+          "active": "08761dc5d030",
+          "previous": null
+        }
+      },
+      "durationMs": 27785
+    },
+    {
+      "id": "isolation.bothWorkspacesStaySeparate",
+      "covers": [
+        "US-011 AC#4"
+      ],
+      "passed": true,
+      "detail": {},
+      "durationMs": 20836
+    },
+    {
+      "id": "workspace.deniedDirectoryIsReported",
+      "covers": [
+        "US-011 AC#6"
+      ],
+      "passed": true,
+      "detail": {
+        "problem": {
+          "title": "The installed workspace is unavailable",
+          "message": "Aiao Desktop could not open the installed workspace: Access is denied. (os error 5)",
+          "advice": "Keep the existing data folder. Close any other Aiao Desktop instance, check disk space and folder permissions, then reload."
+        }
+      },
+      "durationMs": 9490
+    },
+    {
+      "id": "uninstall.retainedWorkspaceNeedsConfirmation",
+      "covers": [
+        "US-012 AC#5",
+        "US-012 AC#7"
+      ],
+      "passed": true,
+      "detail": {
+        "choices": [
+          "After the app quits, move it to the Trash on macOS or uninstall it from Settings → Apps → Installed apps on Windows.",
+          "The app keeps your workspace by default. Reinstall the same edition to reopen it. Disk Utility also lets you restore an exported backup.",
+          "App Data Folder C:\\Users\\runneradmin\\AppData\\Local\\io.aiao.desktop.workspace-test\\workspace",
+          "Deleting the workspace permanently removes installed desktop files, preferences, app records, and retained workspace copies, including any changes you save before quitting.",
+          "Exported backups, browser workspaces, and files outside the installed workspace are kept."
+        ],
+        "firstAttempt": "Couldn’t open the retained workspace: Native workspace metadata: Aiao QA: deny resume"
+      },
+      "durationMs": 30676
+    },
+    {
+      "id": "uninstall.confirmedDeletionOnlyRemovesWorkspace",
+      "covers": [
+        "US-012 AC#6"
+      ],
+      "passed": true,
+      "detail": {
+        "left": [
+          ".workspace-lock",
+          "workspace-state.sqlite"
+        ]
+      },
+      "durationMs": 44270
+    }
+  ],
+  "passed": true
+}
