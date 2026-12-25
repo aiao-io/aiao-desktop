@@ -115,6 +115,9 @@ export class DesktopShell {
   }
 
   protected async reloadRestored(): Promise<void> {
-    if (await this.windows.closeAll()) this.page.withoutAsking();
+    if (!(await this.windows.closeAll())) return;
+    /* 答复期间新开的窗口没有被问过：照普通方式重新载入，由它自己的离开确认来问。 */
+    if (this.windows.windows().some(win => !win.closing())) location.reload();
+    else this.page.withoutAsking();
   }
 }

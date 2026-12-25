@@ -744,21 +744,36 @@ async function terminalRoundTrip(session) {
     /* 仓库文件夹已被移走：存不进去就不关，文字和原因都留在窗口里。 */
     await reopenNote('saved before closing\n');
     await editor.fill('nowhere to save\n');
-    expect(await outputOf('mv "$HOME/Documents/Git Demo" "$HOME/Documents/Git Moved"')).toBe('');
-    /* 等移动生效再关窗；抢在它前面的存储会真的成功。 */
-    await expect.poll(async () => (await diskRow(session, 'Git Demo')) === undefined).toBe(true);
+    const moveAway = async () => {
+      expect(await outputOf('mv "$HOME/Documents/Git Demo" "$HOME/Documents/Git Moved"')).toBe('');
+      /* 等移动生效再关窗；抢在它前面的存储会真的成功。 */
+      await expect.poll(async () => (await diskRow(session, 'Git Demo')) === undefined).toBe(true);
+    };
+    const moveBack = async () => {
+      expect(await outputOf('mv "$HOME/Documents/Git Moved" "$HOME/Documents/Git Demo"')).toBe('');
+      await expect.poll(async () => (await diskRow(session, 'Git Demo')) !== undefined).toBe(true);
+    };
+    await moveAway();
     await github.locator('.tl .c').click();
     await closePromptOf(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
     await expect(closePromptOf(page)).toHaveCount(0);
     await expect(github.locator('[data-github-error]')).toBeVisible();
     await expect(editor).toHaveValue('nowhere to save\n');
+    await github.locator('.tl .c').click();
+    await closePromptOf(page).getByRole('button', { name: 'Don’t Save', exact: true }).click();
+    await expect(github).toHaveCount(0);
+    await moveBack();
+
     /* 放弃全部更改以后进入缺失视图，可以重新定位或移除；没有要存的内容，关窗不再询问。 */
+    await reopenNote('saved before closing\n');
+    await editor.fill('dropped on purpose\n');
+    await moveAway();
     await activateGithub();
     await page.keyboard.press('Shift+Meta+Backspace');
     await expect(github.locator('[data-github-missing]')).toBeVisible();
     await github.locator('.tl .c').click();
     await expect(github).toHaveCount(0);
-    expect(await outputOf('mv "$HOME/Documents/Git Moved" "$HOME/Documents/Git Demo"')).toBe('');
+    await moveBack();
   } finally {
     await layout.evaluate(element => element.remove());
   }

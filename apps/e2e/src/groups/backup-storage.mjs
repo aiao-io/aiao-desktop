@@ -6,6 +6,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 import { startArtifactServer } from '../fixtures/artifact-server.mjs';
 import { PREFERENCES, surgery } from '../harness/database.mjs';
 import { diskText, traced } from '../harness/host-calls.mjs';
+import { asksBeforeLeaving, dialogsDuring, failNextGeneration } from '../harness/leave.mjs';
 import { createSession } from '../harness/session.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 20_000 });
@@ -28,10 +29,14 @@ function changedManifest(archive, edit) {
   ]);
 }
 
-async function restoreAndWaitForReload({ page, helpers }, panel) {
+const closePromptOf = page => page.getByRole('alertdialog', { name: 'Save changes before closing?' });
+const dontSave = page => closePromptOf(page).getByRole('button', { name: 'Don’t Save', exact: true }).click();
+
+/** `answer` 答复恢复前各窗口的未保存询问；没有要问的就不传。 */
+async function restoreAndWaitForReload({ page, helpers }, panel, answer) {
   await Promise.all([
     page.waitForEvent('load', { timeout: 30_000 }),
-    panel.getByRole('button', { name: 'Restore Desktop', exact: true }).click()
+    panel.getByRole('button', { name: 'Restore Desktop', exact: true }).click().then(answer)
   ]);
   const generation = await page.evaluate(() => JSON.parse(localStorage.getItem('aiao-desktop:data-location'))?.active);
   expect(generation).toMatch(/^[a-f0-9]{12}$/);
@@ -64,6 +69,11 @@ export const backupStorage = {
     'backupStorage.crossOriginRestoresRecordsAndPreferences',
     'backupStorage.oldTabKeepsDraftAndRejectsWrites',
     'backupStorage.unsavedRestoreAndEraseCancellation',
+    'backupStorage.restoreAsksAgainAfterCancelOrFailure',
+    'backupStorage.restoreAsksAboutNewDrafts',
+    'backupStorage.restoreSkipsLeavePrompt',
+    'backupStorage.reloadRestoredAsksAgainAfterCancelOrFailure',
+    'backupStorage.reloadRestoredSkipsLeavePrompt',
     'backupStorage.backupControlsAccessible',
     'backupStorage.binaryEmptyAndTrashRoundTrip',
     'backupStorage.exportSerializesOtherTabWrites',
@@ -260,10 +270,11 @@ export const backupStorage = {
     await draft.locator('[data-te-doc]').fill('main unsaved draft');
     await helpers.launch('Disk Utility');
     await disk().getByRole('button', { name: 'Restore Desktop', exact: true }).click();
-    const prompt = page.getByRole('alertdialog', { name: 'Save changes before closing?' });
+    const prompt = closePromptOf(page);
     await expect(prompt).toBeVisible();
     await prompt.getByRole('button', { name: 'Cancel', exact: true }).click();
     await expect(draft.locator('[data-te-doc]')).toHaveText('main unsaved draft');
+    const restoreAsksAfterCancel = await asksBeforeLeaving(page);
     await helpers.launch('Disk Utility');
     await disk().getByRole('button', { name: 'Erase', exact: true }).click();
     await page
@@ -276,9 +287,16 @@ export const backupStorage = {
       (await readSelection()) === initialSelection &&
       (await diskText(session, 'backup-test.txt')) === '备份保留 🌏\nsecond line';
     await page.keyboard.press('Escape');
-    await draft.locator('.tl .c').click();
-    await expect(prompt).toBeVisible();
-    await prompt.getByRole('button', { name: 'Don’t Save', exact: true }).click();
+    /* 答复过"不存储"但恢复失败：没有重新载入，之后新写的文稿离开页面照常询问。 */
+    await helpers.launch('Disk Utility');
+    await failNextGeneration(page);
+    await disk().getByRole('button', { name: 'Restore Desktop', exact: true }).click();
+    await dontSave(page);
+    await expect(disk().getByRole('alert')).toContainText('Injected generation failure');
+    await expect(helpers.win('textedit')).toHaveCount(0);
+    await helpers.launch('TextEdit');
+    await draft.locator('[data-te-doc]').fill('written after the failed restore');
+    result.restoreAsksAgainAfterCancelOrFailure = restoreAsksAfterCancel && (await asksBeforeLeaving(page));
     const old = await session.openDesktopPage();
     await old.helpers.desktopIcon('backup-test.txt').dblclick();
     const oldEditor = old.helpers.win('textedit').last();
@@ -287,12 +305,50 @@ export const backupStorage = {
     await helpers.launch('Disk Utility');
     const accessibility = await new AxeBuilder({ page }).include('app-backup-panel').analyze();
     result.backupControlsAccessible = accessibility.violations.map(issue => `${issue.id}: ${issue.help}`);
-    await restoreAndWaitForReload(session, disk());
+    /* 答复之后、恢复完成之前新写的文稿没有被问过：重新载入前要询问。旧标签页先占住恢复锁，让恢复停在中间。 */
+    await old.page.evaluate(
+      () =>
+        new Promise(held => {
+          void navigator.locks.request('aiao-desktop-restore', () => {
+            held();
+            return new Promise(release => (globalThis.__releaseRestore = release));
+          });
+        })
+    );
+    const restoreDialogs = await dialogsDuring(page, () =>
+      restoreAndWaitForReload(session, disk(), async () => {
+        await dontSave(page);
+        await expect(helpers.win('textedit')).toHaveCount(0);
+        await helpers.launch('TextEdit');
+        await draft.locator('[data-te-doc]').fill('written while restoring');
+        await old.page.evaluate(() => globalThis.__releaseRestore());
+      })
+    );
+    result.restoreAsksAboutNewDrafts = restoreDialogs.join() === 'beforeunload';
     await expect(old.page.locator('[data-data-replaced]')).toBeVisible();
     await oldEditor.locator('[data-te-doc]').press('ControlOrMeta+s');
     await expect(oldEditor.getByRole('alert')).toContainText('another tab');
     result.oldTabKeepsDraftAndRejectsWrites =
       (await oldEditor.locator('[data-te-doc]').innerText()) === 'draft in another tab';
+    /* 旧标签页重新载入：取消、或者存储失败，都留在原处并照常询问；选"不存储"以后直接载入，不再问第二次。 */
+    const reloadRestored = old.page.getByRole('button', { name: 'Reload restored desktop', exact: true });
+    const stillAsks = [];
+    for (const answer of ['Cancel', 'Save Changes']) {
+      await reloadRestored.click();
+      await closePromptOf(old.page).getByRole('button', { name: answer, exact: true }).click();
+      await expect(closePromptOf(old.page)).toHaveCount(0);
+      if (answer === 'Save Changes') await expect(oldEditor.getByRole('alert')).toContainText('another tab');
+      await expect(oldEditor.locator('[data-te-doc]')).toHaveText('draft in another tab');
+      stillAsks.push(await asksBeforeLeaving(old.page));
+    }
+    result.reloadRestoredAsksAgainAfterCancelOrFailure = stillAsks.every(Boolean);
+    await reloadRestored.click();
+    const reloadDialogs = await dialogsDuring(old.page, () =>
+      Promise.all([old.page.waitForEvent('load', { timeout: 30_000 }), dontSave(old.page)])
+    );
+    result.reloadRestoredSkipsLeavePrompt = reloadDialogs.length === 0;
+    await old.helpers.restored();
+    await expect(old.page.locator('[data-data-replaced]')).toHaveCount(0);
     await old.page.close({ runBeforeUnload: false });
     result.restoresFilesIntoNewGeneration = (await diskText(session, 'backup-test.txt')) === '备份保留 🌏\nsecond line';
     /* US-218 AC#8：恢复后的库不还原配对码记录。 */
@@ -326,7 +382,14 @@ export const backupStorage = {
       const importOnTarget = target().getByRole('button', { name: 'Import Backup', exact: true });
       await selectBackup(other.page, () => importOnTarget.click(), archive);
       await expect(target().getByRole('button', { name: 'Restore Desktop', exact: true })).toBeEnabled();
-      await restoreAndWaitForReload(other, target());
+      /* 恢复前的文稿已经答复"不存储"，重新载入时不再问第二次。 */
+      await other.helpers.launch('TextEdit');
+      await other.helpers.win('textedit').locator('[data-te-doc]').fill('dropped before restoring');
+      await other.helpers.launch('Disk Utility');
+      const dialogs = await dialogsDuring(other.page, () =>
+        restoreAndWaitForReload(other, target(), () => dontSave(other.page))
+      );
+      result.restoreSkipsLeavePrompt = dialogs.length === 0;
       await expect(other.page.locator('html')).toHaveAttribute('data-theme', 'dark');
       const notes = await surgery(other, db =>
         db.shell.rows('SELECT COUNT(*) FROM "desktop$note" WHERE "body" LIKE ?', ['%backup-note-body%'])

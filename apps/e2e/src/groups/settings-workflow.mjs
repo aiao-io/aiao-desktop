@@ -2,6 +2,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { surgery } from '../harness/database.mjs';
 import { traced } from '../harness/host-calls.mjs';
+import { asksBeforeLeaving, dialogsDuring, failNextGeneration } from '../harness/leave.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 
@@ -22,7 +23,9 @@ export const settingsWorkflow = {
     'settingsWorkflow.accountMenuKeyboard',
     'settingsWorkflow.signOutConfirmCancel',
     'settingsWorkflow.muteSwitchMutesSystem',
-    'settingsWorkflow.signOutErasesAndReloads'
+    'settingsWorkflow.signOutAsksAgainAfterCancelOrFailure',
+    'settingsWorkflow.signOutErasesAndReloads',
+    'settingsWorkflow.signOutSkipsLeavePrompt'
   ],
   async run(session) {
     const { helpers, page } = session;
@@ -210,24 +213,29 @@ export const settingsWorkflow = {
     await draft.fill('erased together');
     await expect(draft).toHaveText('erased together');
 
-    /* 退出：确认后抹掉全部本地数据并刷新页面，新的桌面回到默认状态（刚开的静音随数据一起没了）。 */
     await page.locator('#dock .di[data-app="settings"]').click();
     await account.click();
     await expect(title).toHaveText('Apple Account');
-    await window.locator('[data-account-signout]').click();
+    const signOut = window.locator('[data-account-signout]');
     const confirm = window.locator('[data-account-confirm]');
-    await expect(confirm).toBeVisible();
-    const leaveDialogs = [];
-    const acceptLeave = dialog => {
-      leaveDialogs.push(dialog.type());
-      return dialog.accept();
-    };
-    page.on('dialog', acceptLeave);
-    const reloaded = page.waitForEvent('domcontentloaded');
+
+    /* 取消退出、或者退出失败以后，文稿还没存，离开页面照常询问。 */
+    await signOut.click();
+    await window.locator('[data-account-cancel]').click();
+    const asksAfterCancel = await asksBeforeLeaving(page);
+    await failNextGeneration(page);
+    await signOut.click();
     await confirm.click();
-    await reloaded;
-    page.off('dialog', acceptLeave);
-    expect(leaveDialogs, 'signing out reloads without a leave confirmation').toEqual([]);
+    await expect(window.locator('[data-account-failure]')).toContainText('Injected generation failure');
+    result.signOutAsksAgainAfterCancelOrFailure = asksAfterCancel && (await asksBeforeLeaving(page));
+
+    /* 退出：确认后抹掉全部本地数据并刷新页面，新的桌面回到默认状态（刚开的静音随数据一起没了）。 */
+    await signOut.click();
+    await expect(confirm).toBeVisible();
+    const dialogs = await dialogsDuring(page, () =>
+      Promise.all([page.waitForEvent('domcontentloaded'), confirm.click()])
+    );
+    result.signOutSkipsLeavePrompt = dialogs.length === 0;
     await helpers.win('finder').waitFor();
     await expect(page.locator('[data-st="vol"]')).toHaveAttribute('aria-label', /^Sound, \d+%$/);
     result.signOutErasesAndReloads = true;
