@@ -102,7 +102,11 @@ function problemText(
       return {
         title: t('shell.dataProblem.nativeUpgradeFailedTitle'),
         message: t('shell.dataProblem.nativeUpgradeFailedMessage', { from: problem.from, current: problem.current }),
-        advice: [reload, t('shell.dataProblem.nativeUpgradeFailedAdvice')],
+        // 不建议用旧版打开：宿主启动时已经给数据目录改了名，改名之前的版本找不到原来的数据。
+        advice: [
+          t('shell.dataProblem.nativeUpgradeFailedAdvice'),
+          t('shell.dataProblem.nativeUpgradeFailedAdviceNewer')
+        ],
         details: [problem.message],
         canErase: false
       };

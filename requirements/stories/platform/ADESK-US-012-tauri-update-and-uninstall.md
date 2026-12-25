@@ -5,7 +5,7 @@ status: In Progress
 priority: Medium
 epic: ADESK-EPIC-005
 created: 2026-11-22
-updated: 2026-12-24
+updated: 2026-12-25
 tags: [platform, desktop, tauri, update, uninstall]
 dependsOn: [ADESK-US-010, ADESK-US-011]
 capabilities: [rx:US-210]
@@ -70,7 +70,7 @@ INVEST 检查清单:
 
 - 首版采用受支持版本之间的手动升级，自动更新服务另行评审。升级包必须经过来源和完整性验证，不能把任意可下载文件当作更新。
 - 数据迁移沿用 [ADESK-US-011](ADESK-US-011-tauri-local-workspace-migration.md) 的临时工作区和原子切换规则。升级失败时不能通过删除旧数据库来“恢复”。
-- 安装版在打开桌面前读取活动库的版本记录。需要迁移时，宿主复制包含 WAL 提交的 SQLite 快照及文件体。桌面在临时代际执行现有迁移步骤，复核当前 schema 与 `PRAGMA quick_check` 并关闭暂存库后，才写入活动代际，保留原库供兼容版本恢复。
+- 安装版在打开桌面前读取活动库的版本记录。需要迁移时，宿主复制包含 WAL 提交的 SQLite 快照及文件体。桌面在临时代际执行现有迁移步骤，复核当前 schema 与 `PRAGMA quick_check` 并关闭暂存库后，才写入活动代际，保留原库。升级失败时原库与原文件体不变，界面让人腾出磁盘空间后重新载入，仍然失败就安装更新的版本；不建议用旧版打开，因为数据目录已经改名，改名之前的版本找不到原来的数据（[ADESK-US-106](../desktop/ADESK-US-106-database-upgrade-path.md)）。
 - 磁盘工具显示安装版的工作区路径。选择保留并退出后，待恢复标记写入原生登记库的独立表，兼容原有元数据格式。同一应用标识再次启动时，确认恢复前暂停打开及迁移工作区。
 - 关闭协商必须复用 Aiao Desktop 现有未保存内容保护，不为 Tauri 单独实现一套忽略草稿状态的退出路径。
 
