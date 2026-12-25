@@ -70,5 +70,7 @@
     }
   ],
   "entityFingerprint": "7bcd8f0413f3eb7c9385c03385739f1bbd716853005ae30e3bb5e9b80b9ad692",
-  "version": 2026120502
+  "platformFingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "platformTables": ["rx$rx_branch", "rx$rx_change", "rx$rx_grant_state", "rx$rx_migration", "rx$rx_sync"],
+  "version": 2026122501
 }

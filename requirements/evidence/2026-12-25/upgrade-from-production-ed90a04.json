@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-25",
+  "story": "ADESK-US-106",
+  "start": {
+    "commit": "ed90a04",
+    "schema": 2026120502,
+    "entry": "main-HRLVALZC.js",
+    "indexSha256": "0941318702dc67b5c9d753bdab208bd3baad1d05f3a35b2b05348f50aca23aa1",
+    "sameAsProduction": "在 ed90a04 上重新构建，index.html 与 https://desktop.aiao.io/ 一致；线上 ngsw.json 列出的 637 个文件摘要全部相同"
+  },
+  "target": {
+    "schema": 2026122501
+  },
+  "command": "AIAO_DESKTOP_PREVIOUS_DIST=<ed90a04 产物> node src/smoke.mjs --group=upgrade-previous --channel=chromium",
+  "beforeFix": {
+    "schema": 2026120502,
+    "previousBuildHasOlderSchema": false,
+    "previousBuildRefusesUpgradedData": false,
+    "seen": "切回 ed90a04 后显示 Local storage is unavailable，并给出抹掉数据的建议；换回新构建后数据完整"
+  },
+  "afterFix": {
+    "invalidTrashMetadataRejected": true,
+    "previousBuildHasOlderSchema": true,
+    "originStaysTheSame": true,
+    "dataSurvivesUpgrade": true,
+    "fileBodySurvivesUpgrade": true,
+    "versionRecordWritten": true,
+    "tablesOnlyAdded": true,
+    "reopenFindsNoMissingTables": true,
+    "previousBuildRefusesUpgradedData": true,
+    "upgradedDataNotWrittenByPrevious": true,
+    "dataIntactAfterReturning": true
+  },
+  "limits": "本机 Chromium，两份产物都由本机静态服务器托管；没有改动线上部署"
+}
