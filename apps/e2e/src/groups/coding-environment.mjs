@@ -298,14 +298,19 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     const workspace = app.locator('.composer-footer').getByRole('button', { name: 'Workspace', exact: true });
     const workspaceDialog = app.getByRole('dialog', { name: 'Workspace', exact: true });
     const closeWorkspace = workspaceDialog.getByRole('button', { name: 'Close workspace' });
+    /* 网关回应之前这几个按钮是禁用的，Tab 会跳过它们；等能用了再按。 */
+    await expect(folder).toBeEnabled();
+    await expect(workspace).toBeEnabled();
     await folder.focus();
     await page.keyboard.press('Tab');
     await expect(workspace).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(workspaceDialog).toHaveAttribute('aria-modal', 'true');
     await expect(closeWorkspace).toBeFocused();
+    const checkPairing = workspaceDialog.getByRole('button', { name: 'Check repository pairing' });
+    await expect(checkPairing).toBeEnabled();
     await page.keyboard.press('Shift+Tab');
-    await expect(workspaceDialog.getByRole('button', { name: 'Check repository pairing' })).toBeFocused();
+    await expect(checkPairing).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(closeWorkspace).toBeFocused();
     const workspaceAxe = await new AxeBuilder({ page }).include('#cladue-workspace-dialog').analyze();
@@ -378,6 +383,7 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
     await expect(contextButton).toHaveText('Context');
     await expect(rail).toContainText('No context snapshot available.');
     await expect(meter).toHaveCount(0);
+    await app.locator('.tl .c').click();
     return {
       gatewayBaseUrl: true,
       gatewayDownload: true,
@@ -390,7 +396,7 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
       ].map(item => item.id)
     };
   } finally {
+    /* 出错时不在这里关窗口：弹窗还开着时关闭按钮点不到，等到超时会盖住原来的错误。下一节开始时会关掉所有窗口。 */
     await page.unroute(pair);
-    await app.locator('.tl .c').click();
   }
 }
