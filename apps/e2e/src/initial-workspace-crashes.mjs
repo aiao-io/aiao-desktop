@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { chromium } from 'playwright';
 
+import { spawnOwned } from './fixtures/owned-process.mjs';
 import { createHelpers } from './harness/helpers.mjs';
 import { acceptsFiles } from './harness/user-file.mjs';
 
@@ -53,7 +53,7 @@ function endpointOf(child) {
 
 /** 能直接杀掉的 Chromium：Playwright 自己启动的浏览器只能正常关闭，而正常关闭会先把站点数据写完。 */
 async function launch(userDataDir) {
-  const child = spawn(
+  const child = spawnOwned(
     chromium.executablePath(),
     [
       '--headless=new',
