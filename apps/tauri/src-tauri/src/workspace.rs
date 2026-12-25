@@ -1,6 +1,7 @@
 use crate::backup;
 use crate::registry::{is_generation, Registry};
 use aiao_rx_tauri::paths::{upgrade_legacy_directories, DATABASE_DIRECTORY, STORAGE_DIRECTORY};
+use std::fmt::Display;
 use std::fs::{self, File, Metadata, OpenOptions, TryLockError};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -50,12 +51,11 @@ impl Workspace {
         })?;
         // 0.0.29 及更早写下的 `rxdb-data`、`rxdb-files` 必须先改成现名，再建现名目录：
         // 先建出空的现名目录会让宿主把旧目录判成「新旧并存」而拒绝启动。
-        // 平台只认目录，标记先撤下，改完名再放回。
+        // 平台只认目录，上次留下的标记先撤下，由 `start` 放回。
         lift_older_build_block(&root)?;
         upgrade_legacy_directories(&root).map_err(|error| io::Error::other(error.to_string()))?;
         ensure_directory(&root.join(DATABASES))?;
         ensure_directory(&root.join(FILES))?;
-        block_older_builds(&root)?;
         remove_directory(&backup::stage_directory(&root))?;
         let registry = Registry::open(&root, &[DATABASES, FILES])?;
         Ok(Self {
@@ -63,6 +63,16 @@ impl Workspace {
             registry,
             _lease: lease,
         })
+    }
+
+    /// 启动平台宿主，成功后才拦住旧构建。宿主构造时会再升级一次目录名，旧名已被标记占住就启动不了。
+    pub fn start<H, E: Display>(
+        &self,
+        host: impl FnOnce(PathBuf) -> Result<H, E>,
+    ) -> io::Result<H> {
+        let host = host(self.root.clone()).map_err(|error| io::Error::other(error.to_string()))?;
+        block_older_builds(&self.root)?;
+        Ok(host)
     }
 }
 
@@ -278,10 +288,36 @@ mod tests {
         }
     }
 
+    /// 照应用的次序打开并启动：平台宿主构造的第一步就是再升级一次目录名。
+    fn launch(app_data: &Path) -> io::Result<Workspace> {
+        let workspace = Workspace::open(app_data.into())?;
+        workspace.start(|root| upgrade_legacy_directories(&root))?;
+        Ok(workspace)
+    }
+
+    #[test]
+    fn the_platform_host_starts_on_a_new_and_on_a_reopened_workspace() {
+        let fixture = Fixture::new();
+        for _ in 0..2 {
+            let root = launch(&fixture.0).unwrap().root;
+            assert!(open_with_an_older_build(&root).is_err());
+        }
+    }
+
+    #[test]
+    fn a_host_that_failed_to_start_can_be_started_again() {
+        let fixture = Fixture::new();
+        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        assert!(workspace.start(|_| Err::<(), _>("no host")).is_err());
+        assert!(!workspace.root.join("rxdb-data").exists());
+        drop(workspace);
+        launch(&fixture.0).unwrap();
+    }
+
     #[test]
     fn a_failed_upgrade_survives_opening_an_older_build_in_between() {
         let fixture = Fixture::new();
-        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        let workspace = launch(&fixture.0).unwrap();
         let root = workspace.root.clone();
         let database =
             rusqlite::Connection::open(root.join(DATABASES).join("aiao-desktop.sqlite")).unwrap();
@@ -302,7 +338,7 @@ mod tests {
 
         // 目标代际的文件目录已经被占住，复制到一半失败。
         let target = "001122334455";
-        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        let workspace = launch(&fixture.0).unwrap();
         workspace
             .registry
             .set(
@@ -321,7 +357,7 @@ mod tests {
         assert!(!root.join("rxdb-data").is_dir());
         assert!(!root.join("rxdb-files").is_dir());
 
-        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        let workspace = launch(&fixture.0).unwrap();
         assert_eq!(
             fs::read(root.join("rx-data/aiao-desktop.sqlite")).unwrap(),
             before
@@ -337,14 +373,14 @@ mod tests {
     #[test]
     fn an_older_build_never_starts_an_empty_desktop_beside_newer_data() {
         let fixture = Fixture::new();
-        let root = Workspace::open(fixture.0.clone()).unwrap().root;
+        let root = launch(&fixture.0).unwrap().root;
         assert!(open_with_an_older_build(&root).is_err());
 
         // 写到一半就断电的标记仍是自己的标记。
         fs::write(root.join("rxdb-data"), "").unwrap();
         fs::remove_file(root.join("rxdb-files")).unwrap();
         fs::write(root.join("rx-files/keep"), "keep").unwrap();
-        drop(Workspace::open(fixture.0.clone()).unwrap());
+        drop(launch(&fixture.0).unwrap());
         assert_eq!(fs::read_to_string(root.join("rx-files/keep")).unwrap(), "keep");
         assert!(open_with_an_older_build(&root).is_err());
         assert_eq!(
@@ -354,7 +390,7 @@ mod tests {
 
         // 不是自己写的文件不删，交人工处理。
         fs::write(root.join("rxdb-data"), "someone else's file").unwrap();
-        assert!(Workspace::open(fixture.0.clone()).is_err());
+        assert!(launch(&fixture.0).is_err());
         assert_eq!(
             fs::read_to_string(root.join("rxdb-data")).unwrap(),
             "someone else's file"
@@ -364,10 +400,10 @@ mod tests {
     #[test]
     fn an_erased_workspace_opens_again_beside_the_marker() {
         let fixture = Fixture::new();
-        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        let workspace = launch(&fixture.0).unwrap();
         erase(&workspace.root).unwrap();
         drop(workspace);
-        let workspace = Workspace::open(fixture.0.clone()).unwrap();
+        let workspace = launch(&fixture.0).unwrap();
         assert!(workspace.root.join(DATABASES).is_dir());
         assert!(workspace.root.join(FILES).is_dir());
     }
@@ -377,7 +413,6 @@ mod tests {
         let fixture = Fixture::new();
         let root = Workspace::open(fixture.0.clone()).unwrap().root;
         fs::write(root.join("rx-data/aiao-desktop.sqlite"), b"new").unwrap();
-        fs::remove_file(root.join("rxdb-data")).unwrap();
         fs::create_dir_all(root.join("rxdb-data")).unwrap();
         fs::write(root.join("rxdb-data/aiao-desktop.sqlite"), b"old").unwrap();
 
