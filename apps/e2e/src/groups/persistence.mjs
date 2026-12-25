@@ -13,6 +13,8 @@ async function editNote(session, notes) {
   await expect(doc.getByRole('checkbox', { checked: false })).toHaveCount(2);
   await notes.locator('[data-new]').click();
   await expect(doc.locator('h1')).toHaveText('New Note');
+  /* 新建后光标自动进正文，比标题出现晚一帧；不等它就按 Tab，焦点会从正文移出去。 */
+  await expect(doc).toBeFocused();
   await notes.locator('[data-new]').focus();
   await page.keyboard.press('Tab');
   await expect(doc).toBeFocused();
