@@ -1006,11 +1006,13 @@
                       </button>
                     </div>
                   </div>
-                  @if (selectedText() !== null) {
+                  @let text = selectedText();
+                  @if (text !== null) {
                     <textarea
                       [attr.aria-label]="i18n.t('apps.github.fileContents')"
                       [disabled]="busy()"
-                      [value]="editorValue()"
+                      [readOnly]="closePending()"
+                      [value]="text"
                       (input)="setEditor($event)"
                       data-github-editor
                       spellcheck="false"
@@ -1996,6 +1998,47 @@
           </button>
         </footer>
       </section>
+    </div>
+  }
+
+  @if (closeAnswer()) {
+    <div
+      class="gh-close-layer mac-dialog-backdrop mac-dialog-backdrop--sheet"
+      (beforeOpenChange)="closePrompt($event)"
+      defaultOpen
+      uiAlertDialog
+    >
+      <div class="gh-close-prompt mac-dialog mac-alert" [initialFocus]="cancelClose" inline uiAlertDialogContent>
+        <svg class="mac-alert-icon" appIcon="app-github"></svg>
+        <h2 class="mac-dialog-title" uiAlertDialogTitle>{{ i18n.t('apps.github.saveBeforeClose') }}</h2>
+        <p class="mac-dialog-message" uiAlertDialogDescription>
+          {{ i18n.t('apps.github.unsavedChangesBody', { path: selectedPath() ?? '' }) }}
+        </p>
+        <div class="mac-dialog-actions">
+          <button
+            class="mac-dialog-button mac-dialog-button--destructive"
+            tabindex="0"
+            type="button"
+            uiAlertDialogClose
+            value="discard"
+          >
+            {{ i18n.t('apps.github.dontSave') }}
+          </button>
+          <button class="mac-dialog-button" #cancelClose tabindex="0" type="button" uiAlertDialogClose>
+            {{ i18n.t('apps.github.cancel') }}
+          </button>
+          <button
+            class="mac-dialog-button mac-dialog-button--primary"
+            [disabled]="busy()"
+            tabindex="0"
+            type="button"
+            uiAlertDialogClose
+            value="save"
+          >
+            {{ i18n.t('apps.github.saveChanges') }}
+          </button>
+        </div>
+      </div>
     </div>
   }
 </div>

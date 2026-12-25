@@ -13,7 +13,7 @@ function withTimeout(promise, milliseconds, label) {
 }
 
 /** 只记录检查组的出错位置和调用点，区分同一辅助函数中的多次操作。 */
-function describeError(error) {
+export function describeError(error) {
   if (!(error instanceof Error)) return String(error);
   const frames = (error.stack ?? '').matchAll(/^[ \t]+at .*?(groups\/[\w-]+\.mjs:\d+):\d+\)?$/gmu);
   const locations = [...new Set(Array.from(frames, ([, location]) => location))].slice(0, 2);

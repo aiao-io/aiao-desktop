@@ -23,6 +23,7 @@ import { Clock } from '../services/clock';
 import { DesktopAppServices } from '../services/desktop-app-services';
 import { DESKTOP_APPS } from '../services/desktop-apps';
 import { DesktopBackup } from '../services/desktop-backup';
+import { DesktopCover } from '../services/desktop-cover';
 import { DesktopItems } from '../services/desktop-items';
 import { DesktopMenus } from '../services/desktop-menus';
 import { DesktopWidgets } from '../services/desktop-widgets';
@@ -40,13 +41,10 @@ import { InstalledApplications } from '../services/installed-applications';
 import { isMenuCommand } from '../services/menu';
 import { MenuBarMenus } from '../services/menu-bar-menus';
 import { NATIVE_DOWNLOAD_HOST, connectNativeDownloads } from '../services/native-downloads';
-import {
-  NATIVE_EXIT_HOST,
-  type NativeExitIntent,
-  connectNativeExit,
-  handleNativeQuitShortcut
-} from '../services/native-exit';
+import { NATIVE_EXIT_HOST, connectNativeExit, handleNativeQuitShortcut } from '../services/native-exit';
+import { nativeExitApproval } from '../services/native-exit-approval';
 import { Overlays } from '../services/overlays';
+import { PageReload } from '../services/page-reload';
 import { PopoverService } from '../services/popover';
 import { RuntimeActivity } from '../services/runtime-activity';
 import { Session } from '../services/session';
@@ -98,6 +96,7 @@ const NATIVE_MENU = 'input,textarea,[contenteditable="true"],.tm-body';
     Overlays,
     AppLauncher,
     Session,
+    DesktopCover,
     RuntimeActivity,
     WallpaperService,
     ApplicationRegistry,
@@ -147,6 +146,7 @@ export class DesktopPage {
   private readonly backup = inject(DesktopBackup);
   private readonly toast = inject(Toast);
   private readonly session = inject(Session);
+  private readonly cover = inject(DesktopCover);
   private readonly revealed = inject(DESKTOP_REVEALED);
   private readonly menuBarMenus = inject(MenuBarMenus);
   private readonly fs = inject(FileSystem);
@@ -208,15 +208,8 @@ export class DesktopPage {
       handleNativeQuitShortcut(event, this.nativeExit, error => this.reportNativeExitError(error))
     )
       return;
-    if (this.wm.exitCommitting()) return;
-    /* 锁屏、开机、睡眠与重启/关机确认期间桌面不响应快捷键；跳过开机与解锁由各自的界面处理。 */
-    if (
-      this.session.locked() ||
-      this.session.boot() ||
-      this.session.sleep() !== 'awake' ||
-      this.session.confirm() !== null
-    )
-      return;
+    /* 桌面被盖住时不响应快捷键；跳过开机、解锁、重新载入等由各自的界面处理。 */
+    if (this.cover.covered()) return;
     if (event.key === 'Escape' && this.dismissOverlay()) return;
     if (event.key === 'Escape' && !event.defaultPrevented && this.wm.exitViewportFullscreen()) {
       event.preventDefault();
@@ -308,25 +301,15 @@ export class DesktopPage {
   private bindNativeExit(data: DesktopData): void {
     const host = this.nativeExit;
     if (!host) return;
-    const approve = (exit: () => Promise<void>, intent: NativeExitIntent, asking: () => void): Promise<boolean> => {
-      const covered = this.session.locked() || this.session.sleep() !== 'awake' || this.session.confirm() !== null;
-      if (covered && this.wm.windows().some(win => win.hasUnsavedChanges())) {
-        this.toast.show(this.i18n.t('shell.toast.unlockBeforeExit'));
-        return Promise.resolve(false);
-      }
-      return this.wm.confirmProcessExit(async () => {
-        if (intent === 'erase-workspace') {
-          await data.eraseLocalData();
-          await exit();
-          return;
-        }
-        await this.layout.saveBeforeExit();
-        await data.withWorkspaceIdle(async () => {
-          if (intent === 'retain-workspace') await data.retainWorkspaceOnExit();
-          await exit();
-        });
-      }, asking);
-    };
+    const { session } = this;
+    const approve = nativeExitApproval({
+      data,
+      windows: this.wm,
+      layout: this.layout,
+      page: inject(PageReload),
+      covered: () => session.locked() || session.sleep() !== 'awake' || session.confirm() !== null,
+      unlockFirst: () => this.toast.show(this.i18n.t('shell.toast.unlockBeforeExit'))
+    });
     inject(DestroyRef).onDestroy(connectNativeExit(host, approve, error => this.reportNativeExitError(error)));
   }
 

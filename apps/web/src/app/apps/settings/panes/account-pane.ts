@@ -1,7 +1,8 @@
 import { useI18n } from '@aiao/rx-i18n-angular';
-import { Component, inject, signal } from '@angular/core';
+import { Component, ElementRef, Injector, afterNextRender, inject, signal, viewChild } from '@angular/core';
 
 import { DesktopData } from '../../../data/desktop-data';
+import { PageReload } from '../../../services/page-reload';
 import { Icon } from '../../../shared/icon';
 import { USER_PROFILE } from '../../../shared/user-profile';
 
@@ -99,7 +100,15 @@ interface AccountRow {
         </div>
       } @else {
         <div style="margin-top: 14px; padding: 0 4px">
-          <button class="btn" (click)="ask()" data-account-signout style="color: var(--red)" tabindex="0" type="button">
+          <button
+            class="btn"
+            #signOutButton
+            (click)="ask()"
+            data-account-signout
+            style="color: var(--red)"
+            tabindex="0"
+            type="button"
+          >
             {{ i18n.t('settings.account.signOutAction') }}
           </button>
         </div>
@@ -109,6 +118,9 @@ interface AccountRow {
 })
 export class AccountPane {
   private readonly data = inject(DesktopData);
+  private readonly page = inject(PageReload);
+  private readonly injector = inject(Injector);
+  private readonly signOutButton = viewChild<ElementRef<HTMLElement>>('signOutButton');
   protected readonly native = this.data.native;
   protected readonly i18n = useI18n();
   protected readonly name = USER_PROFILE.name;
@@ -137,11 +149,13 @@ export class AccountPane {
     this.failure.set('');
     try {
       await this.data.eraseLocalData();
-      location.reload();
+      this.page.withoutAsking();
     } catch (error) {
       this.failure.set(error instanceof Error ? error.message : String(error));
       this.signingOut.set(false);
       this.confirming.set(false);
+      /* 抹除期间桌面不能操作，焦点已经丢了：放开之后还给这里，可以直接重试。 */
+      afterNextRender(() => this.signOutButton()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 }

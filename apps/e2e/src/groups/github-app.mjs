@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { installGitHubOAuth } from '../fixtures/github-oauth.mjs';
+import { contrast } from '../harness/contrast.mjs';
 import { diskRow, traced } from '../harness/host-calls.mjs';
 
 const OAUTH_ORIGIN = 'https://vscode.aiao.io';
@@ -515,6 +516,91 @@ async function droppedRepository(session, view) {
   }
 }
 
+const closePromptOf = page => page.getByRole('alertdialog', { name: 'Save changes before closing?' });
+
+/** 文件没存、磁盘上的又被终端改过：关标签页、重启桌面、关窗都先询问；取消和存储失败都不丢内容，最后选不存储关掉窗口。 */
+async function closeWithUnsavedFile({ page }, github, editor) {
+  const closePrompt = closePromptOf(page);
+  const answer = name => closePrompt.getByRole('button', { name, exact: true });
+  const closeButton = github.locator('.tl .c');
+  const draftKept = async () => {
+    await expect(closePrompt).toHaveCount(0);
+    await expect(editor).toHaveValue('not yet saved\n');
+  };
+  expect(
+    await page.evaluate(() => globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true }))),
+    'closing the browser tab asks first'
+  ).toBe(false);
+
+  await page.getByRole('menuitem', { name: 'Apple', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Restart…', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await answer('Cancel').click();
+  await draftKept();
+  await expect(page.locator('#boot')).toHaveCount(0);
+
+  await closeButton.click();
+  await expect(closePrompt).toContainText('“note.txt” has unsaved changes.');
+  await expect(closePrompt.getByRole('button')).toHaveText(['Don’t Save', 'Cancel', 'Save Changes']);
+  await expect(answer('Cancel')).toBeFocused();
+  await expect(editor, 'no typing while the question is open').toHaveJSProperty('readOnly', true);
+  const heights = await closePrompt
+    .getByRole('button')
+    .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
+  expect(Math.max(...heights), 'button labels stay on one line').toBeLessThan(32);
+  await page.keyboard.press('Escape');
+  await draftKept();
+
+  /* 询问开着时，应用的快捷键不能绕过它丢掉改动，也不能再打开别的对话框。 */
+  const settings = github.getByRole('dialog', { name: 'Settings', exact: true });
+  await closeButton.click();
+  await expect(answer('Cancel')).toBeFocused();
+  await page.keyboard.press('Shift+Meta+Backspace');
+  await page.keyboard.press('Meta+,');
+  await answer('Cancel').click();
+  await draftKept();
+  await expect(settings).toHaveCount(0);
+
+  /* 设置开着时也能从菜单关窗：询问要盖在设置上面；应用主题与桌面相反时按钮仍看得清。 */
+  await page.keyboard.press('Meta+,');
+  await settings.getByRole('tab', { name: 'Appearance' }).click();
+  const desktopTheme = await page.locator('html').getAttribute('data-theme');
+  await settings.getByRole('radio', { name: desktopTheme === 'dark' ? 'light' : 'dark', exact: true }).check();
+  await page.keyboard.press('Meta+w');
+  await expect(closePrompt).toBeVisible();
+  const layerOf = locator =>
+    locator.evaluate(element => {
+      let layer = 0;
+      for (let node = element; node && !node.matches('.gh-app'); node = node.parentElement)
+        layer = Math.max(layer, Number(getComputedStyle(node).zIndex) || 0);
+      return layer;
+    });
+  expect(await layerOf(closePrompt), 'the prompt covers Settings').toBeGreaterThan(await layerOf(settings));
+  expect(await answer('Don’t Save').evaluate(contrast), 'Don’t Save is readable').toBeGreaterThanOrEqual(4.5);
+  await answer('Save Changes').click();
+  await draftKept();
+  await expect(page.locator('#toast')).toContainText(/Unable to close: Expected revision \d+/);
+  await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(settings).toHaveCount(0);
+
+  /* 看另一个文件的差异要先存当前文件，询问里的文件名才不会指错。 */
+  await changedFileRow(github, 'other.txt').locator('[data-file-path]').click({ button: 'right' });
+  await github.getByRole('button', { name: 'Show diff', exact: true }).click();
+  await closeButton.click();
+  await expect(closePrompt).toContainText('“note.txt” has unsaved changes.');
+  await answer('Cancel').click();
+  await draftKept();
+
+  await closeButton.click();
+  await answer('Save Changes').click();
+  await draftKept();
+  await expect(github.locator('[data-github-error]')).toContainText(/Expected revision \d+, current revision is \d+/);
+
+  await closeButton.click();
+  await answer('Don’t Save').click();
+  await expect(github).toHaveCount(0);
+}
+
 async function terminalRoundTrip(session) {
   const { page } = session;
   const { win, closeAll, openTerminal, runInShell } = session.helpers;
@@ -576,13 +662,19 @@ async function terminalRoundTrip(session) {
     await expect(github.locator('.gh-commit-row').first()).toContainText('Terminal commit');
 
     const outputOf = terminalOutput(session);
-    expect(await outputOf('echo before-draft > note.txt && git status --short')).toMatch(/M\s+note\.txt/);
+    expect(await outputOf('echo before-draft > note.txt && echo other > other.txt && git status --short')).toMatch(
+      /M\s+note\.txt/
+    );
     await activateGithub();
     await github.getByRole('tab', { name: 'Changes' }).click();
     await expect(changedFileCheckbox(github, 'note.txt')).toBeVisible();
-    await changedFileRow(github, 'note.txt').locator('[data-file-path]').click({ button: 'right' });
-    await github.getByRole('button', { name: 'Open note.txt', exact: true }).click();
     const editor = github.locator('[data-github-editor]');
+    const openNote = async () => {
+      await changedFileRow(github, 'note.txt').locator('[data-file-path]').click({ button: 'right' });
+      await github.getByRole('button', { name: 'Open note.txt', exact: true }).click();
+    };
+    await openNote();
+    await expect(changedFileRow(github, 'other.txt')).toBeVisible();
     await expect(editor).toHaveValue('before-draft\n');
     await editor.click();
     await expect(editor).toHaveCSS('outline-style', 'none');
@@ -597,10 +689,91 @@ async function terminalRoundTrip(session) {
     await github.locator('[data-github-save]').click();
     await expect(github.locator('[data-github-error]')).toContainText(/Expected revision \d+, current revision is \d+/);
     await expect(editor).toHaveValue('not yet saved\n');
+
+    await closeWithUnsavedFile(session, github, editor);
+
     const terminal = win('terminal');
     await terminal.locator('.xterm-screen').click();
     await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused();
     expect(await outputOf('cat note.txt')).toBe('terminal-write');
+
+    /* 从列表选文件、关掉差异以后，编辑器里是这个文件自己的内容，不是前一个文件的。 */
+    await outputOf('open -a "GitHub Desktop" .');
+    await expect(github.locator('[data-github-repository-name]')).toHaveText('Git Demo');
+    await expect(github.locator('[data-github-sync-action]')).toBeEnabled();
+    for (const [name, content] of [
+      ['other.txt', 'other\n'],
+      ['note.txt', 'terminal-write\n']
+    ]) {
+      await changedFileRow(github, name).locator('[data-file-path]').click();
+      await github.getByRole('button', { name: 'Close diff', exact: true }).click();
+      await expect(editor).toHaveValue(content);
+    }
+
+    /* 关窗时存储成功：窗口关掉，终端读到的是刚存的内容。 */
+    await openNote();
+    await expect(editor).toHaveValue('terminal-write\n');
+    await editor.fill('saved while closing\n');
+    /* 放弃另一个文件的更改也要先存当前文件，没存的文字不能跟着被清掉。 */
+    await changedFileRow(github, 'other.txt').locator('[data-file-path]').click({ button: 'right' });
+    await github.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await expect(github.locator('[data-github-error]')).toContainText('请先保存当前文件');
+    await expect(editor).toHaveValue('saved while closing\n');
+    await github.locator('.tl .c').click();
+    await closePromptOf(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await expect(github).toHaveCount(0);
+    expect(await outputOf('cat note.txt')).toBe('saved while closing');
+
+    /* 正在存储时关窗：等它存完直接关，不再问已经存好的改动。 */
+    const reopenNote = async stored => {
+      await outputOf('open -a "GitHub Desktop" .');
+      await expect(github.locator('[data-github-repository-name]')).toHaveText('Git Demo');
+      await openNote();
+      await expect(editor).toHaveValue(stored);
+    };
+    await reopenNote('saved while closing\n');
+    await editor.fill('saved before closing\n');
+    await expect(github.locator('[data-github-save]')).toBeEnabled();
+    await github.evaluate(view => {
+      view.querySelector('[data-github-save]').click();
+      view.querySelector('.tl .c').click();
+    });
+    await expect(github).toHaveCount(0);
+    expect(await outputOf('cat note.txt')).toBe('saved before closing');
+
+    /* 仓库文件夹已被移走：存不进去就不关，文字和原因都留在窗口里。 */
+    await reopenNote('saved before closing\n');
+    await editor.fill('nowhere to save\n');
+    const moveAway = async () => {
+      expect(await outputOf('mv "$HOME/Documents/Git Demo" "$HOME/Documents/Git Moved"')).toBe('');
+      /* 等移动生效再关窗；抢在它前面的存储会真的成功。 */
+      await expect.poll(async () => (await diskRow(session, 'Git Demo')) === undefined).toBe(true);
+    };
+    const moveBack = async () => {
+      expect(await outputOf('mv "$HOME/Documents/Git Moved" "$HOME/Documents/Git Demo"')).toBe('');
+      await expect.poll(async () => (await diskRow(session, 'Git Demo')) !== undefined).toBe(true);
+    };
+    await moveAway();
+    await github.locator('.tl .c').click();
+    await closePromptOf(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await expect(closePromptOf(page)).toHaveCount(0);
+    await expect(github.locator('[data-github-error]')).toBeVisible();
+    await expect(editor).toHaveValue('nowhere to save\n');
+    await github.locator('.tl .c').click();
+    await closePromptOf(page).getByRole('button', { name: 'Don’t Save', exact: true }).click();
+    await expect(github).toHaveCount(0);
+    await moveBack();
+
+    /* 放弃全部更改以后进入缺失视图，可以重新定位或移除；没有要存的内容，关窗不再询问。 */
+    await reopenNote('saved before closing\n');
+    await editor.fill('dropped on purpose\n');
+    await moveAway();
+    await activateGithub();
+    await page.keyboard.press('Shift+Meta+Backspace');
+    await expect(github.locator('[data-github-missing]')).toBeVisible();
+    await github.locator('.tl .c').click();
+    await expect(github).toHaveCount(0);
+    await moveBack();
   } finally {
     await layout.evaluate(element => element.remove());
   }
@@ -656,7 +829,8 @@ export const githubApp = {
     'github.sessionExpired',
     'github.workerFailureCoveredByUnitTests',
     'github.keyboardPath',
-    'github.terminalRoundTrip'
+    'github.terminalRoundTrip',
+    'github.unsavedChangesPrompt'
   ],
   async run(session) {
     const { page, context } = session;
@@ -1452,6 +1626,7 @@ export const githubApp = {
 
     await terminalRoundTrip(session);
     result.terminalRoundTrip = true;
+    result.unsavedChangesPrompt = true;
     await closeAll();
     return { github: result };
   }

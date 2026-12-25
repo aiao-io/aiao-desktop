@@ -1,0 +1,339 @@
+{
+  "date": "2026-12-25",
+  "story": "ADESK-US-106",
+  "previous": {
+    "commit": "ed90a04",
+    "schema": 2026120502,
+    "indexSha256": "0941318702dc67b5c9d753bdab208bd3baad1d05f3a35b2b05348f50aca23aa1"
+  },
+  "candidate": {
+    "commit": "da33b57",
+    "schema": 2026122501,
+    "indexSha256": "21dc5e465b0b1b408e8e3c1581b864aef742eafb292fa58e79ebccc62e61130f"
+  },
+  "method": "本机 Chromium：同一来源上换产物、用同一份浏览器资料目录，每一步都关掉浏览器再开，外网断开。除 withServiceWorker 外都禁用 Service Worker",
+  "upgradeRollbackUpgrade": {
+    "1 旧版建数据": {
+      "bodyBefore": "升级前写的正文",
+      "windowsOld": [
+        "notes",
+        "textedit"
+      ],
+      "savedWindows": [
+        "textedit",
+        "notes"
+      ],
+      "schema": 2026120502
+    },
+    "2 升级到新版": {
+      "restoredWindows": [
+        "notes",
+        "textedit"
+      ],
+      "kept": {
+        "folder": true,
+        "dark": true,
+        "note": true
+      },
+      "keptBody": "升级前写的正文",
+      "windowsNew": [
+        "notes",
+        "textedit"
+      ],
+      "savedWindows": [
+        "notes",
+        "textedit"
+      ],
+      "schema": 2026122501
+    },
+    "3 切回旧版": {
+      "title": "Aiao Desktop needs to be updated",
+      "buttons": [
+        "Reload"
+      ],
+      "storageDifferences": {
+        "files": [],
+        "fileCount": 82,
+        "localStorage": [],
+        "databases": [
+          [],
+          []
+        ],
+        "tables": [],
+        "tableCount": 43,
+        "schema": 2026122501
+      }
+    },
+    "4 再升级": {
+      "finalWindows": [
+        "notes",
+        "textedit"
+      ],
+      "finalOpenText": "升级后写的正文",
+      "theme": "light",
+      "folder": true,
+      "before": "升级前写的正文 plus-after-upgrade",
+      "after": "升级后写的正文",
+      "notes": {
+        "before": true,
+        "after": true
+      },
+      "blocked": null
+    },
+    "旧版界面": {
+      "mouseCanHit": [
+        "div \"Aiao Desktop needs to be updatedThe data\"",
+        "button \"Reload\""
+      ],
+      "afterShortcuts": [
+        "Reload"
+      ],
+      "openedBehindCard": [
+        "Finder",
+        "System Settings",
+        "Spotlight",
+        "Mission Control"
+      ],
+      "logOutShortcut": "⇧⌘Q 与 ⌃⌘Q 把键盘焦点移到卡片背后锁屏的登录按钮，卡片仍盖住整个桌面"
+    }
+  },
+  "onlyUsedCandidate": {
+    "schema": 2026122501,
+    "seenFresh": {
+      "problem": {
+        "title": "Aiao Desktop needs to be updated",
+        "message": "The data saved in this browser was created by a newer version of Aiao Desktop (data version 2026122501). This page is older (data version 2026120502), so it did not open the data and nothing was changed.",
+        "advice": [
+          "Reload this page to get the latest version.",
+          "If you rolled the site back to an older deployment, roll forward again. Your files, settings and app data are safe."
+        ],
+        "buttons": [
+          "Reload"
+        ]
+      },
+      "windows": [
+        "finder"
+      ]
+    },
+    "changed": {
+      "files": [],
+      "localStorage": [],
+      "tables": []
+    },
+    "bodyAfterReturning": "只用过新版"
+  },
+  "withServiceWorker": {
+    "1 旧版，SW 已装好": {
+      "version": "旧版 main-HRLVALZC.js（SW 接管）"
+    },
+    "2 发布新版": {
+      "firstLoad": "旧版 main-HRLVALZC.js（SW 接管）",
+      "upBanner": {
+        "shown": true,
+        "afterSeconds": 15,
+        "clickable": true
+      },
+      "upgraded": "新版 main-BAOVIAM4.js（SW 接管）",
+      "body": "带缓存升级",
+      "problem": null
+    },
+    "3 回滚到旧版": {
+      "firstLoad": "新版 main-BAOVIAM4.js（SW 接管）",
+      "firstLoadProblem": null,
+      "downBanner": {
+        "shown": true,
+        "afterSeconds": 14,
+        "clickable": true
+      },
+      "afterRestart": "旧版 main-HRLVALZC.js（SW 接管）",
+      "problem": {
+        "title": "Aiao Desktop needs to be updated",
+        "message": "The data saved in this browser was created by a newer version of Aiao Desktop (data version 2026122501). This page is older (data version 2026120502), so it did not open the data and nothing was changed.",
+        "advice": [
+          "Reload this page to get the latest version.",
+          "If you rolled the site back to an older deployment, roll forward again. Your files, settings and app data are safe."
+        ],
+        "buttons": [
+          "Reload"
+        ]
+      }
+    },
+    "4 再发布新版，用户只点 Reload": {
+      "reloads": [
+        {
+          "reload": 1,
+          "version": "旧版 main-HRLVALZC.js（SW 接管）",
+          "blocked": true,
+          "banner": {
+            "shown": false
+          }
+        },
+        {
+          "reload": 2,
+          "version": "旧版 main-HRLVALZC.js（SW 接管）",
+          "blocked": true,
+          "banner": {
+            "shown": true,
+            "afterSeconds": 10,
+            "clickable": false
+          }
+        },
+        {
+          "reload": 3,
+          "version": "新版 main-BAOVIAM4.js（SW 接管）",
+          "blocked": false
+        }
+      ],
+      "before": "带缓存升级",
+      "after": "带缓存升级之后"
+    }
+  },
+  "interruptedFirstUpgrade": {
+    "how": "扣住写版本记录的那条消息，再关掉浏览器；不是强杀",
+    "timingMs": [
+      [
+        "rename",
+        1739
+      ],
+      [
+        "rename",
+        1748
+      ],
+      [
+        "rename",
+        1754
+      ],
+      [
+        "rename",
+        1759
+      ],
+      [
+        "rename",
+        1764
+      ],
+      [
+        "record",
+        2091
+      ]
+    ],
+    "marks": [
+      [
+        "rename",
+        1349
+      ],
+      [
+        "rename",
+        1356
+      ],
+      [
+        "rename",
+        1362
+      ],
+      [
+        "rename",
+        1366
+      ],
+      [
+        "rename",
+        1370
+      ],
+      [
+        "record",
+        1671
+      ]
+    ],
+    "schemaAfterCut": 2026120502,
+    "tablesAfterCut": {
+      "rx$rx_branch": "1:67425fd634f331b6",
+      "rx$rx_change": "183:249131763eae5966",
+      "rx$rx_grant_state": "0:4f53cda18c2baa0c",
+      "rx$rx_migration": "4:ec7c6cb50a48899b",
+      "rx$rx_sync": "0:4f53cda18c2baa0c",
+      "rxdb$rxdb_migration": "2:d9c214af69a84c67"
+    },
+    "seen": {
+      "title": "Local storage is unavailable",
+      "message": "Aiao Desktop could not open the data saved in this browser: Unsupported RxDB system schema version: stored=10, supported=9",
+      "advice": [
+        "Reload this page to try again.",
+        "Close other tabs of this site, and make sure the browser allows this site to store data.",
+        "If this is a private or incognito window, open the site in a normal window: some browsers don’t provide local storage in private windows.",
+        "If the problem keeps coming back, you can erase the local data and start with a fresh desktop. This permanently removes the files, settings and app data saved in this browser for this site."
+      ],
+      "buttons": [
+        "Erase Local Data…",
+        "Reload"
+      ]
+    },
+    "changedByOld": [
+      "rxdb$rxdb_branch: （无） → 0:4f53cda18c2baa0c",
+      "rxdb$rxdb_change: （无） → 0:4f53cda18c2baa0c",
+      "rxdb$rxdb_grant_state: （无） → 0:4f53cda18c2baa0c",
+      "rxdb$rxdb_sync: （无） → 0:4f53cda18c2baa0c"
+    ],
+    "problemOnReturn": null,
+    "body": "升级中断",
+    "schemaOnReturn": 2026122501,
+    "tablesOnReturn": {
+      "rx$rx_branch": "1:67425fd634f331b6",
+      "rx$rx_change": "190:bcb8ae716b0ae488",
+      "rx$rx_grant_state": "0:4f53cda18c2baa0c",
+      "rx$rx_migration": "4:ec7c6cb50a48899b",
+      "rx$rx_sync": "0:4f53cda18c2baa0c",
+      "rxdb$rxdb_migration": "2:d9c214af69a84c67"
+    }
+  },
+  "crashBeforePointerFlushed": {
+    "how": "关掉浏览器后把 localStorage 改回上次写盘时的内容，等于浏览器进程在写盘之前死掉；不是强杀",
+    "restoreFinished": {
+      "openedOldFirst": {
+        "oldScreen": "Aiao Desktop needs to be updated",
+        "databasesBefore": [
+          "aiao-desktop-3f48455139c0@0_1.sqlite",
+          "aiao-desktop-5b8cad1f3f32@0_1.sqlite"
+        ],
+        "databasesAfterOld": [
+          "aiao-desktop-3f48455139c0@0_1.sqlite"
+        ],
+        "filesBackInNew": [
+          "file:in-backup.txt",
+          "file:prasenx.txt"
+        ]
+      },
+      "openedNewFirst": {
+        "filesBackInNew": [
+          "file:after-restore.txt",
+          "file:in-backup.txt",
+          "file:prasenx.txt"
+        ]
+      }
+    },
+    "eraseFinished": {
+      "openedOldFirst": {
+        "oldScreen": "普通桌面",
+        "databasesBefore": [
+          "aiao-desktop-23f3f7600c5c@0_1.sqlite"
+        ],
+        "databasesAfterOld": [
+          "aiao-desktop-23f3f7600c5c@0_1.sqlite"
+        ],
+        "filesBackInNew": [
+          "file:prasenx.txt"
+        ]
+      },
+      "openedNewFirst": {
+        "filesBackInNew": [
+          "file:after-erase.txt",
+          "file:prasenx.txt"
+        ]
+      }
+    }
+  },
+  "limits": [
+    "线上部署没有改动",
+    "IndexedDB 在两次读取里都是空的，没有测到",
+    "中断升级只核对了一个文件",
+    "重新载入的次数取决于 Service Worker 当时的状态，只跑了一次",
+    "约 0.3 秒的空档只在本机、几乎没有数据时量过两次"
+  ]
+}

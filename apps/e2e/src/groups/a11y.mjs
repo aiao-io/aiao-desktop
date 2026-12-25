@@ -22,6 +22,7 @@ import {
   unnamedControls,
   until
 } from '../harness/a11y.mjs';
+import { describeError } from '../harness/runner.mjs';
 
 /** 菜单栏左侧：Apple 菜单、前台应用名、Finder 的其余菜单（窗口里是 Finder 时）。 */
 const FINDER_MENUS = ['Apple', 'Finder', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'];
@@ -189,7 +190,7 @@ async function guarded(section, target, task) {
     await task();
   } catch (error) {
     const prefix = `a11y.${section}.`;
-    const message = `${section} 检查中途出错：${String(error.message).split('\n')[0]}（${error.stack?.match(/(groups\/a11y\.mjs:\d+)/)?.[1] ?? '?'}）`;
+    const message = `${section} 检查中途出错：${describeError(error).replace(/\s+/gu, ' ')}`;
     for (const key of KEYS.filter(item => item.startsWith(prefix)).map(item => item.slice(prefix.length)))
       if (getPath(target, key) === undefined) setPath(target, key, [message]);
   }

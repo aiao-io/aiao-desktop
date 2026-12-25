@@ -21,6 +21,7 @@ import type { FileOperationRequest } from '../apps/finder/finder-model';
 import { DESKTOP_REVEALED } from '../desktop-startup';
 import { isPackageName } from '../disk/disk-kinds';
 import { DESKTOP, DiskPath, finderPathOf, samePath } from '../disk/disk-path';
+import { DesktopCover } from '../services/desktop-cover';
 import {
   DesktopCell,
   DesktopItem,
@@ -46,7 +47,6 @@ import { FileSystem, describeDiskError } from '../services/file-system';
 import { isMenuKey, tabTarget } from '../services/focus-order';
 import { MenuEntry } from '../services/menu';
 import { PopoverService } from '../services/popover';
-import { Session } from '../services/session';
 import { Toast } from '../services/toast';
 import { WindowManager } from '../services/window-manager';
 import { ContextMenuTrigger } from '../shared/context-menu-trigger';
@@ -123,7 +123,7 @@ export class DesktopSurface {
   private readonly opener = inject(FileOpener);
   private readonly clipboard = inject(FinderClipboard);
   private readonly dock = inject(DockState);
-  private readonly session = inject(Session);
+  private readonly cover = inject(DesktopCover);
   private readonly revealed = inject(DESKTOP_REVEALED);
   private readonly destroyRef = inject(DestroyRef);
   private readonly fileExport = inject(FileExport);
@@ -697,7 +697,7 @@ export class DesktopSurface {
    * ⌘D 复制、⌃⌘0 叠放。有前台窗口时这些组合归窗口自己的菜单。
    */
   protected surfaceShortcut(event: KeyboardEvent): void {
-    if (!this.revealed() || this.session.locked() || this.session.boot() || this.session.sleep() !== 'awake') return;
+    if (!this.revealed() || this.cover.covered()) return;
     if (event.target instanceof Element && event.target.closest('input, textarea, [contenteditable]')) return;
     if (!event.metaKey && !event.ctrlKey) return;
     if (event.altKey || event.shiftKey) return;

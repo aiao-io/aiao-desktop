@@ -1,11 +1,12 @@
 import { useI18n } from '@aiao/rx-i18n-angular';
-import { DOCUMENT } from '@angular/common';
 import { Component, ViewEncapsulation, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { DesktopData } from '../data/desktop-data';
 import { DATA_LOCATION_KEY } from '../data/desktop-data-location';
+import { DesktopCover } from '../services/desktop-cover';
 import { FileImport } from '../services/file-import';
+import { PageReload } from '../services/page-reload';
 import { Session, SessionConfirm } from '../services/session';
 import { Toast } from '../services/toast';
 import { WindowManager } from '../services/window-manager';
@@ -59,23 +60,18 @@ export class DesktopShell {
   private readonly data = inject(DesktopData);
   private readonly fileImport = inject(FileImport);
   private readonly windows = inject(WindowManager);
-  private readonly document = inject(DOCUMENT);
-  protected readonly exitCommitting = this.windows.exitCommitting;
+  private readonly page = inject(PageReload);
   protected readonly replaced = toSignal(this.data.locationGuard.replaced$, { initialValue: false });
   protected readonly problem = this.data.problem;
   protected readonly toast = inject(Toast);
   protected readonly session = inject(Session);
   protected readonly i18n = useI18n();
-  /** 锁屏、开机画面、睡眠、重启/关机确认或本地数据问题的阻断界面盖住了桌面。 */
-  protected readonly behind = computed(
-    () =>
-      this.exitCommitting() ||
-      this.session.locked() ||
-      this.session.boot() !== null ||
-      this.session.sleep() !== 'awake' ||
-      this.session.confirm() !== null ||
-      this.data.problem() !== null
-  );
+  protected readonly behind = inject(DesktopCover).covered;
+  /** 桌面不能操作、又没有别的界面说明原因时，底部的一行说明。 */
+  protected readonly status = computed(() => {
+    if (this.windows.exitCommitting()) return this.i18n.t('shell.desktop.finishingExit');
+    return this.data.erasing() && !this.problem() ? this.i18n.t('shell.dataProblem.erasing') : null;
+  });
   /** 有窗口进入全屏空间时菜单栏与 Dock 让位（[FULLSCREEN]，`hasFullscreen` 由 impl:shell1 提供）。 */
   protected readonly fullscreen = computed(() => this.windows.hasFullscreen());
 
@@ -115,6 +111,9 @@ export class DesktopShell {
   }
 
   protected async reloadRestored(): Promise<void> {
-    if (await this.windows.closeAll()) this.document.location.reload();
+    if (!(await this.windows.closeAll())) return;
+    /* 答复期间新开的窗口没有被问过：照普通方式重新载入，由它自己的离开确认来问。 */
+    if (this.windows.windows().some(win => !win.closing())) location.reload();
+    else this.page.withoutAsking();
   }
 }
