@@ -327,6 +327,7 @@ export class TextEditApp {
 
   protected choose(choice: DocumentChoice): void {
     this.prompt.set(null);
+    this.win.closeAsking.set(false);
     this.resolveChoice?.(choice);
     this.resolveChoice = null;
   }
@@ -517,6 +518,7 @@ export class TextEditApp {
 
   private ask(action: EditorPrompt): Promise<DocumentChoice> {
     this.prompt.set(action);
+    this.win.closeAsking.set(action === 'close');
     return new Promise(resolve => (this.resolveChoice = resolve));
   }
 

@@ -140,6 +140,21 @@ describe('跨页应用关闭协商', () => {
     expect(win.closing()).toBe(true);
   });
 
+  it('询问开着时窗口标记为正在等用户决定，作答或释放后撤销', async () => {
+    const { transitions, win } = setup();
+    const lease = transitions.track(win);
+    expect(win.closeAsking()).toBe(false);
+    const declined = win.confirmClose?.();
+    expect(win.closeAsking()).toBe(true);
+    lease.answer(false);
+    expect(await declined).toBe(false);
+    expect(win.closeAsking()).toBe(false);
+    void win.confirmClose?.();
+    expect(win.closeAsking()).toBe(true);
+    lease.dispose();
+    expect(win.closeAsking()).toBe(false);
+  });
+
   it('收到其他页请求时也先确认；拒绝广播取消，发起页超时撤销挂起确认', async () => {
     const { transitions, win, channel } = setup();
     const lease = transitions.track(win);

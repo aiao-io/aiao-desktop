@@ -60,6 +60,8 @@ export class DesktopWindow {
   readonly closing = signal(false);
   readonly closePending = signal(false);
   readonly hasUnsavedChanges = signal(false);
+  /** 「要不要关闭」的询问正开着，等用户作答。 */
+  readonly closeAsking = signal(false);
   confirmClose: (() => Promise<boolean>) | null = null;
   readonly minimized = signal(false);
   /** 窗口完全收进 Dock（最小化动画结束）时为 true，还原动画开始前变回 false。 */

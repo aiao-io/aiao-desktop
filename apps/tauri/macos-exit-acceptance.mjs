@@ -22,6 +22,7 @@ const DRAFT = 'unsaved dock quit draft';
 const KEYS = Object.freeze({ enter: 36, space: 49 });
 const EDITOR = Object.freeze(['AXTextArea', 'Document text']);
 const DISCARD = Object.freeze(['AXButton', 'Don’t Save']);
+const CANCEL = Object.freeze(['AXButton', 'Cancel']);
 const SCOPE =
   'Isolated ad-hoc signed debug candidate with a temporary HOME. Quit is AppKit terminate, as from the Dock icon menu; the interface is driven through the macOS accessibility API. Logging out and shutting down are not covered.';
 
@@ -48,6 +49,9 @@ function interfaceOf(tool, pid) {
     value: (role, name) => run('value', role, name).stdout.replace(/\n$/u, ''),
     press: (role, name) => waitUntil(() => done('press', role, name), `“${name}” did not appear.`),
     front: () => done('front'),
+    hide: () => done('hide'),
+    /** 应用在不在前台、窗口看不看得见、键盘焦点在哪个元素上。 */
+    state: () => JSON.parse(run('state').stdout),
     key: code => done('key', code),
     type: text => done('type', text),
     tree: () => run('tree').stdout
@@ -118,6 +122,14 @@ async function startDraft(ui) {
   await waitUntil(() => ui.value(...EDITOR).includes(DRAFT), 'The draft was not typed.');
 }
 
+/** 等界面变成某个样子；等不到时把应用的状态写进原因，分得清是不在前台、焦点不对，还是没有反应。 */
+async function waitForInterface(ui, check, message, before) {
+  await waitUntil(check, message).catch(cause => {
+    const states = { ...(before && { before }), now: ui.state() };
+    throw new Error(`${message} ${JSON.stringify(states)}`, { cause });
+  });
+}
+
 async function runExit({ launch }, step) {
   await step('exit.dockQuitWithoutDraftQuits', async () => {
     const app = await launch();
@@ -140,8 +152,30 @@ async function runExit({ launch }, step) {
   });
   /* 焦点一开始就在「取消」上，按空格走真实的键盘事件：证明系统等答复时界面仍能操作。 */
   await step('exit.cancelKeepsTheDraft', async () => {
+    app.ui.front();
+    await waitForInterface(app.ui, () => app.ui.state().front, 'The app did not come to the front.');
+    const before = app.ui.state();
     app.ui.key(KEYS.space);
-    await waitUntil(() => !app.ui.shows(...DISCARD), 'The prompt did not close.');
+    await waitForInterface(app.ui, () => !app.ui.shows(...DISCARD), 'The prompt did not close.', before);
+    await delay(3_000);
+    assert(app.alive(), 'The app quit after the user cancelled.');
+    assert(app.ui.value(...EDITOR).includes(DRAFT), 'The draft is gone after cancelling.');
+  });
+  /* 应用被隐藏时，询问会开在看不见的窗口里：宿主要先把窗口带到前台，用户才知道为什么没有退出。 */
+  await step('exit.dockQuitWhileHiddenShowsThePrompt', async () => {
+    app.ui.hide();
+    await waitForInterface(app.ui, () => !app.ui.state().visible, 'The app did not hide.');
+    app.quit();
+    const answered = () => !app.alive() || app.ui.shows(...DISCARD);
+    await waitForInterface(app.ui, answered, 'Neither a prompt nor an exit followed.');
+    assert(app.alive(), 'The app quit without asking about the unsaved document.');
+    const seen = () => {
+      const { front, visible } = app.ui.state();
+      return front && visible && app.ui.shows(...DISCARD);
+    };
+    await waitForInterface(app.ui, seen, 'The prompt is open where the user cannot see it.');
+    await app.ui.press(...CANCEL);
+    await waitForInterface(app.ui, () => !app.ui.shows(...DISCARD), 'The prompt did not close.');
     await delay(3_000);
     assert(app.alive(), 'The app quit after the user cancelled.');
     assert(app.ui.value(...EDITOR).includes(DRAFT), 'The draft is gone after cancelling.');

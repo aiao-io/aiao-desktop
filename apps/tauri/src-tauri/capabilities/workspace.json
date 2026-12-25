@@ -19,6 +19,8 @@
     "allow-desktop-save-update",
     "allow-desktop-request-exit",
     "allow-desktop-exit-pending",
+    "allow-desktop-exit-received",
+    "allow-desktop-exit-asking",
     "allow-desktop-resolve-exit",
     "core:event:allow-listen",
     "core:event:allow-unlisten"

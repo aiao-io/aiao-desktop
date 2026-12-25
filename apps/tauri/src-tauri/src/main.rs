@@ -242,6 +242,8 @@ fn main() {
             updater::desktop_save_update,
             exit::desktop_request_exit,
             exit::desktop_exit_pending,
+            exit::desktop_exit_received,
+            exit::desktop_exit_asking,
             exit::desktop_resolve_exit,
             engine_check::desktop_engine_check_report,
             engine_check::desktop_engine_check_activate,

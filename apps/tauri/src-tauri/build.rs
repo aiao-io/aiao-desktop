@@ -16,6 +16,8 @@ fn main() {
             "desktop_save_update",
             "desktop_request_exit",
             "desktop_exit_pending",
+            "desktop_exit_received",
+            "desktop_exit_asking",
             "desktop_resolve_exit",
             "desktop_engine_check_report",
             "desktop_engine_check_activate",
