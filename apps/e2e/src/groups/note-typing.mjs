@@ -75,6 +75,9 @@ export const noteTyping = {
       await page.evaluate(() => globalThis.__releaseNoteLock());
     };
 
+    /** 等到自动保存的计时器（420 毫秒）已经触发：在页面里计时，页面再忙，先设的也先到。 */
+    const autosaveQueued = () => page.evaluate(() => new Promise(resolve => setTimeout(resolve, 600)));
+
     await session.openDesktop();
     await helpers.closeAll();
     await helpers.launch('Notes');
@@ -110,7 +113,8 @@ export const noteTyping = {
     for (let step = 0; step < 12; step++) await page.keyboard.press('ControlOrMeta+z');
     await expect(title).toHaveText('New Note');
     await expect(doc).toBeFocused();
-    for (let step = 0; step < 12; step++) await page.keyboard.press('ControlOrMeta+Shift+z');
+    /* 按住 Shift 时真实键盘送出的是大写 Z；写成小写的话，Linux 上重做到头后会再撤销一步。 */
+    for (let step = 0; step < 12; step++) await page.keyboard.press('ControlOrMeta+Shift+Z');
     await expect(title).toHaveText('New Noteshortcut');
     result.undoStaysInNewNote = true;
 
@@ -218,6 +222,8 @@ export const noteTyping = {
     await whileWritesWait(async () => {
       await newNote();
       await type('retry');
+      /* 停手 0.42 秒后会自动保存一次：等它也排进来、一起失败，否则存储一恢复它就先存好了，没有「重试」可点。 */
+      await autosaveQueued();
     });
     await expect(alert).toContainText('Local storage could not complete this change');
     await expect(title).toHaveText('New Noteretry');
