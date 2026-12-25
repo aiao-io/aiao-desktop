@@ -138,10 +138,8 @@ jobs:
 
       # 从 Dock 退出时先询问未保存的文稿（US-012 AC#2）。界面经系统辅助功能接口操作，要先给这台一次性 runner
       # 上的进程授权，所以只在 GitHub 托管的机器上跑，不改真机的授权；同样的写法见 aiao-desktop-voiceover.yml。
-      # 模拟按键在这台 runner 上偶尔丢失，还没有连续稳定过：失败只留下证据，不算这次检查失败。
       - name: Quit from the Dock with an unsaved document
         id: macos-exit
-        continue-on-error: true
         if: ${{ !cancelled() && runner.os == 'macOS' && runner.environment == 'github-hosted' && steps.candidate.outcome == 'success' }}
         shell: bash
         env:
@@ -224,7 +222,7 @@ jobs:
         with:
           name: macos-exit
           path: macos-exit/
-          # 那一步可能在写证据之前就失败，它不算这次检查失败，这里也不能把任务判红。
+          # 那一步可能在写证据之前就失败，失败原因看那一步，这里不再多报一个错。
           if-no-files-found: warn
           retention-days: 30
 
