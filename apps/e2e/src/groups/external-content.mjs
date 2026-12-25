@@ -104,6 +104,89 @@ export const externalContent = {
   }
 };
 
+/** 在每个页面里执行：记下最近的鼠标与提交事件落在哪个元素、什么坐标，出错时用来看点击去了哪里。 */
+function recordInput() {
+  const trail = (window.__inputTrail = []);
+  for (const type of ['mousedown', 'mouseup', 'click', 'submit'])
+    addEventListener(
+      type,
+      ({ target, clientX, clientY }) => {
+        const name = target.id ? `${target.tagName}#${target.id}` : target.tagName;
+        trail.push(clientX === undefined ? `${type} ${name}` : `${type} ${name}@${clientX},${clientY}`);
+        if (trail.length > 8) trail.shift();
+      },
+      true
+    );
+}
+
+/** 取一项现场信息；页面没有回应时写明没取到，不再等，也不盖住原来的错误。 */
+const glimpse = read =>
+  Promise.race([
+    read().catch(error => `没取到：${String(error.message).split('\n')[0]}`),
+    new Promise(resolve => setTimeout(resolve, 3_000, '没取到：3 秒没有回应'))
+  ]);
+
+/**
+ * 点网页里的 Search，等带着搜索词的请求发出。等不到时在报错里写明现场：点击有没有完成、事件落在网页里还是外层桌面、
+ * 按钮与 iframe 的位置、按钮中心最上面的元素、输入框的字、查找条与提示条在不在、网页框发过哪些导航（填的字丢了会提交成空的 `wd=`）。
+ */
+async function submitSearch(page, safari, query, navigations) {
+  const frame = safari.locator('iframe.sf-frame');
+  const content = frame.contentFrame();
+  const button = content.getByRole('button', { name: 'Search', exact: true });
+  const began = Date.now();
+  let click = '一直没有完成';
+  try {
+    await Promise.all([
+      page.waitForRequest(request => new URL(request.url()).searchParams.get('wd') === query),
+      button.click().then(() => (click = `${Date.now() - began} 毫秒时完成`))
+    ]);
+  } catch (error) {
+    const [buttonBox, frameBox, inside, outside, typed, bars] = await Promise.all([
+      glimpse(() => button.boundingBox({ timeout: 2_000 })),
+      glimpse(() => frame.boundingBox({ timeout: 2_000 })),
+      glimpse(() => content.locator('html').evaluate(() => window.__inputTrail, null, { timeout: 2_000 })),
+      glimpse(() => page.evaluate(() => window.__inputTrail)),
+      glimpse(() => content.getByRole('textbox', { name: 'Search web' }).inputValue({ timeout: 2_000 })),
+      glimpse(() =>
+        page.evaluate(() => {
+          const toast = document.querySelector('#toast');
+          return {
+            find: document.querySelectorAll('[data-sf-find]').length,
+            toast: toast && {
+              text: toast.textContent.trim(),
+              class: toast.className,
+              opacity: getComputedStyle(toast).opacity
+            }
+          };
+        })
+      )
+    ]);
+    const top =
+      typeof buttonBox?.x === 'number' ?
+        await glimpse(() =>
+          page.evaluate(({ x, y, width, height }) => {
+            const element = document.elementFromPoint(x + width / 2, y + height / 2);
+            return element && `${element.tagName}#${element.id}.${element.className}`;
+          }, buttonBox)
+        )
+      : null;
+    const scene = {
+      click,
+      inside,
+      outside,
+      button: buttonBox,
+      frame: frameBox,
+      top,
+      typed,
+      bars,
+      loaded: navigations.map(entry => entry.url)
+    };
+    error.message = `${error.message}；现场 ${JSON.stringify(scene)}`;
+    throw error;
+  }
+}
+
 async function verifySafari(session) {
   const { context, page } = session;
   const { win, closeAll, shows } = session.helpers;
@@ -124,6 +207,8 @@ async function verifySafari(session) {
       });
     }
   );
+  await context.addInitScript(recordInput);
+  await page.evaluate(recordInput);
   await closeAll();
   await page.locator('#dock .di[data-app="safari"]').click();
   const safari = win('safari');
@@ -174,9 +259,7 @@ async function verifySafari(session) {
   await expect(find).toHaveCount(0);
   result.findScope = true;
   await content.getByRole('textbox', { name: 'Search web' }).fill('aiao desktop');
-  const submitted = page.waitForRequest(request => new URL(request.url()).searchParams.get('wd') === 'aiao desktop');
-  await content.getByRole('button', { name: 'Search', exact: true }).click();
-  await submitted;
+  await submitSearch(page, safari, 'aiao desktop', navigations);
   await content.getByRole('heading', { name: 'Live website' }).waitFor();
   result.formsWork = navigations.some(entry => new URL(entry.url).searchParams.get('wd') === 'aiao desktop');
   await open(second);
