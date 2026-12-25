@@ -27,6 +27,16 @@ struct ExitState {
     sequence: u32,
     pending: Option<ExitRequest>,
     approved: bool,
+    /// AppKit 正等着答复能不能退出。
+    terminating: bool,
+}
+
+#[cfg(any(target_os = "macos", test))]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Terminate {
+    Now,
+    AfterReply(ExitRequest),
+    AlreadyAsking,
 }
 
 impl ExitState {
@@ -46,13 +56,26 @@ impl ExitState {
         Some(request)
     }
 
-    fn resolve(&mut self, request: u32, approved: bool) -> Result<(), &'static str> {
+    #[cfg(any(target_os = "macos", test))]
+    fn terminate(&mut self) -> Terminate {
+        if self.terminating {
+            return Terminate::AlreadyAsking;
+        }
+        let Some(request) = self.request(ExitIntent::Quit) else {
+            return Terminate::Now;
+        };
+        self.terminating = true;
+        Terminate::AfterReply(request)
+    }
+
+    /// 返回 AppKit 是不是在等这次的答复。
+    fn resolve(&mut self, request: u32, approved: bool) -> Result<bool, &'static str> {
         if self.pending.map(|pending| pending.id) != Some(request) {
             return Err("The native exit request is no longer pending");
         }
         self.pending = None;
         self.approved = approved;
-        Ok(())
+        Ok(std::mem::take(&mut self.terminating))
     }
 }
 
@@ -92,11 +115,30 @@ pub(crate) fn desktop_resolve_exit(
     app: AppHandle,
     gate: State<'_, ExitGate>,
 ) -> Result<(), &'static str> {
-    gate.0.lock().unwrap().resolve(request, approved)?;
-    if approved {
+    let terminating = gate.0.lock().unwrap().resolve(request, approved)?;
+    if terminating {
+        reply_to_terminate(&app, approved);
+    } else if approved {
         app.exit(0);
     }
     Ok(())
+}
+
+#[cfg(target_os = "macos")]
+fn reply_to_terminate(app: &AppHandle, approved: bool) {
+    let replied = app.run_on_main_thread(move || {
+        let main = objc2::MainThreadMarker::new().expect("Tauri runs this on the main thread");
+        objc2_app_kit::NSApplication::sharedApplication(main)
+            .replyToApplicationShouldTerminate(approved);
+    });
+    if let Err(error) = replied {
+        eprintln!("Cannot answer the macOS quit request: {error}");
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn reply_to_terminate(_: &AppHandle, _: bool) {
+    unreachable!("Only AppKit waits for an answer before quitting");
 }
 
 pub(crate) fn protect(app: &AppHandle, prevent: impl FnOnce()) {
@@ -118,6 +160,64 @@ fn emit_request(app: &AppHandle, request: ExitRequest) -> tauri::Result<()> {
         "desktop-exit-requested",
         request,
     )
+}
+
+#[cfg(target_os = "macos")]
+static GUARDED_APP: std::sync::OnceLock<AppHandle> = std::sync::OnceLock::new();
+
+/// 从 Dock 图标菜单退出、注销和关机走 AppKit 的 terminate，不发 Tauri 的 ExitRequested；接进同一套询问。
+#[cfg(target_os = "macos")]
+pub(crate) fn guard_terminate(app: &AppHandle) -> Result<(), &'static str> {
+    use objc2::runtime::{AnyObject, Imp, Sel};
+    use objc2_app_kit::{NSApplication, NSApplicationTerminateReply};
+
+    type ShouldTerminate =
+        extern "C-unwind" fn(&AnyObject, Sel, *const AnyObject) -> NSApplicationTerminateReply;
+
+    extern "C-unwind" fn should_terminate(
+        _: &AnyObject,
+        _: Sel,
+        _: *const AnyObject,
+    ) -> NSApplicationTerminateReply {
+        let Some(app) = GUARDED_APP.get() else {
+            return NSApplicationTerminateReply::TerminateNow;
+        };
+        let decision = app.state::<ExitGate>().0.lock().unwrap().terminate();
+        match decision {
+            Terminate::Now => NSApplicationTerminateReply::TerminateNow,
+            Terminate::AlreadyAsking => NSApplicationTerminateReply::TerminateCancel,
+            Terminate::AfterReply(request) => {
+                if let Err(error) = emit_request(app, request) {
+                    eprintln!("Cannot deliver native exit request: {error}");
+                }
+                /* 不直接取消：没有未保存的内容时，取消会让每次注销都被打断。 */
+                NSApplicationTerminateReply::TerminateLater
+            }
+        }
+    }
+
+    let main = objc2::MainThreadMarker::new().ok_or("The quit guard needs the main thread")?;
+    let delegate = NSApplication::sharedApplication(main)
+        .delegate()
+        .ok_or("The macOS application delegate is missing")?;
+    let delegate: &AnyObject = (*delegate).as_ref();
+    GUARDED_APP
+        .set(app.clone())
+        .map_err(|_| "The quit guard is already installed")?;
+    // SAFETY: 签名和类型编码与 AppKit 声明的
+    // `- (NSApplicationTerminateReply)applicationShouldTerminate:(NSApplication *)sender` 一致。
+    let added = unsafe {
+        objc2::ffi::class_addMethod(
+            std::ptr::from_ref(delegate.class()).cast_mut(),
+            objc2::sel!(applicationShouldTerminate:),
+            std::mem::transmute::<ShouldTerminate, Imp>(should_terminate),
+            c"Q@:@".as_ptr(),
+        )
+    };
+    added
+        .as_bool()
+        .then_some(())
+        .ok_or("The macOS application delegate already decides when to quit")
 }
 
 #[cfg(target_os = "macos")]
@@ -193,6 +293,27 @@ mod tests {
         assert_eq!(state.request(ExitIntent::Quit), Some(second));
         assert!(state.resolve(second.id, true).is_ok());
         assert_eq!(state.request(ExitIntent::Quit), None);
+    }
+
+    #[test]
+    fn appkit_waits_for_the_same_answer_and_is_asked_only_once() {
+        let mut state = ExitState::default();
+        assert_eq!(state.terminate(), Terminate::Now);
+        state.armed = true;
+        let Terminate::AfterReply(request) = state.terminate() else {
+            panic!("AppKit must wait once the desktop can hold unsaved work");
+        };
+        assert_eq!(state.request(ExitIntent::Quit), Some(request));
+        assert_eq!(state.terminate(), Terminate::AlreadyAsking);
+        assert_eq!(state.resolve(request.id, false), Ok(true));
+
+        let menu = state.request(ExitIntent::Quit).unwrap();
+        assert_eq!(state.resolve(menu.id, false), Ok(false));
+
+        let menu = state.request(ExitIntent::Quit).unwrap();
+        assert_eq!(state.terminate(), Terminate::AfterReply(menu));
+        assert_eq!(state.resolve(menu.id, true), Ok(true));
+        assert_eq!(state.terminate(), Terminate::Now);
     }
 
     #[test]

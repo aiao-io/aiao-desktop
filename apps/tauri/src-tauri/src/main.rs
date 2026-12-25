@@ -208,6 +208,8 @@ fn main() {
                 engine_check::grant(app.handle())?;
                 engine_check::spawn_watchdog(app.handle().clone());
             }
+            #[cfg(target_os = "macos")]
+            exit::guard_terminate(app.handle())?;
             // 主窗口在配置里是 `create: false`：从同一份配置建窗，才能装上新窗口与下载的处理。
             let config = app
                 .config()
