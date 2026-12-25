@@ -8,12 +8,14 @@ import { isDeepStrictEqual } from 'node:util';
 import schemaSnapshot from '../web/src/app/data/schema-fingerprint.snapshot.json' with { type: 'json' };
 
 const candidateId = 'io.aiao.desktop.workspace-test';
-const databaseDir = 'rx-data';
-const filesDir = 'rx-files';
+/** 0.0.30 起数据目录跟着宿主 crate 改名；归档的 0.1.0 到 0.1.2 候选写的是旧名。 */
+const layouts = [
+  { databaseDir: 'rx-data', filesDir: 'rx-files' },
+  { databaseDir: 'rxdb-data', filesDir: 'rxdb-files' }
+];
 const backupExportDir = 'aiao-desktop-backup-export';
 const dbName = generation => `aiao-desktop${generation ? `-${generation}` : ''}.sqlite`;
 const bodiesName = generation => `aiao-desktop-files${generation ? `-${generation}` : ''}`;
-const databasePath = join(databaseDir, dbName());
 const registryPath = 'workspace-state.sqlite';
 /** 2026-12-06 归档的 0.1.2 候选与安装器对的数据版本；当前版本升了，它们的取证仍要能复核。 */
 const archivedTargetVersion = 2026120502;
@@ -27,6 +29,24 @@ function regularTree(path) {
   assert(entry.isFile() || entry.isDirectory(), 'Expected regular files and directories only.');
   if (entry.isDirectory()) for (const name of readdirSync(path)) regularTree(join(path, name));
 }
+
+/** 工作区用的是哪一套目录名。两套都在时不猜；只认目录，旧名位置上的普通文件不是数据。 */
+function layoutOf(workspace) {
+  const isDirectory = name => lstatSync(join(workspace, name), { throwIfNoEntry: false })?.isDirectory() ?? false;
+  const present = layouts.filter(item => isDirectory(item.databaseDir) || isDirectory(item.filesDir));
+  assert(
+    present.length < 2,
+    'Both rx-data/rx-files and rxdb-data/rxdb-files exist; cannot tell which pair holds the workspace.'
+  );
+  const [layout] = present;
+  assert(
+    layout && isDirectory(layout.databaseDir) && isDirectory(layout.filesDir),
+    'Expected rx-data with rx-files, or rxdb-data with rxdb-files, in the workspace.'
+  );
+  return layout;
+}
+
+const basePath = workspace => join(workspace, layoutOf(workspace).databaseDir, dbName());
 
 function readOnly(path) {
   assert(lstatSync(path).isFile(), 'Expected a regular database file.');
@@ -88,11 +108,11 @@ function probePath(data, bodies) {
 
 function inspectSource(source) {
   assert.equal(inspectRegistry(join(source, registryPath)).length, 0, 'The registry must be empty.');
-  using data = readOnly(join(source, databasePath));
+  using data = readOnly(basePath(source));
   quickCheck(data);
   const fromVersion = inspectSchema(data);
   assert(supportedSourceVersions.has(fromVersion), 'Expected current or archived isolated candidate schema.');
-  const probeBody = relative(source, probePath(data, join(source, filesDir, bodiesName())));
+  const probeBody = relative(source, probePath(data, join(source, layoutOf(source).filesDir, bodiesName())));
   return { fromVersion, probeBody };
 }
 
@@ -102,7 +122,7 @@ function inside(parent, path) {
 }
 
 function downgrade(root, fromVersion, block) {
-  const path = join(root, databasePath);
+  const path = basePath(root);
   {
     using db = new DatabaseSync(path, { allowExtension: false });
     db.exec('BEGIN IMMEDIATE');
@@ -146,17 +166,17 @@ export function prepareMigrationFixtures(sourcePath, outputPath) {
   const inspected = inspectSource(source);
   const { fromVersion, probeBody } = inspected;
   const probeBodySha256 = sha256(readFileSync(join(source, probeBody)));
-  const sourceDbSha256 = sha256(readFileSync(join(source, databasePath)));
+  const sourceDbSha256 = sha256(readFileSync(basePath(source)));
   mkdirSync(output, { mode: 0o700 });
   const copies = {};
   for (const name of ['blocked', 'retry']) {
     const copy = join(output, name);
     cpSync(source, copy, { recursive: true, errorOnExist: true, force: false });
-    assert.equal(sha256(readFileSync(join(copy, databasePath))), sourceDbSha256, 'Source changed while copying.');
+    assert.equal(sha256(readFileSync(basePath(copy))), sourceDbSha256, 'Source changed while copying.');
     copies[name] = downgrade(copy, fromVersion, name === 'blocked');
     assert.equal(sha256(readFileSync(join(copy, probeBody))), probeBodySha256, 'Fixture probe bytes changed.');
   }
-  assert.equal(sha256(readFileSync(join(source, databasePath))), sourceDbSha256, 'Source database changed.');
+  assert.equal(sha256(readFileSync(basePath(source))), sourceDbSha256, 'Source database changed.');
   assert.deepEqual(inspectSource(source), inspected, 'Source schema or probe location changed.');
   assert.equal(sha256(readFileSync(join(source, probeBody))), probeBodySha256, 'Source probe changed.');
   const report = {
@@ -197,6 +217,7 @@ function activeGeneration(rows, phase) {
 }
 
 function assertGenerations(workspace, generation) {
+  const { databaseDir, filesDir } = layoutOf(workspace);
   const dataNames = [dbName()];
   const bodyNames = [bodiesName()];
   if (generation) {
@@ -230,6 +251,7 @@ function inspectGeneration(
   expectedSchema,
   { blocked = false, withInventory = false } = {}
 ) {
+  const { databaseDir, filesDir } = layoutOf(workspace);
   const path = join(workspace, databaseDir, dbName(generation));
   using data = readOnly(path);
   quickCheck(data);
@@ -528,6 +550,7 @@ function inspectFileInventory(data, root) {
 }
 
 function inspectMacGeneration(workspace, generation) {
+  const { databaseDir, filesDir } = layoutOf(workspace);
   const file = join(workspace, databaseDir, dbName(generation));
   using data = readOnly(file);
   quickCheck(data);

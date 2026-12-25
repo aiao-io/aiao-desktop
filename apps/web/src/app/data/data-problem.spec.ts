@@ -15,16 +15,26 @@ const problems: readonly DataProblem[] = [
   { kind: 'unavailable', message: 'disk full' }
 ];
 
-const t = new I18n({
-  catalogs: [
-    ...DESKTOP_CATALOGS_EN,
-    { locale: 'zh', namespace: DESKTOP_I18N_NAMESPACE, messages: DESKTOP_MESSAGES_ZH },
-    { locale: 'zh-Hans', namespace: DESKTOP_I18N_NAMESPACE, messages: DESKTOP_MESSAGES_ZH }
-  ],
-  defaultLocale: 'en',
-  deviceLocale: 'en-US',
-  namespace: DESKTOP_I18N_NAMESPACE
-}).t;
+const upgradeFailed: DataProblem = {
+  kind: 'native-upgrade-failed',
+  from: 2026111301,
+  current: 2026120101,
+  message: 'disk full'
+};
+
+const translate = (deviceLocale: string) =>
+  new I18n({
+    catalogs: [
+      ...DESKTOP_CATALOGS_EN,
+      { locale: 'zh', namespace: DESKTOP_I18N_NAMESPACE, messages: DESKTOP_MESSAGES_ZH },
+      { locale: 'zh-Hans', namespace: DESKTOP_I18N_NAMESPACE, messages: DESKTOP_MESSAGES_ZH }
+    ],
+    defaultLocale: 'en',
+    deviceLocale,
+    namespace: DESKTOP_I18N_NAMESPACE
+  }).t;
+const t = translate('en-US');
+const tZh = translate('zh-Hans');
 
 describe('describeProblem：本地数据的阻断界面文字', () => {
   it('每种情形都有标题、说明和恢复建议，且都能刷新', () => {
@@ -70,16 +80,30 @@ describe('describeProblem：本地数据的阻断界面文字', () => {
     expect(view.advice.join(' ')).not.toMatch(/browser|erase/i);
   });
 
-  it('安装版迁移失败时展示版本、错误和旧版打开入口，不提供抹除', () => {
-    const view = describeProblem(
-      { kind: 'native-upgrade-failed', from: 2026111301, current: 2026120101, message: 'disk full' },
-      t
-    );
+  it('安装版迁移失败时展示版本和错误，说明原数据没动，让人腾空间重试或装更新的版本，不提供抹除', () => {
+    const view = describeProblem(upgradeFailed, t);
     expect(view.canErase).toBe(false);
     expect(view.message).toContain('2026111301');
     expect(view.message).toContain('2026120101');
+    expect(view.message).toContain('original data is unchanged');
     expect(view.details).toEqual(['disk full']);
-    expect(view.advice.join(' ')).toContain('previous compatible version');
+    expect(view.advice).toEqual([
+      expect.stringMatching(/free up disk space, then reload/i),
+      expect.stringMatching(/still fails, install a newer version/i)
+    ]);
+  });
+
+  it('安装版迁移失败时中英文都不建议用旧版打开：数据目录已经改名，旧版找不到原来的数据', () => {
+    const english = describeProblem(upgradeFailed, t);
+    const chinese = describeProblem(upgradeFailed, tZh);
+    const textOf = (view: typeof english) => [view.title, view.message, ...view.advice].join(' ');
+    expect(textOf(english)).not.toMatch(/previous|older|compatible/i);
+    expect(textOf(chinese)).not.toMatch(/上一个|旧版|兼容/u);
+    expect(chinese.message).toContain('原来的数据没有改动');
+    expect(chinese.advice).toEqual([
+      expect.stringMatching(/腾出磁盘空间，然后重新载入/u),
+      expect.stringMatching(/仍然失败.*更新的/u)
+    ]);
   });
 
   it('安装版里不说浏览器、站点、标签页，也不让人刷新页面来升级', () => {

@@ -1473,9 +1473,11 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.dataProblem.nativeUnavailableMessage': 'Aiao Desktop could not open the installed workspace: {reason}',
   'shell.dataProblem.nativeUnavailableTitle': 'The installed workspace is unavailable',
   'shell.dataProblem.nativeUpgradeFailedAdvice':
-    'Open the original workspace with the previous compatible version of Aiao Desktop.',
+    'The upgrade needs room for a second copy of the workspace. Free up disk space, then reload to try again.',
+  'shell.dataProblem.nativeUpgradeFailedAdviceNewer':
+    'If it still fails, install a newer version of Aiao Desktop when one is available.',
   'shell.dataProblem.nativeUpgradeFailedMessage':
-    'Aiao Desktop could not upgrade the workspace from schema {from} to {current}.',
+    'Aiao Desktop could not upgrade the workspace from schema {from} to {current}. The original data is unchanged.',
   'shell.dataProblem.nativeUpgradeFailedTitle': 'The workspace upgrade could not finish',
   'shell.dataProblem.retainedTitle': 'Retained Workspace',
   'shell.dataProblem.retainedMessage': 'A workspace was kept on this device when you prepared to uninstall.',

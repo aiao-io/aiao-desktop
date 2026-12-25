@@ -70,7 +70,60 @@
     }
   ],
   "entityFingerprint": "7bcd8f0413f3eb7c9385c03385739f1bbd716853005ae30e3bb5e9b80b9ad692",
-  "platformFingerprint": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-  "platformTables": ["rx$rx_branch", "rx$rx_change", "rx$rx_grant_state", "rx$rx_migration", "rx$rx_sync"],
+  "platform": {
+    "systemSchemaVersion": 10,
+    "changeCodecVersion": 1,
+    "tables": {
+      "rx$rx_branch": [
+        "activated",
+        "activeKey",
+        "createdAt",
+        "fromChangeId",
+        "id",
+        "local",
+        "parentId",
+        "remote",
+        "updatedAt"
+      ],
+      "rx$rx_change": [
+        "branchId",
+        "createdAt",
+        "entity",
+        "entityId",
+        "id",
+        "inversePatch",
+        "localId",
+        "namespace",
+        "patch",
+        "redoInvalidatedAt",
+        "rejectedAt",
+        "rejection",
+        "remoteId",
+        "revertChangeId",
+        "revertChangedAt",
+        "tableSetSuffix",
+        "transactionId",
+        "type",
+        "updatedAt"
+      ],
+      "rx$rx_migration": ["executedAt", "id", "name"],
+      "rx$rx_sync": [
+        "branchId",
+        "createdAt",
+        "enabled",
+        "entity",
+        "id",
+        "lastPullRemoteChangeId",
+        "lastPulledAt",
+        "lastPushedAt",
+        "lastPushedChangeId",
+        "namespace",
+        "remoteBackendId",
+        "syncType",
+        "updatedAt"
+      ],
+      "rx$rx_grant_state": ["grants", "id", "source", "updatedAt"]
+    }
+  },
   "version": 2026122501
 }

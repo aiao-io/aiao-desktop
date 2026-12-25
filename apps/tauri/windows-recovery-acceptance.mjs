@@ -240,7 +240,7 @@ async function migration(run) {
     const page = await run.launch(problemCard);
     const problem = await readProblem(page);
     assert.equal(problem.title, 'The workspace upgrade could not finish');
-    assert.match(problem.advice, /previous compatible version/u);
+    assert.match(problem.advice, /Free up disk space, then reload/u);
     await run.screenshot('migration-failed');
     await run.close();
     return { problem, disk: verifyMigrationWorkspace(workspace, run.fixture, 'blocked') };

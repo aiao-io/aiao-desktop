@@ -59,7 +59,8 @@ async fn workspace_io<T: Send + 'static>(
                 .app_local_data_dir()
                 .map_err(|error| error.to_string())?;
             let workspace = Workspace::open(path).map_err(|error| error.to_string())?;
-            let host = DesktopHost::new(&app, workspace.root.clone(), &[MAIN_WINDOW])
+            let host = workspace
+                .start(|root| DesktopHost::new(&app, root, &[MAIN_WINDOW]))
                 .map_err(|error| error.to_string())?;
             app.manage(host);
             Ok(workspace)

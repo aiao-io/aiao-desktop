@@ -1440,8 +1440,10 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
     '保留现有数据文件夹。关闭其他 Aiao Desktop 实例，检查磁盘空间及文件夹权限，然后重新载入。',
   'shell.dataProblem.nativeUnavailableMessage': 'Aiao Desktop 无法打开安装版工作区：{reason}',
   'shell.dataProblem.nativeUnavailableTitle': '安装版工作区不可用',
-  'shell.dataProblem.nativeUpgradeFailedAdvice': '可以用上一个兼容的 Aiao Desktop 版本打开原工作区。',
-  'shell.dataProblem.nativeUpgradeFailedMessage': 'Aiao Desktop 无法将工作区数据库从结构版本 {from} 升级到 {current}。',
+  'shell.dataProblem.nativeUpgradeFailedAdvice': '升级时需要另存一份工作区。请腾出磁盘空间，然后重新载入再试一次。',
+  'shell.dataProblem.nativeUpgradeFailedAdviceNewer': '如果仍然失败，请在有更新的 Aiao Desktop 版本时安装它。',
+  'shell.dataProblem.nativeUpgradeFailedMessage':
+    'Aiao Desktop 无法将工作区数据库从结构版本 {from} 升级到 {current}。原来的数据没有改动。',
   'shell.dataProblem.nativeUpgradeFailedTitle': '工作区升级未完成',
   'shell.dataProblem.retainedTitle': '找到保留的工作区',
   'shell.dataProblem.retainedMessage': '准备卸载时保留的工作区仍在此设备上。',
