@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { chromium } from 'playwright';
+
+import { spawnOwned } from './owned-process.mjs';
 
 const START_TIMEOUT = 30_000;
 const WAIT_TIMEOUT = 30_000;
@@ -119,7 +120,7 @@ async function openPage(connection) {
  * @param {{ userDataDir: string }} options 用户数据目录，归调用方删除
  */
 export async function launchRealFocusChrome({ userDataDir }) {
-  const child = spawn(
+  const child = spawnOwned(
     chromium.executablePath(),
     [
       '--headless=new',
