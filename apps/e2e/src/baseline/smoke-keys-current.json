@@ -423,6 +423,7 @@
     "fileManagement.trashOpensInIconView",
     "fileManagement.trashOriginSurvivesReloadAndRename",
     "fileManagement.trashShortcutMovesItem",
+    "fileManagement.viewKeptAfterQuickClose",
     "finderNavigates",
     "finderSidebar.animatesWithPlaceholder",
     "finderSidebar.favouritesDragOut",

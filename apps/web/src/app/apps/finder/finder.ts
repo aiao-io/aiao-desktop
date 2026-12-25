@@ -128,6 +128,7 @@ import {
   type FileOperationRequest
 } from './finder-model';
 import { FinderSidebarOrder } from './finder-sidebar-order';
+import { FinderViewSaver } from './finder-view-saver';
 
 const COLUMN_WIDTH = 206.5;
 const COLUMN_MIN_WIDTH = 164;
@@ -141,8 +142,6 @@ const MIN_CONTENT_WIDTH = 400;
 const LIST_COL_MIN_WIDTH = 60;
 const LIST_COL_MAX_WIDTH = 480;
 const LIST_COL_KEY_STEP = 16;
-/** 视图设置写偏好库的去抖毫秒数：滑块拖动只落最后一次。 */
-const VIEW_SETTINGS_SAVE_DELAY = 250;
 
 /** 全局「显示所有文件扩展名」开关（与显示隐藏文件同一偏好域）。默认显示，保持现状。 */
 const SHOW_ALL_EXTENSIONS_KEY = 'com.apple.finder.AppleShowAllExtensions';
@@ -272,8 +271,9 @@ export class FinderApp implements FinderCommands {
   private dropHandled = false;
   private stopFileDrag?: () => void;
   private nativeDragRelease?: MouseEvent;
-  /** 视图设置写偏好库的去抖计时器。 */
-  private settingsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly viewSaver = new FinderViewSaver((key, settings) => {
+    void this.preferences.set(key, settings).catch((error: unknown) => this.errors.handleError(error));
+  });
   /** 新建的条目要等磁盘树刷出来才在列表里；记住它，下一帧把它滚进视野。 */
   private pendingReveal: DiskPath | null = null;
   private renameFocusToken = 0;
@@ -485,9 +485,7 @@ export class FinderApp implements FinderCommands {
       this.clearSpringFolder();
       this.stopFileDrag?.();
     });
-    destroyRef.onDestroy(() => {
-      if (this.settingsSaveTimer !== null) clearTimeout(this.settingsSaveTimer);
-    });
+    destroyRef.onDestroy(() => this.viewSaver.flush());
     afterNextRender(() => {
       const layout = this.layout().nativeElement;
       const body = this.body().nativeElement;
@@ -689,7 +687,7 @@ export class FinderApp implements FinderCommands {
         textSize: this.textSize,
         showExtensions: this.showExtensions,
         onToggleExtensions: () => this.toggleExtensions(),
-        onChanged: () => this.saveViewSettings()
+        onChanged: () => this.saveViewSettings(true)
       }
     );
   }
@@ -2264,8 +2262,8 @@ export class FinderApp implements FinderCommands {
     this.textSize.set(clamp(settings.textSize, TEXT_SIZE_MIN, TEXT_SIZE_MAX));
   }
 
-  /** 把当前视图设置写进目录的偏好键；滑块拖动期间去抖，只落最后一次。 */
-  private saveViewSettings(): void {
+  /** 把当前视图设置写进目录的偏好键；拖滑块时（`dragging`）等停下来再写。 */
+  private saveViewSettings(dragging = false): void {
     const path = this.path();
     if (!diskPathOf(path)) return;
     const settings: FinderViewSettings = {
@@ -2276,12 +2274,8 @@ export class FinderApp implements FinderCommands {
       gridSpacing: this.gridSpacing(),
       textSize: this.textSize()
     };
-    if (this.settingsSaveTimer !== null) clearTimeout(this.settingsSaveTimer);
-    this.settingsSaveTimer = setTimeout(() => {
-      void this.preferences
-        .set(viewSettingsKey(path), settings)
-        .catch((error: unknown) => this.errors.handleError(error));
-    }, VIEW_SETTINGS_SAVE_DELAY);
+    if (dragging) this.viewSaver.saveSoon(viewSettingsKey(path), settings);
+    else this.viewSaver.save(viewSettingsKey(path), settings);
   }
 }
 
