@@ -787,6 +787,14 @@ describe('WindowLayoutStore 写回', () => {
     expect(ctx.table.rows.find(row => row.key === key)?.value).toMatchObject({ windows: [{ appId: 'notes' }] });
   });
 
+  it('退出前存不下布局：只记日志，不拦住退出', async () => {
+    const ctx = await started();
+    ctx.wm.open('notes');
+    ctx.create.mockRejectedValueOnce(new Error('disk full'));
+    await expect(ctx.store.saveBeforeExit()).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith('退出前保存窗口布局失败', expect.any(Error));
+  });
+
   it('flush 把待写的布局立刻写出去（页面隐藏、关闭时用）；没有待写的就什么也不做', async () => {
     const ctx = await started();
     ctx.store.flush();

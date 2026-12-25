@@ -1,50 +1,149 @@
 {
   "measurement": "lan-connection-recovery",
-  "measuredAt": "2026-12-24T23:21:49.170Z",
-  "scope": "same-machine",
-  "accepts": [],
+  "measuredAt": "2026-12-25T02:53:55.810Z",
   "environment": {
     "os": "darwin",
     "arch": "arm64",
     "node": "v26.13.1",
     "browser": "160.0.8195.19"
   },
+  "scope": "same-machine",
+  "passed": true,
+  "failure": null,
+  "accepts": [],
+  "criteria": [
+    {
+      "criterion": "US-210 AC#3",
+      "covered": [
+        "错误配对码被拒绝，目标不进入已连接",
+        "新配对码连接成功，会话标出登记目标的名字与地址",
+        "主动断开后目标与会话都不再显示已连接，新码可以重新连接",
+        "网关停掉后不再显示已连接，重连明确失败",
+        "网关重启后旧配对码不能复用，新码可以恢复，目标身份不变"
+      ],
+      "notCovered": []
+    },
+    {
+      "criterion": "US-210 AC#4",
+      "covered": [
+        "没有登记目标时，会话里没有可选的远程目标，也不能发送",
+        "没有勾选授权声明就不能登记",
+        "没有授权编码的目标不能配对，也不出现在会话的目标里",
+        "新配对码连接成功，会话标出登记目标的名字与地址",
+        "删除已连接的目标后连接断开，会话里不再有这个目标"
+      ],
+      "notCovered": []
+    },
+    {
+      "criterion": "US-213 AC#11",
+      "covered": [
+        "错误配对码被拒绝，目标不进入已连接",
+        "新配对码连接成功，会话标出登记目标的名字与地址",
+        "网关停掉后不再显示已连接，重连明确失败"
+      ],
+      "notCovered": []
+    },
+    {
+      "criterion": "US-213 AC#12",
+      "covered": [
+        "一轮完整回复，另一轮停在进行中",
+        "会话回放：完成的一轮只出现一次，中断的一轮保留原文并标为中断",
+        "从回放继续同一会话并取得完整回复，之前的记录仍可读",
+        "断线后才说完的一轮，重连后补齐全文且只出现一次",
+        "网关没有中断会话的记录时明确说明，并能开始新会话"
+      ],
+      "notCovered": []
+    }
+  ],
+  "limits": [
+    "断线都由结束网关进程造成；网关仍在运行、只有网络中断的情形没有测",
+    "浏览器关闭了本地网络访问检查，真实浏览器的一次性授权提示没有测"
+  ],
   "steps": [
     {
+      "id": "unregistered",
+      "step": "没有登记目标时，会话里没有可选的远程目标，也不能发送",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:36.077Z"
+    },
+    {
+      "id": "consent",
+      "step": "没有勾选授权声明就不能登记",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:36.649Z"
+    },
+    {
+      "id": "capability",
+      "step": "没有授权编码的目标不能配对，也不出现在会话的目标里",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:38.258Z"
+    },
+    {
+      "id": "wrongCode",
       "step": "错误配对码被拒绝，目标不进入已连接",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:38.819Z"
+      "startedAt": "2026-12-25T02:53:41.173Z"
     },
     {
+      "id": "connected",
       "step": "新配对码连接成功，会话标出登记目标的名字与地址",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:39.010Z"
+      "startedAt": "2026-12-25T02:53:41.294Z"
     },
     {
+      "id": "disconnected",
+      "step": "主动断开后目标与会话都不再显示已连接，新码可以重新连接",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:41.867Z"
+    },
+    {
+      "id": "running",
       "step": "一轮完整回复，另一轮停在进行中",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:40.002Z"
+      "startedAt": "2026-12-25T02:53:45.527Z"
     },
     {
+      "id": "outage",
       "step": "网关停掉后不再显示已连接，重连明确失败",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:43.550Z",
+      "startedAt": "2026-12-25T02:53:46.362Z",
       "shown": "Gateway unavailable"
     },
     {
+      "id": "restarted",
       "step": "网关重启后旧配对码不能复用，新码可以恢复，目标身份不变",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:45.423Z"
+      "startedAt": "2026-12-25T02:53:47.437Z"
     },
     {
+      "id": "replayed",
       "step": "会话回放：完成的一轮只出现一次，中断的一轮保留原文并标为中断",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:45.659Z"
+      "startedAt": "2026-12-25T02:53:47.636Z"
     },
     {
+      "id": "continued",
       "step": "从回放继续同一会话并取得完整回复，之前的记录仍可读",
       "passed": true,
-      "startedAt": "2026-12-24T23:21:46.816Z"
+      "startedAt": "2026-12-25T02:53:48.326Z"
+    },
+    {
+      "id": "caughtUp",
+      "step": "断线后才说完的一轮，重连后补齐全文且只出现一次",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:49.136Z"
+    },
+    {
+      "id": "unrecoverable",
+      "step": "网关没有中断会话的记录时明确说明，并能开始新会话",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:51.661Z"
+    },
+    {
+      "id": "removed",
+      "step": "删除已连接的目标后连接断开，会话里不再有这个目标",
+      "passed": true,
+      "startedAt": "2026-12-25T02:53:54.412Z"
     }
   ]
 }

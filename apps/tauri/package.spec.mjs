@@ -342,6 +342,8 @@ test('宿主只给本地桌面窗口最小的 SQLite、文件和事件权限', a
     'allow-desktop-save-update',
     'allow-desktop-request-exit',
     'allow-desktop-exit-pending',
+    'allow-desktop-exit-received',
+    'allow-desktop-exit-asking',
     'allow-desktop-resolve-exit',
     'core:event:allow-listen',
     'core:event:allow-unlisten'

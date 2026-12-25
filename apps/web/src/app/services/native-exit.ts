@@ -11,6 +11,10 @@ export interface NativeExitRequest {
 export interface NativeExitHost {
   listen(listener: (request: NativeExitRequest) => void): Promise<() => void>;
   pending(): Promise<NativeExitRequest | null>;
+  /** 收到请求就确认，与答复分开：宿主据此分辨用户还在考虑，还是页面没有反应。 */
+  received(request: number): Promise<void>;
+  /** 询问打开了，等用户作答：宿主把应用带到用户眼前。 */
+  asking(request: number): Promise<void>;
   resolve(request: number, approved: boolean): Promise<void>;
 }
 
@@ -39,21 +43,38 @@ export function handleNativeQuitShortcut(
 /** 先开始监听再读取待决请求，避免启动或重载期间丢掉宿主的退出通知。 */
 export function connectNativeExit(
   host: NativeExitHost,
-  approve: (exit: () => Promise<void>, intent: NativeExitIntent) => Promise<boolean>,
+  approve: (exit: () => Promise<void>, intent: NativeExitIntent, asking: () => void) => Promise<boolean>,
   report: (error: unknown) => void
 ): () => void {
   let detach: (() => void) | undefined;
   let stopped = false;
   let latest = 0;
   let retry = false;
+  let asked = false;
+  const notify = (sent: Promise<void>): void => {
+    void sent.catch((error: unknown) => {
+      if (!stopped) report(error);
+    });
+  };
   const receive = ({ id, intent }: NativeExitRequest): void => {
-    if (stopped || id < latest || (id === latest && !retry)) return;
+    if (stopped || id < latest) return;
+    /* 重复送达的也确认：宿主每次开始等待都重新限时。 */
+    notify(host.received(id));
+    if (id === latest && !retry) {
+      if (asked) notify(host.asking(id));
+      return;
+    }
     latest = id;
     retry = false;
+    const asking = (): void => {
+      asked = true;
+      notify(host.asking(id));
+    };
     const resolve = async (approved: boolean): Promise<void> => {
       if (!stopped) await host.resolve(id, approved);
     };
-    void approve(() => resolve(true), intent)
+    void approve(() => resolve(true), intent, asking)
+      .finally(() => (asked = false))
       .then(approved => (approved ? undefined : resolve(false)))
       .catch((error: unknown) => {
         if (stopped) return;

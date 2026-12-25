@@ -22,10 +22,13 @@ class TestEditor extends TextEditApp {
   acceptSave() {
     this.choose('save');
   }
+
+  cancel() {
+    this.choose('cancel');
+  }
 }
 
-it('关闭协商保存新文档时，在下一次渲染之前就能取到恢复路径', async () => {
-  const path = ['Documents', 'draft.txt'];
+function setup(path: readonly string[]) {
   const win = testWindow('textedit');
   const write = vi.fn(async () => undefined);
   const store = {
@@ -53,10 +56,28 @@ it('关闭协商保存新文档时，在下一次渲染之前就能取到恢复�
   ]);
   vi.stubGlobal('window', new EventTarget());
   const editor = TestBed.runInInjectionContext(() => new TestEditor());
+  return { editor, win, write };
+}
+
+it('关闭协商保存新文档时，在下一次渲染之前就能取到恢复路径', async () => {
+  const path = ['Documents', 'draft.txt'];
+  const { editor, win, write } = setup(path);
   editor.editDraft();
   const approval = win.confirmClose?.();
   editor.acceptSave();
   await expect(approval).resolves.toBe(true);
   expect(write).toHaveBeenCalledWith(path, expect.any(Uint8Array));
   expect(win.restoreOptions()).toEqual({ file: 'draft.txt', nodePath: path });
+});
+
+it('只有真的询问要不要保存时才标记窗口在等用户决定', async () => {
+  const { editor, win } = setup(['Documents', 'draft.txt']);
+  expect(await win.confirmClose?.()).toBe(true);
+  expect(win.closeAsking()).toBe(false);
+  editor.editDraft();
+  const approval = win.confirmClose?.();
+  expect(win.closeAsking()).toBe(true);
+  editor.cancel();
+  expect(await approval).toBe(false);
+  expect(win.closeAsking()).toBe(false);
 });

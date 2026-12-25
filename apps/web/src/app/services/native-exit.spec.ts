@@ -16,6 +16,8 @@ function setup(initial: NativeExitRequest | null = null) {
       return detach;
     }),
     pending: vi.fn(async () => initial),
+    received: vi.fn<(request: number) => Promise<void>>(async () => undefined),
+    asking: vi.fn<(request: number) => Promise<void>>(async () => undefined),
     resolve: vi.fn<(request: number, approved: boolean) => Promise<void>>(async () => undefined)
   };
   const report = vi.fn();
@@ -111,10 +113,10 @@ describe('安装版原生退出桥', () => {
     });
     connectNativeExit(host, approve, report);
     await vi.waitFor(() => expect(host.resolve).toHaveBeenCalledExactlyOnceWith(4, false));
-    expect(approve).toHaveBeenLastCalledWith(expect.any(Function), 'erase-workspace');
+    expect(approve).toHaveBeenLastCalledWith(expect.any(Function), 'erase-workspace', expect.any(Function));
     request(5);
     await vi.waitFor(() => expect(host.resolve).toHaveBeenLastCalledWith(5, true));
-    expect(approve).toHaveBeenLastCalledWith(expect.any(Function), 'quit');
+    expect(approve).toHaveBeenLastCalledWith(expect.any(Function), 'quit', expect.any(Function));
     expect(report).not.toHaveBeenCalled();
   });
 
@@ -167,5 +169,67 @@ describe('安装版原生退出桥', () => {
     expect(host.pending).not.toHaveBeenCalled();
     request(1);
     expect(approve).not.toHaveBeenCalled();
+  });
+
+  it('一收到请求就确认，与答复分开；重复送达和重载后读回也各确认一次', async () => {
+    const { host, report, request } = setup({ id: 1, intent: 'quit' });
+    const choice = Promise.withResolvers<boolean>();
+    connectNativeExit(host, () => choice.promise, report);
+    await vi.waitFor(() => expect(host.received).toHaveBeenCalledExactlyOnceWith(1));
+    expect(host.resolve).not.toHaveBeenCalled();
+    request(1);
+    expect(host.received.mock.calls).toEqual([[1], [1]]);
+    choice.resolve(false);
+    await vi.waitFor(() => expect(host.resolve).toHaveBeenCalledExactlyOnceWith(1, false));
+    request(2);
+    request(1);
+    expect(host.received).toHaveBeenLastCalledWith(2);
+    expect(host.asking).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it('只有要询问用户时才让宿主显示窗口；询问还开着时再次请求，再显示一次', async () => {
+    const { host, report, request } = setup();
+    const choice = Promise.withResolvers<boolean>();
+    let ask: () => void = () => undefined;
+    const approve = vi.fn((_exit: () => Promise<void>, _intent: NativeExitIntent, asking: () => void) => {
+      ask = asking;
+      return choice.promise;
+    });
+    connectNativeExit(host, approve, report);
+    await vi.waitFor(() => expect(host.pending).toHaveBeenCalledOnce());
+    request(7);
+    request(7);
+    expect(host.asking).not.toHaveBeenCalled();
+    ask();
+    expect(host.asking).toHaveBeenCalledExactlyOnceWith(7);
+    request(7);
+    expect(host.asking.mock.calls).toEqual([[7], [7]]);
+    expect(approve).toHaveBeenCalledOnce();
+    choice.resolve(false);
+    await vi.waitFor(() => expect(host.resolve).toHaveBeenCalledExactlyOnceWith(7, false));
+    request(7);
+    expect(host.asking).toHaveBeenCalledTimes(2);
+  });
+
+  it('确认收到或显示窗口失败会报告，不影响询问与答复', async () => {
+    const { host, report, request } = setup();
+    const lost = new Error('receipt lost');
+    const covered = new Error('window missing');
+    host.received.mockRejectedValueOnce(lost);
+    host.asking.mockRejectedValueOnce(covered);
+    connectNativeExit(
+      host,
+      async (exit, _, asking) => {
+        asking();
+        await exit();
+        return true;
+      },
+      report
+    );
+    await vi.waitFor(() => expect(host.pending).toHaveBeenCalledOnce());
+    request(1);
+    await vi.waitFor(() => expect(host.resolve).toHaveBeenCalledExactlyOnceWith(1, true));
+    await vi.waitFor(() => expect(report.mock.calls).toEqual([[lost], [covered]]));
   });
 });

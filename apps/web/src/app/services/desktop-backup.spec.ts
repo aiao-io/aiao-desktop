@@ -10,9 +10,11 @@ import { MAX_DESKTOP_BACKUP_BYTES, decodeDesktopBackup, encodeDesktopBackup } fr
 import { DesktopData } from '../data/desktop-data';
 import * as desktopDatabase from '../data/desktop-database';
 import { DesktopLocationGuard } from '../data/desktop-location-guard';
+import { LOCATION_RECORD_FILE } from '../data/desktop-location-record';
 import { DESKTOP_SCHEMA_VERSION } from '../data/schema-version';
 import { SystemPreference } from '../data/system-preference.entity';
 import { configureServices } from '../testing/angular';
+import { FakeOpfs } from '../testing/fake-opfs';
 import { DesktopBackup } from './desktop-backup';
 import { FileSystem } from './file-system';
 
@@ -35,11 +37,12 @@ function setup(native = false) {
   };
   vi.stubGlobal('localStorage', localStorage);
   vi.stubGlobal('location', { origin: 'https://desktop.example' });
+  const opfs = new FakeOpfs();
   const browserStorage = {
     estimate: vi.fn(async () => ({ usage: 20, quota: 100 })),
     persisted: vi.fn(async () => false),
     persist: vi.fn(async () => true),
-    getDirectory: vi.fn(async () => ({}))
+    getDirectory: vi.fn(opfs.getDirectory)
   };
   vi.stubGlobal('navigator', {
     storage: browserStorage,
@@ -134,6 +137,7 @@ function setup(native = false) {
   filesystemFactory.mockReturnValue(filesystem);
   const workspacePath = vi.fn(async () => '/app/Aiao Desktop/workspace');
   const saveBackup = vi.fn<(archive: Blob) => Promise<boolean>>(async () => true);
+  const discard = vi.fn(async () => undefined);
   if (native) {
     const backend: desktopDatabase.DesktopNativeBackend = {
       kind: 'tauri',
@@ -143,7 +147,7 @@ function setup(native = false) {
       filesystem: () => filesystem as never,
       workspacePath,
       saveBackup,
-      discard: vi.fn(),
+      discard,
       erase: vi.fn()
     };
     const resolveBackend = desktopDatabase.desktopBackendOf;
@@ -169,9 +173,11 @@ function setup(native = false) {
     backup: TestBed.inject(DesktopBackup),
     storage,
     adapter,
+    opfs,
     browserStorage,
     workspacePath,
     saveBackup,
+    discard,
     finishStartup,
     order,
     rows,
@@ -378,8 +384,8 @@ describe('桌面完整备份服务', () => {
     expect(filesystem.dispose).toHaveBeenCalledOnce();
   });
 
-  it('恢复先校验再起 Worker，成功后切换代际，清理中断只针对临时目标', async () => {
-    const { backup, localStorage } = setup();
+  /** 每条消息都立即报告成功的恢复 Worker；返回收到的消息。 */
+  function stubRestoreWorker() {
     const messages: { worker?: string; data: unknown }[] = [];
     class WorkerStub {
       onMessage?: (event: MessageEvent) => void;
@@ -401,23 +407,60 @@ describe('桌面完整备份服务', () => {
       }
     }
     vi.stubGlobal('Worker', WorkerStub);
-    await expect(backup.restore(new Blob(['broken']))).rejects.toThrow();
-    expect(messages).toEqual([]);
-    const archive = await encodeDesktopBackup({
+    return messages;
+  }
+
+  const restorable = () =>
+    encodeDesktopBackup({
       schema: DESKTOP_SCHEMA_VERSION,
       createdAt: new Date().toISOString(),
       sourceOrigin: 'https://old.example',
       database: new Blob(['db']),
       files: []
     });
+
+  it('恢复先校验再起 Worker，成功后切换代际，清理中断只针对临时目标', async () => {
+    const { backup, localStorage, opfs } = setup();
+    const messages = stubRestoreWorker();
+    await expect(backup.restore(new Blob(['broken']))).rejects.toThrow();
+    expect(messages).toEqual([]);
+    const archive = await restorable();
     await backup.restore(archive);
     const active = JSON.parse(localStorage.getItem('aiao-desktop:data-location') ?? '{}').active;
     expect(active).toMatch(/^[a-f0-9]{12}$/);
+    expect(JSON.parse(opfs.text(LOCATION_RECORD_FILE) ?? '')).toMatchObject({ active, supersedes: [null] });
     localStorage.setItem('aiao-desktop:restore-pending', JSON.stringify({ version: 1, generation: 'abcdef123456' }));
     await backup.cleanupInterruptedRestore();
     expect(messages).toEqual([
       { worker: 'aiao-desktop-restore', data: { generation: active, baseHref: '/', archive } },
       { worker: 'aiao-desktop-restore-discard', data: { generation: 'abcdef123456', baseHref: '/' } }
     ]);
+  });
+
+  it('盘上的记录写不下时恢复失败，原来的数据仍是当前', async () => {
+    const { backup, localStorage, opfs } = setup();
+    const messages = stubRestoreWorker();
+    opfs.failWrite = () => new DOMException('No space left', 'QuotaExceededError');
+    await expect(backup.restore(await restorable())).rejects.toThrow('No space left');
+    expect(localStorage.getItem('aiao-desktop:data-location')).toBeNull();
+    expect(localStorage.getItem('aiao-desktop:restore-pending')).toBeNull();
+    expect(messages.map(message => message.worker)).toEqual(['aiao-desktop-restore', 'aiao-desktop-restore-discard']);
+  });
+
+  it('安装版的位置由宿主登记，不在 WebView 里另写一份记录', async () => {
+    const { backup, localStorage, browserStorage, discard } = setup(true);
+    vi.doMock('../data/desktop-restore-prepare', () => ({ prepareDesktopGeneration: async () => undefined }));
+    vi.spyOn(desktopDatabase, 'createDesktopDatabase').mockReturnValue({
+      getAdapter: async () => ({}),
+      destroy: async () => undefined
+    } as never);
+    await backup.restore(await restorable());
+    const { active } = JSON.parse(localStorage.getItem('aiao-desktop:data-location') ?? '{}');
+    expect(active).toMatch(/^[a-f0-9]{12}$/);
+    localStorage.setItem('aiao-desktop:restore-pending', JSON.stringify({ version: 1, generation: 'abcdef123456' }));
+    await backup.cleanupInterruptedRestore();
+    expect(discard).toHaveBeenCalledExactlyOnceWith('abcdef123456');
+    expect(browserStorage.getDirectory).not.toHaveBeenCalled();
+    vi.doUnmock('../data/desktop-restore-prepare');
   });
 });

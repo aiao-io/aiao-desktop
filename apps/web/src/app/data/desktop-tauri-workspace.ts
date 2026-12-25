@@ -143,6 +143,8 @@ export const tauriExitHost: NativeDesktopExitHost = {
   listen: listener =>
     listen<NativeExitRequest>('desktop-exit-requested', event => listener(event.payload), { target: 'main' }),
   pending: () => invoke<NativeExitRequest | null>('desktop_exit_pending'),
+  received: request => invoke<void>('desktop_exit_received', { request }),
+  asking: request => invoke<void>('desktop_exit_asking', { request }),
   resolve: (request, approved) => invoke<void>('desktop_resolve_exit', { request, approved })
 };
 

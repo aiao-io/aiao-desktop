@@ -132,6 +132,33 @@ export function subscribeEvents(tsUrl, kinds) {
   return events;
 }
 
+/** 恢复替身认得的提示：`hold` 停在半路不再结束；`late` 先送一半，网关被停掉以后才说完。 */
+export const RECOVERY = Object.freeze({
+  complete: 'LAN recovery: complete',
+  hold: 'LAN recovery: hold',
+  late: 'LAN recovery: finish after stop'
+});
+/** 受验目标停掉网关后，在模型替身上发这个事件，放出 `late` 的后一半。 */
+export const GATEWAY_STOPPED = 'gateway-stopped';
+
+/** 真实崩溃里模型不知道网关已经没了，会把回复照常送完。 */
+async function lateReply(body, res, stopped) {
+  const send = startReply(body, res);
+  const append = text => send({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } });
+  send({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+  append('桌面');
+  await stopped;
+  append('恢复');
+  send({ type: 'content_block_stop', index: 0 });
+  send({
+    type: 'message_delta',
+    delta: { stop_reason: 'end_turn', stop_sequence: null },
+    usage: { output_tokens: 4 }
+  });
+  send({ type: 'message_stop' });
+  res.end();
+}
+
 const alphabet = 'abcdefghijklmnopqrstuvwxyz0123';
 
 /** 模型替身：text 段流 30 个增量；permission 段回文件工具；工具结果后续一律纯文本。 */
@@ -156,7 +183,11 @@ export async function lanModelServer(port, mode) {
       typeof content === 'string' ? content : (
         content?.flatMap?.(block => (block.type === 'text' ? [block.text] : [])).join('\n')
       );
-    if (mode === '--recovery-model') return textReply(body, res, text?.trim() !== 'LAN recovery: hold');
+    if (mode === '--recovery-model') {
+      const prompt = text?.trim();
+      if (prompt === RECOVERY.late) return lateReply(body, res, once(server, GATEWAY_STOPPED));
+      return textReply(body, res, prompt !== RECOVERY.hold);
+    }
     const created = /^Create ([\w.-]+)$/mu.exec(text ?? '');
     if (created) return toolReply(body, res, fileTool, { name: created[1], content: 'const value = 1;' });
     const send = startReply(body, res);

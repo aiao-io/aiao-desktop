@@ -106,11 +106,17 @@ final class Probe: NSObject, WKURLSchemeHandler, WKScriptMessageHandler, WKNavig
             view.load(URLRequest(url: url))
             let timer = Timer(timeInterval: 0.15, repeats: true) { _ in
                 view.evaluateJavaScript("globalThis.__aiaoNativeDesktopProbe?.(); true") { _, error in
-                    if let error { FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(4) }
+                    // 脚本固定返回 true，「类型不支持」只表示这次求值没等到答复：桌面带 COOP，提交页面时 WebKit 会换进程。
+                    // 下一次计时再问；页面脚本抛的错是别的错误码，网页进程崩溃见 webViewWebContentProcessDidTerminate。
+                    guard let error, (error as? WKError)?.code != .javaScriptResultTypeIsUnsupported else { return }
+                    FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(4)
                 }
             }
             RunLoop.main.add(timer, forMode: .common)
         }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        FileHandle.standardError.write(Data("The web content process terminated".utf8)); exit(5)
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
         FileHandle.standardError.write(Data(error.localizedDescription.utf8)); exit(1)

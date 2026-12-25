@@ -1,4 +1,10 @@
-import { DATA_LOCATION_KEY, DataSelectionStorage, RESTORE_PENDING_KEY, dataLocation } from './desktop-data-location';
+import {
+  DATA_LOCATION_KEY,
+  DataSelectionStorage,
+  RESTORE_PENDING_KEY,
+  dataLocation,
+  serializeDataSelection
+} from './desktop-data-location';
 
 export const ERASE_PENDING_KEY = 'aiao-desktop:erase-pending';
 export interface WorkspaceSelectionStorage extends DataSelectionStorage {
@@ -71,17 +77,17 @@ export function beginDesktopErase(storage: WorkspaceSelectionStorage, generation
 
 /** 调用者持有恢复、启动、磁盘、写入锁；仅删除本产品数据库与文件体，不清空整个 Origin。 */
 export function resumeDesktopErase(storage: WorkspaceSelectionStorage, host: DesktopEraseHost): Promise<boolean> {
-  return resumeDesktopEraseWith(storage, () => eraseAllDesktopData(host));
+  return resumeDesktopEraseWith(storage, generation => eraseDesktopData(host, generation));
 }
 
 export async function resumeDesktopEraseWith(
   storage: WorkspaceSelectionStorage,
-  erase: () => Promise<void>
+  erase: (generation: string) => Promise<void>
 ): Promise<boolean> {
   const generation = pendingEraseGeneration(storage);
   if (generation === null) return false;
-  await storage.setItem(DATA_LOCATION_KEY, JSON.stringify({ version: 1, active: generation, previous: null }));
-  await erase();
+  await storage.setItem(DATA_LOCATION_KEY, serializeDataSelection({ active: generation, previous: null }));
+  await erase(generation);
   await storage.removeItem(RESTORE_PENDING_KEY);
   await storage.removeItem(ERASE_PENDING_KEY);
   return true;
@@ -92,25 +98,30 @@ export async function resumeDesktopEraseWith(
  * 直接删除本产品数据库与文件体。只会在用户确认抹除、且持有抹除所需的全部锁时调用。
  */
 export async function forceDesktopErase(host: DesktopEraseHost): Promise<void> {
-  await eraseAllDesktopData(host);
+  await eraseDesktopData(host, null);
 }
 
-async function eraseAllDesktopData(host: DesktopEraseHost): Promise<void> {
+/** 各种桌面条目的名字，第一个分组是代际（默认库没有）。 */
+const DESKTOP_FILES = [
+  /^aiao-desktop(?:-([a-f0-9]{12}))?(?:@\d+_\d+)?\.sqlite(?:-journal|-wal|-shm)?$/,
+  /^aiao-desktop-files(?:-([a-f0-9]{12}))?$/
+];
+const DESKTOP_DATABASES = [/^aiao-desktop(?:-([a-f0-9]{12}))?(?:@\d+_\d+)?\.sqlite\.db$/];
+
+/**
+ * `kept` 是抹除后要用的新代际，`null` 表示一个不留。意图删掉了却没写盘时，重开会把做完的抹除再做一遍，
+ * 那时新代际里已经有用户新存的内容；正常抹除时它还没有任何文件，留着它不影响「全部删掉」。
+ */
+async function eraseDesktopData(host: DesktopEraseHost, kept: string | null): Promise<void> {
+  const erasable = (patterns: readonly RegExp[]) => (name: string) =>
+    patterns.some(pattern => {
+      const match = pattern.exec(name);
+      return match !== null && (kept === null || match[1] !== kept);
+    });
   const files = await host.listFiles();
-  for (const name of files.filter(isDesktopFile)) await host.removeFile(name);
+  for (const name of files.filter(erasable(DESKTOP_FILES))) await host.removeFile(name);
   const databases = await host.listDatabases();
-  for (const name of databases.filter(isDesktopDatabase)) await host.removeDatabase(name);
-}
-
-function isDesktopFile(name: string): boolean {
-  return (
-    /^aiao-desktop(?:-[a-f0-9]{12})?(?:@\d+_\d+)?\.sqlite(?:-journal|-wal|-shm)?$/.test(name) ||
-    /^aiao-desktop-files(?:-[a-f0-9]{12})?$/.test(name)
-  );
-}
-
-function isDesktopDatabase(name: string): boolean {
-  return /^aiao-desktop(?:-[a-f0-9]{12})?(?:@\d+_\d+)?\.sqlite\.db$/.test(name);
+  for (const name of databases.filter(erasable(DESKTOP_DATABASES))) await host.removeDatabase(name);
 }
 
 export function browserEraseHost(): DesktopEraseHost {

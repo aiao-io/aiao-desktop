@@ -308,7 +308,7 @@ export class DesktopPage {
   private bindNativeExit(data: DesktopData): void {
     const host = this.nativeExit;
     if (!host) return;
-    const approve = (exit: () => Promise<void>, intent: NativeExitIntent): Promise<boolean> => {
+    const approve = (exit: () => Promise<void>, intent: NativeExitIntent, asking: () => void): Promise<boolean> => {
       const covered = this.session.locked() || this.session.sleep() !== 'awake' || this.session.confirm() !== null;
       if (covered && this.wm.windows().some(win => win.hasUnsavedChanges())) {
         this.toast.show(this.i18n.t('shell.toast.unlockBeforeExit'));
@@ -325,7 +325,7 @@ export class DesktopPage {
           if (intent === 'retain-workspace') await data.retainWorkspaceOnExit();
           await exit();
         });
-      });
+      }, asking);
     };
     inject(DestroyRef).onDestroy(connectNativeExit(host, approve, error => this.reportNativeExitError(error)));
   }

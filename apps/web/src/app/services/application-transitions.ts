@@ -1,5 +1,5 @@
 import { I18N } from '@aiao/rx-i18n-angular';
-import { DestroyRef, Service, Signal, inject, signal } from '@angular/core';
+import { DestroyRef, Service, Signal, inject } from '@angular/core';
 
 import { DesktopAppId } from './desktop-apps';
 import { DesktopWindow } from './desktop-window';
@@ -64,7 +64,7 @@ export class ApplicationTransitions {
   }
 
   track(win: DesktopWindow): AppWindowLease {
-    const confirming = signal(false);
+    const confirming = win.closeAsking;
     const controller = new AbortController();
     let resolveReady: () => void = () => undefined;
     let rejectReady: (error: unknown) => void = () => undefined;

@@ -208,6 +208,8 @@ fn main() {
                 engine_check::grant(app.handle())?;
                 engine_check::spawn_watchdog(app.handle().clone());
             }
+            #[cfg(target_os = "macos")]
+            exit::guard_terminate(app.handle())?;
             // 主窗口在配置里是 `create: false`：从同一份配置建窗，才能装上新窗口与下载的处理。
             let config = app
                 .config()
@@ -240,6 +242,8 @@ fn main() {
             updater::desktop_save_update,
             exit::desktop_request_exit,
             exit::desktop_exit_pending,
+            exit::desktop_exit_received,
+            exit::desktop_exit_asking,
             exit::desktop_resolve_exit,
             engine_check::desktop_engine_check_report,
             engine_check::desktop_engine_check_activate,

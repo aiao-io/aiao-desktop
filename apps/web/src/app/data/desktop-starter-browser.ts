@@ -1,4 +1,6 @@
 import { DATA_LOCATION_KEY } from './desktop-data-location';
+import { durableSelection, LOCATION_RECORD_FILE, settleBrowserDataLocation } from './desktop-location-record';
+import { removeOpfsEntry, writeOpfsFile } from './desktop-opfs';
 import {
   installInitialWorkspace,
   MAX_WORKSPACE_ARCHIVE_BYTES,
@@ -9,9 +11,10 @@ import {
 const SHA256_HEX = /^[0-9a-f]{64}$/u;
 const FETCH_TIMEOUT_MS = 10_000;
 
-/** 只在支持跨标签互斥的空浏览器存储中安装同源内置卷。 */
+/** 先对照盘上的记录改正过时的指针，再只在支持跨标签互斥的空浏览器存储中安装同源内置卷。 */
 export async function prepareBrowserInitialWorkspace(checksum: string, base: string): Promise<boolean> {
   if (!SHA256_HEX.test(checksum)) throw new Error('The built-in desktop volume checksum is invalid.');
+  await settleBrowserDataLocation();
   const { locks, storage } = navigator;
   if (
     !locks ||
@@ -21,20 +24,26 @@ export async function prepareBrowserInitialWorkspace(checksum: string, base: str
     typeof DecompressionStream !== 'function'
   )
     return false;
-  const selection = localStorage;
+  const selection = durableSelection(localStorage);
   if (selection.getItem(DATA_LOCATION_KEY) !== null && selection.getItem(STARTER_PENDING_KEY) === null) return false;
   const root = await storage.getDirectory();
   return installInitialWorkspace(
     {
       storage: selection,
       exclusive: (lock, task) => locks.request(lock, task),
-      isEmpty: async () => (await root.keys().next()).done === true && (await indexedDB.databases()).length === 0,
-      write: (path, contents) => writeFile(root, path, contents),
-      discard: name => discard(root, name),
+      isEmpty: async () => (await holdsNoData(root)) && (await indexedDB.databases()).length === 0,
+      write: (path, contents) => writeOpfsFile(root, path, contents),
+      discard: name => removeOpfsEntry(root, name),
       generation: () => hex(crypto.getRandomValues(new Uint8Array(6)))
     },
     async () => readInitialWorkspaceArchive(await fetchArchive(checksum, base))
   );
+}
+
+/** 位置记录（含浏览器写它时的临时文件）不是用户数据：首次安装断在写记录时，重开仍要能装。 */
+async function holdsNoData(root: FileSystemDirectoryHandle): Promise<boolean> {
+  for await (const name of root.keys()) if (!name.startsWith(LOCATION_RECORD_FILE)) return false;
+  return true;
 }
 
 async function fetchArchive(checksum: string, base: string): Promise<ArrayBuffer> {
@@ -62,27 +71,4 @@ async function fetchArchive(checksum: string, base: string): Promise<ArrayBuffer
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
-}
-
-async function writeFile(root: FileSystemDirectoryHandle, path: readonly string[], contents: Uint8Array<ArrayBuffer>) {
-  let directory = root;
-  for (const part of path.slice(0, -1)) directory = await directory.getDirectoryHandle(part, { create: true });
-  const file = await directory.getFileHandle(path[path.length - 1], { create: true });
-  const stream = await file.createWritable();
-  try {
-    const bytes = contents.buffer.slice(contents.byteOffset, contents.byteOffset + contents.byteLength);
-    await stream.write(bytes);
-    await stream.close();
-  } catch (error) {
-    await stream.abort().catch(() => undefined);
-    throw error;
-  }
-}
-
-async function discard(root: FileSystemDirectoryHandle, name: string): Promise<void> {
-  try {
-    await root.removeEntry(name, { recursive: true });
-  } catch (error) {
-    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
-  }
 }

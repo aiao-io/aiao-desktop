@@ -13,7 +13,7 @@
 
 边界：候选是 ad-hoc 签名，两个版本的 schema 相同；只核对进程、包签名和落盘的工作区，不核对界面。官方更新源（#1）与真实设备（#8）仍待验收。
 
-**AC#2 改回待补**：macOS 上从 Dock 图标菜单退出、注销或关机走的是 AppKit 的 `terminate`，而应用只拦住了菜单栏的「退出」和关窗。锁定的 `tao 0.37.2` 与 Tauri 都没有实现 `applicationShouldTerminate:`，所以这条路径上不会出现未保存确认，文稿草稿又只在内存里。这是读代码得出的，没有带着未保存文稿实测；此前的 macOS 记录验过应用内的「存储工作并退出」、`⌘Q` 和窗口菜单，没有验过这条路径；Windows 不走 `terminate`。
+**AC#2 改回待补**：macOS 上从 Dock 图标菜单退出、注销或关机走的是 AppKit 的 `terminate`，而应用原来只拦住了菜单栏的「退出」和关窗。锁定的 `tao 0.37.2` 与 Tauri 都没有实现 `applicationShouldTerminate:`，所以从 Dock 退出不出现未保存确认，文稿直接丢失。2026-12-25 在 GitHub 的 macOS 机器上[实测确认](https://github.com/aiao-io/aiao-desktop/actions/runs/51694841386)，随后由宿主自己答复这个回调：先询问，窗口隐藏或最小化时带到前面；页面 10 秒没有确认收到就答复先不退出。验收脚本是 `apps/tauri/macos-exit-acceptance.mjs`，由引擎检查的 macOS 任务运行；2026-12-25 [第一轮](https://github.com/aiao-io/aiao-desktop/actions/runs/51716988783) 6 步全部通过。它靠模拟按键，偶尔丢键，稳定之前不作为必过项，通过的回执归档之前本条保持待补。注销和关机走同一个回调，没有实测，待真实设备验收。Windows 不走 `terminate`。
 
 2026-12-24，[引擎检查第 3 次运行](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上补齐 AC#2 与 AC#4 在 Windows 上缺的三项，两组各 13 步全部通过（Windows Server 2025 x64，隔离候选 `0.1.0` 与 `0.1.1`，未签名）：
 

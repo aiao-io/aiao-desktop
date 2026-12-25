@@ -2,13 +2,17 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { once } from 'node:events';
-import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, join, relative, sep } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const POWERSHELL_TIMEOUT_MS = 120_000;
+/** 全部进程的命令行加起来会超过默认的 1 MiB。 */
+const POWERSHELL_OUTPUT_BYTES = 16 * 1024 * 1024;
 const INSTALLER_TIMEOUT_MS = 5 * 60_000;
+/** 文件或目录还被别的进程占着时，Windows 上删除会得到的错误码。 */
+const IN_USE = ['EACCES', 'EBUSY', 'ENOTEMPTY', 'EPERM'];
 
 export const sha256File = async path => {
   const hash = createHash('sha256');
@@ -29,6 +33,7 @@ export function powershell(script, input = {}) {
     {
       encoding: 'utf8',
       timeout: POWERSHELL_TIMEOUT_MS,
+      maxBuffer: POWERSHELL_OUTPUT_BYTES,
       env: { ...process.env, AIAO_LIFECYCLE_INPUT: JSON.stringify(input) }
     }
   );
@@ -90,6 +95,29 @@ export function runningWebviews(pid) {
     )
   ].flat();
 }
+
+/** 本机全部进程；别的账户的进程读不到路径和命令行，这两项为 null。 */
+export function listProcesses() {
+  return [
+    powershell(
+      `ConvertTo-Json -Compress @(Get-CimInstance Win32_Process | ForEach-Object { [ordered]@{ id = $_.ProcessId; name = $_.Name; path = $_.ExecutablePath; command = $_.CommandLine } })`
+    )
+  ].flat();
+}
+
+/** 程序在这些目录里、或命令行提到它们的进程。Windows 路径不分大小写。 */
+export function processesUsing(processes, directories) {
+  const wanted = directories.map(directory => directory.toLowerCase());
+  const mentions = text => wanted.some(directory => text?.toLowerCase().includes(directory));
+  return processes.filter(({ path, command }) => mentions(path) || mentions(command));
+}
+
+/** 用着这份应用数据的 WebView2：每个子进程的命令行都带 `--user-data-dir`。 */
+export const webviewsUsing = (processes, data) =>
+  processesUsing(processes, [data]).filter(({ name }) => name.toLowerCase() === 'msedgewebview2.exe');
+
+export const describeProcesses = processes =>
+  processes.map(({ id, name, path }) => `${name} (${id}) ${path ?? 'unknown path'}`).join('; ') || 'none';
 
 /** 只对给定程序加出站阻断规则；返回撤销函数。防火墙没开时规则不生效，直接报错。 */
 export function blockOutbound(programs) {
@@ -198,10 +226,23 @@ export async function freePort() {
   return port;
 }
 
+/** `message` 可以是函数：只在超时那一刻调用，用来写清当时的现场。 */
 export async function waitUntil(check, message, { timeout = 60_000, interval = 250 } = {}) {
   const deadline = Date.now() + timeout;
   while (!(await check())) {
-    assert.ok(Date.now() < deadline, message);
+    if (Date.now() >= deadline) assert.fail(typeof message === 'function' ? message() : message);
+    await delay(interval);
+  }
+}
+
+/** 进程退出后系统释放句柄还可能晚一点：只对「被占用」重试，次数用完就抛最后一次的错误。 */
+export async function removeDirectory(path, { attempts = 20, interval = 500, remove = rmSync } = {}) {
+  for (let left = attempts - 1; ; left--) {
+    try {
+      return remove(path, { recursive: true, force: true });
+    } catch (error) {
+      if (left === 0 || !IN_USE.includes(error.code)) throw error;
+    }
     await delay(interval);
   }
 }

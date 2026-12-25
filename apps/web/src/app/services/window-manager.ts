@@ -1,6 +1,6 @@
 import { I18N } from '@aiao/rx-i18n-angular';
 import { DOCUMENT } from '@angular/common';
-import { Service, computed, effect, inject, signal, untracked } from '@angular/core';
+import { Injector, Service, computed, effect, inject, signal, untracked } from '@angular/core';
 
 import { ApplicationRegistry } from './application-registry';
 
@@ -45,6 +45,7 @@ export class WindowManager {
   private readonly toast = inject(Toast);
   private readonly runtime = inject(ApplicationRuntime);
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private readonly i18nRuntime = inject(I18N, { optional: true }) ?? undefined;
   private readonly root = this.document.documentElement;
 
@@ -316,9 +317,22 @@ export class WindowManager {
     return this.closeWindows(this.windowsState());
   }
 
-  /** 退出原生进程：复用关闭协商，但让布局和窗口保持原样，直到宿主退出。 */
-  confirmProcessExit(exit: () => Promise<void>): Promise<boolean> {
-    return (this.exitRequest ??= this.prepareProcessExit(exit).finally(() => {
+  /**
+   * 退出原生进程：复用关闭协商，但让布局和窗口保持原样，直到宿主退出。
+   * `asking` 在询问打开时调用，能立即答复就不调用：应用可能被隐藏或最小化，宿主要先让用户看见询问。
+   */
+  confirmProcessExit(exit: () => Promise<void>, asking?: () => void): Promise<boolean> {
+    if (this.exitRequest) return this.exitRequest;
+    /* 看状态而不看协商走到哪里：询问可能在退出之前就因为关窗而开着。 */
+    const open = computed(() => this.windowsState().some(win => win.closeAsking()));
+    const watch = effect(
+      () => {
+        if (open()) untracked(() => asking?.());
+      },
+      { injector: this.injector }
+    );
+    return (this.exitRequest = this.prepareProcessExit(exit).finally(() => {
+      watch.destroy();
       this.exitCommittingState.set(false);
       this.exitRequest = null;
     }));

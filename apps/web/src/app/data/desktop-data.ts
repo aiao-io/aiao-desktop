@@ -14,6 +14,7 @@ import {
   tolerantStorage
 } from './desktop-erase';
 import { DATA_WRITE_LOCK } from './desktop-location-guard';
+import { durableSelection, settleBrowserDataLocation } from './desktop-location-record';
 import { RESTORE_LOCK } from './desktop-restore';
 import { keyIs, migrateDesktopSchema } from './desktop-schema-migration';
 import { isInitialWorkspaceSchema, stampInitialWorkspace } from './desktop-starter';
@@ -203,12 +204,13 @@ export class DesktopData {
         await resumeDesktopEraseWith(backend.selectionStorage, () => backend.erase());
         return;
       }
-      const storage = tolerantStorage(() => localStorage);
-      beginDesktopErase(storage, generation);
+      const local = tolerantStorage(() => localStorage);
+      const storage = durableSelection(local, { bestEffort: true });
+      await beginDesktopErase(storage, generation);
       const adapter = await this.sqliteAdapter();
       await adapter.disconnect();
       if (await resumeDesktopErase(storage, browserEraseHost())) return;
-      if (!storage.failed) return;
+      if (!local.failed) return;
       await forceDesktopErase(browserEraseHost());
     });
   }
@@ -266,8 +268,13 @@ export class DesktopData {
         await this.withWorkspaceIdle(() => resumeDesktopEraseWith(storage, () => backend.erase()));
     } else {
       const storage = tolerantStorage(() => localStorage);
-      if (pendingEraseGeneration(storage) !== null)
-        await this.withWorkspaceIdle(() => resumeDesktopErase(storage, browserEraseHost()));
+      if (pendingEraseGeneration(storage) !== null) {
+        /* 盘上留下的可能是早已做完的意图，续做会删掉后来恢复的数据：先对照记录，读不出来就停在这里，重新载入再试。 */
+        await settleBrowserDataLocation();
+        await this.withWorkspaceIdle(() =>
+          resumeDesktopErase(durableSelection(storage, { bestEffort: true }), browserEraseHost())
+        );
+      }
     }
     return this.tabs.exclusive(() => this.open(), STARTUP_LOCK);
   }

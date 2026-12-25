@@ -30,6 +30,18 @@ function isResumeFiller({ type, message }) {
   return message.content.length === 1 && message.content[0].text === 'No response requested.';
 }
 
+/** 模型自己说完了这一轮。接口报错写成 `<synthetic>`，也带 stop_reason，不算说完。 */
+function endsTurn({ type, message }) {
+  if (type !== 'assistant' || message?.model === '<synthetic>') return false;
+  return message?.stop_reason === 'end_turn' || message?.stop_reason === 'stop_sequence';
+}
+
+/** 日志里有、转录里还没有的正文。网关崩溃后子进程会接着写，转录也可能比日志长。 */
+function unwrittenText(journal, transcript) {
+  if (journal.startsWith(transcript)) return journal.slice(transcript.length);
+  return transcript.startsWith(journal) ? '' : journal;
+}
+
 /** 同一条 Claude 回复可按内容块写成多条 JSONL 记录；分页前还原为一条消息。 */
 function* groupMessages(messages) {
   for (let i = 0; i < messages.length; i++) {
@@ -86,12 +98,16 @@ function replay(messages, interrupted, receipts) {
   let receipt;
   let calls;
   const placed = new Set();
-  let delivered = '';
+  let written = '';
+  let ended = false;
   let thinkingCount = 0;
   function finish() {
     const missingTools = calls && [...calls.values()].filter(call => !placed.has(call.id));
-    if (receipt) {
-      const { context, environment, outcome, usage } = receipt;
+    /* 网关崩溃后由子进程说完的一轮没有回执，转录就是结果；已记下取消或失败的照原样。 */
+    const orphaned = turn && !turn.outcome && ended;
+    const settled = orphaned ? { outcome: 'complete', environment: turn.environment } : receipt;
+    if (settled) {
+      const { context, environment, outcome, usage } = settled;
       if (rows.at(-1)?.role !== 'assistant' || missingTools?.length)
         rows.push({ role: 'assistant', text: '', ...(missingTools?.length && { tools: missingTools }) });
       Object.assign(rows.at(-1), {
@@ -101,8 +117,8 @@ function replay(messages, interrupted, receipts) {
         ...(usage && { usage })
       });
     }
-    if (!turn) return;
-    const tail = turn.text.startsWith(delivered) ? turn.text.slice(delivered.length) : turn.text;
+    if (!turn || orphaned) return;
+    const tail = unwrittenText(turn.text, written);
     rows.push(replayOutcome(turn, tail, turn.thinking?.slice(thinkingCount), missingTools));
   }
   for (const message of groupMessages(messages)) {
@@ -116,12 +132,14 @@ function replay(messages, interrupted, receipts) {
       turns.delete(message.uuid);
       calls = new Map((receipt?.tools ?? turn?.tools ?? []).map(call => [call.id, call]));
       placed.clear();
-      delivered = '';
+      written = '';
+      ended = false;
       thinkingCount = 0;
     }
     const row = publicRow(message, calls, placed);
+    if (message.type === 'assistant') ended = endsTurn(message);
     if (turn && message.type === 'assistant' && Array.isArray(message.message?.content)) {
-      delivered += message.message.content
+      written += message.message.content
         .filter(block => block.type === 'text')
         .map(block => block.text)
         .join('');

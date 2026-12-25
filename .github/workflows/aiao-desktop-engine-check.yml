@@ -54,8 +54,10 @@ on:
 permissions:
   contents: read
 
+# 一个并发组里只留一个排队中的运行，后来的会取消先排队的。手动触发按平台另成一组：
+# 否则在 main 上手动只跑 macOS，会顶掉正在排队的推送运行，那次提交的 Windows 就没有验过。
 concurrency:
-  group: aiao-desktop-engine-check-${{ github.ref }}
+  group: aiao-desktop-engine-check-${{ github.event_name }}-${{ inputs.platform || 'all' }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -134,6 +136,29 @@ jobs:
         run: >-
           node apps/tauri/verify-embedded-web.mjs dist/apps/web/browser apps/tauri/src-tauri/target/debug/build "$EXECUTABLE"
 
+      # 从 Dock 退出时先询问未保存的文稿（US-012 AC#2）。界面经系统辅助功能接口操作，要先给这台一次性 runner
+      # 上的进程授权，所以只在 GitHub 托管的机器上跑，不改真机的授权；同样的写法见 aiao-desktop-voiceover.yml。
+      # 模拟按键在这台 runner 上偶尔丢失，还没有连续稳定过：失败只留下证据，不算这次检查失败。
+      - name: Quit from the Dock with an unsaved document
+        id: macos-exit
+        continue-on-error: true
+        if: ${{ !cancelled() && runner.os == 'macOS' && runner.environment == 'github-hosted' && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.locate.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          columns='service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified'
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" '/Library/Application Support/com.apple.TCC/TCC.db'; do
+            for client in /bin/bash /usr/bin/osascript /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner "$(which node)"; do
+              for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access($columns) VALUES('$service','$client',1,2,3,1,NULL,'UNUSED',0,$now);"
+              done
+            done
+          done
+          node apps/tauri/macos-exit-acceptance.mjs "$CANDIDATE" macos-exit
+
       # 升级验收要两个版本。放在自检之后：它会覆盖 target/debug 下的可执行文件。
       - name: Build the newer isolated candidate
         id: newer
@@ -191,6 +216,16 @@ jobs:
           name: macos-lifecycle
           path: macos-lifecycle/
           if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the quit evidence
+        if: ${{ !cancelled() && steps.macos-exit.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-exit
+          path: macos-exit/
+          # 那一步可能在写证据之前就失败，它不算这次检查失败，这里也不能把任务判红。
+          if-no-files-found: warn
           retention-days: 30
 
       - name: Upload the engine check evidence
