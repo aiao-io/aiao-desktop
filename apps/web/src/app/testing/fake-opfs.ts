@@ -8,6 +8,8 @@ export class FakeOpfs {
   readonly files = new Map<string, Uint8Array>();
   /** 返回错误时，这个路径的写入在 `close()` 时失败。 */
   failWrite: (path: string) => Error | undefined = () => undefined;
+  /** 返回错误时，这个路径读不出来（被占用等），不同于文件不存在。 */
+  failRead: (path: string) => Error | undefined = () => undefined;
   /** 每次文件写入生效前后调用；用来在两步之间插进别的事。 */
   beforeWrite: (path: string) => void | Promise<void> = () => undefined;
   afterWrite: (path: string) => void | Promise<void> = () => undefined;
@@ -84,6 +86,8 @@ export class FakeOpfs {
     return {
       kind: 'file',
       getFile: async () => {
+        const failure = this.failRead(path);
+        if (failure) throw failure;
         const contents = this.files.get(path);
         if (!contents) throw missing(path);
         return new Blob([contents.slice()]);

@@ -4,11 +4,14 @@ import { pendingEraseGeneration } from './desktop-erase';
 import { type DesktopRestoreHost, recoverPendingRestore, restoreDesktopData } from './desktop-restore';
 import { DESKTOP_SCHEMA_VERSION, type SchemaProbe, planSchema } from './schema-version';
 
-interface NativeUpgradeHost extends Omit<DesktopRestoreHost, 'prepare'> {
+interface NativeUpgradeHost extends Omit<DesktopRestoreHost, 'prepare' | 'recorded'> {
   probe(active: string | null): Promise<Omit<SchemaProbe, 'missing'>>;
   stage(active: string | null, generation: string): Promise<void>;
   migrate(generation: string, from: number): Promise<void>;
 }
+
+/** 安装版的位置由宿主登记，写完就在盘上，没有另一份记录要对。 */
+const recorded = async () => [];
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
@@ -17,7 +20,7 @@ export async function prepareNativeUpgrade(host: NativeUpgradeHost): Promise<Dat
   try {
     if (pendingEraseGeneration(host.storage) !== null) return;
     if (host.storage.getItem(RETAINED_WORKSPACE_KEY) !== null) return { kind: 'native-workspace-retained' };
-    await recoverPendingRestore(host);
+    await recoverPendingRestore({ ...host, recorded });
     const { active } = readDataSelection(host.storage);
     const plan = planSchema({ ...(await host.probe(active)), missing: [] });
     if (plan.kind !== 'upgrade') return;
@@ -36,6 +39,7 @@ async function migrateNativeGeneration(
     await restoreDesktopData(
       {
         ...host,
+        recorded,
         prepare: async generation => {
           await host.stage(active, generation);
           await host.migrate(generation, from);

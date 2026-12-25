@@ -77,6 +77,8 @@ export function durableSelection(
   local: WorkspaceSelectionStorage,
   { record = browserLocationRecord(), bestEffort = false }: DurableSelectionOptions = {}
 ): WorkspaceSelectionStorage {
+  /** 切走了、还没写进记录的代际：记录当时写不下的话，补写时仍要认得它们。 */
+  let replaced: (string | null)[] = [];
   return {
     getItem: key => local.getItem(key),
     setItem: (key, value) => (key === DATA_LOCATION_KEY ? select(value) : local.setItem(key, value)),
@@ -84,7 +86,9 @@ export function durableSelection(
   };
 
   async function select(value: string): Promise<void> {
-    const undo = await attempt(() => replaceRecord(value));
+    const selection = readDataSelection({ getItem: () => value });
+    replaced.push(currentGeneration(local));
+    const undo = await attempt(() => replaceRecord(selection, pendingEraseGeneration(local) === selection.active));
     try {
       await local.setItem(DATA_LOCATION_KEY, value);
     } catch (error) {
@@ -94,26 +98,22 @@ export function durableSelection(
     }
   }
 
-  async function replaceRecord(value: string): Promise<() => Promise<void>> {
+  async function replaceRecord(selection: DesktopDataSelection, erasing: boolean): Promise<() => Promise<void>> {
     const before = await readRecord(record);
-    const selection = readDataSelection({ getItem: () => value });
     const active = requireRestoreGeneration(selection.active);
-    const replaced = [...(before ? [...before.supersedes, before.active] : []), currentGeneration(local)];
-    await record.write(
-      serialize({
-        active,
-        previous: selection.previous,
-        supersedes: supersededBy(active, replaced),
-        erasing: pendingEraseGeneration(local) === active
-      })
-    );
+    const known = before ? [...before.supersedes, before.active] : [];
+    const supersedes = supersededBy(active, [...known, ...replaced]);
+    await record.write(serialize({ active, previous: selection.previous, supersedes, erasing }));
+    replaced = [];
     return () => (before ? record.write(serialize(before)) : record.remove());
   }
 
+  /** 存储满时开始的抹除写不下记录，删完才有空间：这里一并补上，否则崩溃后仍会打开已经删掉的库。 */
   async function finishErase(): Promise<void> {
     await attempt(async () => {
       const current = await readRecord(record);
-      if (current?.erasing) await record.write(serialize({ ...current, erasing: false }));
+      const selection = readDataSelection(local);
+      if (current?.erasing || current?.active !== selection.active) await replaceRecord(selection, false);
     });
     await local.removeItem(ERASE_PENDING_KEY);
   }
@@ -138,6 +138,12 @@ export async function settleDataLocation(host: DataLocationHost): Promise<void> 
   await host.exclusive(RESTORE_LOCK, () =>
     host.exclusive(STARTUP_LOCK, () => host.exclusive(DATA_WRITE_LOCK, () => correctSelection(host)))
   );
+}
+
+/** 记录里仍在用的代际（当前与上一代），没有记录时为空。读不出来就抛错：拿不准时不能删任何一个。 */
+export async function recordedGenerations(): Promise<readonly (string | null)[]> {
+  const current = await readRecord(browserLocationRecord());
+  return current ? [current.active, current.previous] : [];
 }
 
 /** 浏览器启动时的对照；没有 Web Locks 或 OPFS 的环境写不出记录，也就没有可对的。 */

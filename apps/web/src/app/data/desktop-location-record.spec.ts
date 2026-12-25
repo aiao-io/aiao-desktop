@@ -24,11 +24,12 @@ import {
   LOCATION_RECORD_FILE,
   browserLocationRecord,
   durableSelection,
+  recordedGenerations,
   settleBrowserDataLocation,
   settleDataLocation,
   type DataLocationHost
 } from './desktop-location-record';
-import { RESTORE_LOCK, recoverPendingRestore, restoreDesktopData } from './desktop-restore';
+import { RESTORE_LOCK, recoverPendingRestore, restoreDesktopData, type DesktopRestoreHost } from './desktop-restore';
 import { STARTER_PENDING_KEY, installInitialWorkspace } from './desktop-starter';
 import { prepareBrowserInitialWorkspace } from './desktop-starter-browser';
 import { STARTUP_LOCK } from './tab-sync';
@@ -88,7 +89,7 @@ function browser() {
     names.length ? navigator.locks.request(names[0], () => exclusive(names.slice(1), task)) : task();
 
   /** 选好数据之后的启动：守卫定下代际，做完没完成的抹除，打开（没有就新建）库，再清理中断的恢复。 */
-  async function mount(storage: WorkspaceSelectionStorage) {
+  async function mount(storage: WorkspaceSelectionStorage, recorded: DesktopRestoreHost['recorded']) {
     const guard = new DesktopLocationGuard(local);
     if (pendingEraseGeneration(local) !== null)
       await exclusive([RESTORE_LOCK, STARTUP_LOCK, DATA_WRITE_LOCK], () =>
@@ -97,7 +98,7 @@ function browser() {
     guard.assertCurrent();
     const { generation, filesRoot } = guard.location;
     if (!opfs.files.has(databaseOf(generation))) opfs.put(databaseOf(generation), 'created on start');
-    await exclusive([RESTORE_LOCK], () => recoverPendingRestore({ storage, discard: drop }));
+    await exclusive([RESTORE_LOCK], () => recoverPendingRestore({ storage, discard: drop, recorded }));
     const folder = `${filesRoot}/work/`;
     return {
       generation,
@@ -109,6 +110,7 @@ function browser() {
   return {
     opfs,
     local,
+    drop,
     download,
     waiting: async () => (await locks.query()).pending?.map(lock => lock.name),
     flush: () => {
@@ -119,7 +121,7 @@ function browser() {
     },
     open: async () => {
       await prepareBrowserInitialWorkspace(checksum, base);
-      return mount(durableSelection(local, { bestEffort: true }));
+      return mount(durableSelection(local, { bestEffort: true }), recordedGenerations);
     },
     /** 不认这份记录的旧构建：只看 localStorage，清理未提交的首次工作区时也一样。 */
     openOlderBuild: async () => {
@@ -134,7 +136,7 @@ function browser() {
         },
         async () => ({ database: bytes, blobs: [] })
       );
-      return mount(local);
+      return mount(local, async () => []);
     },
     /** 恢复一份备份，完成后页面重新加载；`storage` 换成 `local` 就是旧构建。 */
     restore: async (storage: WorkspaceSelectionStorage = durableSelection(local)) => {
@@ -144,6 +146,7 @@ function browser() {
           {
             storage,
             discard: drop,
+            recorded: storage === local ? async () => [] : recordedGenerations,
             prepare: async target => {
               opfs.put(databaseOf(target), 'restored');
               opfs.put(`${dataLocation(target).filesRoot}/work/in-backup.txt`, '');
@@ -251,6 +254,56 @@ describe('浏览器进程在 localStorage 写盘之前死掉', () => {
     expect(second.generation).toBe(generation);
     expect(second.files()).toEqual(['in-backup.txt', 'after.txt']);
     expect(profile.local.getItem(RESTORE_PENDING_KEY)).toBeNull();
+  });
+
+  it('重开时记录读不出来：中断恢复的清理也停下，不删恢复出来的数据；读得出来之后照常打开它', async () => {
+    const profile = browser();
+    const first = await profile.open();
+    profile.opfs.beforeWrite = path => {
+      if (path === LOCATION_RECORD_FILE) profile.flush();
+    };
+    const generation = await profile.restore();
+    (await profile.open()).save('after.txt');
+    profile.crash();
+    expect(readDataSelection(profile.local).active).toBe(first.generation);
+    const recover = () =>
+      recoverPendingRestore({
+        storage: durableSelection(profile.local),
+        discard: profile.drop,
+        recorded: recordedGenerations
+      });
+
+    profile.opfs.failRead = path =>
+      path === LOCATION_RECORD_FILE ? new DOMException('Storage is busy', 'InvalidStateError') : undefined;
+    await expect(settleBrowserDataLocation()).rejects.toThrow('busy');
+    await expect(recover()).rejects.toThrow('busy');
+    expect(profile.local.getItem(RESTORE_PENDING_KEY)).toContain(generation);
+
+    /* 启动时没读到、清理时又读到了：指针仍是旧的，也不删记录指向的那份。 */
+    profile.opfs.failRead = () => undefined;
+    await recover();
+    expect(profile.local.getItem(RESTORE_PENDING_KEY)).toBeNull();
+    const second = await profile.open();
+    expect(second.generation).toBe(generation);
+    expect(second.files()).toEqual(['in-backup.txt', 'after.txt']);
+  });
+
+  it('存储满时抹除：记录当时写不下，删完腾出空间后补上', async () => {
+    const profile = browser();
+    const first = await profile.open();
+    first.save('before.txt');
+    profile.flush();
+    profile.opfs.failWrite = path =>
+      path === LOCATION_RECORD_FILE && profile.opfs.files.has(databaseOf(first.generation)) ?
+        new DOMException('No space left', 'QuotaExceededError')
+      : undefined;
+    const generation = await profile.erase();
+    (await profile.open()).save('after.txt');
+    profile.crash();
+    expect(readDataSelection(profile.local).active).toBe(first.generation);
+    const second = await profile.open();
+    expect(second.generation).toBe(generation);
+    expect(second.files()).toEqual(['after.txt']);
   });
 
   it('抹掉数据之后：打开新的那份，不回到已经删掉的库', async () => {

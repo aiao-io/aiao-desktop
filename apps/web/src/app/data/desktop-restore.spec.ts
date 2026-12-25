@@ -19,7 +19,8 @@ function setup() {
     discard: vi.fn<(generation: string) => Promise<void>>(async () => undefined),
     prepare: vi.fn<(generation: string) => Promise<void>>(async () => undefined),
     exclusiveWrite: async <T>(task: () => Promise<T>) => task(),
-    generation: () => 'abcdef123456'
+    generation: () => 'abcdef123456',
+    recorded: vi.fn<() => Promise<readonly (string | null)[]>>(async () => [])
   };
   return { ...host, host, values };
 }
@@ -102,6 +103,28 @@ describe('完整恢复的两阶段切换', () => {
     storage.setItem(RESTORE_PENDING_KEY, JSON.stringify({ version: 1, generation: 'abcdef123456' }));
     await recoverPendingRestore(host);
     expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('落盘记录仍在用的代际不清理，只移除日志；记录读不出来时什么都不动', async () => {
+    const { host, storage, discard, recorded } = setup();
+    const journal = JSON.stringify({ version: 1, generation: 'abcdef123456' });
+    storage.setItem(RESTORE_PENDING_KEY, journal);
+    recorded.mockRejectedValueOnce(new Error('record busy'));
+    await expect(recoverPendingRestore(host)).rejects.toThrow('record busy');
+    expect(storage.getItem(RESTORE_PENDING_KEY)).toBe(journal);
+    recorded.mockResolvedValueOnce(['fedcba654321', 'abcdef123456']);
+    await recoverPendingRestore(host);
+    expect(storage.getItem(RESTORE_PENDING_KEY)).toBeNull();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('这次恢复自己没切换成功：不管记录怎么说都清掉，不留到下次启动才冒出来', async () => {
+    const { host, storage, discard, recorded, prepare } = setup();
+    recorded.mockResolvedValue(['abcdef123456']);
+    prepare.mockRejectedValueOnce(new Error('quota'));
+    await expect(restoreDesktopData(host, null)).rejects.toThrow('quota');
+    expect(discard).toHaveBeenCalledExactlyOnceWith('abcdef123456');
+    expect(storage.getItem(RESTORE_PENDING_KEY)).toBeNull();
   });
 
   it('日志无法写入、生成名称碰撞或不合法时不启动恢复', async () => {

@@ -15,7 +15,7 @@ import { configureServices } from '../testing/angular';
 import { FakeDesktopData, FakeRepository } from '../testing/fake-desktop-data';
 import { FakeOpfs } from '../testing/fake-opfs';
 import { DesktopData, DesktopDataProblemError, seedMarkerKey } from './desktop-data';
-import { readDataSelection } from './desktop-data-location';
+import { DATA_LOCATION_KEY, readDataSelection } from './desktop-data-location';
 import { createDesktopDatabase, schemaGuardOf, tabSyncOf } from './desktop-database';
 import { ERASE_PENDING_KEY, browserEraseHost } from './desktop-erase';
 import { DATA_WRITE_LOCK } from './desktop-location-guard';
@@ -900,6 +900,29 @@ describe('DesktopData.eraseLocalData', () => {
     await settled(reopened.data);
     expect(reopened.order.slice(0, 3)).toEqual(['removeEntry', 'removeEntry', 'adapter.connect']);
     expect(localStorage.getItem(ERASE_PENDING_KEY)).toBeNull();
+  });
+
+  it('盘上留着早已做完的抹除意图：续做之前先对照记录，读不出来就停下，不删后来恢复的数据', async () => {
+    const [erased, restored] = ['111111111111', '222222222222'];
+    localStorage.setItem(DATA_LOCATION_KEY, JSON.stringify({ version: 1, active: erased, previous: null }));
+    localStorage.setItem(ERASE_PENDING_KEY, JSON.stringify({ version: 1, generation: erased }));
+    opfs.put(
+      LOCATION_RECORD_FILE,
+      JSON.stringify({ version: 1, active: restored, previous: erased, supersedes: [null, erased], erasing: false })
+    );
+    opfs.put(`aiao-desktop-${restored}@0_1.sqlite`, 'restored');
+    const host = eraseHost();
+    opfs.failRead = () => new DOMException('Storage is busy', 'InvalidStateError');
+    const blocked = setup();
+    await settled(blocked.data);
+    expect(blocked.data.problem()?.kind).toBe('unavailable');
+    expect(localStorage.getItem(ERASE_PENDING_KEY)).not.toBeNull();
+
+    opfs.failRead = () => undefined;
+    await settled(setup().data);
+    expect(localStorage.getItem(ERASE_PENDING_KEY)).toBeNull();
+    expect(readDataSelection(localStorage).active).toBe(restored);
+    expect(host.removeFile).not.toHaveBeenCalled();
   });
 
   it('删除之前先在盘上记下新代际和「抹除中」，删完再标记完成', async () => {
