@@ -134,6 +134,27 @@ jobs:
         run: >-
           node apps/tauri/verify-embedded-web.mjs dist/apps/web/browser apps/tauri/src-tauri/target/debug/build "$EXECUTABLE"
 
+      # 从 Dock 退出时先询问未保存的文稿（US-012 AC#2）。界面经系统辅助功能接口操作，要先给这台一次性 runner
+      # 上的进程授权；同样的写法见 aiao-desktop-voiceover.yml。
+      - name: Quit from the Dock with an unsaved document
+        id: macos-exit
+        if: ${{ !cancelled() && runner.os == 'macOS' && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.locate.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          columns='service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified'
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" '/Library/Application Support/com.apple.TCC/TCC.db'; do
+            for client in /bin/bash /usr/bin/osascript /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner "$(which node)"; do
+              for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access($columns) VALUES('$service','$client',1,2,3,1,NULL,'UNUSED',0,$now);"
+              done
+            done
+          done
+          node apps/tauri/macos-exit-acceptance.mjs "$CANDIDATE" macos-exit
+
       # 升级验收要两个版本。放在自检之后：它会覆盖 target/debug 下的可执行文件。
       - name: Build the newer isolated candidate
         id: newer
@@ -190,6 +211,15 @@ jobs:
         with:
           name: macos-lifecycle
           path: macos-lifecycle/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the quit evidence
+        if: ${{ !cancelled() && steps.macos-exit.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-exit
+          path: macos-exit/
           if-no-files-found: error
           retention-days: 30
 

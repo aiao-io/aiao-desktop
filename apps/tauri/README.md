@@ -71,6 +71,20 @@ pnpm nx run aiao-desktop-tauri:macos-lifecycle-acceptance -- <旧版.app> <新�
 
 证据的边界：WKWebView 没有远程调试口，只核对进程、应用包签名和落盘的工作区（完整性检查、首次启动的种子、全部文件行），不核对界面，也没有用户自己建的内容；退出等同从 Dock 图标菜单退出，不覆盖菜单栏「退出」的未保存确认；候选是 ad-hoc 签名，不覆盖磁盘映像、Gatekeeper、公证与断网；两个版本的 schema 相同。US-010～012 仍要求一次真实设备的人工记录。
 
+## macOS 退出时的未保存确认
+
+菜单栏的「退出」和关窗经过 Tauri 的 `ExitRequested`；Dock 图标菜单的「退出」、注销和关机走 AppKit 的 `terminate`，Tauri 与 `tao` 都不拦。宿主启动时给应用代理补上 `applicationShouldTerminate:`（[exit.rs](src-tauri/src/exit.rs)），先让系统等着，用同一个询问问完再答复；没有未保存内容时直接退出，不打断注销。
+
+`macos-exit-acceptance.mjs` 在临时的 HOME 里启动隔离候选，用系统辅助功能接口新建一篇不保存的文稿，再发出与 Dock 相同的退出请求，依次检查：没有文稿时直接退出、有文稿时询问、再次请求不绕过询问、取消后文稿还在、选「不保存」后退出。CI 的 macOS 引擎自检每次都跑。
+
+本机运行要给终端「辅助功能」权限，运行期间不要碰键盘鼠标：
+
+```bash
+pnpm nx run aiao-desktop-tauri:macos-exit-acceptance -- <隔离候选.app> <新建的回执目录>
+```
+
+注销和关机走同一个回调，但要真的注销才能验，仍待真机验收。
+
 ## Windows 数据迁移与恢复验收
 
 `windows-recovery-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上安装一个版本，验收数据怎样进来、出错时怎样保住、最后怎样留下或删掉：

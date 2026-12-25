@@ -93,6 +93,14 @@
         "command": "node apps/tauri/engine-check.mjs"
       }
     },
+    "macos-exit-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/macos-exit-acceptance.mjs"
+      }
+    },
     "macos-lifecycle-acceptance": {
       "executor": "nx:run-commands",
       "cache": false,
