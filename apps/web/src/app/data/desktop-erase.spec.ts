@@ -9,6 +9,7 @@ import {
   resumeDesktopErase,
   tolerantStorage
 } from './desktop-erase';
+import { LOCATION_RECORD_FILE } from './desktop-location-record';
 
 function storage() {
   const values = new Map<string, string>();
@@ -31,6 +32,7 @@ function host() {
     'aiao-desktop-abcdef123456@0_1.sqlite',
     'aiao-desktop-files-abcdef123456',
     'aiao-desktop-other',
+    LOCATION_RECORD_FILE,
     'game',
     'terminal'
   ]);
@@ -82,7 +84,7 @@ describe('全桌面数据抹除日志', () => {
       io.entries.delete(name);
     });
     expect(await resumeDesktopErase(saved, io)).toBe(true);
-    expect([...io.entries]).toEqual(['aiao-desktop-other', 'game', 'terminal']);
+    expect([...io.entries]).toEqual(['aiao-desktop-other', LOCATION_RECORD_FILE, 'game', 'terminal']);
     expect([...io.databases]).toEqual(['game']);
     expect(saved.getItem(ERASE_PENDING_KEY)).toBeNull();
     expect(saved.getItem(RESTORE_PENDING_KEY)).toBeNull();
@@ -99,6 +101,22 @@ describe('全桌面数据抹除日志', () => {
     await resumeDesktopErase(saved, io);
     expect(saved.getItem(ERASE_PENDING_KEY)).toBeNull();
     expect(io.entries.has('aiao-desktop@0_1.sqlite')).toBe(false);
+  });
+
+  it('意图已执行完却还留在盘上：重做一遍时不动新代际里后来存的内容', async () => {
+    const saved = storage();
+    const io = host();
+    const kept = [
+      `aiao-desktop-${generation}@0_1.sqlite`,
+      `aiao-desktop-${generation}@0_1.sqlite-journal`,
+      `aiao-desktop-files-${generation}`
+    ];
+    kept.forEach(name => io.entries.add(name));
+    io.databases.add(`aiao-desktop-${generation}@0_1.sqlite.db`);
+    beginDesktopErase(saved, generation);
+    expect(await resumeDesktopErase(saved, io)).toBe(true);
+    expect([...io.entries]).toEqual(['aiao-desktop-other', LOCATION_RECORD_FILE, 'game', 'terminal', ...kept]);
+    expect([...io.databases]).toEqual(['game', `aiao-desktop-${generation}@0_1.sqlite.db`]);
   });
 
   it('不能记录意图或不能切换指针时绝不开始删除', async () => {
@@ -164,7 +182,7 @@ describe('forceDesktopErase：记不了意图时的兜底删除', () => {
   it('只删本产品的库与文件体，其余条目不动', async () => {
     const io = host();
     await forceDesktopErase(io);
-    expect([...io.entries]).toEqual(['aiao-desktop-other', 'game', 'terminal']);
+    expect([...io.entries]).toEqual(['aiao-desktop-other', LOCATION_RECORD_FILE, 'game', 'terminal']);
     expect([...io.databases]).toEqual(['game']);
   });
 

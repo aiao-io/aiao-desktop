@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 import { outputRoot, startDesktopServer } from './desktop-server.mjs';
 import { openSqliteShell } from './fixtures/sqlite-shell.mjs';
+import { createHelpers } from './harness/helpers.mjs';
+import { blockExternal, saveOnDesktop, state, verifyCrashes } from './initial-workspace-crashes.mjs';
 
 const archive = '**/initial-workspace/**';
-const selectionKey = 'aiao-desktop:data-location';
-const pendingKey = 'aiao-desktop:starter-pending';
 
 async function withinContext(browser, origin, run) {
   const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
   try {
-    await context.route(
-      url => url.origin !== origin,
-      route => route.abort()
-    );
+    await blockExternal(context, origin);
     return await run(context);
   } finally {
     await context.close();
@@ -76,17 +74,6 @@ async function loginWhileAssetsPending(browser, origin) {
       styles.resolve();
     }
   });
-}
-
-function state(page) {
-  return page.evaluate(
-    async ({ selectionKey, pendingKey }) => {
-      const parse = key => JSON.parse(localStorage.getItem(key) ?? 'null');
-      const root = await navigator.storage.getDirectory();
-      return { selection: parse(selectionKey), pending: parse(pendingKey), paths: await Array.fromAsync(root.keys()) };
-    },
-    { selectionKey, pendingKey }
-  );
 }
 
 async function twoTabs(browser, origin) {
@@ -163,25 +150,19 @@ async function interrupted(browser, origin) {
   });
 }
 
-/** 浏览器隔几秒才把 localStorage 写盘；进程先死掉时，库在、指针不在。 */
-async function lostPointer(browser, origin) {
-  await withinContext(browser, origin, async context => {
+/** 导出一份桌面上有 `in-backup.txt` 的备份，供强杀用例恢复。 */
+async function exportBackup(browser, origin) {
+  return withinContext(browser, origin, async context => {
     const page = await context.newPage();
+    const helpers = createHelpers(page);
     await enter(page, origin);
-    const { selection } = await state(page);
-    const finder = page.locator('.win[data-app="finder"]').last();
-    await finder.locator('input[type="file"]').setInputFiles({
-      name: 'before-crash.txt',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('written before the process died')
-    });
-    await finder.locator('[role="option"][data-name="before-crash.txt"]').waitFor();
-    await page.goto(`${origin}/manifest.webmanifest`);
-    await page.evaluate(() => localStorage.clear());
-    await enter(page, origin);
-    assert.deepEqual((await state(page)).selection, selection);
-    await finder.locator('[role="option"][data-name="before-crash.txt"]').waitFor();
-    assert(!(await state(page)).paths.includes('aiao-desktop@0_1.sqlite'));
+    await saveOnDesktop({ page, helpers }, 'in-backup.txt');
+    await helpers.launch('Disk Utility');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('app-backup-panel').getByRole('button', { name: 'Export Backup', exact: true }).click()
+    ]);
+    return readFile(await download.path());
   });
 }
 
@@ -221,9 +202,9 @@ try {
   await loginWhileAssetsPending(browser, server.origin);
   await twoTabs(browser, server.origin);
   await interrupted(browser, server.origin);
-  await lostPointer(browser, server.origin);
   await badOrMissingArchive(browser, server.origin, 200);
   await badOrMissingArchive(browser, server.origin, 404);
+  const crashes = await verifyCrashes(server.origin, await exportBackup(browser, server.origin));
   console.log(
     JSON.stringify({
       browser: browser.version(),
@@ -231,10 +212,10 @@ try {
       oneSamplePerFormat: true,
       twoTabs: true,
       interrupted: true,
-      lostPointer: true,
       corrupt: true,
       missing: true,
-      retainsOldVolume: true
+      retainsOldVolume: true,
+      crashes
     })
   );
 } finally {

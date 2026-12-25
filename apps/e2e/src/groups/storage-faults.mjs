@@ -25,10 +25,11 @@ async function interruptWrite(page, at) {
   }, at);
 }
 
+/** 位置记录不算桌面数据：抹除之后仍要靠它认出旧指针，不会被删掉。 */
 async function desktopRoots(page) {
   return page.evaluate(async () =>
-    (await Array.fromAsync((await navigator.storage.getDirectory()).keys())).filter(name =>
-      name.startsWith('aiao-desktop')
+    (await Array.fromAsync((await navigator.storage.getDirectory()).keys())).filter(
+      name => name.startsWith('aiao-desktop') && name !== 'aiao-desktop-location.json'
     )
   );
 }

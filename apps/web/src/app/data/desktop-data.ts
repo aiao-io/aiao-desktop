@@ -14,6 +14,7 @@ import {
   tolerantStorage
 } from './desktop-erase';
 import { DATA_WRITE_LOCK } from './desktop-location-guard';
+import { durableSelection } from './desktop-location-record';
 import { RESTORE_LOCK } from './desktop-restore';
 import { keyIs, migrateDesktopSchema } from './desktop-schema-migration';
 import { isInitialWorkspaceSchema, stampInitialWorkspace } from './desktop-starter';
@@ -203,12 +204,13 @@ export class DesktopData {
         await resumeDesktopEraseWith(backend.selectionStorage, () => backend.erase());
         return;
       }
-      const storage = tolerantStorage(() => localStorage);
-      beginDesktopErase(storage, generation);
+      const local = tolerantStorage(() => localStorage);
+      const storage = durableSelection(local, { bestEffort: true });
+      await beginDesktopErase(storage, generation);
       const adapter = await this.sqliteAdapter();
       await adapter.disconnect();
       if (await resumeDesktopErase(storage, browserEraseHost())) return;
-      if (!storage.failed) return;
+      if (!local.failed) return;
       await forceDesktopErase(browserEraseHost());
     });
   }
@@ -267,7 +269,9 @@ export class DesktopData {
     } else {
       const storage = tolerantStorage(() => localStorage);
       if (pendingEraseGeneration(storage) !== null)
-        await this.withWorkspaceIdle(() => resumeDesktopErase(storage, browserEraseHost()));
+        await this.withWorkspaceIdle(() =>
+          resumeDesktopErase(durableSelection(storage, { bestEffort: true }), browserEraseHost())
+        );
     }
     return this.tabs.exclusive(() => this.open(), STARTUP_LOCK);
   }

@@ -3,11 +3,15 @@ import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DATA_LOCATION_KEY } from './desktop-data-location';
+import { LOCATION_RECORD_FILE } from './desktop-location-record';
 import { STARTER_PENDING_KEY } from './desktop-starter';
 import { prepareBrowserInitialWorkspace } from './desktop-starter-browser';
 
 const base = 'https://desktop.example/';
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 const storageState = () => vi.stubGlobal('localStorage', new MapStorage());
 
 class MapStorage {
@@ -23,8 +27,8 @@ class MapStorage {
   }
 }
 
-/** `existing` 是存储根下已有的文件名与字节数。 */
-function environment(existing: Readonly<Record<string, number>> = {}, existingDatabase = false) {
+/** `files` 是存储根下已有的文件名与内容。 */
+function environment(files: Readonly<Record<string, string>> = {}, existingDatabase = false) {
   const written = new Map<string, Uint8Array>();
   const close = vi.fn(async () => undefined);
   const abort = vi.fn(async (path: string) => {
@@ -43,14 +47,17 @@ function environment(existing: Readonly<Record<string, number>> = {}, existingDa
   });
   const root = (path: string) => ({
     keys: async function* () {
-      yield* Object.keys(existing);
-    },
-    entries: async function* () {
-      for (const [name, size] of Object.entries(existing))
-        yield [name, { kind: 'file', getFile: async () => ({ size }) }] as const;
+      yield* Object.keys(files);
     },
     getDirectoryHandle: vi.fn(async (name: string) => root(`${path}${name}/`)),
-    getFileHandle: async (name: string) => ({ createWritable: async () => createWritable(`${path}${name}`) }),
+    getFileHandle: async (name: string, options?: FileSystemGetFileOptions) => {
+      const contents = files[name];
+      if (contents === undefined && !options?.create) throw new DOMException('Entry does not exist', 'NotFoundError');
+      return {
+        createWritable: async () => createWritable(`${path}${name}`),
+        getFile: async () => new Blob([contents])
+      };
+    },
     removeEntry
   });
   vi.stubGlobal('navigator', {
@@ -90,18 +97,8 @@ describe('浏览器首次工作区读取', () => {
     expect(written.get(path)).toEqual(database);
   });
 
-  it('指针丢失而库还在时认回它，无需下载；空库文件不算', async () => {
-    const generation = '0123456789ab';
-    environment({ [`aiao-desktop-${generation}@0_1.sqlite`]: 4096, 'aiao-desktop-ba9876543210@0_1.sqlite': 0 });
-    const fetch = vi.fn();
-    vi.stubGlobal('fetch', fetch);
-    await expect(prepareBrowserInitialWorkspace('a'.repeat(64), base)).resolves.toBe(true);
-    expect(JSON.parse(localStorage.getItem(DATA_LOCATION_KEY) ?? '')).toMatchObject({ active: generation });
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
   it.each([
-    [{ 'someone-elses-file': 1 }, false],
+    [{ 'someone-elses-file': '' }, false],
     [{}, true]
   ])('已有数据时保留，并且无需下载 %o %s', async (opfs, idb) => {
     environment(opfs, idb);
@@ -109,6 +106,27 @@ describe('浏览器首次工作区读取', () => {
     vi.stubGlobal('fetch', fetch);
     await expect(prepareBrowserInitialWorkspace('a'.repeat(64), base)).resolves.toBe(false);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('首次安装断在写位置记录的半途：只剩它的残留时仍算全新，照常安装', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { written } = environment({ [LOCATION_RECORD_FILE]: '', [`${LOCATION_RECORD_FILE}.crswap`]: '{' });
+    const { hex, body } = await archive();
+    vi.stubGlobal('fetch', async () => new Response(body));
+    await expect(prepareBrowserInitialWorkspace(hex, base)).resolves.toBe(true);
+    const { active } = JSON.parse(localStorage.getItem(DATA_LOCATION_KEY) ?? '');
+    expect(JSON.parse(new TextDecoder().decode(written.get(LOCATION_RECORD_FILE)))).toMatchObject({ active });
+  });
+
+  it('只剩有效的位置记录（刚抹掉、还没建新库）：指针改回它，不再装一次', async () => {
+    const generation = '0123456789ab';
+    const selection = { version: 1, active: generation, previous: null };
+    environment({ [LOCATION_RECORD_FILE]: JSON.stringify({ ...selection, supersedes: [null], erasing: false }) });
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(prepareBrowserInitialWorkspace('a'.repeat(64), base)).resolves.toBe(false);
+    expect(fetch).not.toHaveBeenCalled();
+    expect(JSON.parse(localStorage.getItem(DATA_LOCATION_KEY) ?? '')).toEqual(selection);
   });
 
   it('资源下载失败或摘要不符时继续保留空工作区', async () => {
@@ -144,8 +162,10 @@ describe('浏览器首次工作区读取', () => {
     expect(localStorage.getItem(STARTER_PENDING_KEY)).toBeNull();
 
     await expect(prepareBrowserInitialWorkspace(retry.hex, base)).resolves.toBe(true);
-    expect([...written.values()]).toEqual([retry.database]);
-    expect(localStorage.getItem(DATA_LOCATION_KEY)).not.toBeNull();
+    const { active } = JSON.parse(localStorage.getItem(DATA_LOCATION_KEY) ?? '');
+    const path = `aiao-desktop-${active}@0_1.sqlite`;
+    expect([...written.keys()]).toEqual([path, LOCATION_RECORD_FILE]);
+    expect(written.get(path)).toEqual(retry.database);
   });
 
   it('拒绝非摘要值，在缺少跨标签锁的环境跳过', async () => {

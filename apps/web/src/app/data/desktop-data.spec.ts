@@ -13,10 +13,13 @@ import { DesktopFile } from '../disk/desktop-file.entity';
 import { CalendarEventRow, CalendarListRow } from '../services/calendar.entities';
 import { configureServices } from '../testing/angular';
 import { FakeDesktopData, FakeRepository } from '../testing/fake-desktop-data';
+import { FakeOpfs } from '../testing/fake-opfs';
 import { DesktopData, DesktopDataProblemError, seedMarkerKey } from './desktop-data';
+import { readDataSelection } from './desktop-data-location';
 import { createDesktopDatabase, schemaGuardOf, tabSyncOf } from './desktop-database';
 import { ERASE_PENDING_KEY, browserEraseHost } from './desktop-erase';
 import { DATA_WRITE_LOCK } from './desktop-location-guard';
+import { LOCATION_RECORD_FILE } from './desktop-location-record';
 import { RESTORE_LOCK } from './desktop-restore';
 import { adapterInspector } from './desktop-sqlite';
 import { DesktopSchemaStaleError } from './schema-guard';
@@ -852,6 +855,12 @@ describe('DesktopData 读写入口', () => {
 });
 
 describe('DesktopData.eraseLocalData', () => {
+  let opfs: FakeOpfs;
+  beforeEach(() => {
+    opfs = new FakeOpfs();
+    vi.stubGlobal('navigator', { locks: navigator.locks, storage: { getDirectory: opfs.getDirectory } });
+  });
+
   function eraseHost() {
     const host = {
       listFiles: vi.fn(async () => ['aiao-desktop@0_1.sqlite', 'aiao-desktop-files']),
@@ -891,6 +900,32 @@ describe('DesktopData.eraseLocalData', () => {
     await settled(reopened.data);
     expect(reopened.order.slice(0, 3)).toEqual(['removeEntry', 'removeEntry', 'adapter.connect']);
     expect(localStorage.getItem(ERASE_PENDING_KEY)).toBeNull();
+  });
+
+  it('删除之前先在盘上记下新代际和「抹除中」，删完再标记完成', async () => {
+    const { data } = setup();
+    await settled(data);
+    const host = eraseHost();
+    const recorded = () => JSON.parse(opfs.text(LOCATION_RECORD_FILE) ?? 'null');
+    const during: unknown[] = [];
+    host.removeFile.mockImplementation(async () => void during.push(recorded()));
+    await data.eraseLocalData();
+    const { active } = readDataSelection(localStorage);
+    expect(during[0]).toEqual({ version: 1, active, previous: null, supersedes: [null], erasing: true });
+    expect(recorded()).toEqual({ version: 1, active, previous: null, supersedes: [null], erasing: false });
+  });
+
+  it('盘上的记录写不下也照样抹掉', async () => {
+    opfs.failWrite = () => new DOMException('No space left', 'QuotaExceededError');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { data } = setup();
+    await settled(data);
+    const host = eraseHost();
+    await data.eraseLocalData();
+    expect(host.removeFile).toHaveBeenCalledTimes(2);
+    expect(readDataSelection(localStorage).active).toMatch(/^[a-f0-9]{12}$/);
+    expect(localStorage.getItem(ERASE_PENDING_KEY)).toBeNull();
+    expect(warn).toHaveBeenCalled();
   });
 
   it('断开失败不删除仍被占用的数据，留下可重试的意图', async () => {

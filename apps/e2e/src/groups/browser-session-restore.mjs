@@ -113,7 +113,7 @@ async function returnToFirstTab(session, origin, { embedded = false } = {}) {
       await resumeSaved(desktop, ['finder', 'calculator']);
       await first.bringToFront();
       await resumeSaved(desktop, ['finder', 'notes']);
-      /* 正常退出，不强杀：桌面在用哪个库记在 localStorage，浏览器攒几秒才落盘，强杀后重开的是一个新库。 */
+      /* 正常退出，不强杀：这里验的是窗口恢复；强杀后重开由 verify-initial-workspace 覆盖。 */
       await chrome.close();
     } finally {
       await chrome.kill();

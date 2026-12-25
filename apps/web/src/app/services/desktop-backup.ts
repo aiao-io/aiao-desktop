@@ -19,7 +19,9 @@ import {
   loadDesktopSqlite,
   type DesktopNativeBackend
 } from '../data/desktop-database';
+import type { WorkspaceSelectionStorage } from '../data/desktop-erase';
 import { DATA_WRITE_LOCK } from '../data/desktop-location-guard';
+import { durableSelection } from '../data/desktop-location-record';
 import { RESTORE_LOCK, recoverPendingRestore, restoreDesktopData } from '../data/desktop-restore';
 import { runRestoreWorker } from '../data/desktop-restore-client';
 import { TAURI_WORKSPACE_ORIGIN } from '../data/desktop-runtime';
@@ -174,7 +176,7 @@ export class DesktopBackup {
       () =>
         restoreDesktopData(
           {
-            storage: this.backend.kind === 'tauri' ? this.backend.selectionStorage : localStorage,
+            storage: this.selectionStorage(),
             generation: () =>
               [...crypto.getRandomValues(new Uint8Array(6))].map(byte => byte.toString(16).padStart(2, '0')).join(''),
             prepare: generation => this.prepareRestore(generation, archive),
@@ -192,7 +194,7 @@ export class DesktopBackup {
     return this.data.tabs.exclusive(
       () =>
         recoverPendingRestore({
-          storage: this.backend.kind === 'tauri' ? this.backend.selectionStorage : localStorage,
+          storage: this.selectionStorage(),
           discard: generation => this.discardRestore(generation)
         }),
       RESTORE_LOCK
@@ -265,6 +267,11 @@ export class DesktopBackup {
         }
       })
     );
+  }
+
+  /** 安装版由宿主登记位置；浏览器除了 localStorage，还在盘上留一份记录。 */
+  private selectionStorage(): WorkspaceSelectionStorage {
+    return this.backend.kind === 'tauri' ? this.backend.selectionStorage : durableSelection(localStorage);
   }
 
   private prepareRestore(generation: string, archive: Blob): Promise<void> {
