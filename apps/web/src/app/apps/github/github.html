@@ -1006,11 +1006,13 @@
                       </button>
                     </div>
                   </div>
-                  @if (selectedText() !== null) {
+                  @let text = selectedText();
+                  @if (text !== null) {
                     <textarea
                       [attr.aria-label]="i18n.t('apps.github.fileContents')"
                       [disabled]="busy()"
-                      [value]="editorValue()"
+                      [readOnly]="closePending()"
+                      [value]="text"
                       (input)="setEditor($event)"
                       data-github-editor
                       spellcheck="false"

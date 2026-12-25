@@ -543,6 +543,7 @@ async function closeWithUnsavedFile({ page }, github, editor) {
   await expect(closePrompt).toContainText('“note.txt” has unsaved changes.');
   await expect(closePrompt.getByRole('button')).toHaveText(['Don’t Save', 'Cancel', 'Save Changes']);
   await expect(answer('Cancel')).toBeFocused();
+  await expect(editor, 'no typing while the question is open').toHaveJSProperty('readOnly', true);
   const heights = await closePrompt
     .getByRole('button')
     .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
@@ -576,8 +577,9 @@ async function closeWithUnsavedFile({ page }, github, editor) {
     });
   expect(await layerOf(closePrompt), 'the prompt covers Settings').toBeGreaterThan(await layerOf(settings));
   expect(await answer('Don’t Save').evaluate(contrast), 'Don’t Save is readable').toBeGreaterThanOrEqual(4.5);
-  await answer('Cancel').click();
+  await answer('Save Changes').click();
   await draftKept();
+  await expect(page.locator('#toast')).toContainText(/Unable to close: Expected revision \d+/);
   await settings.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(settings).toHaveCount(0);
 
@@ -695,12 +697,28 @@ async function terminalRoundTrip(session) {
     await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused();
     expect(await outputOf('cat note.txt')).toBe('terminal-write');
 
-    /* 关窗时存储成功：窗口关掉，终端读到的是刚存的内容。 */
+    /* 从列表选文件、关掉差异以后，编辑器里是这个文件自己的内容，不是前一个文件的。 */
     await outputOf('open -a "GitHub Desktop" .');
     await expect(github.locator('[data-github-repository-name]')).toHaveText('Git Demo');
+    await expect(github.locator('[data-github-sync-action]')).toBeEnabled();
+    for (const [name, content] of [
+      ['other.txt', 'other\n'],
+      ['note.txt', 'terminal-write\n']
+    ]) {
+      await changedFileRow(github, name).locator('[data-file-path]').click();
+      await github.getByRole('button', { name: 'Close diff', exact: true }).click();
+      await expect(editor).toHaveValue(content);
+    }
+
+    /* 关窗时存储成功：窗口关掉，终端读到的是刚存的内容。 */
     await openNote();
     await expect(editor).toHaveValue('terminal-write\n');
     await editor.fill('saved while closing\n');
+    /* 放弃另一个文件的更改也要先存当前文件，没存的文字不能跟着被清掉。 */
+    await changedFileRow(github, 'other.txt').locator('[data-file-path]').click({ button: 'right' });
+    await github.getByRole('button', { name: 'Discard changes', exact: true }).click();
+    await expect(github.locator('[data-github-error]')).toContainText('请先保存当前文件');
+    await expect(editor).toHaveValue('saved while closing\n');
     await github.locator('.tl .c').click();
     await closePromptOf(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
     await expect(github).toHaveCount(0);
@@ -727,13 +745,18 @@ async function terminalRoundTrip(session) {
     await reopenNote('saved before closing\n');
     await editor.fill('nowhere to save\n');
     expect(await outputOf('mv "$HOME/Documents/Git Demo" "$HOME/Documents/Git Moved"')).toBe('');
+    /* 等移动生效再关窗；抢在它前面的存储会真的成功。 */
+    await expect.poll(async () => (await diskRow(session, 'Git Demo')) === undefined).toBe(true);
     await github.locator('.tl .c').click();
     await closePromptOf(page).getByRole('button', { name: 'Save Changes', exact: true }).click();
     await expect(closePromptOf(page)).toHaveCount(0);
     await expect(github.locator('[data-github-error]')).toBeVisible();
     await expect(editor).toHaveValue('nowhere to save\n');
+    /* 放弃全部更改以后进入缺失视图，可以重新定位或移除；没有要存的内容，关窗不再询问。 */
+    await activateGithub();
+    await page.keyboard.press('Shift+Meta+Backspace');
+    await expect(github.locator('[data-github-missing]')).toBeVisible();
     await github.locator('.tl .c').click();
-    await closePromptOf(page).getByRole('button', { name: 'Don’t Save', exact: true }).click();
     await expect(github).toHaveCount(0);
     expect(await outputOf('mv "$HOME/Documents/Git Moved" "$HOME/Documents/Git Demo"')).toBe('');
   } finally {

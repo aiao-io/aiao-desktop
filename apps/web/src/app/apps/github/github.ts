@@ -359,7 +359,6 @@ export class GithubApp {
   });
   protected readonly selectedHistoryPath = signal<string | null>(null);
   protected readonly selectedPath = signal<string | null>(null);
-  protected readonly editorValue = signal('');
   protected readonly tab = signal<GithubTab>('changes');
   protected readonly busy = signal(false);
   protected readonly syncing = signal<GithubSyncOperation | null>(null);
@@ -389,6 +388,7 @@ export class GithubApp {
   protected readonly errorCode = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly editorDirty = signal(false);
+  protected readonly closePending = this.win.closePending;
   /** 关窗或退出前的询问：选择之后兑现，没有在询问时为 `null`。 */
   protected readonly closeAnswer = signal<((choice: CloseChoice) => void) | null>(null);
   protected readonly repoValue = signal('');
@@ -1241,13 +1241,12 @@ export class GithubApp {
 
   protected setEditor(event: Event): void {
     const element = event.target;
-    if (!(element instanceof HTMLTextAreaElement)) return;
+    if (!(element instanceof HTMLTextAreaElement) || this.win.closePending()) return;
     const path = this.selectedPath();
     const file = this.selectedFile();
     if (!path || !file || textOf(file.bytes) === null) return;
     const next = bytesOf(element.value);
     this.files.update(files => files.map(item => (item.path === path ? { ...item, bytes: next } : item)));
-    this.editorValue.set(element.value);
     this.editorDirty.set(true);
   }
 
@@ -1264,8 +1263,6 @@ export class GithubApp {
   protected openFile(path: string): void {
     if (!this.canSelect(path)) return;
     this.selectedPath.set(path);
-    const file = this.files().find(item => item.path === path);
-    this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
     this.diff.set(null);
   }
 
@@ -1503,7 +1500,7 @@ export class GithubApp {
 
   protected async discard(path: string): Promise<void> {
     const record = this.activeRecord();
-    if (!record) return;
+    if (!record || !this.canSelect(path)) return;
     await this.run(async () => {
       const snapshot = await this.backend.discardWorking(record.projectId, path);
       this.applySnapshot(snapshot.files);
@@ -1517,22 +1514,7 @@ export class GithubApp {
     const record = this.activeRecord();
     const entries = this.changedEntries();
     if (!record || (!entries.length && !this.editorDirty())) return;
-    await this.run(async () => {
-      const stagedPaths = entries.filter(entry => this.isStaged(entry)).map(entry => entry.path);
-      if (stagedPaths.length) await this.backend.unstage(record.projectId, stagedPaths);
-
-      const status = await this.backend.status(record.projectId);
-      const workingPaths = status.entries
-        .filter(entry => entry.worktree !== ' ' && entry.worktree !== '!')
-        .map(entry => entry.path);
-      for (const path of workingPaths) await this.backend.discardWorking(record.projectId, path);
-
-      this.applySnapshot((await this.backend.snapshot(record.projectId)).files);
-      this.diff.set(null);
-      this.showCleanFiles.set(false);
-      await this.refresh();
-      this.notice.set(this.i18n.t('apps.github.noticeDiscardedAll'));
-    });
+    await this.run(() => this.discardEntries(record, entries));
   }
 
   protected async showDiff(path: string, kind?: 'working' | 'staged'): Promise<void> {
@@ -2177,8 +2159,6 @@ export class GithubApp {
     const selected = this.selectedPath();
     const path = selected && files.some(file => file.path === selected) ? selected : (files[0]?.path ?? null);
     this.selectedPath.set(path);
-    const file = path ? files.find(item => item.path === path) : null;
-    this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
     this.editorDirty.set(false);
   }
 
@@ -2239,7 +2219,6 @@ export class GithubApp {
     this.historyDiff.set(null);
     this.diff.set(null);
     this.selectedPath.set(null);
-    this.editorValue.set('');
     this.editorDirty.set(false);
     this.showCleanFiles.set(false);
     this.resetComparison(null);
@@ -2285,7 +2264,33 @@ export class GithubApp {
     await this.saving;
     if (!this.editorDirty()) return true;
     const choice = await new Promise<CloseChoice>(resolve => this.closeAnswer.set(resolve));
-    return choice === 'discard' || (choice === 'save' && (await this.saveFile()));
+    if (choice !== 'save' || (await this.saveFile())) return choice !== 'cancel';
+    /* 应用自己的对话框开着时，窗口里的错误横幅不显示：抛出去，让窗口管理用提示条说明原因。 */
+    if (this.repositoryModalOpen()) throw new Error(this.error() ?? '');
+    return false;
+  }
+
+  private async discardEntries(record: GithubRepositoryRecord, entries: readonly GitStatusEntry[]): Promise<void> {
+    try {
+      const stagedPaths = entries.filter(entry => this.isStaged(entry)).map(entry => entry.path);
+      if (stagedPaths.length) await this.backend.unstage(record.projectId, stagedPaths);
+
+      const status = await this.backend.status(record.projectId);
+      const workingPaths = status.entries
+        .filter(entry => entry.worktree !== ' ' && entry.worktree !== '!')
+        .map(entry => entry.path);
+      for (const path of workingPaths) await this.backend.discardWorking(record.projectId, path);
+
+      this.applySnapshot((await this.backend.snapshot(record.projectId)).files);
+      this.diff.set(null);
+      this.showCleanFiles.set(false);
+      await this.refresh();
+      this.notice.set(this.i18n.t('apps.github.noticeDiscardedAll'));
+    } catch (error) {
+      /* 用户已经同意放弃没存的文字；文件夹都不在了，就让 run() 进入缺失视图。 */
+      if (errorCodeOf(error) === 'project_missing') this.editorDirty.set(false);
+      throw error;
+    }
   }
 
   private async storeFiles(): Promise<boolean> {
