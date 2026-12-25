@@ -2,6 +2,10 @@
 
 [用户故事](../stories/platform/ADESK-US-010-tauri-install-and-launch.md)
 
+2026-12-25，[macOS 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51690114593)在 GitHub 的 macOS 26.7.3 arm64 runner 上用隔离候选 `0.1.0` 与 `0.1.1` 跑完八步，全部通过，[逐项回执](../evidence/2026-12-25/macos-lifecycle-ci.json)。与本故事对应的结果：复制中断的包不算安装，重试后安装完整（#5）；首次启动建立工作区并写入示例数据（#2）；退出重开后工作区不变（#4）。
+
+这是 AC#7 要求的 CI 证据，不代替真实设备的人工记录：候选是 ad-hoc 签名，安装是把应用包复制到临时目录，没有覆盖磁盘映像、Gatekeeper、公证与断网；WKWebView 没有远程调试口，只核对进程、包签名和落盘的工作区，不核对界面。
+
 2026-12-23，[Windows 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台干净的 GitHub Windows Server 2025 x64 runner（WebView2 158.0.4370.61）上静默安装隔离候选，11 步全部通过。[逐项回执](../evidence/2026-12-23/windows-lifecycle-ci.json)与本故事对应的结果：
 
 | AC  | 实测                                                                                                                                       |

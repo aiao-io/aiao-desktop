@@ -2,6 +2,19 @@
 
 [用户故事](../stories/platform/ADESK-US-012-tauri-update-and-uninstall.md)
 
+2026-12-25，[macOS 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51690114593)在 GitHub 的 macOS 26.7.3 arm64 runner 上跑完八步，全部通过，[逐项回执](../evidence/2026-12-25/macos-lifecycle-ci.json)。与本故事对应的结果：
+
+| AC  | 实测                                                                                                    |
+| --- | ------------------------------------------------------------------------------------------------------- |
+| #1  | `0.1.0` 升级到 `0.1.1` 后，工作区的种子与全部文件行不变。                                               |
+| #4  | 新版先复制到旁边的暂存路径，复制到一半中断时，已安装的 `0.1.0` 签名有效，能启动并读回；重试后升级成功。 |
+| #5  | 删除应用后，工作区逐字节不变。                                                                          |
+| #7  | 重装后读回保留的工作区。                                                                                |
+
+边界：候选是 ad-hoc 签名，两个版本的 schema 相同；只核对进程、包签名和落盘的工作区，不核对界面。官方更新源（#1）与真实设备（#8）仍待验收。
+
+**AC#2 改回待补**：macOS 上从 Dock 图标菜单退出、注销或关机走的是 AppKit 的 `terminate`，而应用只拦住了菜单栏的「退出」和关窗。锁定的 `tao 0.37.2` 与 Tauri 都没有实现 `applicationShouldTerminate:`，所以这条路径上不会出现未保存确认，文稿草稿又只在内存里。这是读代码得出的，没有带着未保存文稿实测；此前的 macOS 记录验过应用内的「存储工作并退出」、`⌘Q` 和窗口菜单，没有验过这条路径；Windows 不走 `terminate`。
+
 2026-12-24，[引擎检查第 3 次运行](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上补齐 AC#2 与 AC#4 在 Windows 上缺的三项，两组各 13 步全部通过（Windows Server 2025 x64，隔离候选 `0.1.0` 与 `0.1.1`，未签名）：
 
 | AC  | 实测                                                                                                                                                         | 回执                                                                                              |
@@ -10,7 +23,7 @@
 | #2  | 导入 12 个 8 MiB 的文件，只写完 1 个时请求退出；应用等 12 个都写完才正常退出，重开后逐个比对字节，一份不少。                                                 | [`exit.waitsForRunningWrite`](../evidence/2026-12-24/windows-exit-lifecycle-ci.json)              |
 | #4  | schema `2026112101` 的旧库升级时，新代际的库一出现、还没有切换就结束进程；重开后迁移完成并读回数据，被中断的代际已清掉，只剩旧库与一个新代际，旧库字节不变。 | [`migration.killedHalfwayRecovers`](../evidence/2026-12-24/windows-migration-interrupted-ci.json) |
 
-连同已有记录，AC#2 与 AC#4 记为通过。各平台分别验过什么：
+连同已有记录，AC#2 与 AC#4 当时记为通过（AC#2 在 12-25 改回待补，见上）。各平台分别验过什么：
 
 - **AC#2**：取消与存储在 macOS（[12-05](../evidence/2026-12-05/macos-update-rejection-and-exit.json)）和 Windows 都验过；放弃更改、运行中拒绝安装器与卸载器、写入进行中退出只在 Windows 验过。
 - **AC#4**：迁移中途被杀在两端都验过；安装与升级中断在 Windows 由安装器自己恢复，macOS 上 Finder 覆盖到一半会移除旧版，要从同一份 DMG 重新复制，工作区不受影响（[12-05](../evidence/2026-12-05/macos-finder-replacement-interrupted.json)）；两个版本争用同一工作区，macOS 由新版提示占用，Windows 由安装器拒绝。

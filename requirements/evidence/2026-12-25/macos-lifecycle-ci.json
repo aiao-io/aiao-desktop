@@ -1,0 +1,124 @@
+{
+  "stories": [
+    "ADESK-US-010",
+    "ADESK-US-011",
+    "ADESK-US-012"
+  ],
+  "scope": "Isolated ad-hoc signed debug candidates copied into a temporary folder with a temporary HOME. Process, bundle signature and on-disk workspace only; quit is AppKit terminate, as from the Dock. No UI, Gatekeeper, notarization, disk image or offline check.",
+  "date": "2026-12-25T00:11:23.181Z",
+  "machine": {
+    "macos": "26.7.3",
+    "architecture": "arm64",
+    "runnerImage": "20261215.0569.1"
+  },
+  "candidates": [
+    {
+      "identifier": "io.aiao.desktop.workspace-test",
+      "version": "0.1.0",
+      "architecture": "arm64",
+      "binarySha256": "8bb10eb40409679815ff8e21d94ebb83d914b825b3f522f3c6a9fd7c7077c45d",
+      "codeResourcesSha256": "c746a51fae4cbb89cf2ff7a713f8a0368bb33f6c446ec3a059bf2453a120c263"
+    },
+    {
+      "identifier": "io.aiao.desktop.workspace-test",
+      "version": "0.1.1",
+      "architecture": "arm64",
+      "binarySha256": "231bf155b23f3a3f938957c0d63799ec48ed6d16d7a8520c23dc074557cf407b",
+      "codeResourcesSha256": "c746a51fae4cbb89cf2ff7a713f8a0368bb33f6c446ec3a059bf2453a120c263"
+    }
+  ],
+  "steps": [
+    {
+      "id": "install.interruptedCopyIsNotInstalled",
+      "covers": [
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {},
+      "durationMs": 190
+    },
+    {
+      "id": "install.retryCompletes",
+      "covers": [
+        "US-010 AC#2",
+        "US-010 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.0"
+      },
+      "durationMs": 740
+    },
+    {
+      "id": "launch.firstLaunchCreatesWorkspace",
+      "covers": [
+        "US-010 AC#2",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {
+        "files": 167,
+        "seed": {
+          "version": 1,
+          "seededAt": 1798157497210
+        }
+      },
+      "durationMs": 11672
+    },
+    {
+      "id": "launch.relaunchKeepsWorkspace",
+      "covers": [
+        "US-010 AC#4",
+        "US-011 AC#1"
+      ],
+      "passed": true,
+      "detail": {},
+      "durationMs": 3762
+    },
+    {
+      "id": "upgrade.interruptedKeepsPreviousVersion",
+      "covers": [
+        "US-010 AC#5",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {},
+      "durationMs": 4508
+    },
+    {
+      "id": "upgrade.retryKeepsWorkspace",
+      "covers": [
+        "US-012 AC#1",
+        "US-012 AC#4"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1"
+      },
+      "durationMs": 4526
+    },
+    {
+      "id": "uninstall.keepsWorkspace",
+      "covers": [
+        "US-012 AC#5"
+      ],
+      "passed": true,
+      "detail": {
+        "retainedFiles": 80
+      },
+      "durationMs": 175
+    },
+    {
+      "id": "reinstall.readsRetainedWorkspace",
+      "covers": [
+        "US-012 AC#7"
+      ],
+      "passed": true,
+      "detail": {
+        "version": "0.1.1"
+      },
+      "durationMs": 4410
+    }
+  ],
+  "passed": true
+}
