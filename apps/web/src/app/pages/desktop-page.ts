@@ -41,13 +41,10 @@ import { InstalledApplications } from '../services/installed-applications';
 import { isMenuCommand } from '../services/menu';
 import { MenuBarMenus } from '../services/menu-bar-menus';
 import { NATIVE_DOWNLOAD_HOST, connectNativeDownloads } from '../services/native-downloads';
-import {
-  NATIVE_EXIT_HOST,
-  type NativeExitIntent,
-  connectNativeExit,
-  handleNativeQuitShortcut
-} from '../services/native-exit';
+import { NATIVE_EXIT_HOST, connectNativeExit, handleNativeQuitShortcut } from '../services/native-exit';
+import { nativeExitApproval } from '../services/native-exit-approval';
 import { Overlays } from '../services/overlays';
+import { PageReload } from '../services/page-reload';
 import { PopoverService } from '../services/popover';
 import { RuntimeActivity } from '../services/runtime-activity';
 import { Session } from '../services/session';
@@ -304,25 +301,15 @@ export class DesktopPage {
   private bindNativeExit(data: DesktopData): void {
     const host = this.nativeExit;
     if (!host) return;
-    const approve = (exit: () => Promise<void>, intent: NativeExitIntent, asking: () => void): Promise<boolean> => {
-      const covered = this.session.locked() || this.session.sleep() !== 'awake' || this.session.confirm() !== null;
-      if (covered && this.wm.windows().some(win => win.hasUnsavedChanges())) {
-        this.toast.show(this.i18n.t('shell.toast.unlockBeforeExit'));
-        return Promise.resolve(false);
-      }
-      return this.wm.confirmProcessExit(async () => {
-        if (intent === 'erase-workspace') {
-          await data.eraseLocalData();
-          await exit();
-          return;
-        }
-        await this.layout.saveBeforeExit();
-        await data.withWorkspaceIdle(async () => {
-          if (intent === 'retain-workspace') await data.retainWorkspaceOnExit();
-          await exit();
-        });
-      }, asking);
-    };
+    const { session } = this;
+    const approve = nativeExitApproval({
+      data,
+      windows: this.wm,
+      layout: this.layout,
+      page: inject(PageReload),
+      covered: () => session.locked() || session.sleep() !== 'awake' || session.confirm() !== null,
+      unlockFirst: () => this.toast.show(this.i18n.t('shell.toast.unlockBeforeExit'))
+    });
     inject(DestroyRef).onDestroy(connectNativeExit(host, approve, error => this.reportNativeExitError(error)));
   }
 

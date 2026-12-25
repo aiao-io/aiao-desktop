@@ -171,6 +171,25 @@ describe('安装版原生退出桥', () => {
     expect(approve).not.toHaveBeenCalled();
   });
 
+  it.each([true, false])('页面在等用户作答时销毁，之后不再答复宿主（%s）', async approved => {
+    const { host, report, request } = setup();
+    const choice = Promise.withResolvers<void>();
+    const approve = vi.fn(async (exit: () => Promise<void>) => {
+      await choice.promise;
+      if (approved) await exit();
+      return approved;
+    });
+    const stop = connectNativeExit(host, approve, report);
+    await vi.waitFor(() => expect(host.pending).toHaveBeenCalled());
+    request(3);
+    expect(approve).toHaveBeenCalledOnce();
+    stop();
+    choice.resolve();
+    await new Promise(resolve => setTimeout(resolve));
+    expect(host.resolve).not.toHaveBeenCalled();
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it('一收到请求就确认，与答复分开；重复送达和重载后读回也各确认一次', async () => {
     const { host, report, request } = setup({ id: 1, intent: 'quit' });
     const choice = Promise.withResolvers<boolean>();

@@ -97,6 +97,8 @@ export class DesktopData {
   private readonly stateValue = signal<DataState>('connecting');
   private readonly errorValue = signal<string | null>(null);
   private readonly problemValue = signal<DataProblem | null>(null);
+  private readonly erasingValue = signal(false);
+  private erasure: Promise<void> | null = null;
   /** 各数据域的种子任务：每个域只种一次，失败后删掉记录，下一次读取重试。 */
   private readonly seeding = new Map<string, Promise<void>>();
 
@@ -108,6 +110,11 @@ export class DesktopData {
   readonly error = this.errorValue.asReadonly();
   /** 库不能由本页面使用的原因；`null` 表示没有问题。 */
   readonly problem = this.problemValue.asReadonly();
+  /**
+   * 用户已经确认抹掉数据：从排队等锁起，到页面重新载入为止；失败时回到 `false`。
+   * 这期间新写的内容会跟着一起没掉，又没有问过用户，所以桌面不能操作（`DesktopCover`）。
+   */
+  readonly erasing = this.erasingValue.asReadonly();
   /** 库可用时完成；连不上或升级失败时拒绝，`state()` 变为 `failed`。 */
   readonly ready: Promise<AiaoRx>;
   /** 跨标签页协调：独占锁与变更广播（ADESK-US-105）。 */
@@ -194,25 +201,24 @@ export class DesktopData {
    * localStorage 本身不可用时（隐私模式等）记不下意图日志，改为直接删除本产品数据——这是那种故障唯一的恢复办法。
    */
   async eraseLocalData(): Promise<void> {
-    await this.withWorkspaceIdle(async () => {
-      const generation = [...crypto.getRandomValues(new Uint8Array(6))]
-        .map(byte => byte.toString(16).padStart(2, '0'))
-        .join('');
-      const backend = this.backend;
-      if (backend.kind === 'tauri') {
-        await beginDesktopErase(backend.selectionStorage, generation);
-        await resumeDesktopEraseWith(backend.selectionStorage, () => backend.erase());
-        return;
-      }
-      const local = tolerantStorage(() => localStorage);
-      const storage = durableSelection(local, { bestEffort: true });
-      await beginDesktopErase(storage, generation);
-      const adapter = await this.sqliteAdapter();
-      await adapter.disconnect();
-      if (await resumeDesktopErase(storage, browserEraseHost())) return;
-      if (!local.failed) return;
-      await forceDesktopErase(browserEraseHost());
-    });
+    this.erasingValue.set(true);
+    try {
+      this.erasure = this.withWorkspaceIdle(() => this.erase());
+      await this.erasure;
+    } catch (error) {
+      this.erasingValue.set(false);
+      throw error;
+    }
+  }
+
+  /** 等正在进行的抹除结束：抹掉了返回 `true`，失败了或没有在抹除返回 `false`。 */
+  async erased(): Promise<boolean> {
+    try {
+      await this.erasure;
+      return this.erasing();
+    } catch {
+      return false;
+    }
   }
 
   /** 退出协商完成后登记待恢复工作区。 */
@@ -237,6 +243,27 @@ export class DesktopData {
         ),
       RESTORE_LOCK
     );
+  }
+
+  /** 调用方已持有抹除所需的全部锁。 */
+  private async erase(): Promise<void> {
+    const generation = [...crypto.getRandomValues(new Uint8Array(6))]
+      .map(byte => byte.toString(16).padStart(2, '0'))
+      .join('');
+    const backend = this.backend;
+    if (backend.kind === 'tauri') {
+      await beginDesktopErase(backend.selectionStorage, generation);
+      await resumeDesktopEraseWith(backend.selectionStorage, () => backend.erase());
+      return;
+    }
+    const local = tolerantStorage(() => localStorage);
+    const storage = durableSelection(local, { bestEffort: true });
+    await beginDesktopErase(storage, generation);
+    const adapter = await this.sqliteAdapter();
+    await adapter.disconnect();
+    if (await resumeDesktopErase(storage, browserEraseHost())) return;
+    if (!local.failed) return;
+    await forceDesktopErase(browserEraseHost());
   }
 
   private async sqliteAdapter(): Promise<AiaoRxAdapterSqliteBase> {

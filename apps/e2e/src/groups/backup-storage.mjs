@@ -7,6 +7,7 @@ import { startArtifactServer } from '../fixtures/artifact-server.mjs';
 import { PREFERENCES, surgery } from '../harness/database.mjs';
 import { diskText, traced } from '../harness/host-calls.mjs';
 import { asksBeforeLeaving, dialogsDuring, failNextGeneration } from '../harness/leave.mjs';
+import { holdRestoreLock } from '../harness/restore-lock.mjs';
 import { createSession } from '../harness/session.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 20_000 });
@@ -306,22 +307,14 @@ export const backupStorage = {
     const accessibility = await new AxeBuilder({ page }).include('app-backup-panel').analyze();
     result.backupControlsAccessible = accessibility.violations.map(issue => `${issue.id}: ${issue.help}`);
     /* 答复之后、恢复完成之前新写的文稿没有被问过：重新载入前要询问。旧标签页先占住恢复锁，让恢复停在中间。 */
-    await old.page.evaluate(
-      () =>
-        new Promise(held => {
-          void navigator.locks.request('aiao-desktop-restore', () => {
-            held();
-            return new Promise(release => (globalThis.__releaseRestore = release));
-          });
-        })
-    );
+    const releaseRestore = await holdRestoreLock(old.page);
     const restoreDialogs = await dialogsDuring(page, () =>
       restoreAndWaitForReload(session, disk(), async () => {
         await dontSave(page);
         await expect(helpers.win('textedit')).toHaveCount(0);
         await helpers.launch('TextEdit');
         await draft.locator('[data-te-doc]').fill('written while restoring');
-        await old.page.evaluate(() => globalThis.__releaseRestore());
+        await releaseRestore();
       })
     );
     result.restoreAsksAboutNewDrafts = restoreDialogs.join() === 'beforeunload';

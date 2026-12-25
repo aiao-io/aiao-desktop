@@ -26,7 +26,10 @@ function setup(approved: boolean, closing: readonly boolean[]) {
   const asking = vi.fn();
   vi.stubGlobal('location', { reload: asking });
   configureServices([
-    { provide: DesktopData, useValue: { locationGuard: { replaced$: of(true) }, problem: signal(null) } },
+    {
+      provide: DesktopData,
+      useValue: { locationGuard: { replaced$: of(true) }, problem: signal(null), erasing: signal(false) }
+    },
     { provide: DesktopCover, useValue: { covered: signal(false) } },
     { provide: FileImport, useValue: {} },
     { provide: PageReload, useValue: { withoutAsking } },

@@ -3,6 +3,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 import { surgery } from '../harness/database.mjs';
 import { traced } from '../harness/host-calls.mjs';
 import { asksBeforeLeaving, dialogsDuring, failNextGeneration } from '../harness/leave.mjs';
+import { holdRestoreLock } from '../harness/restore-lock.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 
@@ -24,7 +25,9 @@ export const settingsWorkflow = {
     'settingsWorkflow.signOutConfirmCancel',
     'settingsWorkflow.muteSwitchMutesSystem',
     'settingsWorkflow.signOutAsksAgainAfterCancelOrFailure',
+    'settingsWorkflow.signOutCoversDesktop',
     'settingsWorkflow.signOutErasesAndReloads',
+    'settingsWorkflow.signOutFailureReleasesDesktop',
     'settingsWorkflow.signOutSkipsLeavePrompt'
   ],
   async run(session) {
@@ -223,11 +226,51 @@ export const settingsWorkflow = {
     await signOut.click();
     await window.locator('[data-account-cancel]').click();
     const asksAfterCancel = await asksBeforeLeaving(page);
+
+    /* 抹除要排队等别的数据操作（例如正在导出备份）。等待期间新写的字没有被问过，所以整个桌面都不能操作：
+       另一个页面占住恢复锁，让抹除停在排队，再用鼠标和键盘照平常那样去写文稿、开聚焦搜索。 */
+    const holder = await page.context().newPage();
+    await holder.goto(new URL('/favicon.webp', page.url()).href);
+    const releaseRestore = await holdRestoreLock(holder);
+    await page.bringToFront();
     await failNextGeneration(page);
     await signOut.click();
     await confirm.click();
+    await expect(confirm).toBeDisabled();
+    const clickCentre = async locator => {
+      const box = await locator.boundingBox();
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await page.waitForTimeout(400);
+    };
+    await clickCentre(page.locator('#dock .di[data-app="textedit"]'));
+    /* 文稿此时被 Settings 挡着，点不到：直接要焦点，窗口能操作时一定拿得到。 */
+    const reachedDraft = await draft.evaluate(node => {
+      node.focus();
+      return node.ownerDocument.activeElement === node;
+    });
+    await page.keyboard.type(' written while erasing');
+    await page.keyboard.press('Meta+Space');
+    await page.waitForTimeout(400);
+    result.signOutCoversDesktop =
+      !reachedDraft &&
+      (await draft.innerText()) === 'erased together' &&
+      (await page.locator('#spot').count()) === 0 &&
+      (await page.getByRole('status').filter({ hasText: 'Erasing…' }).isVisible());
+
+    /* 抹除失败：说明原因，桌面恢复可用，没存的文稿还在、可以接着写，离开页面照常询问。 */
+    await releaseRestore();
+    await holder.close();
     await expect(window.locator('[data-account-failure]')).toContainText('Injected generation failure');
     result.signOutAsksAgainAfterCancelOrFailure = asksAfterCancel && (await asksBeforeLeaving(page));
+    await expect(signOut).toBeFocused();
+    await page.locator('#dock .di[data-app="textedit"]').click();
+    await draft.click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' and kept');
+    await expect(draft).toHaveText('erased together and kept');
+    await expect(page.getByRole('status').filter({ hasText: 'Erasing…' })).toHaveCount(0);
+    result.signOutFailureReleasesDesktop = true;
+    await page.locator('#dock .di[data-app="settings"]').click();
 
     /* 退出：确认后抹掉全部本地数据并刷新页面，新的桌面回到默认状态（刚开的静音随数据一起没了）。 */
     await signOut.click();

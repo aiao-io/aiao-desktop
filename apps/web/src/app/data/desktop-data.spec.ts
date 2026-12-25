@@ -951,6 +951,35 @@ describe('DesktopData.eraseLocalData', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('从排队等锁起就算正在抹除，失败后放开，成功后一直保持到页面重新载入', async () => {
+    const { data, adapter } = setup();
+    await settled(data);
+    const host = eraseHost();
+    expect(data.erasing()).toBe(false);
+    expect(await data.erased()).toBe(false);
+    let release = (): void => undefined;
+    const holding = data.tabs.exclusive(() => new Promise<void>(done => (release = done)), RESTORE_LOCK);
+    host.removeFile.mockRejectedValueOnce(new Error('busy'));
+    const failing = data.eraseLocalData();
+    const outcome = expect(failing).rejects.toThrow('busy');
+    const erased = data.erased();
+    expect(data.erasing()).toBe(true);
+    await vi.waitFor(async () => {
+      const { pending } = await navigator.locks.query();
+      expect(pending?.some(item => item.name === RESTORE_LOCK)).toBe(true);
+    });
+    expect(adapter.disconnect).not.toHaveBeenCalled();
+    release();
+    await holding;
+    await outcome;
+    expect(await erased).toBe(false);
+    expect(data.erasing()).toBe(false);
+    expect(await data.erased()).toBe(false);
+    await data.eraseLocalData();
+    expect(data.erasing()).toBe(true);
+    expect(await data.erased()).toBe(true);
+  });
+
   it('断开失败不删除仍被占用的数据，留下可重试的意图', async () => {
     const { data, adapter } = setup();
     await settled(data);

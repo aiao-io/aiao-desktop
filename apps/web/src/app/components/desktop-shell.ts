@@ -61,13 +61,17 @@ export class DesktopShell {
   private readonly fileImport = inject(FileImport);
   private readonly windows = inject(WindowManager);
   private readonly page = inject(PageReload);
-  protected readonly exitCommitting = this.windows.exitCommitting;
   protected readonly replaced = toSignal(this.data.locationGuard.replaced$, { initialValue: false });
   protected readonly problem = this.data.problem;
   protected readonly toast = inject(Toast);
   protected readonly session = inject(Session);
   protected readonly i18n = useI18n();
   protected readonly behind = inject(DesktopCover).covered;
+  /** 桌面不能操作、又没有别的界面说明原因时，底部的一行说明。 */
+  protected readonly status = computed(() => {
+    if (this.windows.exitCommitting()) return this.i18n.t('shell.desktop.finishingExit');
+    return this.data.erasing() && !this.problem() ? this.i18n.t('shell.dataProblem.erasing') : null;
+  });
   /** 有窗口进入全屏空间时菜单栏与 Dock 让位（[FULLSCREEN]，`hasFullscreen` 由 impl:shell1 提供）。 */
   protected readonly fullscreen = computed(() => this.windows.hasFullscreen());
 
