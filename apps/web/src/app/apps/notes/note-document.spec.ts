@@ -55,6 +55,53 @@ describe('NoteDocument', () => {
     expect(doc.dirty()).toBe(false);
   });
 
+  it('还没写进库的新笔记不改也要存：第一次写入没有基线，成功后按普通笔记保存', async () => {
+    const write = vi.fn<(value: NoteWrite) => Promise<void>>(async () => undefined);
+    const doc = new NoteDocument(write);
+    doc.openNew(original);
+    expect(doc.dirty()).toBe(true);
+    expect(await doc.save()).toBe(true);
+    expect(doc.dirty()).toBe(false);
+    doc.edit(changed);
+    expect(await doc.save()).toBe(true);
+    expect(write.mock.calls).toEqual([
+      [{ base: null, value: original }],
+      [{ base: original, value: { ...original, ...changed } }]
+    ]);
+  });
+
+  it('新笔记第一次写入失败：内容还在，重试仍按新建写入最新内容', async () => {
+    const write = vi.fn<(value: NoteWrite) => Promise<void>>(async () => undefined);
+    const doc = new NoteDocument(write);
+    doc.openNew(original);
+    write.mockRejectedValueOnce(new Error('SQLITE_FULL: disk is full'));
+    expect(await doc.save()).toBe(false);
+    doc.edit(changed);
+    expect(await doc.save()).toBe(true);
+    expect(write.mock.lastCall).toEqual([{ base: null, value: { ...original, ...changed } }]);
+  });
+
+  it('空白的新笔记：没动过也没写进库才算；打了字、写进库或打开已有笔记都不算', async () => {
+    const write = vi.fn<(value: NoteWrite) => Promise<void>>(async () => undefined);
+    const doc = new NoteDocument(write);
+    expect(doc.blank()).toBe(false);
+    doc.openNew(original);
+    expect(doc.blank()).toBe(true);
+    doc.edit(changed);
+    expect(doc.blank()).toBe(false);
+    doc.edit(original);
+    expect(doc.blank()).toBe(true);
+
+    write.mockRejectedValueOnce(new Error('SQLITE_FULL: disk is full'));
+    await doc.save();
+    expect(doc.blank()).toBe(true);
+    await doc.save();
+    expect(doc.blank()).toBe(false);
+
+    expect(doc.open(original)).toBe(true);
+    expect(doc.blank()).toBe(false);
+  });
+
   it('重复保存共享 Promise，成功返回前保存后续输入，逐次使用成功基线', async () => {
     const { doc, write } = setup();
     const wait = deferred();

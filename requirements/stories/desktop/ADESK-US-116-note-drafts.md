@@ -5,7 +5,7 @@ status: Done
 priority: High
 epic: ADESK-EPIC-002
 created: 2026-11-17
-updated: 2026-12-06
+updated: 2026-12-25
 tags: [desktop, notes, data]
 dependsOn: [ADESK-US-102, ADESK-US-109]
 capabilities: []
@@ -20,9 +20,11 @@ capabilities: []
 ### In Scope
 
 - 保存成功才更新已保存基线；写入中继续输入的内容按顺序合并保存，重复提交共享在途结果。
-- 切换笔记、文件夹、搜索、新建、删除与关闭前保存当前内容。失败时保留输入和当前位置，并显示原因。
+- 切换笔记、文件夹、搜索、删除与关闭前保存当前内容。失败时保留输入和当前位置，并显示原因。新建先换上新笔记再保存，见下面两条。
 - 关闭/退出/重启等待写入；刷新前对未保存或在途写入提供提示。
 - 事务内核对原正文和标题，拒绝覆盖已变化或已删除的笔记。笔记仍在列表时可在右键菜单创建副本。
+- 新建后马上能打字：点「新建」或按 ⌘N 的同一步里换上新笔记并放好光标，写库在后面进行，前一条笔记和新笔记各写各的。前一条新笔记还空着、没写进库时再按「新建」，继续用它。
+- 新建时没存成的处理：新笔记还空着就回到原来的笔记并说明原因；已经打了字就留在新笔记上。屏幕上这条没存上时提示说明原因；是换下来的那条没存上，就指出它的标题。点「显示未存储的备忘录」可以回去处理。
 - 编辑器采用 Tiptap，沿用 RxDB 本地库的 HTML 正文字段。打开旧笔记时解析日期、清单和表格，发生编辑后才写回。
 - 编辑和自动存储期间，正文位置保持稳定。存储失败时通过可访问的提示告知原因，并显示恢复操作。正文用光标呈现焦点，工具栏支持 Tab。
 
@@ -55,5 +57,11 @@ capabilities: []
 - AC#4：`crossWindowConflict` 用两个实际页面编辑同一条，拒绝覆盖远端已保存内容；`copyFailureAndRecovery` 恢复后生成一份新记录；`deletedNoteAndDiscard` 在原记录删除后保留草稿，明确放弃才清除。
 - AC#5：`createFailureAndRecovery`、`deleteFailureAndRecovery`、`copyFailureAndRecovery` 对真实 INSERT/UPDATE 失败和恢复校验数据库状态与选择。
 - AC#6：`keyboardRecovery`、`noViolations` 和 `beforeUnloadGuard`；六组相关正式构建回归通过，含既有五轮跨页文档冲突。自动键盘、合成卸载事件和 axe 不替代物理输入或读屏。
+
+2026-12-25 补充：新建后马上打字原来会丢掉前几个字，已修复，[实测](../../verification-report.md#2026-12-25-us-116-新建备忘录后马上打字)。冒烟 `note-typing` 用真实按键和组字验证：
+
+- 不丢字：`typedAfterClick`、`typedAfterShortcut`、`compositionSurvivesSaving`，撤销只退新笔记里的字（`undoStaysInNewNote`）。
+- 不串：前一条还在写库就接着新建，各条内容分开（`newAgainKeepsNotesApart`）；第一条还没写进库时双击「新建」只多一条（`doubleClickMakesOneNote`）。
+- 写库失败时打的字都还在：`keptWhenOldNoteFails`、`keptWhenCreateFails`、`keptWhenBothFail`；不把焦点从别处抢回来（`failureLeavesFocusElsewhere`）。
 
 文件夹和笔记有键盘可达的选择按钮，正文有可访问名称。Pin 和 New Folder 见 US-121、US-123。
