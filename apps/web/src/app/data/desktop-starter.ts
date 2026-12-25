@@ -1,7 +1,7 @@
 import type { TransactionExecutor } from '@aiao/rx';
 
 import { DesktopFile } from '../disk/desktop-file.entity';
-import { DATA_LOCATION_KEY, RESTORE_PENDING_KEY, dataLocation } from './desktop-data-location';
+import { DATA_LOCATION_KEY, RESTORE_PENDING_KEY, commitDataLocation, dataLocation } from './desktop-data-location';
 import { ERASE_PENDING_KEY, type WorkspaceSelectionStorage } from './desktop-erase';
 import { DATA_WRITE_LOCK } from './desktop-location-guard';
 import { RESTORE_LOCK, recoverPendingRestore, restoreDesktopData } from './desktop-restore';
@@ -14,6 +14,7 @@ export const MAX_WORKSPACE_ARCHIVE_BYTES = 8 * 1024 * 1024;
 const MAX_BLOBS = 512;
 const STAGED_BATCH_SIZE = 24;
 const BLOB_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
+const DATABASE_NAME = /^aiao-desktop(?:-([0-9a-f]{12}))?@0_1\.sqlite$/u;
 const SQLITE_HEADER = new TextEncoder().encode('SQLite format 3\0');
 
 type WorkspaceBytes = Uint8Array<ArrayBuffer>;
@@ -27,6 +28,8 @@ export interface InitialWorkspaceHost {
   readonly storage: WorkspaceSelectionStorage;
   readonly exclusive: <T>(lock: string, task: () => Promise<T>) => Promise<T>;
   readonly isEmpty: () => Promise<boolean>;
+  /** 存储根下有内容的数据库文件名；刚创建、还没写入的不算。 */
+  readonly databases: () => Promise<readonly string[]>;
   readonly write: (path: readonly string[], contents: WorkspaceBytes) => Promise<void>;
   readonly discard: (name: string) => Promise<void>;
   readonly generation: () => string;
@@ -102,19 +105,27 @@ async function writeVolume(
   paths: ReturnType<typeof pathsFor>,
   volume: InitialWorkspaceArchive
 ) {
-  const files = [
-    { path: [paths.database], contents: volume.database },
-    ...volume.blobs.map(blob => ({ path: [paths.files, 'blobs', blob.id], contents: blob.contents }))
-  ];
+  const files = volume.blobs.map(blob => ({ path: [paths.files, 'blobs', blob.id], contents: blob.contents }));
   for (let offset = 0; offset < files.length; offset += STAGED_BATCH_SIZE) {
     const batch = files.slice(offset, offset + STAGED_BATCH_SIZE);
     const writes = await Promise.allSettled(batch.map(file => host.write(file.path, file.contents)));
     const failure = writes.find(write => write.status === 'rejected');
     if (failure) throw failure.reason;
   }
+  /* 数据库最后写：{@link strandedGeneration} 凭它在不在判断这个代际写全了没有。 */
+  await host.write([paths.database], volume.database);
 }
 
-/** 空工作区先准备新代际，再以同一恢复协议提交指针。已有卷和主动恢复任务仍使用各自的入口。 */
+/**
+ * 指针在 localStorage 里，浏览器隔几秒才写盘；进程在那之前死掉，库还在，却没有东西指向它。
+ * 没有默认库、又只有一个代际时，它就是原来那个；其余情况分不清哪个是当前的，返回 `null`，不猜。
+ */
+function strandedGeneration(databases: readonly string[]): string | null {
+  const found = databases.map(name => DATABASE_NAME.exec(name)).filter(match => match !== null);
+  return found.length === 1 ? (found[0][1] ?? null) : null;
+}
+
+/** 空工作区先准备新代际，再以同一恢复协议提交指针；指针丢失的唯一代际直接认回。已有卷和主动恢复任务仍使用各自的入口。 */
 export function installInitialWorkspace(
   host: InitialWorkspaceHost,
   load: () => Promise<InitialWorkspaceArchive>
@@ -131,7 +142,13 @@ export function installInitialWorkspace(
       await host.discard(paths.files);
     };
     await recoverPendingRestore({ storage: stagingStorage, discard });
-    if (storage.getItem(DATA_LOCATION_KEY) !== null || !(await host.isEmpty())) return false;
+    if (storage.getItem(DATA_LOCATION_KEY) !== null) return false;
+    if (!(await host.isEmpty())) {
+      const stranded = strandedGeneration(await host.databases());
+      if (stranded === null) return false;
+      await host.exclusive(DATA_WRITE_LOCK, async () => commitDataLocation(storage, null, stranded));
+      return true;
+    }
     const volume = await load();
     await restoreDesktopData(
       {

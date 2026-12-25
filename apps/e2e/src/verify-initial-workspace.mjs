@@ -163,6 +163,28 @@ async function interrupted(browser, origin) {
   });
 }
 
+/** 浏览器隔几秒才把 localStorage 写盘；进程先死掉时，库在、指针不在。 */
+async function lostPointer(browser, origin) {
+  await withinContext(browser, origin, async context => {
+    const page = await context.newPage();
+    await enter(page, origin);
+    const { selection } = await state(page);
+    const finder = page.locator('.win[data-app="finder"]').last();
+    await finder.locator('input[type="file"]').setInputFiles({
+      name: 'before-crash.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('written before the process died')
+    });
+    await finder.locator('[role="option"][data-name="before-crash.txt"]').waitFor();
+    await page.goto(`${origin}/manifest.webmanifest`);
+    await page.evaluate(() => localStorage.clear());
+    await enter(page, origin);
+    assert.deepEqual((await state(page)).selection, selection);
+    await finder.locator('[role="option"][data-name="before-crash.txt"]').waitFor();
+    assert(!(await state(page)).paths.includes('aiao-desktop@0_1.sqlite'));
+  });
+}
+
 async function badOrMissingArchive(browser, origin, status) {
   await withinContext(browser, origin, async context => {
     const corrupt = route => route.fulfill({ status, body: 'unavailable workspace archive' });
@@ -199,6 +221,7 @@ try {
   await loginWhileAssetsPending(browser, server.origin);
   await twoTabs(browser, server.origin);
   await interrupted(browser, server.origin);
+  await lostPointer(browser, server.origin);
   await badOrMissingArchive(browser, server.origin, 200);
   await badOrMissingArchive(browser, server.origin, 404);
   console.log(
@@ -208,6 +231,7 @@ try {
       oneSamplePerFormat: true,
       twoTabs: true,
       interrupted: true,
+      lostPointer: true,
       corrupt: true,
       missing: true,
       retainsOldVolume: true

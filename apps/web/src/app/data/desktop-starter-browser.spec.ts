@@ -23,7 +23,8 @@ class MapStorage {
   }
 }
 
-function environment(existingFile = false, existingDatabase = false) {
+/** `existing` 是存储根下已有的文件名与字节数。 */
+function environment(existing: Readonly<Record<string, number>> = {}, existingDatabase = false) {
   const written = new Map<string, Uint8Array>();
   const close = vi.fn(async () => undefined);
   const abort = vi.fn(async (path: string) => {
@@ -42,7 +43,11 @@ function environment(existingFile = false, existingDatabase = false) {
   });
   const root = (path: string) => ({
     keys: async function* () {
-      if (existingFile) yield 'someone-elses-file';
+      yield* Object.keys(existing);
+    },
+    entries: async function* () {
+      for (const [name, size] of Object.entries(existing))
+        yield [name, { kind: 'file', getFile: async () => ({ size }) }] as const;
     },
     getDirectoryHandle: vi.fn(async (name: string) => root(`${path}${name}/`)),
     getFileHandle: async (name: string) => ({ createWritable: async () => createWritable(`${path}${name}`) }),
@@ -85,10 +90,20 @@ describe('浏览器首次工作区读取', () => {
     expect(written.get(path)).toEqual(database);
   });
 
+  it('指针丢失而库还在时认回它，无需下载；空库文件不算', async () => {
+    const generation = '0123456789ab';
+    environment({ [`aiao-desktop-${generation}@0_1.sqlite`]: 4096, 'aiao-desktop-ba9876543210@0_1.sqlite': 0 });
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    await expect(prepareBrowserInitialWorkspace('a'.repeat(64), base)).resolves.toBe(true);
+    expect(JSON.parse(localStorage.getItem(DATA_LOCATION_KEY) ?? '')).toMatchObject({ active: generation });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it.each([
-    [true, false],
-    [false, true]
-  ])('已有数据时保留，并且无需下载 %s %s', async (opfs, idb) => {
+    [{ 'someone-elses-file': 1 }, false],
+    [{}, true]
+  ])('已有数据时保留，并且无需下载 %o %s', async (opfs, idb) => {
     environment(opfs, idb);
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);

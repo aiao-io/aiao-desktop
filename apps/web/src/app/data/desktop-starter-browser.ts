@@ -29,6 +29,7 @@ export async function prepareBrowserInitialWorkspace(checksum: string, base: str
       storage: selection,
       exclusive: (lock, task) => locks.request(lock, task),
       isEmpty: async () => (await root.keys().next()).done === true && (await indexedDB.databases()).length === 0,
+      databases: () => databasesIn(root),
       write: (path, contents) => writeFile(root, path, contents),
       discard: name => discard(root, name),
       generation: () => hex(crypto.getRandomValues(new Uint8Array(6)))
@@ -62,6 +63,14 @@ async function fetchArchive(checksum: string, base: string): Promise<ArrayBuffer
 
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function databasesIn(root: FileSystemDirectoryHandle): Promise<string[]> {
+  const names: string[] = [];
+  for await (const [name, handle] of root.entries()) {
+    if (handle.kind === 'file' && name.endsWith('.sqlite') && (await handle.getFile()).size > 0) names.push(name);
+  }
+  return names;
 }
 
 async function writeFile(root: FileSystemDirectoryHandle, path: readonly string[], contents: Uint8Array<ArrayBuffer>) {

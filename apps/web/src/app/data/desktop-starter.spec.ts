@@ -77,6 +77,7 @@ function setup() {
       return task();
     },
     isEmpty: async () => paths.size === 0,
+    databases: async () => [...paths].filter(path => path.endsWith('.sqlite')),
     write,
     discard,
     generation: () => generation
@@ -130,10 +131,37 @@ describe('首次工作区提交', () => {
     expect(operations).toEqual(['load']);
     expect(JSON.parse(values.get(DATA_LOCATION_KEY) ?? '')).toEqual({ version: 1, active: generation, previous: null });
     expect(values.has(STARTER_PENDING_KEY)).toBe(false);
+    /* 数据库最后写：它在，就说明文件体已经写全，指针丢了也能放心认回。 */
     expect([...written]).toEqual([
-      [`${location.databaseName}@0_1.sqlite`, database],
-      [`${location.filesRoot}/blobs/${blobId}`, new Uint8Array([8, 4])]
+      [`${location.filesRoot}/blobs/${blobId}`, new Uint8Array([8, 4])],
+      [`${location.databaseName}@0_1.sqlite`, database]
     ]);
+  });
+
+  it('指针没落盘就断电：只剩一个代际的库时认回它，不读包、不新建', async () => {
+    const { host, values, paths, load, write, discard, acquired } = setup();
+    paths.add(`${location.databaseName}@0_1.sqlite`).add(location.filesRoot);
+    await expect(installInitialWorkspace(host, load)).resolves.toBe(true);
+    expect(JSON.parse(values.get(DATA_LOCATION_KEY) ?? '')).toEqual({ version: 1, active: generation, previous: null });
+    expect(acquired).toEqual([RESTORE_LOCK, STARTUP_LOCK, DATA_WRITE_LOCK]);
+    for (const untouched of [load, write, discard]) expect(untouched).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['还有默认库', 'aiao-desktop@0_1.sqlite'],
+    ['还有另一个代际', `${dataLocation(unfinished).databaseName}@0_1.sqlite`]
+  ])('%s时不猜哪个是当前的，保持默认位置', async (_, other) => {
+    const { host, values, paths, load } = setup();
+    paths.add(`${location.databaseName}@0_1.sqlite`).add(other);
+    await expect(installInitialWorkspace(host, load)).resolves.toBe(false);
+    expect(values.size).toBe(0);
+  });
+
+  it('只有文件体、没有库时不认：那是没写完的首次工作区', async () => {
+    const { host, values, paths, load } = setup();
+    paths.add(location.filesRoot);
+    await expect(installInitialWorkspace(host, load)).resolves.toBe(false);
+    expect(values.size).toBe(0);
   });
 
   it.each([DATA_LOCATION_KEY, RESTORE_PENDING_KEY, ERASE_PENDING_KEY])('保留现有 `%s`，无需读包', async key => {
@@ -177,10 +205,13 @@ describe('首次工作区提交', () => {
     const { host, values, write, load, discard } = setup();
     const pending = Promise.withResolvers<void>();
     write.mockImplementation(async path => {
-      if (path.length === 1) throw new Error('disk full');
+      if (path.at(-1) === 'broken') throw new Error('disk full');
       await pending.promise;
     });
-    const outcome = installInitialWorkspace(host, load).catch((error: unknown) => error);
+    const outcome = installInitialWorkspace(host, async () => {
+      const volume = await load();
+      return { ...volume, blobs: [...volume.blobs, { id: 'broken', contents: database }] };
+    }).catch((error: unknown) => error);
     try {
       await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
       expect(discard).not.toHaveBeenCalled();
