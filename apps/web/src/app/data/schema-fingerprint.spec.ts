@@ -1,9 +1,9 @@
 import {
-  AiaoRxBranch,
   AiaoRxChange,
-  AiaoRxGrantState,
-  AiaoRxMigration,
-  AiaoRxSync,
+  CORE_SYSTEM_ENTITIES,
+  type EntityType,
+  RX_CHANGE_CODEC_VERSION,
+  RX_SYSTEM_SCHEMA_VERSION,
   computeAiaoRxSchemaFingerprint,
   getEntityMetadata
 } from '@aiao/rx';
@@ -22,27 +22,39 @@ import { SystemPreference } from './system-preference.entity';
  * 升级清单的门禁（ADESK-US-106）：实体结构或数据域变了，就必须同时升 `DESKTOP_SCHEMA_VERSION`、
  * 在 `SCHEMA_STEPS` 登记一行，并更新快照；只改实体不升版本，这里失败。
  * `@aiao/rx` 自己的内部表也算：0.0.30 给它们改过名，当时没升版本，升级过的库再用旧构建打开只会报存储不可用。
+ * 旧构建按平台包的系统版本号拒绝打开，所以快照记下两个版本号，以及每张内部表的表名与列名。
  *
  * 快照是 `schema-fingerprint.snapshot.json`。升了版本之后更新它：
  *   UPDATE_SCHEMA_SNAPSHOT=1 pnpm exec vitest run --config apps/web/vitest.config.mts \
  *     src/app/data/schema-fingerprint.spec.ts --coverage.enabled=false
  */
-/** `@aiao/rx` 在同一个库里维护的内部表；升级平台包可能改它们，桌面自己的实体却一点没变。 */
-const PLATFORM_ENTITIES = [AiaoRxBranch, AiaoRxChange, AiaoRxGrantState, AiaoRxMigration, AiaoRxSync];
+/** `@aiao/rx` 在同一个库里维护的内部结构；升级平台包可能改它，桌面自己的实体却一点没变。 */
+interface PlatformSchema {
+  readonly systemSchemaVersion: number;
+  readonly changeCodecVersion: number;
+  /** 内部表在库里的表名 → 列名。 */
+  readonly tables: Readonly<Record<string, readonly string[]>>;
+}
 
-/** 库里的实际表名：指纹不含它，单独改表名也要拦下。 */
-const platformTableOf = (entity: (typeof PLATFORM_ENTITIES)[number]): string => {
-  const { namespace, tableName } = getEntityMetadata(entity);
-  return `${namespace}$${tableName}`;
+/** 不用 `computeAiaoRxSchemaFingerprint`：它跳过系统实体，对内部表算出来的恒是空清单的指纹。 */
+const platformTableOf = (entity: EntityType): [table: string, columns: string[]] => {
+  const { namespace, tableName, propertyMap, foreignKeyColumnNames } = getEntityMetadata(entity);
+  const columns = [...propertyMap.values()].map(property => property.columnName);
+  return [`${namespace}$${tableName}`, [...columns, ...foreignKeyColumnNames].sort()];
 };
+
+const platformSchema = (entities: readonly EntityType[] = CORE_SYSTEM_ENTITIES): PlatformSchema => ({
+  systemSchemaVersion: RX_SYSTEM_SCHEMA_VERSION,
+  changeCodecVersion: RX_CHANGE_CODEC_VERSION,
+  tables: Object.fromEntries(entities.map(platformTableOf))
+});
 
 const SNAPSHOT_URL = new URL('./schema-fingerprint.snapshot.json', import.meta.url);
 
 interface Snapshot {
   readonly version: number;
   readonly entityFingerprint: string;
-  readonly platformFingerprint: string;
-  readonly platformTables: readonly string[];
+  readonly platform: PlatformSchema;
   readonly domains: readonly { readonly domain: string; readonly version: number }[];
 }
 
@@ -52,8 +64,7 @@ const current = async (): Promise<Snapshot> => {
   return {
     version: DESKTOP_SCHEMA_VERSION,
     entityFingerprint: computeAiaoRxSchemaFingerprint(DESKTOP_ENTITIES),
-    platformFingerprint: computeAiaoRxSchemaFingerprint(PLATFORM_ENTITIES),
-    platformTables: PLATFORM_ENTITIES.map(platformTableOf).sort(),
+    platform: platformSchema(),
     domains: seeds
       .map(seed => ({ domain: seed.domain, version: seed.version }))
       .sort((a, b) => a.domain.localeCompare(b.domain))
@@ -87,13 +98,28 @@ describe('schema 版本与实体、数据域同步', () => {
     );
   });
 
-  it('平台包的内部表没变，或变了就已升版本：升级 @aiao/rx 改了内部表却没升 DESKTOP_SCHEMA_VERSION 会在这里失败', async () => {
-    const { platformFingerprint, platformTables } = await current();
-    const snapshot = stored();
+  it('平台包的内部结构没变，或变了就已升版本：升级 @aiao/rx 改了它却没升 DESKTOP_SCHEMA_VERSION 会在这里失败', () => {
     expect(
-      { platformFingerprint, platformTables },
-      '@aiao/rx 的内部表变了，旧构建可能打不开升级后的库：升 DESKTOP_SCHEMA_VERSION，在 SCHEMA_STEPS 登记一行，再更新快照'
-    ).toEqual({ platformFingerprint: snapshot.platformFingerprint, platformTables: snapshot.platformTables });
+      platformSchema(),
+      '@aiao/rx 的内部版本号或内部表变了，旧构建可能打不开升级后的库：升 DESKTOP_SCHEMA_VERSION，在 SCHEMA_STEPS 登记一行，再更新快照'
+    ).toEqual(stored().platform);
+  });
+
+  it('门禁对平台包的变化有反应：内部表多一列、多一张表都与快照不一致，两个版本号也在快照里', () => {
+    const { platform } = stored();
+    const { propertyMap } = getEntityMetadata(AiaoRxChange);
+    const [existing] = propertyMap.values();
+    propertyMap.set('added', { ...existing, name: 'added', columnName: 'added' });
+    try {
+      expect(platformSchema()).not.toEqual(platform);
+    } finally {
+      propertyMap.delete('added');
+    }
+    expect(platformSchema([...CORE_SYSTEM_ENTITIES, SystemPreference])).not.toEqual(platform);
+    expect(platform).toMatchObject({
+      systemSchemaVersion: RX_SYSTEM_SCHEMA_VERSION,
+      changeCodecVersion: RX_CHANGE_CODEC_VERSION
+    });
   });
 
   it('升级清单的最后一行就是当前版本', () => {

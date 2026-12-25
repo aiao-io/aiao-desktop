@@ -14,7 +14,7 @@ import { migrateDesktopHome } from './desktop-home-migration';
  *
  * **升级清单**：新增实体或数据域，必须同时 ① 补建表（实体登记进 `entities.ts`，AiaoRx 在连接时补建）、
  * ② 补种子（`seeds.ts`）、③ 把 {@link DESKTOP_SCHEMA_VERSION} 加一并在 {@link SCHEMA_STEPS} 登记一行、
- * ④ 更新 `schema-fingerprint.snapshot.json`。`schema-fingerprint.spec.ts` 在实体或数据域变了而版本没升时失败。
+ * ④ 更新 `schema-fingerprint.snapshot.json`。`schema-fingerprint.spec.ts` 在实体、数据域或 `@aiao/rx` 的内部结构变了而版本没升时失败。
  * 既有实体的字段变了，除上面几步还要在该行写 `migrate`；没有 `migrate` 的版本只能是「只增不改」。
  */
 
@@ -140,8 +140,9 @@ export const SCHEMA_STEPS: readonly SchemaStep[] = [
   {
     version: 2026122501,
     summary:
-      '@aiao/rx 0.0.30 起内部表从 rxdb$ 换到 rx$（4 张改名，迁移记录表另建），连接时自动完成，用户数据不变。' +
-      '旧构建不认识新表名，升版本让它提示更新并拒绝打开，而不是报本地存储不可用。'
+      '@aiao/rx 0.0.30 起内部表从 rxdb$ 换到 rx$：5 张表连同其中的记录一起改名，旧迁移表的名字下只留一张两行的标记表；' +
+      '连接时自动完成，用户数据不变。旧构建读到标记里更高的系统版本号会拒绝打开，但只报本地存储不可用；' +
+      '升版本让它改为提示更新。'
   }
 ];
 
