@@ -33,19 +33,24 @@ import {
 } from './windows-lifecycle-desktop.mjs';
 import {
   blockOutbound,
+  describeProcesses,
   enableWebviewDebugging,
   freePort,
   interruptInstaller,
+  listProcesses,
+  processesUsing,
   readInstallation,
   readMachine,
   readText,
+  removeDirectory,
   requestClose,
   runningWebviews,
   runSilently,
   sha256File,
   snapshotDirectory,
   waitUntil,
-  webviewExecutables
+  webviewExecutables,
+  webviewsUsing
 } from './windows-lifecycle-system.mjs';
 
 /** 只接受隔离标识的候选（package.mjs 的 --isolated）：不碰正式安装版的程序、登记与数据。 */
@@ -73,6 +78,15 @@ export const importBatch = (count = 12, bytes = 8 * 1024 * 1024) =>
   }));
 
 const sizeOf = path => lstatSync(path, { throwIfNoEntry: false })?.size;
+
+/** 失败说明里的一项；现场查不出来就写明原因，不盖住原来的失败。 */
+function observed(read) {
+  try {
+    return read();
+  } catch (error) {
+    return `could not be read: ${error.message}`;
+  }
+}
 
 const versionParts = version => version.split('.').map(Number);
 
@@ -208,14 +222,38 @@ export class Lifecycle {
     await this.webviewGone();
   }
 
-  /** WebView2 的进程随宿主退出，但要慢一拍；它还占着调试端口时，下一次启动会连到旧进程。 */
-  webviewGone() {
-    const answers = () =>
-      fetch(`http://127.0.0.1:${this.port}/json/version`).then(
-        () => true,
-        () => false
-      );
-    return waitUntil(async () => !(await answers()), 'WebView2 outlived the app.');
+  processes() {
+    return listProcesses();
+  }
+
+  debuggingAnswers() {
+    return fetch(`http://127.0.0.1:${this.port}/json/version`).then(
+      () => true,
+      () => false
+    );
+  }
+
+  /**
+   * WebView2 的进程随宿主退出，但要慢一拍；它还占着调试端口时，下一次启动会连到旧进程。
+   * 端口关闭以后它的子进程还可能占着应用数据，影响接下来的删除、替换或卸载，所以两样都等。
+   */
+  async webviewGone() {
+    await waitUntil(async () => !(await this.debuggingAnswers()), 'WebView2 outlived the app.');
+    let using = [];
+    await waitUntil(
+      () => (using = webviewsUsing(this.processes(), this.paths.data)).length === 0,
+      () => `WebView2 still uses the app data: ${describeProcesses(using)}`
+    );
+  }
+
+  /** 程序目录或应用数据没删掉时的现场：剩下什么、哪些进程与它或应用数据有关。只列事实，不断言是谁造成的。 */
+  leftovers() {
+    const { directory, data } = this.paths;
+    const files = observed(() =>
+      existsSync(directory) ? readdirSync(directory, { recursive: true }).join(', ') || 'empty' : 'does not exist'
+    );
+    const processes = observed(() => describeProcesses(processesUsing(this.processes(), [directory, data])));
+    return `Program directory: ${files}. Processes that run from it or refer to it or the app data: ${processes}.`;
   }
 
   /** 启动、读回三项数据、正常退出。 */
@@ -250,10 +288,22 @@ export class Lifecycle {
     return { version, executableSha256: executable, shortcuts: targets.map(([folder]) => folder) };
   }
 
+  /** 删除自己建立的目录；重试后仍删不掉，就把现场一起报出来。 */
+  async remove(path, options) {
+    try {
+      await removeDirectory(path, options);
+    } catch (error) {
+      throw new Error(`${error.message}. ${this.leftovers()}`, { cause: error });
+    }
+  }
+
   /** 与「设置 → 应用」一致：卸载器把自己复制到临时目录后立刻返回，等程序目录消失才算完成。 */
   async uninstall() {
     assert.equal(runSilently(this.paths.uninstaller), 0, 'The uninstaller failed to start.');
-    await waitUntil(() => !existsSync(this.paths.directory), 'The program directory was not removed.');
+    await waitUntil(
+      () => !existsSync(this.paths.directory),
+      () => `The program directory was not removed. ${this.leftovers()}`
+    );
     await waitUntil(() => readInstallation(PRODUCT).registration === null, 'The app is still registered.');
     this.expectNotInstalled();
   }
@@ -263,12 +313,16 @@ export class Lifecycle {
     assert.ok(!existsSync(this.paths.executable), 'The app executable must not exist.');
   }
 
+  /** 结束应用时等不到 WebView2 退出会抛错，防火墙规则与调试策略仍要撤掉。 */
   async cleanUp() {
-    if (this.app) await this.kill();
-    this.unblock?.();
-    this.unblock = null;
-    this.disableDebugging?.();
-    this.disableDebugging = null;
+    try {
+      if (this.app) await this.kill();
+    } finally {
+      this.unblock?.();
+      this.unblock = null;
+      this.disableDebugging?.();
+      this.disableDebugging = null;
+    }
   }
 }
 
@@ -439,9 +493,9 @@ async function uninstallAndReinstall(run) {
   });
 }
 
-function removeOwnInstallation(run) {
+async function removeOwnInstallation(run) {
   assert.equal(runSilently(run.paths.uninstaller, { inPlace: run.paths.directory }), 0);
-  for (const path of [run.paths.directory, run.paths.data]) rmSync(path, { recursive: true, force: true });
+  for (const path of [run.paths.directory, run.paths.data]) await run.remove(path);
 }
 
 export const describeInstaller = async path => ({
@@ -477,7 +531,7 @@ export async function runAcceptance(run, description, phases) {
   try {
     await run.prepareDebugging();
     for (const phase of phases) await phase(run);
-    removeOwnInstallation(run);
+    await removeOwnInstallation(run);
     evidence.passed = true;
   } catch (error) {
     evidence.failure = error.stack;
