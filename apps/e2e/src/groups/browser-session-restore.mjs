@@ -100,7 +100,7 @@ async function focusEmbeddedPage(page) {
   await page.waitFor(() => document.activeElement?.id === 'smoke-embedded');
 }
 
-/** 第一个标签页开 Notes、第二个开 Calculator，切回第一个后直接结束浏览器；重开应恢复第一个的窗口。 */
+/** 第一个标签页开 Notes、第二个开 Calculator，切回第一个后退出浏览器；重开应恢复第一个的窗口。 */
 async function returnToFirstTab(session, origin, { embedded = false } = {}) {
   const profile = await createPersistentProfile({ engine: session.engine });
   try {
@@ -113,6 +113,8 @@ async function returnToFirstTab(session, origin, { embedded = false } = {}) {
       await resumeSaved(desktop, ['finder', 'calculator']);
       await first.bringToFront();
       await resumeSaved(desktop, ['finder', 'notes']);
+      /* 正常退出，不强杀：桌面在用哪个库记在 localStorage，浏览器攒几秒才落盘，强杀后重开的是一个新库。 */
+      await chrome.close();
     } finally {
       await chrome.kill();
     }

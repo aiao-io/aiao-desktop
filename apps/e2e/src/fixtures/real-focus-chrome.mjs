@@ -6,6 +6,7 @@ import { chromium } from 'playwright';
 
 const START_TIMEOUT = 30_000;
 const WAIT_TIMEOUT = 30_000;
+const EXIT_TIMEOUT = 30_000;
 
 /** 浏览器级的 CDP 连接：按编号对应请求与响应，按会话分发事件。 */
 async function connect(endpoint) {
@@ -156,7 +157,15 @@ export async function launchRealFocusChrome({ userDataDir }) {
     const connection = await connect(endpoint);
     return {
       newPage: () => openPage(connection),
-      /** 直接结束浏览器进程，页面来不及做任何收尾。 */
+      /** 正常退出浏览器，等它把站点数据写完。 */
+      async close() {
+        await connection.send('Browser.close');
+        const timer = setTimeout(() => child.kill('SIGKILL'), EXIT_TIMEOUT);
+        const code = await exited;
+        clearTimeout(timer);
+        if (code !== 0) throw new Error(`Chromium 没有正常退出（退出码 ${code}）`);
+      },
+      /** 直接结束浏览器进程；刚写的 localStorage 可能还没落盘（Chromium 攒几秒才写）。已经退出时什么也不做。 */
       async kill() {
         connection.close();
         await kill();
