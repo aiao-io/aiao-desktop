@@ -901,6 +901,7 @@
     "sessionRestore.explicitCloseNotRestored",
     "sessionRestore.failedWindowDoesNotBlock",
     "sessionRestore.persistentChromiumProfile",
+    "sessionRestore.quickCloseKeepsMovedWindow",
     "sessionRestore.recentActiveTabWins",
     "sessionRestore.returnedTabWins",
     "sessionRestore.returnedToEmbeddedAppWins",

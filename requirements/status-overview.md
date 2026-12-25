@@ -27,7 +27,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 ## 进行中（9 条）
 
-- [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)：2026-12-24 复查发现直接关掉浏览器后不恢复、多标签页时恢复错工作区，[都已修复](verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)。剩 AC#9：关闭前 0.4 秒内的改动来不及补写，待决定是否允许同步写 localStorage。
+- [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)：2026-12-24 复查发现直接关掉浏览器后不恢复、多标签页时恢复错工作区，[都已修复](verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)。剩 AC#9：单独一次改动 50 毫秒后保存，连续快速操作中途关掉，可能丢最后 0.4 秒内的改动（[实测](verification-report.md#2026-12-25-us-128-移动窗口后马上关掉浏览器)），待决定是接受，还是允许同步写 localStorage。
 - [ADESK-US-210 远程目标登记、能力声明与连接会话](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：支持登记和删除授权目标，能力声明与连接会话供远程应用共用。
 - [ADESK-US-213 远程编码客户端](stories/application/ADESK-US-213-remote-coding-client.md)已通过本机阶段 A。[Linux 网关开机启动](plans/gateway-cli-tasks.md)和 [Mica 0.4.2 的 Apple 芯片挂载测试](plans/ADESK-US-213-evidence.md)已通过。公开下载仍为 [Mica 0.4.0](../apps/gateway/README.md)。跨机连接和断线追赶继续验收。[阶段 A 回归](evidence/2026-12-02/coding-stage-a.txt)
 

@@ -664,39 +664,95 @@ describe('WindowLayoutStore 写回', () => {
     expect(ctx.savedApps()).toEqual(['notes']);
   });
 
-  it('打开窗口后停手 0.4 秒才写一次，值带版本、写入时间和窗口记录', async () => {
+  it('打开窗口后等 50 毫秒写一次，值带版本、写入时间和窗口记录', async () => {
     const ctx = await started();
     const win = ctx.wm.open('notes');
     await tick();
-    await vi.advanceTimersByTimeAsync(399);
+    await vi.advanceTimersByTimeAsync(49);
     expect(ctx.saved()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
     expect(ctx.writeCount()).toBe(1);
     expect(ctx.saved()).toEqual({
       version: 1,
-      updatedAt: NOW + 400,
+      updatedAt: NOW + 50,
       windows: [{ appId: 'notes', name: 'Notes', box: win?.box(), minimized: false, zoomed: false, options: {} }]
     });
   });
 
-  it('连续的拖动、缩放、切换窗口合并成一次写入，记的是最后的状态', async () => {
+  it('紧接着发生的几处变化合并成一次写入，记的是最后的状态', async () => {
     const ctx = await started();
     const notes = ctx.wm.open('notes');
     const calculator = ctx.wm.open('calculator');
     await tick();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(30);
     notes?.box.set({ left: 10, top: 40, width: 500, height: 300 });
     await tick();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(30);
     ctx.wm.focus(notes?.id ?? '');
     await tick();
-    await vi.advanceTimersByTimeAsync(399);
+    await vi.advanceTimersByTimeAsync(49);
     expect(ctx.writeCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(ctx.writeCount()).toBe(1);
     expect(ctx.savedApps()).toEqual(['calculator', 'notes']);
     expect(ctx.saved()?.windows[1]?.box).toEqual({ left: 10, top: 40, width: 500, height: 300 });
     expect(calculator?.zIndex()).toBeLessThan(notes?.zIndex() ?? 0);
+  });
+
+  it('连续操作时两次写入至少隔 0.4 秒；停下来之后的下一次改动又很快就写', async () => {
+    const ctx = await started();
+    const win = ctx.wm.open('notes');
+    const move = async (left: number) => {
+      win?.box.set({ left, top: 40, width: 500, height: 300 });
+      await tick();
+    };
+    await tick();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(ctx.writeCount()).toBe(1);
+
+    for (let step = 1; step <= 3; step++) {
+      await move(step * 10);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(ctx.writeCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ctx.writeCount()).toBe(2);
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(30);
+
+    await vi.advanceTimersByTimeAsync(400);
+    await move(99);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(ctx.writeCount()).toBe(3);
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(99);
+  });
+
+  it('连续改动停下来以后，最后一次的布局一定写进去：上限只推迟写入，不丢掉它', async () => {
+    const ctx = await started();
+    const win = ctx.wm.open('notes');
+    await tick();
+    await vi.advanceTimersByTimeAsync(50);
+
+    const writes: number[] = [];
+    let seen = ctx.writeCount();
+    const start = performance.now();
+    for (let step = 1; step <= 20; step++) {
+      win?.box.set({ left: step, top: 40, width: 500, height: 300 });
+      await tick();
+      for (let ms = 0; ms < 70; ms += 10) {
+        await vi.advanceTimersByTimeAsync(10);
+        if (ctx.writeCount() === seen) continue;
+        seen = ctx.writeCount();
+        writes.push(performance.now() - start);
+      }
+    }
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(20);
+    expect(writes.length).toBeGreaterThan(1);
+    expect(writes.slice(1).every((at, index) => at - writes[index] >= 400)).toBe(true);
+    const settled = ctx.writeCount();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.writeCount()).toBe(settled);
   });
 
   it('最小化、缩放状态变化会写回', async () => {

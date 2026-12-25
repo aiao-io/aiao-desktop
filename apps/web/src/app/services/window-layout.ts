@@ -42,8 +42,14 @@ export const RESTORE_YIELD = new InjectionToken<() => Promise<void>>('RESTORE_YI
   factory: () => () => new Promise<void>(resolve => setTimeout(resolve, 0))
 });
 
-/** 布局变化后等多久才写回：连续拖动、缩放、切换窗口只在停手后写一次。 */
-const SAVE_DELAY = 400;
+/**
+ * 布局变化后等多久才写回（毫秒）。只用来合并一次操作引起的几处变化：打开窗口会先后改列表、层叠和几何。
+ * 关掉浏览器时页面随即消失，还没写完的改动会丢（见 {@link WindowLayoutStore.flush}），所以不能等得更久。
+ */
+const SAVE_DELAY = 50;
+
+/** 连续操作时两次写回至少隔多久（毫秒）：每次写库都在变更历史里留一条，飞快地切换窗口不必次次都写。 */
+const SAVE_INTERVAL = 400;
 
 const UNAVAILABLE_NOTICE = 'Window positions won’t be remembered: this browser blocks tab storage.';
 const UNREADABLE_NOTICE = 'Couldn’t read the saved window layout, so the desktop starts fresh.';
@@ -75,7 +81,7 @@ interface Collected {
  * 标签页之间既不覆盖也不同步，新标签页从空桌面开始。会话存储取不到时不退回任何共享的键：停用布局保存并提示。
  * 已知限制：浏览器的“复制标签页”会连会话存储一起复制，两个标签页因此共用一个标识（各自恢复出同一份布局，之后后写的覆盖先写的）。
  *
- * **写回**：窗口列表、层叠、几何、最小化 / 缩放状态或开窗参数变了，停手 0.4 秒后写一次；用户主动关闭的窗口立即从布局里移除；
+ * **写回**：窗口列表、层叠、几何、最小化 / 缩放状态或开窗参数变了，50 毫秒后写一次，连续操作时两次之间至少隔 0.4 秒；用户主动关闭的窗口立即从布局里移除；
  * 页面隐藏、关闭时调用 {@link flush} 把待写的立刻写出去。恢复完成之前不写，免得把还没恢复出来的空桌面写成布局。
  *
  * **恢复**（{@link restore}，桌面启动流程后段，磁盘挂好之后）：先恢复前台窗口，其余可见窗口按原来的层叠从上到下
@@ -105,6 +111,8 @@ export class WindowLayoutStore {
   /** 恢复完成才开始记录变化。 */
   private readonly armed = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** 上一次写回的时刻（`performance.now()`）。 */
+  private savedAt = Number.NEGATIVE_INFINITY;
   /** 最近一次观察到（已写或待写）的窗口记录的 JSON；`null` 表示库里的内容需要被覆盖。 */
   private latest: string | null = null;
   private openIds: ReadonlySet<string> = new Set();
@@ -140,7 +148,10 @@ export class WindowLayoutStore {
     return (this.started ??= this.run());
   }
 
-  /** 把待写的布局立刻写出去：页面隐藏、关闭时调用，免得停手之前的改动随页面一起丢了。 */
+  /**
+   * 把待写的布局立刻写出去：页面隐藏、关闭时调用。切到别的标签页时能写完；关掉浏览器时写库多半来不及完成，
+   * 靠的是平时改动后很快就写（{@link SAVE_DELAY}）。
+   */
   flush(): void {
     if (!this.armed()) return;
     const collected = this.collect();
@@ -262,7 +273,7 @@ export class WindowLayoutStore {
     return { windows, ids: new Set(live.map(win => win.id)) };
   }
 
-  /** 快照有实质变化才动作：有窗口被关闭立即写，其余防抖。 */
+  /** 快照有实质变化才动作：有窗口被关闭立即写，其余稍等片刻合并着写。 */
   private observe({ windows, ids }: Collected): void {
     if (!this.armed()) return;
     const json = JSON.stringify(windows);
@@ -276,13 +287,15 @@ export class WindowLayoutStore {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.save(), SAVE_DELAY);
+    const wait = this.savedAt + SAVE_INTERVAL - performance.now();
+    this.timer = setTimeout(() => this.save(), Math.max(SAVE_DELAY, wait));
   }
 
   private save(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.key === null) return;
+    this.savedAt = performance.now();
     const layout = this.snapshot();
     const windows = layout.windows;
     this.preferences.set(this.key, layout).then(

@@ -152,7 +152,7 @@ const layoutKeyOf = async page =>
 const appsIn = layout => layout.windows.map(item => item.appId);
 
 /**
- * 等本页面的布局写进库里并通过 `accept`（写回有 0.4 秒防抖，刷新前要等它落库）。
+ * 等本页面的布局写进库里并通过 `accept`（写库是异步的，刷新前要等它落库）。
  * 返回通过的布局；超时返回 null。
  */
 async function savedLayout(session, page, accept, timeout = 15_000) {
