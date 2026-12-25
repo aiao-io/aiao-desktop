@@ -55,6 +55,20 @@ import {
 } from './notes-model';
 import { Note, NoteFolder } from './notes.entities';
 
+/** 编辑区里打开的一条笔记，以及它在屏幕上时列表和正文停在哪里。 */
+interface OpenNote {
+  readonly document: NoteDocument;
+  readonly surface: Editor | undefined;
+  readonly id: string | null;
+  readonly fresh: string | null;
+  readonly folder: string;
+  readonly query: string;
+  readonly scroll: number;
+}
+
+/** 内容还没全部写进库，或者正在写：这时关掉会丢掉后来的改动。 */
+const isPending = ({ document }: OpenNote): boolean => document.dirty() || document.saving();
+
 /** 侧栏的文件夹；右侧的数量由库里的笔记现数。 */
 const FOLDERS = [
   { name: ALL_NOTES, icon: 'g-folder-g' },
@@ -77,6 +91,8 @@ const TABLE_EDITS = [
   { command: 'addColumnBefore', title: 'apps.notes.addColumnLeft' },
   { command: 'addColumnAfter', title: 'apps.notes.addColumnRight' }
 ] as const;
+
+const activeCommands = (surface: Editor): readonly string[] => STATE_COMMANDS.filter(name => surface.isActive(name));
 
 const sameList = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((item, i) => item === b[i]);
@@ -116,24 +132,42 @@ export class NotesApp {
   private loaded: string | null = null;
   private operation: Promise<boolean> | null = null;
   private duplicateId: Note['id'] | null = null;
-  /** 刚新建、等活查询带回来后再选中并聚焦的笔记。 */
+  /** 刚新建、还没由活查询带回来的笔记；带回来之前不拿列表去对齐编辑区。 */
   private fresh: string | null = null;
+  private destroyed = false;
+  /** 正在写新建的笔记：编辑区里已经是新笔记，可以打字，也可以接着新建；别的操作先等着。 */
+  private readonly creating = signal(false);
+  /** 新建时换下来的笔记：正在写库，或者没写成、等用户回来处理。 */
+  private readonly parked = signal<readonly OpenNote[]>([]);
+  private readonly document = signal(this.noteDocument(change => this.persist(change)));
+  /** 有内容还没写进库：关窗、离开页面之前要先存好。 */
+  private readonly unsaved = computed(
+    () => this.editor.dirty() || this.editor.saving() || this.busy() || this.parked().length > 0
+  );
 
   protected readonly current = computed(() => this.notes().find(note => note.id === this.selected()));
   protected readonly win = inject(DesktopWindow);
   protected readonly i18n = useI18n();
   protected readonly native = isNativeDesktop(window.location.href);
-  protected readonly editor = new NoteDocument(
-    change => this.persist(change),
-    key => this.i18n.t(key)
-  );
   protected readonly busy = signal(false);
   protected readonly editable = computed(
-    () => !this.busy() && !this.win.closePending() && this.editor.value() !== null
+    () => (!this.busy() || this.creating()) && !this.win.closePending() && this.editor.value() !== null
   );
+  protected readonly createDisabled = computed(() => (this.busy() && !this.creating()) || this.win.closePending());
+  /** 换回没存上的笔记不用等屏幕上这条自动保存完：没写完的会接着写。 */
+  protected readonly showDisabled = computed(() => this.busy() || this.win.closePending());
   protected readonly actionError = signal('');
-  protected readonly failure = computed(() => this.actionError() || this.editor.error());
-  protected readonly recoveryDisabled = computed(() => this.busy() || this.editor.saving() || this.win.closePending());
+  /** 换下来的笔记里还没存上的第一条。 */
+  protected readonly waiting = computed(() =>
+    this.creating() ? undefined : this.parked().find(note => !note.document.saving())
+  );
+  /** 屏幕上这条笔记的问题。 */
+  protected readonly ownFailure = computed(() => this.actionError() || this.editor.error());
+  protected readonly failure = computed(() => {
+    const title = this.waiting()?.document.value()?.title;
+    return this.ownFailure() || (title === undefined ? '' : this.i18n.t('error.notes.otherUnsaved', { title }));
+  });
+  protected readonly recoveryDisabled = computed(() => this.showDisabled() || this.editor.saving());
   protected readonly folders = computed(() => [
     ...FOLDERS.map(folder => ({ ...folder, count: folderCount(this.notes(), folder.name) })),
     ...this.noteFolders().map(folder => ({
@@ -162,6 +196,11 @@ export class NotesApp {
       snippet: noteSnippet(note.body, this.i18n.t('apps.notes.noAdditionalText'))
     }));
   });
+
+  /** 编辑区里这条笔记的内容缓冲。 */
+  protected get editor(): NoteDocument {
+    return this.document();
+  }
 
   constructor() {
     const menus = inject(DesktopMenus);
@@ -268,11 +307,11 @@ export class NotesApp {
     });
     this.win.confirmClose = async () => {
       if (this.operation && !(await this.operation)) return false;
-      return this.save();
+      return this.settle();
     };
-    effect(() => this.win.hasUnsavedChanges.set(this.editor.dirty() || this.editor.saving() || this.busy()));
+    effect(() => this.win.hasUnsavedChanges.set(this.unsaved()));
     const beforeUnload = (event: BeforeUnloadEvent): void => {
-      if (!this.editor.dirty() && !this.editor.saving() && !this.busy()) return;
+      if (!this.unsaved()) return;
       event.preventDefault();
       event.returnValue = '';
     };
@@ -282,8 +321,9 @@ export class NotesApp {
       window.removeEventListener('beforeunload', beforeUnload);
       this.win.confirmClose = null;
       this.win.hasUnsavedChanges.set(false);
-      this.surface?.destroy();
-      this.editor.dispose();
+      this.destroyed = true;
+      this.close({ document: this.document(), surface: this.surface });
+      this.parked().forEach(note => this.close(note));
     });
   }
 
@@ -295,6 +335,11 @@ export class NotesApp {
   }
 
   protected pick(id: string): Promise<boolean> {
+    const unsaved = this.parked().find(note => note.id === id);
+    if (unsaved && !this.showDisabled()) {
+      this.showUnsaved(unsaved);
+      return Promise.resolve(true);
+    }
     return this.operate(() => {
       this.selected.set(id);
       this.show(true);
@@ -445,22 +490,14 @@ export class NotesApp {
     }).then(ok => (ok ? '' : this.actionError() || this.i18n.t('error.notes.folderNotCreated')));
   }
 
+  /**
+   * 新建笔记。在同一步里换上新笔记的编辑区并放好光标：用户点完「新建」就开始打字，等写完库再换会丢掉前几个字。
+   * 换下来的笔记和新笔记随后写库（{@link store}），编辑区不再重建，正在组的字不会被打断。
+   */
   protected create(): Promise<boolean> {
-    return this.operate(async () => {
-      const date = new Date();
-      const folder = this.folder();
-      const note = this.data.instantiate(Note, {
-        folder: folder === TRASH_FOLDER || folder === ALL_NOTES ? NOTES_FOLDER : folder,
-        title: 'New Note',
-        date,
-        body: newNoteBody(date),
-        pinned: false
-      });
-      await (await this.data.repository(Note)).create(note);
-      this.fresh = note.id;
-      this.folder.set(note.folder);
-      this.query.set('');
-    });
+    if (this.createDisabled()) return Promise.resolve(false);
+    this.openBlank();
+    return this.operation ?? this.operate(() => this.store(), false);
   }
 
   protected remove(): Promise<boolean> {
@@ -528,6 +565,14 @@ export class NotesApp {
     return this.operate(() => undefined);
   }
 
+  /** 回到换下来的那条没存上的笔记，接着编辑或处理；屏幕上这条没存上的话换它等着。 */
+  protected showUnsaved(note: OpenNote): void {
+    if (!this.parked().includes(note)) return;
+    this.actionError.set('');
+    this.bring(note);
+    this.surface?.view.focus();
+  }
+
   protected discardChanges(): Promise<boolean> {
     return this.operate(async () => {
       const draft = this.editor.value();
@@ -536,6 +581,7 @@ export class NotesApp {
       const [latest] = await repository.find({ where: this.whereId(draft.id), limit: 1 });
       this.editor.discard(latest ?? null);
       this.duplicateId = null;
+      this.fresh = null;
       this.loaded = latest?.id ?? null;
       this.selected.set(this.loaded);
       this.mountEditor(latest ?? null, false);
@@ -569,6 +615,63 @@ export class NotesApp {
       this.folder.set(NOTES_FOLDER);
       this.query.set('');
     }, false);
+  }
+
+  /** 换上一条空白的新笔记，把屏幕上的换下来。前一条新笔记还空着、也没写进库，就继续用它。 */
+  private openBlank(): void {
+    this.creating.set(true);
+    if (this.editor.blank()) {
+      this.surface?.view.focus();
+      return;
+    }
+    const date = new Date();
+    const folder = this.folder();
+    const blank = { id: crypto.randomUUID(), title: 'New Note', body: newNoteBody(date) };
+    const fields = {
+      date,
+      folder: folder === TRASH_FOLDER || folder === ALL_NOTES ? NOTES_FOLDER : folder,
+      pinned: false
+    };
+    const document = this.noteDocument(async change => {
+      if (change.base) return this.persist(change);
+      await (await this.data.repository(Note)).create(this.data.instantiate(Note, { ...fields, ...change.value }));
+    });
+    document.openNew(blank);
+    const previous = this.opened();
+    previous.surface?.unmount();
+    this.parked.update(notes => [...notes, previous]);
+    this.adopt({
+      document,
+      surface: undefined,
+      id: blank.id,
+      fresh: blank.id,
+      folder: fields.folder,
+      query: '',
+      scroll: 0
+    });
+    this.mountEditor(blank, true);
+  }
+
+  /**
+   * 依次写好换下来的笔记和屏幕上新建的这条；写的时候用户又新建了，就接着写。
+   * 上一条或新笔记没写成时，新笔记还空着就丢掉它、回到上一条并说明原因；已经打了字就留在屏幕上，不打断输入。
+   */
+  private async store(): Promise<boolean> {
+    let queue: readonly OpenNote[];
+    do {
+      queue = this.parked();
+      let ready = true;
+      for (const note of queue) ready = await note.document.save();
+      /* 写的时候又新建了：先写刚换下来的那条，再写屏幕上的。 */
+      if (this.parked() === queue && (ready || !this.editor.blank())) await this.editor.save();
+      if (this.destroyed) return false;
+    } while (this.parked() !== queue);
+    const previous = this.editor.blank() ? queue.at(-1) : undefined;
+    if (previous) {
+      this.actionError.set(this.editor.error());
+      this.bring(previous);
+    }
+    return !this.ownFailure() && !this.parked().some(isPending);
   }
 
   private insertTable(): void {
@@ -620,7 +723,7 @@ export class NotesApp {
   /**
    * 把编辑区对齐到选中的笔记：选中项失效时回到第一条，再把它的正文放进编辑区。
    * 已经在编辑区里的笔记不重放，免得自动保存、别的窗口引起的刷新打断输入。
-   * 刚新建的笔记等活查询把它带回来之后才选中并把光标放进标题。
+   * 刚存的副本等活查询把它带回来之后才选中并把光标放进标题；新建的笔记已经在编辑区里，见 {@link openBlank}。
    *
    * `reselect` 是用户刚点了文件夹、笔记或搜索：选中项必须还在列表里。数据刷新引起的对齐（默认）只要求它还在当前文件夹——
    * 边改边存时标题或正文不再匹配搜索词，编辑区不能突然换成别的笔记。
@@ -644,6 +747,11 @@ export class NotesApp {
     const note = this.current();
     const id = note?.id ?? null;
     if (id === this.loaded) return;
+    const unsaved = this.parked().find(item => item.id === id);
+    if (unsaved) {
+      this.bring(unsaved);
+      return;
+    }
     if (!this.editor.open(note ?? null)) return;
     this.loaded = id;
     this.mountEditor(note ?? null, created !== null && id === created);
@@ -660,13 +768,85 @@ export class NotesApp {
       label: this.i18n.t('apps.notes.noteContent'),
       editable: this.editable(),
       onUpdate: surface => this.saveSoon(surface),
-      onTransaction: surface => this.active.set(STATE_COMMANDS.filter(name => surface.isActive(name))),
+      onTransaction: surface => this.active.set(activeCommands(surface)),
       onSave: () => {
         if (this.editable()) void this.save();
       }
     });
     const first = this.surface.state.doc.firstChild;
-    if (focusTitle && first) this.surface.commands.focus(first.nodeSize - 1);
+    if (!focusTitle || !first) return;
+    /* 不用编辑器的 focus 命令：它到下一帧才把焦点放进去，这之间打的字会丢。 */
+    this.surface.commands.setTextSelection(first.nodeSize - 1);
+    this.surface.view.focus();
+    this.surface.commands.scrollIntoView();
+  }
+
+  private noteDocument(write: (change: NoteWrite) => Promise<void>): NoteDocument {
+    return new NoteDocument(write, key => this.i18n.t(key));
+  }
+
+  private opened(): OpenNote {
+    return {
+      document: this.document(),
+      surface: this.surface,
+      id: this.loaded,
+      fresh: this.fresh,
+      folder: this.folder(),
+      query: this.query(),
+      scroll: this.doc().nativeElement.scrollTop
+    };
+  }
+
+  private adopt(note: OpenNote): void {
+    clearTimeout(this.timer);
+    this.document.set(note.document);
+    this.surface = note.surface;
+    this.loaded = note.id;
+    this.fresh = note.fresh;
+    this.selected.set(note.id);
+    this.folder.set(note.folder);
+    this.query.set(note.query);
+  }
+
+  /**
+   * 把换下来的笔记放回编辑区，撤销记录、光标和滚动位置都还在；屏幕上这条没存上就换它等着，否则关掉。
+   * 焦点只在本来就在这个窗口里时才回到窗口上：不打进换回来的笔记，也不从别的窗口抢走。
+   */
+  private bring(note: OpenNote): void {
+    const frame = this.frame.nativeElement.closest<HTMLElement>('.win');
+    const focused = frame?.contains(document.activeElement);
+    const leaving = this.opened();
+    const kept = isPending(leaving) && !leaving.document.blank();
+    leaving.surface?.unmount();
+    if (!kept) this.close(leaving);
+    this.parked.update(notes => [...notes.filter(item => item !== note), ...(kept ? [leaving] : [])]);
+    this.adopt(note);
+    note.surface?.mount(this.doc().nativeElement);
+    if (note.surface) updateNoteEditor(note.surface, this.i18n.t('apps.notes.noteContent'), this.editable());
+    this.active.set(note.surface ? activeCommands(note.surface) : []);
+    this.doc().nativeElement.scrollTop = note.scroll;
+    if (focused) frame?.focus({ preventScroll: true });
+    if (kept && !leaving.document.error()) void this.saveParked(leaving);
+  }
+
+  /** 换下来的笔记刚打的字还没到自动保存的时候：不等用户回来，直接写库。 */
+  private async saveParked(note: OpenNote): Promise<void> {
+    await note.document.save();
+    if (!this.operation && !this.destroyed) this.release();
+  }
+
+  /** 关掉已经存好的、换下来的笔记。 */
+  private release(): void {
+    const unsaved = this.parked().filter(isPending);
+    this.parked()
+      .filter(note => !unsaved.includes(note))
+      .forEach(note => this.close(note));
+    this.parked.set(unsaved);
+  }
+
+  private close(note: Pick<OpenNote, 'document' | 'surface'>): void {
+    note.surface?.destroy();
+    note.document.dispose();
   }
 
   private save(): Promise<boolean> {
@@ -674,24 +854,36 @@ export class NotesApp {
     return this.editor.save();
   }
 
-  private operate(action: () => void | Promise<void>, saveCurrent = true): Promise<boolean> {
+  /** 离开这条笔记或关窗之前，把所有没存的内容写好；有一条没写成就返回 `false`。 */
+  private async settle(): Promise<boolean> {
+    let saved = await this.save();
+    for (const note of this.parked()) saved = (await note.document.save()) && saved;
+    if (!this.destroyed) this.release();
+    return saved;
+  }
+
+  private operate(action: () => void | boolean | Promise<void | boolean>, saveCurrent = true): Promise<boolean> {
     if (this.operation || this.win.closePending()) return Promise.resolve(false);
     clearTimeout(this.timer);
     this.actionError.set('');
     this.busy.set(true);
     this.operation = this.perform(action, saveCurrent).finally(() => {
       this.busy.set(false);
+      this.creating.set(false);
       this.operation = null;
+      if (!this.destroyed) this.release();
     });
     return this.operation;
   }
 
-  private async perform(action: () => void | Promise<void>, saveCurrent: boolean): Promise<boolean> {
+  private async perform(
+    action: () => void | boolean | Promise<void | boolean>,
+    saveCurrent: boolean
+  ): Promise<boolean> {
     try {
-      if (saveCurrent && !(await this.save())) return false;
+      if (saveCurrent && !(await this.settle())) return false;
       if (!saveCurrent && this.editor.saving()) await this.editor.save();
-      await action();
-      return true;
+      return (await action()) !== false;
     } catch (error) {
       this.actionError.set(noteFailureMessage(error, key => this.i18n.t(key)));
       return false;
@@ -699,6 +891,7 @@ export class NotesApp {
   }
 
   private async persist({ base, value }: NoteWrite): Promise<void> {
+    if (!base) throw new NoteSaveError('missing');
     await this.data.transaction(async executor => {
       const repository = executor.getRepository(Note);
       const [note] = await repository.find({ where: this.whereId(value.id), limit: 1 });

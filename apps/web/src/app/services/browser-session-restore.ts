@@ -86,6 +86,8 @@ export class BrowserSessionRestore {
   private failed = false;
   private publishAllowed = false;
   private activeAt = 0;
+  /** 排队中、还没轮到写的快照：再有新的就直接换掉它，磁盘锁被占得久也不逐份写已经过时的。 */
+  private pendingResume: { windows: readonly WindowRecord[]; readonly written: Promise<void> } | null = null;
 
   /** 本页成为活跃来源的次数；每次变化后，保存方把当前窗口发布成最近工作区（窗口可能一直没变）。 */
   readonly activations = this.activationsState.asReadonly();
@@ -121,6 +123,8 @@ export class BrowserSessionRestore {
     if (this.closing || this.tabIdValue === null) return;
     this.activeAt = Date.now();
     this.publishAllowed = true;
+    /* 更早排队的快照写在这次租约之前，可能因为本页还不是最近活跃的而放弃；之后的快照不能并进它。 */
+    this.pendingResume = null;
     /* 准备开始之前不写库，`prepare` 会把活跃时间写进租约；准备途中的排在它后面再写一次。 */
     if (this.prepared) void this.enqueue(() => this.touchLease());
     this.activationsState.update(count => count + 1);
@@ -129,7 +133,19 @@ export class BrowserSessionRestore {
   /** 保存完整窗口快照；单行偏好更新保证不会出现半条窗口列表。 */
   saveResume(windows: readonly WindowRecord[]): Promise<void> {
     if (!this.prepared || this.failed || this.tabIdValue === null || !this.publishAllowed) return Promise.resolve();
-    return this.enqueue(() => this.writeResume(windows));
+    if (this.pendingResume) {
+      this.pendingResume.windows = windows;
+      return this.pendingResume.written;
+    }
+    /* 轮到写的时候才取内容，取走之后的新快照另排一份；没轮到写就出错的也要让出位置。 */
+    const take = (): readonly WindowRecord[] => {
+      if (this.pendingResume === pending) this.pendingResume = null;
+      return pending.windows;
+    };
+    const written = this.enqueue(() => this.writeResume(take).finally(take));
+    const pending = { windows, written };
+    this.pendingResume = pending;
+    return written;
   }
 
   /** 页面关闭：不再接受新的保存，已排队的写完为止。 */
@@ -239,10 +255,11 @@ export class BrowserSessionRestore {
     });
   }
 
-  private async writeResume(windows: readonly WindowRecord[]): Promise<void> {
+  private async writeResume(take: () => readonly WindowRecord[]): Promise<void> {
     const tabId = this.tabIdValue;
     if (tabId === null) return;
     await this.data.tabs.exclusive(async () => {
+      const windows = take();
       const repository = await this.data.repository(SystemPreference);
       const rows = (await repository.find({ where: ALL })) as PreferenceRow[];
       const now = Date.now();

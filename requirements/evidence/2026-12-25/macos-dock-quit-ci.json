@@ -1,0 +1,129 @@
+{
+  "stories": [
+    "ADESK-US-012"
+  ],
+  "covers": [
+    "US-012 AC#2"
+  ],
+  "summary": "引擎检查 macOS 任务里跑完验收脚本的 9 次，逐次读回执，6 步全部通过；其间没有失败的回执",
+  "runs": [
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51716988783",
+      "commit": "1b9b4e3",
+      "date": "2026-12-25T03:34:28.802Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51719913295",
+      "commit": "e331d96",
+      "date": "2026-12-25T03:57:11.712Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51724828844",
+      "commit": "6a84134",
+      "date": "2026-12-25T04:36:58.554Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51737023976",
+      "commit": "da33b57",
+      "date": "2026-12-25T06:39:27.042Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51745017495",
+      "commit": "76ae39c",
+      "date": "2026-12-25T07:14:49.491Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51756948775",
+      "commit": "aac3113",
+      "date": "2026-12-25T08:51:27.520Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51763487609",
+      "commit": "ee2e008",
+      "date": "2026-12-25T09:38:58.189Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51773574347",
+      "commit": "7c02f83",
+      "date": "2026-12-25T11:29:59.690Z",
+      "passed": true,
+      "steps": 6
+    },
+    {
+      "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/51781070160",
+      "commit": "b488805",
+      "date": "2026-12-25T12:33:12.593Z",
+      "passed": true,
+      "steps": 6
+    }
+  ],
+  "latest": {
+    "stories": [
+      "ADESK-US-012"
+    ],
+    "covers": [
+      "US-012 AC#2"
+    ],
+    "scope": "Isolated ad-hoc signed debug candidate with a temporary HOME. Quit is AppKit terminate, as from the Dock icon menu; the interface is driven through the macOS accessibility API. Logging out and shutting down are not covered.",
+    "date": "2026-12-25T12:33:12.593Z",
+    "machine": {
+      "macos": "26.7.3",
+      "architecture": "arm64",
+      "runnerImage": "20261215.0569.1"
+    },
+    "candidate": {
+      "identifier": "io.aiao.desktop.workspace-test",
+      "version": "0.1.0",
+      "architecture": "arm64",
+      "binarySha256": "2066e009249a378a16a0dbdf3a9153fa329df5e9bf0ab6bd06b39e40cae335ea",
+      "codeResourcesSha256": "c746a51fae4cbb89cf2ff7a713f8a0368bb33f6c446ec3a059bf2453a120c263"
+    },
+    "steps": [
+      {
+        "id": "exit.dockQuitWithoutDraftQuits",
+        "passed": true,
+        "durationMs": 12351
+      },
+      {
+        "id": "exit.dockQuitAsksAboutTheDraft",
+        "passed": true,
+        "durationMs": 10239
+      },
+      {
+        "id": "exit.secondDockQuitKeepsTheSamePrompt",
+        "passed": true,
+        "durationMs": 3132
+      },
+      {
+        "id": "exit.cancelKeepsTheDraft",
+        "passed": true,
+        "durationMs": 3611
+      },
+      {
+        "id": "exit.dockQuitWhileHiddenShowsThePrompt",
+        "passed": true,
+        "durationMs": 4546
+      },
+      {
+        "id": "exit.discardingAfterAnotherDockQuitQuits",
+        "passed": true,
+        "durationMs": 990
+      }
+    ],
+    "passed": true
+  }
+}

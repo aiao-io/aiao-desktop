@@ -87,7 +87,7 @@
         <button
           class="tbtn"
           [attr.aria-label]="i18n.t('apps.notes.newNote')"
-          [disabled]="busy() || win.closePending()"
+          [disabled]="createDisabled()"
           [title]="i18n.t('apps.notes.newNote')"
           (click)="create()"
           data-new2
@@ -132,7 +132,7 @@
           class="tbtn"
           [attr.aria-label]="current()?.pinned ? i18n.t('apps.notes.unpinNote') : i18n.t('apps.notes.pinNote')"
           [attr.aria-pressed]="current()?.pinned ?? false"
-          [disabled]="!editable()"
+          [disabled]="busy() || !editable()"
           [title]="current()?.pinned ? i18n.t('apps.notes.unpinNote') : i18n.t('apps.notes.pinNote')"
           (click)="togglePin()"
           data-nodrag
@@ -203,7 +203,7 @@
         <button
           class="tbtn"
           [attr.aria-label]="i18n.t('apps.notes.newNote')"
-          [disabled]="busy() || win.closePending()"
+          [disabled]="createDisabled()"
           [title]="i18n.t('apps.notes.newNoteTooltip')"
           (click)="create()"
           data-new
@@ -223,21 +223,42 @@
       }
       @if (failure(); as problem) {
         <p class="nt-notice" role="alert">{{ problem }}</p>
-        <div class="nt-notice nt-recovery">
-          <button class="btn" [disabled]="recoveryDisabled() || !editor.value()" (click)="retry()" type="button">
+        <div class="nt-notice nt-recovery" (mousedown)="$event.preventDefault()">
+          <button
+            class="btn"
+            [disabled]="recoveryDisabled() || (!editor.value() && !waiting())"
+            (click)="retry()"
+            type="button"
+          >
             {{ i18n.t('apps.notes.retrySave') }}
           </button>
-          <button class="btn" [disabled]="recoveryDisabled() || !editor.value()" (click)="duplicate()" type="button">
+          <button
+            class="btn"
+            [disabled]="recoveryDisabled() || !editor.value() || !ownFailure()"
+            (click)="$event.detail < 2 && duplicate()"
+            type="button"
+          >
             {{ i18n.t('apps.notes.saveACopy') }}
           </button>
           <button
             class="btn"
-            [disabled]="recoveryDisabled() || !editor.dirty()"
-            (click)="discardChanges()"
+            [disabled]="recoveryDisabled() || !editor.dirty() || !ownFailure()"
+            (click)="$event.detail < 2 && discardChanges()"
             type="button"
           >
             {{ i18n.t('apps.notes.discardChanges') }}
           </button>
+          @if (waiting(); as note) {
+            <button
+              class="btn"
+              [disabled]="showDisabled()"
+              (click)="$event.detail < 2 && showUnsaved(note)"
+              tabindex="0"
+              type="button"
+            >
+              {{ i18n.t('apps.notes.showUnsaved') }}
+            </button>
+          }
         </div>
       }
       <div class="nt-doc" #doc></div>

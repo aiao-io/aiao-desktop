@@ -356,6 +356,70 @@ describe('BrowserSessionRestore', () => {
     });
   });
 
+  /** 占住磁盘锁（例如正在导入一批大文件），返回放开它的函数。 */
+  const holdDisk = (data: FakeDesktopData): (() => void) => {
+    let release = (): void => undefined;
+    void data.tabs.exclusive(() => new Promise<void>(resolve => (release = resolve)));
+    return () => release();
+  };
+
+  it('磁盘锁被占着时排队的快照只写最新一份，不逐份写已经过时的', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    const release = holdDisk(ctx.data);
+    await vi.advanceTimersByTimeAsync(0);
+    const create = vi.spyOn(ctx.table, 'create');
+    const update = vi.spyOn(ctx.table, 'update');
+
+    const saves = (['notes', 'calculator', 'music'] as const).map(id => ctx.restore.saveResume([record(id)]));
+    await vi.advanceTimersByTimeAsync(0);
+    release();
+    await Promise.all(saves);
+
+    expect(create.mock.calls.length + update.mock.calls.length).toBe(1);
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      windows: [{ appId: 'music' }]
+    });
+  });
+
+  it('排队期间本页重新成为活跃标签页：之后的快照不并进更早的那份，照样写得进去', async () => {
+    const ctx = setup([
+      {
+        key: activeTabKey(OTHER_TAB),
+        value: { version: 1, tabId: OTHER_TAB, updatedAt: NOW, lastActiveAt: NOW + 100 }
+      }
+    ]);
+    await openOtherTab();
+    await ctx.restore.prepare(true);
+    const release = holdDisk(ctx.data);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const early = ctx.restore.saveResume([record('notes')]);
+    vi.setSystemTime(NOW + 1000);
+    ctx.lifecycle.fire('focus');
+    const late = ctx.restore.saveResume([record('calculator')]);
+    release();
+    await Promise.all([early, late]);
+
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      sourceTabId: TAB,
+      windows: [{ appId: 'calculator' }]
+    });
+  });
+
+  it('拿锁出错的那次保存失败后，之后的快照照常写', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    vi.spyOn(ctx.data.tabs, 'exclusive').mockRejectedValueOnce(new Error('lock unavailable'));
+
+    await expect(ctx.restore.saveResume([record('notes')])).rejects.toThrow('lock unavailable');
+    await ctx.restore.saveResume([record('calculator')]);
+
+    expect(ctx.table.rows.find(row => row.key === WINDOW_RESUME_KEY)?.value).toMatchObject({
+      windows: [{ appId: 'calculator' }]
+    });
+  });
+
   it('关闭流程等最后一份窗口快照提交完', async () => {
     const ctx = setup();
     await ctx.restore.prepare(false);

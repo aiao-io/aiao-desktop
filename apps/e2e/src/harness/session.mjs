@@ -7,6 +7,9 @@ import { STANDIN_ORIGIN, installAiaoCodeStandin, installGameStandin } from './st
 
 export const VIEWPORT = { width: 1440, height: 900 };
 
+/** 默认的 Finder 打开个人目录，窗口名称就是它。 */
+const DEFAULT_FINDER_TITLE = 'Steve Jobs';
+
 /**
  * 引擎的临时（非持久）浏览器上下文有没有 OPFS。WebKit 的临时上下文等同于 Safari 的隐私浏览：
  * `navigator.storage.getDirectory()` 直接抛 `UnknownError`，本地库根本打不开，所以 WebKit 用持久 profile 跑冒烟。
@@ -149,10 +152,15 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
       await targetHelpers.closeAll();
       await target.reload({ waitUntil: 'load' });
       await targetHelpers.restored();
-      const apps = await target.evaluate(() =>
-        [...document.querySelectorAll('.win:not(.closing)')].map(node => node.getAttribute('data-app'))
+      const windows = await target.evaluate(() =>
+        [...document.querySelectorAll('.win:not(.closing)')].map(node => ({
+          app: node.getAttribute('data-app'),
+          title: node.getAttribute('aria-label')
+        }))
       );
-      const onlyDefaultFinder = apps.length === 1 && apps[0] === 'finder';
+      /* 机器忙时，刚关掉的窗口可能还没写进布局就刷新了，会恢复出来：停在别的目录的 Finder 不是默认的那个。 */
+      const onlyDefaultFinder =
+        windows.length === 1 && windows[0].app === 'finder' && windows[0].title === DEFAULT_FINDER_TITLE;
       if (finder && onlyDefaultFinder) return;
       await targetHelpers.closeAll();
       if (!finder) return;

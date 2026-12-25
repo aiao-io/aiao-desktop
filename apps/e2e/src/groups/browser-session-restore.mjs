@@ -5,6 +5,12 @@ import { createHelpers } from '../harness/helpers.mjs';
 
 const APP_ORIGIN_PATTERN = /^https?:\/\//;
 
+/** 移动窗口后隔多久关掉浏览器（毫秒）；要明显短于用户能察觉的停顿，又给慢机器留出写库的时间。 */
+const QUICK_CLOSE_DELAY = 250;
+/** 从松手到开始关闭超过这么久的一轮不算数：隔得够久，写得慢的版本也能通过。 */
+const QUICK_CLOSE_LIMIT = 380;
+const QUICK_CLOSE_ROUNDS = 3;
+
 async function appIds(page) {
   return page.evaluate(() =>
     [...document.querySelectorAll('.win:not(.closing)[data-app]')]
@@ -100,6 +106,50 @@ async function focusEmbeddedPage(page) {
   await page.waitFor(() => document.activeElement?.id === 'smoke-embedded');
 }
 
+const notesPosition = page =>
+  page.evaluate(() => {
+    const win = document.querySelector('.win[data-app="notes"]:not(.closing)');
+    return win && `${win.offsetLeft},${win.offsetTop}`;
+  });
+
+/** 拖动 Notes 窗口再松手。松手前停一下：带着速度松手窗口还会滑行一段，位置要等滑完才定。 */
+async function dragNotes(page, helpers) {
+  const handle = await helpers.win('notes').locator('.nt-fmt').boundingBox();
+  const [x, y] = [handle.x + 24, handle.y + 10];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 120, y + 70, { steps: 6 });
+  await page.waitForTimeout(150);
+  await page.mouse.move(x + 121, y + 70);
+  await page.mouse.up();
+}
+
+/** 移动 Notes 窗口后马上关掉浏览器再打开；窗口在新位置返回 null，否则返回问题。 */
+async function moveThenClose(session, origin) {
+  const profile = await createPersistentProfile({ engine: session.engine });
+  try {
+    const first = await openProfilePage(profile, origin);
+    await openOnly(first.page, first.helpers, 'Notes', 'notes');
+    await resumeSaved({ context: first.context, origin, distRoot: session.distRoot }, ['notes']);
+    const before = await notesPosition(first.page);
+    await dragNotes(first.page, first.helpers);
+    const released = performance.now();
+    const moved = await notesPosition(first.page);
+    await first.page.waitForTimeout(Math.max(0, QUICK_CLOSE_DELAY - (performance.now() - released)));
+    const waited = Math.round(performance.now() - released);
+    await first.context.close();
+    if (moved === before) return `窗口没有被拖动，仍在 ${before}`;
+    if (waited > QUICK_CLOSE_LIMIT) return `松手后 ${waited} 毫秒才开始关浏览器，这一轮不算数`;
+
+    const restored = await openProfilePage(profile, origin, true);
+    const after = await notesPosition(restored.page);
+    await restored.context.close();
+    return after === moved ? null : `松手 ${waited} 毫秒后关掉，窗口应在 ${moved}，实际 ${after}（移动前 ${before}）`;
+  } finally {
+    await profile.dispose();
+  }
+}
+
 /** 第一个标签页开 Notes、第二个开 Calculator，切回第一个后退出浏览器；重开应恢复第一个的窗口。 */
 async function returnToFirstTab(session, origin, { embedded = false } = {}) {
   const profile = await createPersistentProfile({ engine: session.engine });
@@ -130,11 +180,13 @@ async function returnToFirstTab(session, origin, { embedded = false } = {}) {
 /** 浏览器会话恢复的正式 Chromium 持久 profile 验收。 */
 export const browserSessionRestore = {
   name: 'browser-session-restore',
-  description: '持久 Chromium profile、浏览器重启恢复、直接关掉浏览器后重开、活跃标签页竞争、显式关闭和恢复失败边界',
+  description:
+    '持久 Chromium profile、浏览器重启恢复、直接关掉浏览器后重开、移动窗口后马上关掉浏览器、活跃标签页竞争、显式关闭和恢复失败边界',
   engines: ['chromium'],
   keys: [
     'sessionRestore.browserProcessRestartRestoresWindows',
     'sessionRestore.abruptCloseRestoresWindows',
+    'sessionRestore.quickCloseKeepsMovedWindow',
     'sessionRestore.recentActiveTabWins',
     'sessionRestore.returnedTabWins',
     'sessionRestore.returnedToEmbeddedAppWins',
@@ -197,6 +249,17 @@ export const browserSessionRestore = {
       } finally {
         await profile.dispose();
       }
+    });
+
+    /* 移动窗口后马上关掉浏览器：写库要赶在页面消失之前完成。偶尔慢一次的机器再试，三轮都没赶上才算问题。 */
+    result.quickCloseKeepsMovedWindow = await runCheck(async () => {
+      const problems = [];
+      for (let round = 0; round < QUICK_CLOSE_ROUNDS; round++) {
+        const problem = await moveThenClose(session, origin);
+        if (!problem) return [];
+        problems.push(problem);
+      }
+      return problems;
     });
 
     result.recentActiveTabWins = await runCheck(async () => {

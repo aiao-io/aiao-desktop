@@ -5,7 +5,7 @@ status: Done
 priority: High
 epic: ADESK-EPIC-002
 created: 2026-11-17
-updated: 2026-12-06
+updated: 2026-12-25
 tags: [desktop, files, data-safety]
 dependsOn: [ADESK-US-102, ADESK-US-106, ADESK-US-109]
 capabilities: []
@@ -88,6 +88,8 @@ AC10 由 `finderSidebar.animatesWithPlaceholder`、`finderSidebar.reordersWithou
 AC11 由 `imageThumbnails.showsActualImage`、`allFinderViews`、`keepsOriginalResolution`、`reusesOpfsAfterReload` 和 `replacesAndRemovesCache` 验收。
 
 `fileManagement.galleryScrollAndFolderVisibility` 将 Finder 窗口缩到最小高度，检查文件夹预览使用 SVG、预览与缩略图完整可见，且只有底部缩略图条可以横向滚动。
+
+每个目录各记自己的视图、排序与图标大小。换视图或排序后马上写库；拖滑块时停下来 0.25 秒后写一次，关窗前把还没写的写掉。`finder-view-saver.spec.ts` 覆盖写库时机，`fileManagement.viewKeptAfterQuickClose` 验证换视图后马上关窗也记住，见[验收台账](../../verification-report.md#2026-12-25-us-110-访达换视图后马上关窗)。
 
 AC12 由 `finderSidebar.favouritesDragOut` 验收，覆盖出界提示、拖回取消、移除持久化和原目录完整性。`a11y.finder.sidebarKeyboardRemove` 验证快捷键和移除后的焦点。
 

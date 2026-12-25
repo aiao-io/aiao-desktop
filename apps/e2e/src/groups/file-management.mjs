@@ -84,6 +84,7 @@ export const fileManagement = {
     'fileManagement.columnActionsUseExactPath',
     'fileManagement.galleryActionsAndDuplicateShortcut',
     'fileManagement.galleryScrollAndFolderVisibility',
+    'fileManagement.viewKeptAfterQuickClose',
     'fileManagement.openWithOpensSelectedFile',
     'fileManagement.openWithSubmenuOpensApp',
     'fileManagement.getInfoShowsPanel',
@@ -1202,6 +1203,20 @@ export const fileManagement = {
     await page.mouse.wheel(420, 0);
     await expect.poll(() => strip.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
     result.galleryScrollAndFolderVisibility = true;
+
+    /* 换视图后马上关窗也要记住：两次点击在同一步里完成。重开时偏好可能还在写，所以换个目录再回来看。 */
+    await finder().evaluate(node => {
+      node.querySelector('[data-view="icon"]').click();
+      node.querySelector('.tl .c').click();
+    });
+    await helpers.closeAll();
+    await page.locator('#dock .di[data-app="finder"]').click();
+    await expect(async () => {
+      await place('Documents');
+      await place('Desktop');
+      await expect(finder().locator('[data-view="icon"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    result.viewKeptAfterQuickClose = true;
 
     return { fileManagement: result };
   }
