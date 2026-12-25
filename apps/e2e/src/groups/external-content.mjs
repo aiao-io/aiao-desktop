@@ -127,6 +127,23 @@ const glimpse = read =>
   ]);
 
 /**
+ * 等鼠标真的能到网页里的这个元素。网页框刚移动过时，浏览器派发鼠标事件用的可能还是它的旧位置，事件会落到外层桌面的
+ * iframe 元素上，网页里一个也收不到；Playwright 在网页里没收到事件时照样算点完，点击就无声地丢了。
+ * 所以先移动鼠标，等元素自己收到移动事件再点。移动鼠标不会触发页面上的操作，点击仍然只有一次。
+ */
+async function pointerReaches(target) {
+  await target.evaluate(element => {
+    window.__pointerReached = false;
+    element.addEventListener('mousemove', () => (window.__pointerReached = true), { once: true });
+  });
+  const reached = async () => {
+    await target.hover();
+    return target.evaluate(() => window.__pointerReached);
+  };
+  await expect.poll(reached, { message: '鼠标移动要能到网页里的按钮', timeout: 10_000 }).toBe(true);
+}
+
+/**
  * 点网页里的 Search，等带着搜索词的请求发出。等不到时在报错里写明现场：点击有没有完成、事件落在网页里还是外层桌面、
  * 按钮与 iframe 的位置、按钮中心最上面的元素、输入框的字、查找条与提示条在不在、网页框发过哪些导航（填的字丢了会提交成空的 `wd=`）。
  */
@@ -137,6 +154,7 @@ async function submitSearch(page, safari, query, navigations) {
   const began = Date.now();
   let click = '一直没有完成';
   try {
+    await pointerReaches(button);
     await Promise.all([
       page.waitForRequest(request => new URL(request.url()).searchParams.get('wd') === query),
       button.click().then(() => (click = `${Date.now() - began} 毫秒时完成`))
