@@ -6,6 +6,7 @@ import { of } from 'rxjs';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { DesktopData } from '../data/desktop-data';
+import { DesktopCover } from '../services/desktop-cover';
 import { FileImport } from '../services/file-import';
 import { PageReload } from '../services/page-reload';
 import { Session } from '../services/session';
@@ -26,6 +27,7 @@ function setup(approved: boolean, closing: readonly boolean[]) {
   vi.stubGlobal('location', { reload: asking });
   configureServices([
     { provide: DesktopData, useValue: { locationGuard: { replaced$: of(true) }, problem: signal(null) } },
+    { provide: DesktopCover, useValue: { covered: signal(false) } },
     { provide: FileImport, useValue: {} },
     { provide: PageReload, useValue: { withoutAsking } },
     { provide: Session, useValue: {} },

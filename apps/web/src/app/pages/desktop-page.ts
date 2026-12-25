@@ -23,6 +23,7 @@ import { Clock } from '../services/clock';
 import { DesktopAppServices } from '../services/desktop-app-services';
 import { DESKTOP_APPS } from '../services/desktop-apps';
 import { DesktopBackup } from '../services/desktop-backup';
+import { DesktopCover } from '../services/desktop-cover';
 import { DesktopItems } from '../services/desktop-items';
 import { DesktopMenus } from '../services/desktop-menus';
 import { DesktopWidgets } from '../services/desktop-widgets';
@@ -98,6 +99,7 @@ const NATIVE_MENU = 'input,textarea,[contenteditable="true"],.tm-body';
     Overlays,
     AppLauncher,
     Session,
+    DesktopCover,
     RuntimeActivity,
     WallpaperService,
     ApplicationRegistry,
@@ -147,6 +149,7 @@ export class DesktopPage {
   private readonly backup = inject(DesktopBackup);
   private readonly toast = inject(Toast);
   private readonly session = inject(Session);
+  private readonly cover = inject(DesktopCover);
   private readonly revealed = inject(DESKTOP_REVEALED);
   private readonly menuBarMenus = inject(MenuBarMenus);
   private readonly fs = inject(FileSystem);
@@ -208,15 +211,8 @@ export class DesktopPage {
       handleNativeQuitShortcut(event, this.nativeExit, error => this.reportNativeExitError(error))
     )
       return;
-    if (this.wm.exitCommitting()) return;
-    /* 锁屏、开机、睡眠与重启/关机确认期间桌面不响应快捷键；跳过开机与解锁由各自的界面处理。 */
-    if (
-      this.session.locked() ||
-      this.session.boot() ||
-      this.session.sleep() !== 'awake' ||
-      this.session.confirm() !== null
-    )
-      return;
+    /* 桌面被盖住时不响应快捷键；跳过开机、解锁、重新载入等由各自的界面处理。 */
+    if (this.cover.covered()) return;
     if (event.key === 'Escape' && this.dismissOverlay()) return;
     if (event.key === 'Escape' && !event.defaultPrevented && this.wm.exitViewportFullscreen()) {
       event.preventDefault();

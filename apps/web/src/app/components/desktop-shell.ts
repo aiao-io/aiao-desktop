@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
 import { DesktopData } from '../data/desktop-data';
 import { DATA_LOCATION_KEY } from '../data/desktop-data-location';
+import { DesktopCover } from '../services/desktop-cover';
 import { FileImport } from '../services/file-import';
 import { PageReload } from '../services/page-reload';
 import { Session, SessionConfirm } from '../services/session';
@@ -66,16 +67,7 @@ export class DesktopShell {
   protected readonly toast = inject(Toast);
   protected readonly session = inject(Session);
   protected readonly i18n = useI18n();
-  /** 锁屏、开机画面、睡眠、重启/关机确认或本地数据问题的阻断界面盖住了桌面。 */
-  protected readonly behind = computed(
-    () =>
-      this.exitCommitting() ||
-      this.session.locked() ||
-      this.session.boot() !== null ||
-      this.session.sleep() !== 'awake' ||
-      this.session.confirm() !== null ||
-      this.data.problem() !== null
-  );
+  protected readonly behind = inject(DesktopCover).covered;
   /** 有窗口进入全屏空间时菜单栏与 Dock 让位（[FULLSCREEN]，`hasFullscreen` 由 impl:shell1 提供）。 */
   protected readonly fullscreen = computed(() => this.windows.hasFullscreen());
 
