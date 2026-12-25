@@ -21,6 +21,15 @@ function assistantId(entry) {
   return typeof entry.message.id === 'string' ? entry.message.id : undefined;
 }
 
+/**
+ * 从没有回复的回合续聊时，SDK 会往转录里补一条占位回复。模型没有说过它，回放不显示。
+ * 接口报错也用 `<synthetic>` 标记，那些要照常显示，所以连正文一起比对。
+ */
+function isResumeFiller({ type, message }) {
+  if (type !== 'assistant' || message?.model !== '<synthetic>' || !Array.isArray(message.content)) return false;
+  return message.content.length === 1 && message.content[0].text === 'No response requested.';
+}
+
 /** 同一条 Claude 回复可按内容块写成多条 JSONL 记录；分页前还原为一条消息。 */
 function* groupMessages(messages) {
   for (let i = 0; i < messages.length; i++) {
@@ -97,6 +106,7 @@ function replay(messages, interrupted, receipts) {
     rows.push(replayOutcome(turn, tail, turn.thinking?.slice(thinkingCount), missingTools));
   }
   for (const message of groupMessages(messages)) {
+    if (isResumeFiller(message)) continue;
     const userPrompt =
       message.type === 'user' && !message.message?.content?.some?.(block => block.type === 'tool_result');
     if (userPrompt) {

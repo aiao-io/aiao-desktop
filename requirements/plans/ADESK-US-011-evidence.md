@@ -2,6 +2,8 @@
 
 [用户故事](../stories/platform/ADESK-US-011-tauri-local-workspace-migration.md)
 
+2026-12-25，[macOS 安装生命周期验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51690114593)覆盖 AC#1 的 macOS 部分：隔离候选在临时 HOME 里建立自己的工作区，退出重开、升级和重装后，数据库完整性检查、首次启动的种子与全部文件行都不变。[逐项回执](../evidence/2026-12-25/macos-lifecycle-ci.json)。没有核对界面，工作区里也没有用户自己建的内容。
+
 2026-12-24，[Windows 数据迁移与恢复验收](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)在一台干净的 Windows Server 2025 runner 上装好隔离候选（`0.1.1`，提交 `71f3aa2`），12 步全部通过，[逐项回执](../evidence/2026-12-24/windows-recovery-ci.json)与本故事对应的结果：
 
 | AC  | 实测                                                                                                                                                                     |

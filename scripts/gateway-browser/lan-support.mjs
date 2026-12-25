@@ -3,7 +3,7 @@ import { createHash, X509Certificate } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readFile } from 'node:fs/promises';
 import { createServer, get as httpGet } from 'node:http';
-import { tmpdir } from 'node:os';
+import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileTool } from '../../apps/gateway/src/core/workspace-file.mjs';
 import {
@@ -14,6 +14,9 @@ import {
   toolReply
 } from '../../apps/gateway/test/support/model-fixture.mjs';
 import { conservativeLatency } from './clock-calibration.mjs';
+
+/** 受验桌面的来源：网关只信任它，TLS 网关也要求桌面是 https。 */
+export const DESKTOP = 'https://desktop.aiao.io';
 
 /** A 机桌面自签证书（回环），SPKI 指纹供浏览器钉扎。 */
 export async function loopbackTls() {
@@ -48,6 +51,15 @@ export async function loopbackTls() {
       .update(new X509Certificate(certificate).publicKey.export({ format: 'der', type: 'spki' }))
       .digest('base64')
   };
+}
+
+/** 网关地址属于本机就只是同机演练；只有地址在另一台设备上，结果才可能算局域网验收。 */
+export function acceptanceScope(gatewayUrl, interfaces = networkInterfaces()) {
+  const { hostname } = new URL(gatewayUrl);
+  const own = Object.values(interfaces).flatMap(entries => (entries ?? []).map(({ address }) => address));
+  return hostname === 'localhost' || hostname.startsWith('127.') || own.includes(hostname) ?
+      'same-machine'
+    : 'two-devices';
 }
 
 /** 从 PEM 证书文件算出 SPKI 指纹（--ignore-certificate-errors-spki-list 的钉扎值）。 */

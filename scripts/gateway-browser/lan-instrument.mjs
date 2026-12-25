@@ -159,7 +159,10 @@ async function main() {
   const imageId = process.env.AIAO_SHELL_IMAGE_ID;
   const shell = socketPath || imageId ? { socketPath, imageId } : undefined;
   const { stdin: input, stdout: output } = process;
-  if (!input.isTTY || !output.isTTY) throw new Error('Run the gateway in an interactive terminal without redirects.');
+  /* 由 lan-target.mjs 起动时经 IPC 控制，配对码只交给父进程；父进程自己要求交互终端。 */
+  const controlled = process.send !== undefined;
+  if (!controlled && (!input.isTTY || !output.isTTY))
+    throw new Error('Run the gateway in an interactive terminal without redirects.');
   if (!overlayRoot) throw new Error('Set AIAO_OVERLAY_WORKTREE for the LAN acceptance kit.');
   const roots = process.env.AIAO_FILES_ROOTS?.split(',')
     .map(path => path.trim())
@@ -226,6 +229,13 @@ async function main() {
     editFile,
     host: tls?.host ?? '127.0.0.1'
   });
+
+  if (controlled) {
+    process.on('message', () => process.send({ code: gateway.issue() }));
+    process.once('disconnect', () => process.exit());
+    process.send({ ready: true });
+    return;
+  }
 
   const address = tls ? `Gateway address: ${gateway.url}` : `Gateway port: ${new URL(gateway.url).port}`;
   const terminal = createInterface({ input, output, terminal: false });

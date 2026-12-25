@@ -10,6 +10,10 @@ const FILE_NAME = 'upgrade-user.txt';
 const FILE_BODY = 'Aiao Desktop 升级文件正文';
 
 const TABLES = `SELECT "name" FROM sqlite_master WHERE "type" = 'table' ORDER BY "name"`;
+/** `@aiao/rx` 0.0.30 改名的内部表：连接时自动改名，行都带过去。只认这几张，别的表少了仍算失败。 */
+const RENAMED_TABLES = new Map(
+  ['branch', 'change', 'grant_state', 'sync'].map(name => [`rxdb$rxdb_${name}`, `rx$rx_${name}`])
+);
 const RECORD = `SELECT "value" FROM "desktop$system_preference" WHERE "key" = 'schema:desktop'`;
 
 /** 等阻断界面（`components/data-problem.html`）出现并读出标题；等不到返回空串。 */
@@ -64,6 +68,7 @@ export const upgradePrevious = {
     const origin = previous.url ?? server.origin;
     const context = await session.browser.newContext({
       viewport: { width: 1440, height: 900 },
+      locale: 'en-US',
       serviceWorkers: 'block'
     });
     context.on('page', page => page.on('pageerror', error => session.errors.push(error.message)));
@@ -185,7 +190,9 @@ export const upgradePrevious = {
           fileBodySurvivesUpgrade: fileBody === FILE_BODY && upgradedBody === fileBody,
           versionRecordWritten:
             recordAfter.length === 1 && JSON.parse(recordAfter[0][0]).version === schemaVersionOf(current),
-          tablesOnlyAdded: namesBefore.every(name => namesAfter.includes(name)),
+          tablesOnlyAdded: namesBefore.every(
+            name => namesAfter.includes(name) || namesAfter.includes(RENAMED_TABLES.get(name))
+          ),
           reopenFindsNoMissingTables,
           previousBuildRefusesUpgradedData,
           upgradedDataNotWrittenByPrevious: JSON.stringify(recordAfterPrevious) === JSON.stringify(recordUpgraded),

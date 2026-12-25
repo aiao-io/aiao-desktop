@@ -1,0 +1,50 @@
+{
+  "measurement": "lan-connection-recovery",
+  "measuredAt": "2026-12-24T23:21:49.170Z",
+  "scope": "same-machine",
+  "accepts": [],
+  "environment": {
+    "os": "darwin",
+    "arch": "arm64",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19"
+  },
+  "steps": [
+    {
+      "step": "错误配对码被拒绝，目标不进入已连接",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:38.819Z"
+    },
+    {
+      "step": "新配对码连接成功，会话标出登记目标的名字与地址",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:39.010Z"
+    },
+    {
+      "step": "一轮完整回复，另一轮停在进行中",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:40.002Z"
+    },
+    {
+      "step": "网关停掉后不再显示已连接，重连明确失败",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:43.550Z",
+      "shown": "Gateway unavailable"
+    },
+    {
+      "step": "网关重启后旧配对码不能复用，新码可以恢复，目标身份不变",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:45.423Z"
+    },
+    {
+      "step": "会话回放：完成的一轮只出现一次，中断的一轮保留原文并标为中断",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:45.659Z"
+    },
+    {
+      "step": "从回放继续同一会话并取得完整回复，之前的记录仍可读",
+      "passed": true,
+      "startedAt": "2026-12-24T23:21:46.816Z"
+    }
+  ]
+}

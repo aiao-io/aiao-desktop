@@ -1,4 +1,12 @@
-import { computeAiaoRxSchemaFingerprint } from '@aiao/rx';
+import {
+  AiaoRxBranch,
+  AiaoRxChange,
+  AiaoRxGrantState,
+  AiaoRxMigration,
+  AiaoRxSync,
+  computeAiaoRxSchemaFingerprint,
+  getEntityMetadata
+} from '@aiao/rx';
 import { i18nEntities } from '@aiao/rx-i18n';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -13,16 +21,28 @@ import { SystemPreference } from './system-preference.entity';
 /**
  * 升级清单的门禁（ADESK-US-106）：实体结构或数据域变了，就必须同时升 `DESKTOP_SCHEMA_VERSION`、
  * 在 `SCHEMA_STEPS` 登记一行，并更新快照；只改实体不升版本，这里失败。
+ * `@aiao/rx` 自己的内部表也算：0.0.30 给它们改过名，当时没升版本，升级过的库再用旧构建打开只会报存储不可用。
  *
  * 快照是 `schema-fingerprint.snapshot.json`。升了版本之后更新它：
  *   UPDATE_SCHEMA_SNAPSHOT=1 pnpm exec vitest run --config apps/web/vitest.config.mts \
  *     src/app/data/schema-fingerprint.spec.ts --coverage.enabled=false
  */
+/** `@aiao/rx` 在同一个库里维护的内部表；升级平台包可能改它们，桌面自己的实体却一点没变。 */
+const PLATFORM_ENTITIES = [AiaoRxBranch, AiaoRxChange, AiaoRxGrantState, AiaoRxMigration, AiaoRxSync];
+
+/** 库里的实际表名：指纹不含它，单独改表名也要拦下。 */
+const platformTableOf = (entity: (typeof PLATFORM_ENTITIES)[number]): string => {
+  const { namespace, tableName } = getEntityMetadata(entity);
+  return `${namespace}$${tableName}`;
+};
+
 const SNAPSHOT_URL = new URL('./schema-fingerprint.snapshot.json', import.meta.url);
 
 interface Snapshot {
   readonly version: number;
   readonly entityFingerprint: string;
+  readonly platformFingerprint: string;
+  readonly platformTables: readonly string[];
   readonly domains: readonly { readonly domain: string; readonly version: number }[];
 }
 
@@ -32,6 +52,8 @@ const current = async (): Promise<Snapshot> => {
   return {
     version: DESKTOP_SCHEMA_VERSION,
     entityFingerprint: computeAiaoRxSchemaFingerprint(DESKTOP_ENTITIES),
+    platformFingerprint: computeAiaoRxSchemaFingerprint(PLATFORM_ENTITIES),
+    platformTables: PLATFORM_ENTITIES.map(platformTableOf).sort(),
     domains: seeds
       .map(seed => ({ domain: seed.domain, version: seed.version }))
       .sort((a, b) => a.domain.localeCompare(b.domain))
@@ -63,6 +85,15 @@ describe('schema 版本与实体、数据域同步', () => {
     expect(now.domains, '数据域变了（新增、删除或种子版本变了）：升 DESKTOP_SCHEMA_VERSION 并更新快照').toEqual(
       snapshot.domains
     );
+  });
+
+  it('平台包的内部表没变，或变了就已升版本：升级 @aiao/rx 改了内部表却没升 DESKTOP_SCHEMA_VERSION 会在这里失败', async () => {
+    const { platformFingerprint, platformTables } = await current();
+    const snapshot = stored();
+    expect(
+      { platformFingerprint, platformTables },
+      '@aiao/rx 的内部表变了，旧构建可能打不开升级后的库：升 DESKTOP_SCHEMA_VERSION，在 SCHEMA_STEPS 登记一行，再更新快照'
+    ).toEqual({ platformFingerprint: snapshot.platformFingerprint, platformTables: snapshot.platformTables });
   });
 
   it('升级清单的最后一行就是当前版本', () => {
