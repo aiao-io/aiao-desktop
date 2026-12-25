@@ -150,12 +150,19 @@ export class WindowLayoutStore {
     if (this.browserSession.isClosing()) void this.browserSession.close();
   }
 
-  /** 宿主退出前等待当前布局真实落盘，不靠页面销毁事件完成异步写入。 */
+  /**
+   * 宿主退出前等待当前布局真实落盘，不靠页面销毁事件完成异步写入。布局只是窗口摆放：存不下（磁盘满）也放行，
+   * 否则每次退出都失败，用户只能强制退出；未保存的文稿在这之前已由各窗口询问过。
+   */
   async saveBeforeExit(): Promise<void> {
     if (!this.armed() || this.key === null) return;
     clearTimeout(this.timer);
     this.timer = undefined;
-    await this.preferences.set(this.key, this.snapshot());
+    try {
+      await this.preferences.set(this.key, this.snapshot());
+    } catch (error) {
+      console.error('退出前保存窗口布局失败', error);
+    }
   }
 
   private async run(): Promise<number> {
