@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { consoleFixture } from '../../test/support/console-profile.mjs';
 import { modelFixture, textReply, toolReply, transcriptReply } from '../../test/support/model-fixture.mjs';
 import { readHistory } from './history-reader.mjs';
@@ -172,13 +174,26 @@ test('失败与取消的终帧同样携带 sessionId，客户端可保留会话�
   }
 });
 
+/**
+ * 等首轮提示写进转录，测试超时就停。`t.waitFor` 到时限后仍会接着查，每次另起一个历史 worker，文件永远不退出；
+ * 时限只用测试自己的：机器忙时 SDK 启动就可能要好几秒，单独给这一步卡短时限会误判。
+ */
+async function transcriptSaved(t, config, id) {
+  while (!(await readHistory(config, { kind: 'has_transcript', id })))
+    await delay(100, undefined, { signal: t.signal });
+}
+
 for (const outcome of ['cancelled', 'failed']) {
-  test(`有转录的首次${outcome}回合可以用原会话续聊`, { timeout: 20_000 }, async t => {
+  test(`有转录的首次${outcome}回合可以用原会话续聊`, { timeout: 45_000 }, async t => {
+    /* 超时也要走到 finally：不结束 CLI 子进程，文件同样不会退出。 */
+    const expired = once(t.signal, 'abort').then(() => Promise.reject(t.signal.reason));
+    expired.catch(() => undefined);
     let follow = false;
     const saved = Promise.withResolvers();
-    const config = await modelFixture(t, (body, res) => {
+    const config = await modelFixture(t, async (body, res) => {
       if (follow) return textReply(body, res);
-      if (outcome === 'cancelled') return saved.promise.then(() => textReply(body, res, false));
+      await saved.promise;
+      if (outcome === 'cancelled') return textReply(body, res, false);
       res.writeHead(400, { 'Content-Type': 'application/json' });
       res.end(
         JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'fixture rejection' } })
@@ -197,19 +212,16 @@ for (const outcome of ['cancelled', 'failed']) {
     });
     try {
       channel.command({ kind: 'prompt', text: 'Remember the first task context.' });
-      /* CLI 约每 100ms 批量写一次转录，替身模型却即时回字：先等首轮提示写进转录，再放出回字。 */
-      await t.waitFor(
-        async () => assert.equal(await readHistory(config, { kind: 'has_transcript', id: sessionId }), true),
-        { timeout: 5_000 }
-      );
+      /* CLI 约每 100ms 批量写一次转录，替身模型却即时回应：先等首轮提示写进转录，再放出回字或拒绝。 */
+      await transcriptSaved(t, config, sessionId);
       saved.resolve();
-      const first = await done.promise;
+      const first = await Promise.race([done.promise, expired]);
       assert.equal(first.kind, outcome);
       assert.equal(first.canResume, true);
       follow = true;
       done = Promise.withResolvers();
       channel.command({ kind: 'prompt', resume: first.sessionId, text: 'Continue the original task.' });
-      const next = await done.promise;
+      const next = await Promise.race([done.promise, expired]);
       assert.equal(next.kind, 'complete', JSON.stringify(next));
       assert.equal(next.sessionId, first.sessionId);
       assert.match(JSON.stringify(config.requests.at(-1).messages), /Remember the first task context/u);

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { on, once } from 'node:events';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { forkGateway } from '../../test/support/fork-gateway.mjs';
 import { modelFixture, startReply, textReply, thinkingSummary, toolReply } from '../../test/support/model-fixture.mjs';
@@ -13,7 +14,7 @@ import { fileTool } from './workspace-file.mjs';
 const origin = 'http://127.0.0.1:4411';
 
 async function start(t, fixture) {
-  const { url, code, kill } = await forkGateway(t, origin, fixture);
+  const { url, code, crash, kill } = await forkGateway(t, origin, fixture);
   const response = await fetch(url + '/pair', { method: 'POST', headers: { origin, Authorization: `Bearer ${code}` } });
   const { token } = await response.json();
   const socket = new WebSocket(url.replace(/^http/u, 'ws') + '/chat', { origin });
@@ -33,7 +34,7 @@ async function start(t, fixture) {
   };
   send({ kind: 'auth', token });
   await until('ready');
-  return { url, token, send, until, kill };
+  return { url, token, send, until, crash, kill };
 }
 
 test('网关被终止后新进程重新配对、回放并续聊已完成的会话', { timeout: 45000 }, async t => {
@@ -131,6 +132,49 @@ test('流式回复中网关退出后可按原文回放已送达的文本', { tim
     ['Start a notebook.', '桌面', 'Write the next entry.', one.text + two.text]
   );
   assert.equal(rows.at(-1).interrupted, true);
+});
+
+test('只有网关崩溃时模型子进程接着说完，回放只出现一次全文并标为完成', { timeout: 60000 }, async t => {
+  const crashed = Promise.withResolvers();
+  const fixture = await modelFixture(t, async (body, res) => {
+    const send = startReply(body, res);
+    const text = value => send({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: value } });
+    send({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } });
+    text('first ');
+    await crashed.promise;
+    text('second');
+    send({ type: 'content_block_stop', index: 0 });
+    send({ type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 2 } });
+    send({ type: 'message_stop' });
+    res.end();
+  });
+  const first = await start(t, fixture);
+  first.send({ kind: 'prompt', text: 'Say it in two parts.' });
+  assert.equal((await first.until('text')).text, 'first ');
+  await first.crash();
+  crashed.resolve();
+  const second = await start(t, fixture);
+  second.send({ kind: 'sessions' });
+  const {
+    rows: [session]
+  } = await second.until('sessions');
+  const replay = async () => {
+    second.send({ kind: 'messages', id: session.id });
+    return (await second.until('messages')).rows;
+  };
+  let rows = await replay();
+  while (!rows.some(row => row.text.includes('second'))) {
+    await delay(200, undefined, { signal: t.signal });
+    rows = await replay();
+  }
+  assert.deepEqual(
+    rows.map(({ role, text, outcome, interrupted }) => ({ role, text, outcome, interrupted })),
+    [
+      { role: 'user', text: 'Say it in two parts.', outcome: undefined, interrupted: undefined },
+      { role: 'assistant', text: 'first second', outcome: 'complete', interrupted: undefined }
+    ]
+  );
+  assert.equal(rows.at(-1).environment.permissionMode, 'default');
 });
 
 test('思考摘要未结束时杀掉网关，重新配对仍能完整回放此前已送达的部分', { timeout: 45000 }, async t => {
