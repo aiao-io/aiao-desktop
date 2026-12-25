@@ -166,6 +166,15 @@ pnpm nx run aiao-desktop:deploy --preview   # 发布到 Preview 分支（https:/
 
 首次使用要在本机登录 Cloudflare：`pnpm exec wrangler login`（账号需要 Pages 权限）。凭据只在本机，不进仓库，也不进构建产物；项目还不存在时命令会自动新建。
 
+登录了多个 Cloudflare 账号时，要先指定项目所在的账号，否则命令会停下。先列出账号编号，再逐个查，列得出 `aiao-desktop` 的就是：
+
+```bash
+pnpm exec wrangler whoami
+CLOUDFLARE_ACCOUNT_ID=<账号编号> pnpm exec wrangler pages project list
+```
+
+然后在同一个终端里 `export CLOUDFLARE_ACCOUNT_ID=<账号编号>`，再跑发布命令。账号编号和账号名不要写进仓库。
+
 命令按顺序做这些事，任何一步失败就停下并以非零退出：
 
 `preflight-production` 与上传前共用 Pages 核对流程。只读命令要求项目已有生产部署，并核对回滚点和域名绑定。`deploy` 和 `preflight-production` 都可附加 `--previous-index-sha256=<独立留存的旧版入口摘要>`，再核对旧版入口字节。
@@ -211,7 +220,7 @@ pnpm nx run aiao-desktop-e2e:verify-aiao-code --excludeTaskDependencies -- --des
 - **自定义域名**：在同一个项目的 Custom domains 里添加（Pages 没有对应的 CLI），绑定后下一次发布会自动核对它的入口页（`inspect-live` 的只读核对读 [config.mjs](scripts/deploy/config.mjs) 的 `customDomains`，绑了新域名要同步登记）。`desktop.aiao.io` 已绑定；2026-11-14在真实Chrome配置中核对了同站项目与已有GitHub登录状态，记录见验收台账。换域名也换了桌面自己的 Origin：本地库、文件体与设置不会自动出现在新地址，旧地址上的数据原样留在旧地址（[ADESK-US-004](requirements/stories/platform/ADESK-US-004-custom-domain.md)）。
 - **发布前**：命令不重跑浏览器冒烟，完整门禁用 `pnpm nx run aiao-desktop:verify`。 用 `pnpm nx run aiao-desktop-e2e:measure-launch-latency --parallel=1 -- --brotli --enforce-budget` 单独检查同一候选的 30 次冷启动；P95 高于 3000 ms 时保留原始样本并退出非零。冷启动与 `e2e -- --report=…` 均在隔离产物副本上运行；核对报告的 `artifact.inventorySha256` 和文件数，完整摘要须与发布前 `--expected-artifact-sha256` 的值一致，首页相同不代表是同一份 PWA。
 
-线上现状（2026-12-24 读取）：`desktop.aiao.io` 与 `aiao-desktop.pages.dev` 的入口都是 `main-HRLVALZC.js`，按 `ngsw.json` 的时间戳构建于 2026-12-16（UTC）；由哪个提交构建未知，不能据此判断某项改动是否已经上线。2026-11-14 的生产部署 `b093f8b2` 原始发布下载超时，后续 95 个文件完整核对通过，见[发布收尾记录](requirements/evidence/2026-11-14/release-closeout.json)。故事进度见[状态总览](requirements/status-overview.md)（由故事 YAML 派生）：2026-12-24 为 66 条中 58 条 Done、8 条 In Progress；物理键盘（US-107）与由工具驱动的真实 VoiceOver 走查（US-108）均已通过验收。
+线上现状：`desktop.aiao.io` 与 `aiao-desktop.pages.dev` 都是 2026-12-25 发布的 `ee2e008`（部署 `610065ff`），见[发布记录](requirements/plans/2026-12-25-web-release.md)。2026-11-14 的生产部署 `b093f8b2` 原始发布下载超时，后续 95 个文件完整核对通过，见[发布收尾记录](requirements/evidence/2026-11-14/release-closeout.json)。故事进度见[状态总览](requirements/status-overview.md)（由故事 YAML 派生）：2026-12-24 为 66 条中 58 条 Done、8 条 In Progress；物理键盘（US-107）与由工具驱动的真实 VoiceOver 走查（US-108）均已通过验收。
 
 ## 拆分说明
 
