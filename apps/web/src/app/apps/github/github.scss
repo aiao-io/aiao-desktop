@@ -322,6 +322,10 @@
   flex: 1 1 auto;
 }
 
+/* 三个按钮放一行，与文本编辑的关闭询问同宽。 */
+.gh-close-prompt {
+  --mac-dialog-width: 356px;
+}
 .gh-sync-button {
   min-width: 0;
   gap: 8px;

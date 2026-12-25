@@ -46,6 +46,14 @@ import {
   LucideUserPlus as UserPlus,
   LucideUsersRound as UsersRound
 } from '@lucide/angular';
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogOpenChange,
+  AlertDialogTitle
+} from '@ui-sdk/angular/alert-dialog';
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/angular/dialog';
 import { Menu, MenuItem } from '@ui-sdk/angular/menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/angular/select';
@@ -232,9 +240,16 @@ function errorCodeOf(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+type CloseChoice = 'cancel' | 'discard' | 'save';
+
 @Component({
   selector: 'app-github',
   imports: [
+    AlertDialog,
+    AlertDialogClose,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogTitle,
     ContextMenuTrigger,
     Dialog,
     DialogBackdrop,
@@ -373,6 +388,8 @@ export class GithubApp {
   protected readonly errorCode = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly editorDirty = signal(false);
+  /** 关窗或退出前的询问：选择之后兑现，没有在询问时为 `null`。 */
+  protected readonly closeAnswer = signal<((choice: CloseChoice) => void) | null>(null);
   protected readonly repoValue = signal('');
   protected readonly branchValue = signal('');
   protected readonly searchValue = signal('');
@@ -567,6 +584,21 @@ export class GithubApp {
 
   constructor() {
     this.win.setMenus(computed(() => this.menuSections()));
+    this.win.confirmClose = () => this.confirmClose();
+    effect(() => this.win.hasUnsavedChanges.set(this.editorDirty()));
+    effect(() => this.win.closeAsking.set(this.closeAnswer() !== null));
+    const beforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!this.editorDirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('beforeunload', beforeUnload);
+      this.win.confirmClose = null;
+      this.win.hasUnsavedChanges.set(false);
+      this.answerClose('cancel');
+    });
     /** 语言草稿/偏好一变化就应用到应用运行时；窗口注入器提供的 I18N 即时重渲染界面。 */
     effect(() => setGithubAppLanguage(this.settingsLanguage()));
     const changes = this.backend.changes.subscribe(id => {
@@ -1216,7 +1248,6 @@ export class GithubApp {
     this.files.update(files => files.map(item => (item.path === path ? { ...item, bytes: next } : item)));
     this.editorValue.set(element.value);
     this.editorDirty.set(true);
-    this.win.hasUnsavedChanges.set(true);
   }
 
   protected async selectFile(path: string, entry: GitStatusEntry | null): Promise<void> {
@@ -1412,6 +1443,11 @@ export class GithubApp {
     });
   }
 
+  protected closePrompt(event: AlertDialogOpenChange): void {
+    const choice = event.returnValue;
+    this.answerClose(choice === 'save' || choice === 'discard' ? choice : 'cancel');
+  }
+
   protected async saveFile(): Promise<void> {
     const record = this.activeRecord();
     const revision = this.status() ? this.currentRevision : null;
@@ -1421,7 +1457,6 @@ export class GithubApp {
       this.applySnapshot(snapshot.files);
       await this.refresh();
       this.editorDirty.set(false);
-      this.win.hasUnsavedChanges.set(false);
       this.notice.set(this.i18n.t('apps.github.noticeSavedToOpfs'));
     });
   }
@@ -2156,7 +2191,6 @@ export class GithubApp {
     const file = path ? files.find(item => item.path === path) : null;
     this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
     this.editorDirty.set(false);
-    this.win.hasUnsavedChanges.set(false);
   }
 
   private async run(task: () => Promise<void>, operation: GithubSyncOperation | null = null): Promise<void> {
@@ -2216,7 +2250,6 @@ export class GithubApp {
     this.selectedPath.set(null);
     this.editorValue.set('');
     this.editorDirty.set(false);
-    this.win.hasUnsavedChanges.set(false);
     this.showCleanFiles.set(false);
     this.resetComparison(null);
   }
@@ -2248,6 +2281,20 @@ export class GithubApp {
   private fail(error: unknown): void {
     this.error.set(error === null ? null : messageOf(error));
     this.errorCode.set(error === null ? null : errorCodeOf(error));
+  }
+
+  private answerClose(choice: CloseChoice): void {
+    this.closeAnswer()?.(choice);
+    this.closeAnswer.set(null);
+  }
+
+  /** 存储失败（例如终端里改过同一个仓库）时不关窗：原因显示在窗口里，未保存的文字还在。 */
+  private async confirmClose(): Promise<boolean> {
+    if (this.closeAnswer()) return false;
+    if (!this.editorDirty()) return true;
+    const choice = await new Promise<CloseChoice>(resolve => this.closeAnswer.set(resolve));
+    if (choice === 'save') await this.saveFile();
+    return choice === 'discard' || (choice === 'save' && !this.editorDirty());
   }
 
   private ensureEditorSaved(): boolean {

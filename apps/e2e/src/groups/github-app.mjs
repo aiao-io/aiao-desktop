@@ -597,6 +597,30 @@ async function terminalRoundTrip(session) {
     await github.locator('[data-github-save]').click();
     await expect(github.locator('[data-github-error]')).toContainText(/Expected revision \d+, current revision is \d+/);
     await expect(editor).toHaveValue('not yet saved\n');
+
+    const closeButton = github.locator('.tl .c');
+    const closePrompt = page.getByRole('alertdialog', { name: 'Save changes before closing?' });
+    await closeButton.click();
+    await expect(closePrompt).toContainText('“note.txt” has unsaved changes.');
+    await expect(closePrompt.getByRole('button')).toHaveText(['Don’t Save', 'Cancel', 'Save Changes']);
+    await expect(closePrompt.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+    const buttonHeights = await closePrompt
+      .getByRole('button')
+      .evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
+    expect(Math.max(...buttonHeights), 'button labels stay on one line').toBeLessThan(32);
+    await page.keyboard.press('Escape');
+    await expect(closePrompt).toHaveCount(0);
+    await expect(editor).toHaveValue('not yet saved\n');
+    /* 存储失败时窗口留着，未保存的文字和原因都还在。 */
+    await closeButton.click();
+    await closePrompt.getByRole('button', { name: 'Save Changes', exact: true }).click();
+    await expect(closePrompt).toHaveCount(0);
+    await expect(github.locator('[data-github-error]')).toContainText(/Expected revision \d+, current revision is \d+/);
+    await expect(editor).toHaveValue('not yet saved\n');
+    await closeButton.click();
+    await closePrompt.getByRole('button', { name: 'Don’t Save', exact: true }).click();
+    await expect(github).toHaveCount(0);
+
     const terminal = win('terminal');
     await terminal.locator('.xterm-screen').click();
     await expect(terminal.locator('.xterm-helper-textarea')).toBeFocused();
