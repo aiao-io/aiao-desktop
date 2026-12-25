@@ -15,7 +15,10 @@ const dbName = generation => `aiao-desktop${generation ? `-${generation}` : ''}.
 const bodiesName = generation => `aiao-desktop-files${generation ? `-${generation}` : ''}`;
 const databasePath = join(databaseDir, dbName());
 const registryPath = 'workspace-state.sqlite';
-const supportedSourceVersions = new Set([schemaSnapshot.version, 2026120101]);
+/** 2026-12-06 归档的 0.1.2 候选与安装器对的数据版本；当前版本升了，它们的取证仍要能复核。 */
+const archivedTargetVersion = 2026120502;
+const supportedTargetVersions = new Set([schemaSnapshot.version, archivedTargetVersion]);
+const supportedSourceVersions = new Set([...supportedTargetVersions, 2026120101]);
 const legacyVersion = 2026112101;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
@@ -319,10 +322,7 @@ function crossSchemaCandidates(pin) {
     sha256: item.installer?.sha256
   }));
   const [old, current] = summaries;
-  assert(
-    old.schema === 2026120101 && current.schema === schemaSnapshot.version && old.schema < current.schema,
-    'Invalid source or target schema.'
-  );
+  assert(old.schema === 2026120101 && supportedTargetVersions.has(current.schema), 'Invalid source or target schema.');
   assert(
     summaries.every(candidate => isDigest(candidate.sha256)) && old.sha256 !== current.sha256,
     'Invalid candidate digests.'

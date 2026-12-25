@@ -71,7 +71,7 @@ LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_CERT="$LAN_CERT" \
 node scripts/gateway-browser/lan-recovery.mjs --loopback
 ```
 
-2026-12-25 在同一台 Mac 的回环上用 `41b7f71` 演练，七步全部通过，[回执](../evidence/2026-12-25/lan-recovery-loopback.json)的 `scope` 为 `same-machine`。US-210、US-213 的跨机条款仍待两台设备。
+2026-12-25 在同一台 Mac 的回环上演练，七步全部通过，[回执](../evidence/2026-12-25/lan-recovery-loopback.json)的 `scope` 为 `same-machine`。US-210、US-213 的跨机条款仍待两台设备。
 
 脚本的浏览器只钉住 B 机这张证书并关闭了本地网络访问检查，证明不了真实浏览器的一次性授权提示；这一项仍按第 2 步人工确认。
 

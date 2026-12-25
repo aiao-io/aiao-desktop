@@ -235,6 +235,16 @@ test('真实跨库验收按旧版关机时基线取证，再核对新版的独�
   assert.throws(() => captureCrossSchemaSource(source, pin), /registry/u);
 });
 
+test('跨库验收认当前数据版本与归档候选的版本，拒绝其他目标版本', t => {
+  const { source, pin } = crossSchemaFixture(t);
+  const pinTo = schema => ({ ...pin, candidates: [pin.candidates[0], { ...pin.candidates[1], schema }] });
+  assert.throws(() => captureCrossSchemaSource(source, pinTo(schemaSnapshot.version + 1)), /schema/u);
+  const current = pinTo(schemaSnapshot.version);
+  const baseline = captureCrossSchemaSource(source, current);
+  activate(source, schemaSnapshot.version);
+  assert.equal(verifyCrossSchemaUpgrade(source, current, baseline).active.schema, schemaSnapshot.version);
+});
+
 test('跨库验收允许已清空的备份暂存目录，拒绝残留归档、额外集合和链接', t => {
   const { source, pin } = crossSchemaFixture(t);
   const stage = join(source, 'rx-files', 'aiao-desktop-backup-export');
@@ -434,7 +444,7 @@ test('当前 Windows D-28 不接纳单独替换任一安装器的组合', t => {
     pair.candidates[index].installer.sha256 = sha256(`different installer ${index}`);
     return { pair, baseline: captureCrossSchemaSource(source, pair) };
   });
-  activate(source, schemaSnapshot.version);
+  activate(source, 2026120502);
   replaceWindowsFactorySample(source, lofiLoopBytes());
   for (const { pair, baseline } of mismatched) {
     assert.throws(() => verifyCrossSchemaUpgrade(source, pair, baseline), /original file body/u);
