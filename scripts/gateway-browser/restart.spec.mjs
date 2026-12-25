@@ -87,6 +87,8 @@ test('桌面重新配对后区分主动取消、模型拒绝与网关意外退�
   await expect(summary.locator('pre')).toHaveText('Comparing the options.');
   await expect(replay).not.toContainText('fixture-opaque');
   file = true;
+  /* 网关被杀时，中断的那段记录不一定写到了能续聊的地步；只能回看时发送是禁用的，所以另开对话。 */
+  await app.getByRole('button', { name: 'New', exact: true }).click();
   await submit('Draft a file.');
   await expect(app.getByLabel('File name', { exact: true })).toHaveValue('pending.txt', { timeout: 20_000 });
   await second.kill();

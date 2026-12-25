@@ -19,7 +19,8 @@ export async function createOverlayRepository(page, { launch, win }, name) {
   await expect(origin).toHaveCount(0);
 }
 
-export async function registerTarget({ launch, win }, gatewayUrl, name, capabilities) {
+/** 填好登记表单，授权声明先不勾。 */
+export async function fillRegistration({ launch, win }, gatewayUrl, name, capabilities) {
   await launch('Settings');
   await win('settings').locator('[data-sec="remote-targets"]').click();
   const pane = win('settings').getByRole('region', { name: 'Remote targets' });
@@ -28,12 +29,27 @@ export async function registerTarget({ launch, win }, gatewayUrl, name, capabili
   await pane.getByLabel('Operating system').fill('Linux');
   await pane.getByLabel('Gateway address').fill(gatewayUrl);
   for (const capability of capabilities) await pane.locator(`input[name="cap"][value="${capability}"]`).check();
+  return pane;
+}
+
+/** 勾选授权声明并登记，返回目标行。 */
+export async function authorizeRegistration(pane, gatewayUrl) {
   await pane.getByLabel('I authorize this target and the selected capabilities').check();
   await pane.getByRole('button', { name: 'Register target' }).click();
   const row = pane.locator('[data-target-id]');
   await expect(row).toContainText(gatewayUrl);
   await expect(row).toContainText('Disconnected');
   return row;
+}
+
+export async function registerTarget(desktop, gatewayUrl, name, capabilities) {
+  return authorizeRegistration(await fillRegistration(desktop, gatewayUrl, name, capabilities), gatewayUrl);
+}
+
+export async function removeTarget(row) {
+  await row.getByRole('button', { name: /^Delete /u }).click();
+  await row.getByRole('button', { name: 'Confirm deletion' }).click();
+  await expect(row).toHaveCount(0);
 }
 
 export async function connectTarget(page, scope, gatewayUrl, code) {
