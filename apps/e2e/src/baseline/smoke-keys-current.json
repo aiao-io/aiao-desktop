@@ -505,6 +505,7 @@
     "github.syncToolbar",
     "github.terminalRoundTrip",
     "github.toolbarLayout",
+    "github.unsavedChangesPrompt",
     "github.unstageAndDiscard",
     "github.workerFailureCoveredByUnitTests",
     "hostCapabilities.clipboardDenialIsForTheAppOnly",

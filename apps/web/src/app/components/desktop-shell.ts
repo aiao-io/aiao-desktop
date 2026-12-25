@@ -1,11 +1,11 @@
 import { useI18n } from '@aiao/rx-i18n-angular';
-import { DOCUMENT } from '@angular/common';
 import { Component, ViewEncapsulation, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 import { DesktopData } from '../data/desktop-data';
 import { DATA_LOCATION_KEY } from '../data/desktop-data-location';
 import { FileImport } from '../services/file-import';
+import { PageReload } from '../services/page-reload';
 import { Session, SessionConfirm } from '../services/session';
 import { Toast } from '../services/toast';
 import { WindowManager } from '../services/window-manager';
@@ -59,7 +59,7 @@ export class DesktopShell {
   private readonly data = inject(DesktopData);
   private readonly fileImport = inject(FileImport);
   private readonly windows = inject(WindowManager);
-  private readonly document = inject(DOCUMENT);
+  private readonly page = inject(PageReload);
   protected readonly exitCommitting = this.windows.exitCommitting;
   protected readonly replaced = toSignal(this.data.locationGuard.replaced$, { initialValue: false });
   protected readonly problem = this.data.problem;
@@ -115,6 +115,6 @@ export class DesktopShell {
   }
 
   protected async reloadRestored(): Promise<void> {
-    if (await this.windows.closeAll()) this.document.location.reload();
+    if (await this.windows.closeAll()) this.page.withoutAsking();
   }
 }

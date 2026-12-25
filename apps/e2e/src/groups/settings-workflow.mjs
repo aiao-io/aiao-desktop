@@ -204,15 +204,30 @@ export const settingsWorkflow = {
     await expect(volume).toHaveAttribute('aria-label', 'Sound, muted');
     result.muteSwitchMutesSystem = true;
 
+    /* 留一份没存的文稿：数据抹掉之后，它的离开确认不能把页面拦在已经没有数据的桌面上。 */
+    await helpers.launch('TextEdit');
+    const draft = helpers.win('textedit').locator('[contenteditable="true"]').first();
+    await draft.fill('erased together');
+    await expect(draft).toHaveText('erased together');
+
     /* 退出：确认后抹掉全部本地数据并刷新页面，新的桌面回到默认状态（刚开的静音随数据一起没了）。 */
+    await page.locator('#dock .di[data-app="settings"]').click();
     await account.click();
     await expect(title).toHaveText('Apple Account');
     await window.locator('[data-account-signout]').click();
     const confirm = window.locator('[data-account-confirm]');
     await expect(confirm).toBeVisible();
+    const leaveDialogs = [];
+    const acceptLeave = dialog => {
+      leaveDialogs.push(dialog.type());
+      return dialog.accept();
+    };
+    page.on('dialog', acceptLeave);
     const reloaded = page.waitForEvent('domcontentloaded');
     await confirm.click();
     await reloaded;
+    page.off('dialog', acceptLeave);
+    expect(leaveDialogs, 'signing out reloads without a leave confirmation').toEqual([]);
     await helpers.win('finder').waitFor();
     await expect(page.locator('[data-st="vol"]')).toHaveAttribute('aria-label', /^Sound, \d+%$/);
     result.signOutErasesAndReloads = true;

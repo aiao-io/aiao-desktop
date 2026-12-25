@@ -322,6 +322,18 @@
   flex: 1 1 auto;
 }
 
+/* 应用的主题可以和桌面不同：警告框全用应用自己的颜色，混用会让红字看不清。 */
+.gh-app .mac-alert {
+  --win-2: var(--gd-panel);
+  --field: var(--gd-panel);
+  --txt: var(--gd-fg);
+  --txt-2: var(--gd-muted);
+  --line-2: var(--gd-border);
+}
+/* 盖在应用自己的对话框（最高 81）上面：设置打开时也可能关窗或退出。 */
+.gh-close-layer {
+  --mac-dialog-layer: 90;
+}
 /* 三个按钮放一行，与文本编辑的关闭询问同宽。 */
 .gh-close-prompt {
   --mac-dialog-width: 356px;

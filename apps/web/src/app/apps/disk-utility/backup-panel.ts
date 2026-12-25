@@ -13,6 +13,7 @@ import { useDiskUtilityI18n } from '../../i18n/disk-utility-catalog';
 import { DesktopBackup } from '../../services/desktop-backup';
 import { DesktopWindow } from '../../services/desktop-window';
 import { describeDiskError } from '../../services/file-system';
+import { PageReload } from '../../services/page-reload';
 import { WindowManager } from '../../services/window-manager';
 
 const archiveErrorMessages = {
@@ -87,6 +88,7 @@ const archiveErrorMessages = {
 })
 export class BackupPanel {
   private readonly backup = inject(DesktopBackup);
+  private readonly page = inject(PageReload);
   private readonly windows = inject(WindowManager);
   private readonly win = inject(DesktopWindow);
   private archive: Blob | null = null;
@@ -148,7 +150,7 @@ export class BackupPanel {
       }
       this.status.set(this.i18n.t(this.native ? 'apps.diskutil.nativeRestoringCopy' : 'apps.diskutil.restoringCopy'));
       await this.backup.restore(archive);
-      location.reload();
+      this.page.withoutAsking();
     });
   }
 

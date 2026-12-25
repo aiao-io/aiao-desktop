@@ -2,6 +2,7 @@ import { useI18n } from '@aiao/rx-i18n-angular';
 import { Component, inject, signal } from '@angular/core';
 
 import { DesktopData } from '../../../data/desktop-data';
+import { PageReload } from '../../../services/page-reload';
 import { Icon } from '../../../shared/icon';
 import { USER_PROFILE } from '../../../shared/user-profile';
 
@@ -109,6 +110,7 @@ interface AccountRow {
 })
 export class AccountPane {
   private readonly data = inject(DesktopData);
+  private readonly page = inject(PageReload);
   protected readonly native = this.data.native;
   protected readonly i18n = useI18n();
   protected readonly name = USER_PROFILE.name;
@@ -137,7 +139,7 @@ export class AccountPane {
     this.failure.set('');
     try {
       await this.data.eraseLocalData();
-      location.reload();
+      this.page.withoutAsking();
     } catch (error) {
       this.failure.set(error instanceof Error ? error.message : String(error));
       this.signingOut.set(false);

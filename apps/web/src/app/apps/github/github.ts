@@ -304,6 +304,7 @@ export class GithubApp {
   private comparisonKey: string | null = null;
   private historyProjectId: string | null = null;
   private restorePromise: Promise<void> | null = null;
+  private saving: Promise<boolean> | null = null;
   private readonly popover = inject(PopoverService);
   private readonly storageListener: (event: StorageEvent) => void;
   private readonly commitMessageInput = viewChild<ElementRef<HTMLInputElement>>('commitMessageInput');
@@ -907,7 +908,7 @@ export class GithubApp {
   }
 
   protected openRepositoryMenu(kind: GithubRepositoryMenu): void {
-    if (this.settingsDraft()) return;
+    if (this.settingsDraft() || this.win.closePending()) return;
     this.localSystemFolder.set(null);
     if (kind === 'local') {
       this.localRepositoryPath.set('');
@@ -1251,10 +1252,7 @@ export class GithubApp {
   }
 
   protected async selectFile(path: string, entry: GitStatusEntry | null): Promise<void> {
-    if (this.editorDirty() && this.selectedPath() !== path) {
-      this.fail(new Error('请先保存当前文件再切换文件'));
-      return;
-    }
+    if (!this.canSelect(path)) return;
     if (!entry) {
       this.openFile(path);
       return;
@@ -1264,10 +1262,7 @@ export class GithubApp {
   }
 
   protected openFile(path: string): void {
-    if (this.editorDirty() && this.selectedPath() !== path) {
-      this.fail(new Error('请先保存当前文件再切换文件'));
-      return;
-    }
+    if (!this.canSelect(path)) return;
     this.selectedPath.set(path);
     const file = this.files().find(item => item.path === path);
     this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
@@ -1448,17 +1443,9 @@ export class GithubApp {
     this.answerClose(choice === 'save' || choice === 'discard' ? choice : 'cancel');
   }
 
-  protected async saveFile(): Promise<void> {
-    const record = this.activeRecord();
-    const revision = this.status() ? this.currentRevision : null;
-    if (!record || revision === null) return;
-    await this.run(async () => {
-      const snapshot = await this.backend.save(record.projectId, this.files(), revision);
-      this.applySnapshot(snapshot.files);
-      await this.refresh();
-      this.editorDirty.set(false);
-      this.notice.set(this.i18n.t('apps.github.noticeSavedToOpfs'));
-    });
+  /** 返回是否真的存进了仓库；已经在存就等同一次的结果。 */
+  protected saveFile(): Promise<boolean> {
+    return (this.saving ??= this.storeFiles().finally(() => (this.saving = null)));
   }
 
   protected async removeSelectedFile(): Promise<void> {
@@ -1552,6 +1539,7 @@ export class GithubApp {
     const record = this.activeRecord();
     if (!record) return;
     while (this.busy()) await new Promise<void>(resolve => setTimeout(resolve, 0));
+    if (!this.canSelect(path)) return;
     const entry = this.statusEntryForPath(path);
     const resolvedKind = kind ?? (entry && this.isStaged(entry) ? 'staged' : 'working');
     await this.run(async () => {
@@ -1958,7 +1946,7 @@ export class GithubApp {
   }
 
   private openSettings(): void {
-    if (this.repositoryModalOpen()) return;
+    if (this.repositoryModalOpen() || this.win.closePending()) return;
     this.closeRepositoryMenu();
     this.closeWorktreeMenu();
     this.branchMenuOpen.set(false);
@@ -1972,7 +1960,7 @@ export class GithubApp {
 
   private async openRepositorySettings(): Promise<void> {
     const record = this.activeRecord();
-    if (!record || this.busy() || this.repositoryModalOpen()) return;
+    if (!record || this.busy() || this.repositoryModalOpen() || this.win.closePending()) return;
     this.closeRepositoryMenu();
     this.closeWorktreeMenu();
     this.branchMenuOpen.set(false);
@@ -2050,7 +2038,8 @@ export class GithubApp {
       hasRepository: () => this.activeRecord() !== null,
       hasRemote: () => Boolean(this.activeRecord()?.owner && this.activeRecord()?.repo),
       hasChanges: () => this.hasChanges(),
-      isBusy: () => this.busy() || this.repositorySettings() !== null || !!this.settingsDraft(),
+      isBusy: () =>
+        this.busy() || this.win.closePending() || this.repositorySettings() !== null || !!this.settingsDraft(),
       openSettings: () => this.openSettings(),
       openRepositoryMenu: kind => this.openRepositoryMenu(kind),
       openLocalRepository: () => this.openLocalRepository(),
@@ -2209,7 +2198,9 @@ export class GithubApp {
     try {
       await task();
     } catch (error) {
-      if (errorCodeOf(error) === 'project_missing' && (await this.enterMissingIfVolumeGone())) {
+      /* 缺失视图会清空编辑器：还有没存的文字时留在原处报错，让用户能把它抄走。 */
+      const missing = errorCodeOf(error) === 'project_missing' && !this.editorDirty();
+      if (missing && (await this.enterMissingIfVolumeGone())) {
         // 卷内目录被删/移走：交给缺失视图，不打普通错误横幅。
       } else {
         this.fail(error);
@@ -2291,10 +2282,33 @@ export class GithubApp {
   /** 存储失败（例如终端里改过同一个仓库）时不关窗：原因显示在窗口里，未保存的文字还在。 */
   private async confirmClose(): Promise<boolean> {
     if (this.closeAnswer()) return false;
+    await this.saving;
     if (!this.editorDirty()) return true;
     const choice = await new Promise<CloseChoice>(resolve => this.closeAnswer.set(resolve));
-    if (choice === 'save') await this.saveFile();
-    return choice === 'discard' || (choice === 'save' && !this.editorDirty());
+    return choice === 'discard' || (choice === 'save' && (await this.saveFile()));
+  }
+
+  private async storeFiles(): Promise<boolean> {
+    const record = this.activeRecord();
+    const revision = this.status() ? this.currentRevision : null;
+    if (!record || revision === null) return false;
+    let stored = false;
+    await this.run(async () => {
+      const snapshot = await this.backend.save(record.projectId, this.files(), revision);
+      stored = true;
+      this.applySnapshot(snapshot.files);
+      await this.refresh();
+      this.editorDirty.set(false);
+      this.notice.set(this.i18n.t('apps.github.noticeSavedToOpfs'));
+    });
+    return stored;
+  }
+
+  /** 没存的文字属于当前选中的文件；换到别的文件之前先存。 */
+  private canSelect(path: string): boolean {
+    if (!this.editorDirty() || this.selectedPath() === path) return true;
+    this.fail(new Error('请先保存当前文件再切换文件'));
+    return false;
   }
 
   private ensureEditorSaved(): boolean {
