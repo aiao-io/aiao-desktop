@@ -72,7 +72,7 @@ interface AccountRow {
           data-account-warning
           style="margin: 14px 4px 0; color: var(--red); font-size: 12.5px; font-weight: 500; line-height: 1.5"
         >
-          {{ i18n.t('settings.account.signOutWarning') }}
+          {{ i18n.t(native ? 'settings.account.nativeSignOutWarning' : 'settings.account.signOutWarning') }}
         </p>
         <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; padding: 0 4px">
           <button
@@ -109,6 +109,7 @@ interface AccountRow {
 })
 export class AccountPane {
   private readonly data = inject(DesktopData);
+  protected readonly native = this.data.native;
   protected readonly i18n = useI18n();
   protected readonly name = USER_PROFILE.name;
   protected readonly avatar = USER_PROFILE.avatar;

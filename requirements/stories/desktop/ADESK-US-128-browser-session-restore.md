@@ -70,6 +70,7 @@ capabilities: []
 - 正式构建上的 `aiao-desktop-e2e:e2e --group=browser-session-restore --parallel=1` 通过。报告见 [Aiao Desktop 验收台账](../../verification-report.md#adesk-us-128-浏览器关闭后恢复工作区)。
 - 持久浏览器上下文实际关闭 Chromium 进程后重新进入，浏览器窗口恢复、最近活跃标签页胜出、活跃标签页不重复领取、显式关闭窗口不恢复、损坏快照从新桌面启动、单窗口失败不阻塞其余窗口均通过。
 - 2026-12-24 更正：以上检查替页面派发 `focus` 与 `pagehide`，关页面前再等 0.7 秒，真实浏览器不会这样。直接关掉浏览器时，AC#1 不成立，多标签页时恢复的也可能不是最近活跃的工作区；都已修复，由冒烟 `abruptCloseRestoresWindows`、`recentActiveTabWins` 与 `returnedTabWins` 守住。经过见[验收台账](../../verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)。
+- 2026-12-24 补充：焦点留在内嵌应用里时切走再切回，也算最近在用的标签页，由冒烟 `returnedToEmbeddedAppWins` 守住；切换标签页的检查改用真实的焦点变化。经过见[验收台账](../../verification-report.md#焦点在内嵌应用里时切回标签页)。
 - AC#9 有保留：关掉浏览器前 0.4 秒内的改动来不及补写，恢复的是上一次提交的完整快照，不会出现半条布局。要做到补写，需要在关闭时把快照同步写进浏览器的 localStorage，与 [D-07](../../decisions.md#d-07系统数据存在本地-sqlite) 的「不另造存储」有出入，待产品负责人决定。
 - 本轮验收范围仍按 D-19 限定为桌面 Chrome。US-108 的 VoiceOver 人工播报验收继续按用户要求延期。
 

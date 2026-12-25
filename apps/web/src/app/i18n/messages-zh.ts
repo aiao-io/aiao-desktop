@@ -1281,7 +1281,7 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'error.install.nameConflictWithPreinstalled': '已安装的应用名称与预装应用冲突。',
   'error.install.versionNotApproved': '请求的应用版本未经批准或未安装。请刷新目录。',
   'error.localWrite.generic': '本地存储无法完成此更改。请重试。',
-  'error.localWrite.storageFull': '浏览器存储空间已满。释放一些空间，然后重试。',
+  'error.localWrite.storageFull': '存储空间已满。释放一些空间，然后重试。',
   'error.mail.draftChanged': '该草稿已在其他窗口更改。重新打开前请存储副本或丢弃更改。',
   'error.mail.draftUnavailable': '该草稿已不可用。请存储副本以保留更改。',
   'error.mail.finishCurrentDraft': '先完成当前草稿，再新建草稿。原来的内容仍在这里。',
@@ -1409,7 +1409,7 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.controlCentre.wifiLabel': 'Wi‑Fi',
   'shell.dataProblem.adviceErase':
     '如果问题反复出现，你可以抹掉本地数据，从全新的桌面开始。这会永久删除此浏览器为此站点保存的文件、设置与应用数据。',
-  'shell.dataProblem.adviceReload': '重新载入此页面再试一次。',
+  'shell.dataProblem.adviceReload': '重新载入再试一次。',
   'shell.dataProblem.cancel': '取消',
   'shell.dataProblem.corruptMessage': '{reason}。Aiao Desktop 没有修复或抹掉任何内容。',
   'shell.dataProblem.corruptTitle': '本地数据已损坏',
@@ -1422,6 +1422,20 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.dataProblem.incompatibleMessage':
     '此浏览器保存着较旧数据版本（{from}）的数据，此版本的 Aiao Desktop 不知道如何升级。未做任何更改。',
   'shell.dataProblem.incompatibleTitle': '本地数据无法升级',
+  'shell.dataProblem.nativeAdviceErase':
+    '如果问题反复出现，你可以抹掉本机工作区，从全新的桌面开始。这会永久删除其中的文件、设置与应用数据，已导出的备份会保留。',
+  'shell.dataProblem.nativeEraseConfirm':
+    '抹掉本机工作区？文件、设置、应用记录和之前的恢复副本将被永久删除。远程应用和已导出的备份会保留。如果中断，重新打开后会继续抹掉。请先退出其他正在运行的 Aiao Desktop。',
+  'shell.dataProblem.nativeIncompatibleMessage':
+    '本机工作区保存着较旧数据版本（{from}）的数据，此版本的 Aiao Desktop 不知道如何升级。未做任何更改。',
+  'shell.dataProblem.nativeStaleAdvice': '退出所有正在运行的 Aiao Desktop，再打开更新后的版本。',
+  'shell.dataProblem.nativeStaleMessage':
+    '另一个正在运行的 Aiao Desktop 升级了本机工作区（数据版本 {found}）。此窗口仍是数据版本 {current}，为保护你的数据安全，它已停止保存。',
+  'shell.dataProblem.nativeStaleTitle': '本机工作区已由另一个 Aiao Desktop 升级',
+  'shell.dataProblem.nativeTooNewAdvice':
+    '安装最新版本的 Aiao Desktop，然后重新打开。你的文件、设置和应用数据都是安全的。',
+  'shell.dataProblem.nativeTooNewMessage':
+    '本机工作区由更新版本的 Aiao Desktop 创建（数据版本 {found}）。当前安装的版本较旧（数据版本 {current}），因此未打开数据，也未做任何更改。',
   'shell.dataProblem.nativeUnavailableAdvice':
     '保留现有数据文件夹。关闭其他 Aiao Desktop 实例，检查磁盘空间及文件夹权限，然后重新载入。',
   'shell.dataProblem.nativeUnavailableMessage': 'Aiao Desktop 无法打开安装版工作区：{reason}',
@@ -1755,7 +1769,7 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.toast.nothingToPaste': '没有可粘贴的内容。',
   'shell.toast.panelLoadFailed': '无法载入此面板。重新载入桌面再试一次。',
   'shell.toast.positionsNotSaved': '无法记住窗口位置：此浏览器阻止了标签页存储。',
-  'shell.toast.sessionUnreadable': '无法读取已存储的浏览器会话，桌面将以全新状态启动。',
+  'shell.toast.sessionUnreadable': '无法读取上次的窗口，桌面将以全新状态启动。',
   'shell.toast.unlockBeforeExit': '请回到桌面，处理未保存的更改后再退出。',
   'shell.toast.unableToClose': '无法关闭：{reason}',
   'shell.toast.unknownApp': '未知应用：{app}',

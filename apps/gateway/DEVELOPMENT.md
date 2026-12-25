@@ -48,10 +48,10 @@ cladue 连上网关后，在聊天输入框右下角选择模型与思考强度�
 
 网关用生成请求的同一份凭据读取供应商的 `GET /v1/models`（本机 Console 模式使用 SDK 目录），最多显示 100 个模型。可在输入框旁或设置里刷新列表。接口返回错误时「设置 → 模型」显示 HTTP 状态码，不传递响应正文。供应商返回模型的 Effort 能力时，界面只提供该模型支持且操作者允许的档位。未报告能力时沿用操作者开放的档位，默认开放 `low`、`medium`、`high`、`xhigh`、`max`。
 
-操作者可用 `AIAO_CODING_MODELS` 筛选接口目录（最多 20 个模型编号），用 `AIAO_CODING_EFFORTS` 限制可选档位。两项以逗号分隔。
+操作者可用 `AIAO_CODING_MODELS` 筛选接口目录（最多 20 个模型编号），用 `AIAO_CODING_EFFORTS` 限制可选档位。两项以逗号分隔。本机 Console 模式的目录随网关自带的 SDK 更新，升级网关后旧编号可能不在其中；筛选结果为空时网关拒绝发送，不会换用未列出的模型，把编号改成目录里的即可。
 
 ```zsh
-AIAO_CODING_MODELS="claude-opus-5-5,claude-haiku-5-5" \
+AIAO_CODING_MODELS="claude-opus-5-6,claude-haiku-5-5" \
 AIAO_CODING_EFFORTS="low,medium,high" \
 node apps/gateway/operator-cli.mjs
 ```

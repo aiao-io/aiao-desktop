@@ -11,10 +11,10 @@ test('Mica 用隔离 Console 档案读取目录，测试消息不附带工具，
   const provider = { consoleProfile, baseUrl: env.ANTHROPIC_BASE_URL };
   const inspect = model => checkModels(provider, model, t.signal);
   const { models } = await inspect();
-  assert.ok(models.includes('claude-opus-5-5'));
+  assert.ok(models.includes('claude-opus-5-6'));
   assert.deepEqual(await inspect('not-listed'), { failure: 'missing' });
   assert.equal(requests.length, 0);
-  assert.deepEqual(await inspect('claude-opus-5-5'), { tested: true });
+  assert.deepEqual(await inspect('claude-opus-5-6'), { tested: true });
   assert.equal(requests.length, 1);
   assert.equal(requests[0].max_tokens, 64);
   assert.ok(!requests[0].tools?.length);

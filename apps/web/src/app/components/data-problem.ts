@@ -28,7 +28,7 @@ export class DataProblemScreen {
   protected readonly i18n = useI18n();
   protected readonly view = computed(() => {
     const problem = this.data.problem();
-    return problem ? describeProblem(problem, this.i18n.t) : null;
+    return problem ? describeProblem(problem, this.i18n.t, this.data.native) : null;
   });
 
   protected reload(): void {

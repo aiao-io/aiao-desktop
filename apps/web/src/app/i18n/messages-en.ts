@@ -1307,7 +1307,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'error.install.versionNotApproved':
     'The requested application version is not approved or installed. Refresh the catalog.',
   'error.localWrite.generic': 'Local storage could not complete this change. Try again.',
-  'error.localWrite.storageFull': 'Browser storage is full. Free some space, then retry.',
+  'error.localWrite.storageFull': 'Storage is full. Free some space, then retry.',
   'error.mail.draftChanged':
     'This draft changed in another window. Save a copy or discard your changes before reopening it.',
   'error.mail.draftUnavailable': 'This draft is no longer available. Save a copy to keep your changes.',
@@ -1441,7 +1441,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.controlCentre.wifiLabel': 'Wi‑Fi',
   'shell.dataProblem.adviceErase':
     'If the problem keeps coming back, you can erase the local data and start with a fresh desktop. This permanently removes the files, settings and app data saved in this browser for this site.',
-  'shell.dataProblem.adviceReload': 'Reload this page to try again.',
+  'shell.dataProblem.adviceReload': 'Reload to try again.',
   'shell.dataProblem.cancel': 'Cancel',
   'shell.dataProblem.corruptMessage': '{reason}. Aiao Desktop did not repair or erase anything.',
   'shell.dataProblem.corruptTitle': 'The local data is damaged',
@@ -1454,6 +1454,20 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.dataProblem.incompatibleMessage':
     'This browser holds data from an older data version ({from}) that this version of Aiao Desktop does not know how to upgrade. Nothing was changed.',
   'shell.dataProblem.incompatibleTitle': 'The local data can’t be upgraded',
+  'shell.dataProblem.nativeAdviceErase':
+    'If the problem keeps coming back, you can erase the workspace on this device and start with a fresh desktop. This permanently removes its files, settings and app data. Exported backups are kept.',
+  'shell.dataProblem.nativeEraseConfirm':
+    'Erase the workspace on this device? Files, settings, app records and previous restore copies will be permanently removed. Remote apps and exported backups are kept. If interrupted, erasing resumes when you reopen Aiao Desktop. Quit any other running copy of Aiao Desktop first.',
+  'shell.dataProblem.nativeIncompatibleMessage':
+    'The workspace on this device holds data from an older data version ({from}) that this version of Aiao Desktop does not know how to upgrade. Nothing was changed.',
+  'shell.dataProblem.nativeStaleAdvice': 'Quit every running copy of Aiao Desktop, then open the updated version.',
+  'shell.dataProblem.nativeStaleMessage':
+    'Another running copy of Aiao Desktop upgraded the workspace on this device (data version {found}). This window is still on data version {current}, so it stopped saving to keep your data safe.',
+  'shell.dataProblem.nativeStaleTitle': 'Another copy of Aiao Desktop upgraded the workspace',
+  'shell.dataProblem.nativeTooNewAdvice':
+    'Install the latest version of Aiao Desktop, then open it again. Your files, settings and app data are safe.',
+  'shell.dataProblem.nativeTooNewMessage':
+    'The workspace on this device was created by a newer version of Aiao Desktop (data version {found}). The installed version is older (data version {current}), so it did not open the data and nothing was changed.',
   'shell.dataProblem.nativeUnavailableAdvice':
     'Keep the existing data folder. Close any other Aiao Desktop instance, check disk space and folder permissions, then reload.',
   'shell.dataProblem.nativeUnavailableMessage': 'Aiao Desktop could not open the installed workspace: {reason}',
@@ -1790,7 +1804,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.toast.nothingToPaste': 'Nothing to paste.',
   'shell.toast.panelLoadFailed': 'Could not load this panel. Reload the desktop to try again.',
   'shell.toast.positionsNotSaved': 'Window positions won’t be remembered: this browser blocks tab storage.',
-  'shell.toast.sessionUnreadable': 'Couldn’t read the saved browser session, so the desktop starts fresh.',
+  'shell.toast.sessionUnreadable': 'Couldn’t read the windows from last time, so the desktop starts fresh.',
   'shell.toast.unlockBeforeExit': 'Return to the desktop to review unsaved changes before quitting.',
   'shell.toast.unableToClose': 'Unable to close: {reason}',
   'shell.toast.unknownApp': 'Unknown app: {app}',

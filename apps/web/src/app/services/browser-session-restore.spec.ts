@@ -225,6 +225,43 @@ describe('BrowserSessionRestore', () => {
     expect(ctx.restore.activations()).toBe(1);
   });
 
+  it('焦点回到内嵌应用里也算活跃：桌面页收不到焦点事件，只看得到自己又有了焦点', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    ctx.lifecycle.focused = false;
+    ctx.lifecycle.visibilityState = 'hidden';
+    ctx.lifecycle.fire('visibilitychange');
+    ctx.lifecycle.visibilityState = 'visible';
+    ctx.lifecycle.fire('visibilitychange');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.restore.activations()).toBe(0);
+
+    ctx.lifecycle.focused = true;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ctx.restore.activations()).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.restore.activations()).toBe(1);
+  });
+
+  it('打开时就有焦点、没人用过的标签页不因为定时检查变成活跃', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.restore.activations()).toBe(0);
+  });
+
+  it('收到焦点事件后，定时检查不再重复标记', async () => {
+    const ctx = setup();
+    await ctx.restore.prepare(false);
+    ctx.lifecycle.focused = false;
+    await vi.advanceTimersByTimeAsync(1000);
+    ctx.lifecycle.focused = true;
+    ctx.lifecycle.fire('focus');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.restore.activations()).toBe(1);
+  });
+
   it('用户一直在用的标签页隔一段时间重新标记活跃，被别的标签页抢先后能拿回来；间隔内的操作不重复写库', async () => {
     const ctx = setup();
     await ctx.restore.prepare(false);

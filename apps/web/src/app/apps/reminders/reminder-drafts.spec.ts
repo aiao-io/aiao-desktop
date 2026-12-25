@@ -45,7 +45,7 @@ describe('ReminderDrafts', () => {
       done: true,
       editing: true,
       createdId: null,
-      error: 'Browser storage is full. Free some space, then retry.'
+      error: 'Storage is full. Free some space, then retry.'
     });
     expect(drafts.dirty()).toBe(true);
     expect(await drafts.save(id)).toBe(true);
@@ -221,10 +221,10 @@ describe('reminderFailureMessage', () => {
   });
   it('存储空间不足时给出明确可操作的原因', () => {
     expect(reminderFailureMessage(new DOMException('Unavailable', 'QuotaExceededError'))).toBe(
-      'Browser storage is full. Free some space, then retry.'
+      'Storage is full. Free some space, then retry.'
     );
     expect(reminderFailureMessage('SQLITE_FULL: database or disk is full')).toBe(
-      'Browser storage is full. Free some space, then retry.'
+      'Storage is full. Free some space, then retry.'
     );
   });
 });

@@ -82,6 +82,27 @@ describe('describeProblem：本地数据的阻断界面文字', () => {
     expect(view.advice.join(' ')).toContain('previous compatible version');
   });
 
+  it('安装版里不说浏览器、站点、标签页，也不让人刷新页面来升级', () => {
+    for (const problem of problems.slice(0, 4)) {
+      const view = describeProblem(problem, t, true);
+      const text = [view.title, view.message, ...view.advice, view.eraseConfirm].join(' ');
+      expect(text, problem.kind).not.toMatch(/browser|this site|\btab|this page|deployment|downloaded/i);
+    }
+    expect(describeProblem(problems[0], t, true).advice.join(' ')).toContain('Install the latest version');
+    expect(describeProblem(problems[1], t, true).advice.join(' ')).toContain('Quit');
+    expect(describeProblem(problems[2], t, true).advice.join(' ')).toContain('permanently removes');
+    expect(describeProblem(problems[3], t, true).message).toContain('5');
+  });
+
+  it('安装版的版本提示同样带出数据版本，且不提供抹掉', () => {
+    for (const problem of problems.slice(0, 2)) {
+      const view = describeProblem(problem, t, true);
+      expect(view.canErase, problem.kind).toBe(false);
+      expect(view.message).toContain('9');
+      expect(view.message).toContain('7');
+    }
+  });
+
   it('损坏时列出缺的表或列，并说明没有静默修补', () => {
     const view = describeProblem(problems[2], t);
     expect(view.details).toEqual(['note', 'reminder.title']);

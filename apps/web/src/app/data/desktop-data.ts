@@ -100,6 +100,8 @@ export class DesktopData {
   private readonly seeding = new Map<string, Promise<void>>();
 
   private readonly backend = desktopBackendOf(this.rx);
+  /** 数据在安装版的本机工作区里，不在浏览器里。 */
+  readonly native = this.backend.kind === 'tauri';
 
   readonly state = this.stateValue.asReadonly();
   readonly error = this.errorValue.asReadonly();
