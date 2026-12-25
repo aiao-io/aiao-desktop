@@ -22,7 +22,7 @@ const alive = pid => {
 };
 
 /** 另起一个 Node 进程，让它启动一个一直不退的子进程；返回两者，`t` 结束时都收掉。 */
-async function interrupted(t, body = 'setInterval(() => undefined, 1000);') {
+async function interrupted(t, body) {
   const script = spawn(process.execPath, ['--input-type=module', '-e', scriptOf(body)], {
     stdio: ['ignore', 'pipe', 'ignore']
   });
@@ -42,13 +42,22 @@ async function assertGone(pid) {
   assert.equal(alive(pid), false, `子进程 ${pid} 还在`);
 }
 
-for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
-  test(`脚本收到 ${signal} 时关掉自己启动的进程，并照常因这个信号结束`, async t => {
-    const { script, child, exited } = await interrupted(t);
-    assert.ok(alive(child));
-    script.kill(signal);
-    assert.deepEqual(await exited, [null, signal]);
-    await assertGone(child);
+/* Playwright 开着浏览器时也监听这些信号，但收到 SIGTERM、SIGHUP 只关浏览器，不结束脚本。 */
+const OTHER_LISTENERS = `for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => undefined);`;
+
+for (const [signal, code] of [
+  ['SIGINT', 130],
+  ['SIGTERM', 143],
+  ['SIGHUP', 129]
+])
+  test(`脚本收到 ${signal} 时结束，并关掉自己启动的进程`, async t => {
+    for (const body of ['', OTHER_LISTENERS]) {
+      const { script, child, exited } = await interrupted(t, body);
+      assert.ok(alive(child));
+      script.kill(signal);
+      assert.deepEqual(await exited, [code, null]);
+      await assertGone(child);
+    }
   });
 
 test('脚本直接退出或抛出没有接住的错误时也关掉', async t => {
@@ -60,14 +69,4 @@ test('脚本直接退出或抛出没有接住的错误时也关掉', async t => 
     assert.deepEqual(await exited, [code, null]);
     await assertGone(child);
   }
-});
-
-test('别处也在处理同一个信号时，由它决定脚本何时结束', async t => {
-  const { script, child, exited } = await interrupted(
-    t,
-    `process.on('SIGTERM', () => setTimeout(() => process.exit(7), 200)); setInterval(() => undefined, 1000);`
-  );
-  script.kill('SIGTERM');
-  assert.deepEqual(await exited, [7, null]);
-  await assertGone(child);
 });
