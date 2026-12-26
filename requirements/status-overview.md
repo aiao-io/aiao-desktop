@@ -1,6 +1,6 @@
 # Aiao Desktop 状态总览
 
-2026-12-25 更新。当前 58 条 Done、8 条 In Progress、0 条 In Review、0 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
+2026-12-26 更新。当前 58 条 Done、8 条 In Progress、0 条 In Review、1 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
 
 2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；当时没有生产发布，2026-12-06 已在两个生产域名上[复验断网重载](evidence/2026-12-06/web-production-75112ae0-readback.json)。
 
@@ -11,9 +11,9 @@
 | ✅ Done        | 58   |
 | 🚧 In Progress | 8    |
 | 👀 In Review   | 0    |
-| 📝 Backlog     | 0    |
+| 📝 Backlog     | 1    |
 | 🚫 Blocked     | 0    |
-| **合计**       | 66   |
+| **合计**       | 67   |
 
 ## 自动完成计划
 
@@ -45,6 +45,10 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 ## 待评审（0 条）
 
 当前没有待评审的故事。
+
+## 待开发（1 条）
+
+- [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)，尚未开工；第一步是用一次性原型测延迟基线。
 
 ## 按 Epic 索引
 
@@ -144,3 +148,4 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 - ✅ [ADESK-US-217 cladue 设置与退出](stories/application/ADESK-US-217-cladue-settings-and-quit.md)
 - ✅ [ADESK-US-218 cladue 记住配对](stories/application/ADESK-US-218-cladue-remember-pairing.md)
 - 🚧 [ADESK-US-219 远程文件管理：浏览、操作与复制](stories/application/ADESK-US-219-remote-files.md)
+- ⬜ [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)
