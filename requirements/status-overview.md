@@ -48,7 +48,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 ## 待开发（1 条）
 
-- [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)，尚未开工；第一步是用一次性原型测延迟基线。
+- [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)，产品代码尚未开工；本机延迟已用一次性原型测过，局域网还没测。
 
 ## 按 Epic 索引
 
