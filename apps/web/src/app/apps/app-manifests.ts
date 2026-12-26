@@ -494,6 +494,20 @@ export const DESKTOP_APP_MANIFESTS = {
     minH: 400,
     single: true
   },
+  'remote-window': {
+    id: 'remote-window',
+    name: 'Remote Window',
+    nameKey: 'apps.remoteWindow.name',
+    icon: 'app-remote-window',
+    kind: 'builtin',
+    bundleId: 'io.aiao.desktop.remote-window',
+    ...preinstalled,
+    w: 980,
+    h: 660,
+    minW: 520,
+    minH: 360,
+    single: true
+  },
   saltline: {
     id: 'saltline',
     name: '几猫3A大作',

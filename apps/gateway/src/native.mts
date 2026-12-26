@@ -7,12 +7,15 @@ import { validateConfig } from './config.mjs';
 import { checkModels, type ModelProvider } from './core/coding-models.mjs';
 import { codingHistoryOptions } from './core/operator-config.mjs';
 import { modelBase, operatorGateway, type Gateway } from './core/operator.mjs';
+import { screenHost } from './core/screen-host.mjs';
+import { createScreenShare, type ScreenShare } from './core/screen-share.mjs';
 
 type Request = Record<string, unknown>;
 
 const profile = join(homedir(), '.config/anthropic');
 // 仅由原生宿主在清空环境后传入，IPC 请求不能指定可执行文件。
 const claude = process.env.MICA_CLAUDE_PATH;
+const screenHelper = process.env.MICA_SCREEN_PATH;
 
 /** 只采信宿主校验过的 CLI 的状态分类，不将账号信息、输出或错误写入 IPC。 */
 function status(cwd: string, isolated: boolean): Promise<'none' | 'console' | 'unsupported' | 'unknown'> {
@@ -91,15 +94,17 @@ async function start(request: Request) {
   } catch {
     return { error: '请检查桌面来源、项目目录和模型地址。仅本机允许 HTTP。' };
   }
+  const screen = screenHelper ? createScreenShare(screenHost(screenHelper)) : undefined;
   try {
     const { apiKey, ...options } = provider;
     const service = await operatorGateway(config.origin, apiKey, {
       ...options,
       loopbackPort: port,
       projectsRoot: config.projectsRoot,
+      screen,
       ...codingHistoryOptions({})
     });
-    return { ...service, provider, origin: config.origin };
+    return { ...service, provider, origin: config.origin, screen };
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') {
       return { error: '端口被占用，请更换端口或停止其他网关。' };
@@ -108,7 +113,7 @@ async function start(request: Request) {
   }
 }
 
-let gateway: (Gateway & { provider: ModelProvider; origin: string }) | undefined;
+let gateway: (Gateway & { provider: ModelProvider; origin: string; screen?: ScreenShare }) | undefined;
 const lifetime = new AbortController();
 type CheckResult = { models: string[] } | { tested: true } | { error: string };
 let checking: Promise<void> | undefined;
@@ -152,6 +157,33 @@ async function diagnostic(request: Request) {
   return { pending: true };
 }
 
+const refusals = {
+  invalid: '请选择开启时长和至少一个正在运行的应用。',
+  permission: 'Mica 还没有「屏幕录制」授权，远程窗口没有开启。请在系统设置里允许 Mica，再试一次。',
+  unavailable: '无法读取窗口，远程窗口没有开启。请稍后重试。'
+};
+
+/** 远程窗口只在这里开启和关闭（D-36）：网络侧没有对应的接口。返回空表示照常回服务状态。 */
+async function share(screen: ScreenShare, request: Request) {
+  if (request.action === 'screen_off') return screen.disable();
+  if (request.action === 'screen_on') {
+    const { error } = await screen.enable(request);
+    return error && { error: refusals[error] };
+  }
+  if (request.action === 'screen_permission') {
+    await screen.request();
+    return {};
+  }
+  try {
+    const [apps, permitted] = await Promise.all([screen.apps(), screen.check()]);
+    return { apps, permitted };
+  } catch {
+    return { error: '无法读取正在运行的应用，请稍后重试。' };
+  }
+}
+
+const SCREEN_ACTIONS = ['screen_apps', 'screen_on', 'screen_off', 'screen_permission'];
+
 async function handle(request: Request) {
   const { action } = request;
   if (action === 'models' || action === 'test_model') return diagnostic(request);
@@ -162,13 +194,24 @@ async function handle(request: Request) {
     const result = await start(request);
     if ('error' in result) return result;
     gateway = result;
+  } else if (gateway?.screen && SCREEN_ACTIONS.includes(String(action))) {
+    const result = await share(gateway.screen, request);
+    if (result) return result;
   } else if (!gateway || !['issue', 'status', 'revoke'].includes(String(action))) {
     return { error: '当前状态不支持此操作。' };
   }
   if (action === 'revoke') gateway.revoke();
   const code = action === 'issue' || action === 'start' ? gateway.issue() : undefined;
   const auth = gateway.provider.consoleProfile ? 'local' : 'api';
-  return { endpoint: gateway.url, origin: gateway.origin, auth, code, ...gateway.pairingStatus() };
+  const { screen } = gateway;
+  return {
+    endpoint: gateway.url,
+    origin: gateway.origin,
+    auth,
+    code,
+    ...gateway.pairingStatus(),
+    ...(screen && { screen: { ...screen.state(), apps: screen.shared(), viewer: screen.viewer() } })
+  };
 }
 
 // 只与宿主走匿名管道，不开 HTTP 管理口。宿主异常退出时 EOF 同样关闭网关。

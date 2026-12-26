@@ -2,7 +2,11 @@ mod runtime;
 use runtime::Runtime;
 use serde_json::{json, Value};
 use std::{path::Path, process::Stdio, time::Duration};
-use tauri::{Emitter, Manager, State, Url};
+use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
+    Emitter, Manager, State, Url,
+};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader, Lines},
     process::{Child, ChildStdout, Command},
@@ -19,6 +23,20 @@ type Prepared = Mutex<Option<Runtime>>;
 type Service = Mutex<Option<Server>>;
 type ProviderOffer = std::sync::Mutex<Option<String>>;
 const LOST: &str = "本机服务没有响应，请重新启动。";
+const SCREEN_OFF: &str = "screen_off";
+
+/// 菜单栏提示：远程窗口开启期间一直显示，写明正在被谁查看；没有开启时不显示。
+fn screen_notice(status: &Value) -> Option<(&'static str, String)> {
+    let screen = status.get("screen")?;
+    if screen["enabled"] != true {
+        return None;
+    }
+    let viewer = &screen["viewer"];
+    Some(match (viewer["origin"].as_str(), viewer["app"].as_str()) {
+        (Some(origin), Some(app)) => ("正在被查看", format!("{origin} 正在查看「{app}」的窗口")),
+        _ => ("远程窗口已开启", "现在没有人在查看".into()),
+    })
+}
 
 fn provider_base(url: &Url) -> Option<String> {
     if url.scheme() != "aiao-mica"
@@ -49,7 +67,13 @@ fn provider_base(url: &Url) -> Option<String> {
 
 impl Server {
     fn launch(runtime: &Path, tools: &Runtime) -> Result<Self, &'static str> {
-        let mut child = Command::new(&tools.node)
+        let mut command = Command::new(&tools.node);
+        // 采集程序随应用打包，与主程序同一目录；开发时没有它，网关就不声明远程窗口能力。
+        let screen = std::env::current_exe()
+            .ok()
+            .map(|path| path.with_file_name("mica-screen"))
+            .filter(|path| path.is_file());
+        command
             .arg(runtime.join("native.mjs"))
             .current_dir(runtime)
             .env_clear()
@@ -65,7 +89,11 @@ impl Server {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .kill_on_drop(true)
+            .kill_on_drop(true);
+        if let Some(path) = screen {
+            command.env("MICA_SCREEN_PATH", path);
+        }
+        let mut child = command
             .spawn()
             .map_err(|_| "无法启动运行环境，请重新打开 Mica。")?;
         let replies = BufReader::new(child.stdout.take().ok_or(LOST)?).lines();
@@ -110,7 +138,12 @@ async fn dispatch(
 ) -> Result<Value, &'static str> {
     let mut slot = service.lock().await;
     let action = request["action"].as_str().ok_or("无效操作。")?;
-    let diagnostic = matches!(action, "models" | "test_model" | "model_result");
+    let screen = matches!(
+        action,
+        "screen_apps" | "screen_on" | "screen_off" | "screen_permission"
+    );
+    // 这些操作被拒绝时服务照常运行，不能因此断开已有的配对。
+    let diagnostic = screen || matches!(action, "models" | "test_model" | "model_result");
     let temporary = slot.is_none() && matches!(action, "models" | "test_model");
     match action {
         "stop" => {
@@ -125,6 +158,7 @@ async fn dispatch(
         "start" => return Err("服务已经启动。"),
         "status" if slot.is_none() => return Ok(json!({})),
         "status" | "issue" | "revoke" | "models" | "test_model" | "model_result" => (),
+        _ if screen => (),
         _ => return Err("无效操作。"),
     }
     let server = slot.as_mut().ok_or("请先启动服务。")?;
@@ -183,6 +217,58 @@ async fn gateway(
     .await
 }
 
+/// 菜单栏提示直接问服务，不经界面：界面在后台时网页计时器会变慢，提示不能跟着变慢。
+/// 出错时只结束进程、不收走服务，留给界面下一次查询去报告，否则界面会不声不响地回到启动页。
+async fn quiet(service: &Service, action: &str) -> Option<Value> {
+    let mut slot = service.lock().await;
+    let server = slot.as_mut()?;
+    let request = json!({ "action": action });
+    let reply = timeout(Duration::from_secs(15), server.request(&request)).await;
+    if let Ok(Ok(reply)) = reply {
+        return Some(reply);
+    }
+    let _ = server.child.start_kill();
+    None
+}
+
+fn watch_screen(app: &tauri::App) -> tauri::Result<()> {
+    let viewer = MenuItem::new(app, "", false, None::<&str>)?;
+    let stop = MenuItem::with_id(app, SCREEN_OFF, "停止并关闭远程窗口", true, None::<&str>)?;
+    let tray = TrayIconBuilder::new()
+        .menu(&Menu::with_items(app, &[&viewer, &stop])?)
+        .on_menu_event(|app, event| {
+            if event.id() == SCREEN_OFF {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    quiet(&app.state::<Service>(), SCREEN_OFF).await
+                });
+            }
+        })
+        .build(app)?;
+    tray.set_visible(false)?;
+    let app = app.handle().clone();
+    tauri::async_runtime::spawn(async move {
+        let mut shown = None;
+        loop {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            let notice = quiet(&app.state::<Service>(), "status")
+                .await
+                .as_ref()
+                .and_then(screen_notice);
+            if notice == shown {
+                continue;
+            }
+            if let Some((title, detail)) = &notice {
+                let _ = tray.set_title(Some(title));
+                let _ = viewer.set_text(detail);
+            }
+            let _ = tray.set_visible(notice.is_some());
+            shown = notice;
+        }
+    });
+    Ok(())
+}
+
 #[tauri::command]
 async fn choose_projects() -> Option<String> {
     let folder = rfd::AsyncFileDialog::new()
@@ -198,6 +284,7 @@ fn main() {
         .manage(Prepared::default())
         .manage(ProviderOffer::default())
         .invoke_handler(tauri::generate_handler![gateway, choose_projects])
+        .setup(|app| Ok(watch_screen(app)?))
         .build(tauri::generate_context!())
         .expect("launch Mica")
         .run(|app, event| {
@@ -256,6 +343,28 @@ mod tests {
     }
 
     #[test]
+    fn menu_bar_names_the_viewer_only_while_sharing() {
+        assert_eq!(screen_notice(&json!({})), None);
+        assert_eq!(
+            screen_notice(&json!({"screen":{"enabled":false,"reason":"expired","viewer":null}})),
+            None
+        );
+        assert_eq!(
+            screen_notice(&json!({"screen":{"enabled":true,"viewer":null}})),
+            Some(("远程窗口已开启", "现在没有人在查看".into()))
+        );
+        assert_eq!(
+            screen_notice(
+                &json!({"screen":{"enabled":true,"viewer":{"origin":"https://desktop.aiao.io","app":"文本编辑"}}})
+            ),
+            Some((
+                "正在被查看",
+                "https://desktop.aiao.io 正在查看「文本编辑」的窗口".into()
+            ))
+        );
+    }
+
+    #[test]
     fn service_lifetime_and_protocol_errors() {
         let path = std::env::temp_dir().join(format!("gateway-bridge-{}", std::process::id()));
         fs::create_dir(&path).unwrap();
@@ -284,6 +393,7 @@ mod tests {
         assert!(call("test_model").is_ok());
         assert!(call("model_result").is_err());
         assert!(call("issue").is_err());
+        assert!(call("screen_on").is_err());
         assert!(call("unexpected").is_err());
         assert_eq!(call("status").unwrap(), json!({}));
         assert_eq!(call("start").unwrap(), json!({"paired":false}));
@@ -300,9 +410,21 @@ mod tests {
         )
         .unwrap();
         assert!(call("start").is_ok());
-        assert!(call("models").unwrap().get("error").is_some());
+        assert!(call("screen_on").unwrap().get("error").is_some());
         assert_eq!(call("status").unwrap(), json!({"paired":true}));
         assert!(call("stop").is_ok());
+        fs::write(&script, "read -r request; echo '{}'").unwrap();
+        assert!(call("start").is_ok());
+        assert_eq!(
+            tauri::async_runtime::block_on(quiet(&service, "status")),
+            None
+        );
+        assert_eq!(call("status"), Err(LOST));
+        assert_eq!(call("status").unwrap(), json!({}));
+        assert_eq!(
+            tauri::async_runtime::block_on(quiet(&service, "status")),
+            None
+        );
         fs::write(&script, "echo invalid").unwrap();
         assert_eq!(call("start"), Err(LOST));
         assert_eq!(call("status").unwrap(), json!({}));

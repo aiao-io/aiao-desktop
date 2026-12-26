@@ -43,7 +43,8 @@ export async function operatorGateway(
     shell,
     models,
     efforts,
-    filesRoots
+    filesRoots,
+    screen
   } = {}
 ) {
   if (apiKey && authToken) throw new Error('Set only one of ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN.');
@@ -68,7 +69,14 @@ export async function operatorGateway(
   };
   if (!coding)
     return withFiles(await startGateway(origin, { shellRuntime, codingDisabled: true, pairingCode, files }, tls));
-  const options = { shellRuntime, pairingCode, loopbackPort, historyRetained: historyRoot !== undefined, files };
+  const options = {
+    shellRuntime,
+    pairingCode,
+    loopbackPort,
+    historyRetained: historyRoot !== undefined,
+    files,
+    screen
+  };
   const provider = {
     claudePath,
     models,

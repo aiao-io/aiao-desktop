@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-11-22
-updated: 2026-12-23
+updated: 2026-12-26
 tags: [application, remote, simulator, scheduler, claude, finder, network]
 dependsOn: [ADESK-US-201, ADESK-US-202, ADESK-US-206, ADESK-US-207]
 capabilities: []
@@ -33,7 +33,7 @@ capabilities: []
 - 工作区 overlay 回显与提交清理（由 [ADESK-US-214](ADESK-US-214-working-tree-overlay-sync.md) 承接）。
 - 远程终端（由 [ADESK-US-215](ADESK-US-215-remote-terminal.md) 承接）。
 - 阶段 A 不承诺远程 Finder、网络浏览和跨会话调度；保留为本故事的后续阶段，不随登记功能关闭而认作已交付。
-- 像素级远程桌面与通用设备转发不在本故事范围内。
+- 单个应用窗口的画面与操作由 [ADESK-US-220](ADESK-US-220-remote-window.md) 承接；整台远程桌面与通用设备转发不在本故事范围内。
 - 未经用户授权的远程机器、任意公网代理和隐藏的远程网络转发。
 
 ## 交付阶段
@@ -42,7 +42,7 @@ capabilities: []
 | ---- | ------------------------------------ | --------------- | ------------------------------ | ---- |
 | A    | 远程目标登记、能力声明与连接会话底座 | AC#1～AC#5 通过 | US-201、US-202、US-206、US-207 | ⚠️   |
 
-远程文件的浏览与复制已另立 [ADESK-US-219](ADESK-US-219-remote-files.md)，本故事只为它补 `files` 能力声明与登记勾选。后续阶段沿用原场景边界：远程 Finder 只读取授权目录及用户选中的文件；远程网络结果要标明目标和出口；同会话操作按序，重连不重放已确认的不可逆操作。需要实际远程目标的行为证据，阶段 A 的登记或本机网关测试不能替代。Claude 会话单独由 US-213 验收。
+远程文件的浏览与复制已另立 [ADESK-US-219](ADESK-US-219-remote-files.md)，本故事只为它补 `files` 能力声明与登记勾选。远程窗口另立 [ADESK-US-220](ADESK-US-220-remote-window.md)，新增的能力声明与登记勾选随那个故事交付，不影响本故事关闭。后续阶段沿用原场景边界：远程 Finder 只读取授权目录及用户选中的文件；远程网络结果要标明目标和出口；同会话操作按序，重连不重放已确认的不可逆操作。需要实际远程目标的行为证据，阶段 A 的登记或本机网关测试不能替代。Claude 会话单独由 US-213 验收。
 
 ## 验收标准
 

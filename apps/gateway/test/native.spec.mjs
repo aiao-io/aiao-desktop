@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fixture } from './artifact.mjs';
 import { sidecar } from './sidecar.mjs';
 import { modelFixture, textReply } from './support/model-fixture.mjs';
+import { screenHelper } from './support/screen-helper.mjs';
 
 const settings = {
   action: 'start',
@@ -172,5 +173,41 @@ echo '{"loggedIn":true,"authMethod":"'"$method"'","apiProvider":"firstParty","em
   const result = await send(local);
   assert.equal(result.auth, 'local');
   assert.ok(result.code);
+  await close();
+});
+
+test('远程窗口只能经父子管道开启；缺授权时说明，应用清单不含终端，关闭即时生效', { timeout: 15000 }, async t => {
+  const { env, cli } = await fixture(t);
+  const launch = async mode => {
+    const { path } = await screenHelper(t, mode);
+    return sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SCREEN_PATH: path });
+  };
+  const denied = await launch('denied');
+  assert.ok((await denied.send({ action: 'screen_apps' })).error);
+  assert.deepEqual((await denied.send(settings)).screen, { enabled: false, reason: 'off', apps: [], viewer: null });
+  assert.equal((await denied.send({ action: 'screen_apps' })).permitted, false);
+  assert.match((await denied.send({ action: 'screen_on', hours: 1, apps: ['com.apple.TextEdit'] })).error, /屏幕录制/u);
+  assert.deepEqual(await denied.send({ action: 'screen_permission' }), {});
+  assert.equal((await denied.send({ action: 'status' })).screen.enabled, false);
+  await denied.close();
+
+  const { send, close } = await launch();
+  await send(settings);
+  assert.deepEqual(await send({ action: 'screen_apps' }), {
+    apps: [{ id: 'com.apple.TextEdit', name: 'TextEdit' }],
+    permitted: true
+  });
+  assert.ok((await send({ action: 'screen_on', hours: 3, apps: ['com.apple.TextEdit'] })).error);
+  assert.ok((await send({ action: 'screen_on', hours: 1, apps: ['com.apple.Terminal'] })).error);
+  const { screen } = await send({ action: 'screen_on', hours: 8, apps: ['com.apple.TextEdit'] });
+  assert.equal(screen.enabled, true);
+  assert.deepEqual(screen.apps, ['TextEdit']);
+  assert.ok(Math.abs(screen.expiresAt - Date.now() - 8 * 3_600_000) < 5000);
+  assert.deepEqual((await send({ action: 'screen_off' })).screen, {
+    enabled: false,
+    reason: 'stopped',
+    apps: [],
+    viewer: null
+  });
   await close();
 });

@@ -24,6 +24,7 @@ import { PHOTOS_EN, PHOTOS_ZH } from './photos-catalog';
 import { PODCASTS_EN, PODCASTS_ZH } from './podcasts-catalog';
 import { REMOTE_FILES_EN, REMOTE_FILES_ZH } from './remote-files-catalog';
 import { REMOTE_TERMINAL_EN, REMOTE_TERMINAL_ZH } from './remote-terminal-catalog';
+import { REMOTE_WINDOW_EN, REMOTE_WINDOW_ZH } from './remote-window-catalog';
 import { SETTINGS_EN, SETTINGS_ZH } from './settings-catalog';
 import { SHELF_EN, SHELF_ZH } from './shelf-catalog';
 import { TARGETS_EN, TARGETS_ZH } from './targets-catalog';
@@ -116,6 +117,7 @@ describe('desktop 目录覆盖门禁', () => {
     ...Object.keys(PODCASTS_EN),
     ...Object.keys(REMOTE_FILES_EN),
     ...Object.keys(REMOTE_TERMINAL_EN),
+    ...Object.keys(REMOTE_WINDOW_EN),
     ...Object.keys(SETTINGS_EN),
     ...Object.keys(SHELF_EN),
     ...Object.keys(APP_STORE_EN),
@@ -140,6 +142,7 @@ describe('desktop 目录覆盖门禁', () => {
     ...Object.keys(PODCASTS_ZH),
     ...Object.keys(REMOTE_FILES_ZH),
     ...Object.keys(REMOTE_TERMINAL_ZH),
+    ...Object.keys(REMOTE_WINDOW_ZH),
     ...Object.keys(SETTINGS_ZH),
     ...Object.keys(SHELF_ZH),
     ...Object.keys(APP_STORE_ZH),

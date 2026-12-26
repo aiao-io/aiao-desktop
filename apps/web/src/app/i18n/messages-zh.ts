@@ -11,6 +11,7 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'apps.coding.name': 'cladue',
   'apps.localChat.name': '本地聊天',
   'apps.remoteFiles.name': '远程文件',
+  'apps.remoteWindow.name': '远程窗口',
   'apps.about.done': '完成',
   'apps.about.name': '访达',
   'apps.activity.actions': '操作',

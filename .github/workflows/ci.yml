@@ -17,7 +17,8 @@ name: CI
 #
 # 不在 CI 跑的目标，按原因分：
 #   要真机、GPU 或真人操作：
-#     aiao-desktop:gateway-lan-latency / gateway-lan-echo（局域网里的第二台设备）；
+#     aiao-desktop:gateway-lan-latency / gateway-lan-echo（局域网里的第二台设备）、
+#     gateway-window-verify（macOS 的屏幕录制授权与真实窗口）；
 #     aiao-desktop-e2e:verify-local-chat-webgpu、verify-saltline（GPU）、verify-keyboard（用手按真实键盘）、
 #     measure-window-input / measure-window-recovery / measure-launch-latency（验收报告记录的是指定真机上的帧时与冷启动）；
 #     aiao-desktop-tauri:macos-offline-kit / macos-migration-acceptance / macos-drag-acceptance、verify-mac-cross-schema、verify-macos-distribution、verify-windows-distribution、
@@ -34,7 +35,7 @@ name: CI
 #     aiao-desktop-web:pwa-icons、generate-initial-workspace、stage-native-browser-backup、prepare-migration-fixtures、
 #     capture-cross-schema-source（生成器或取证脚本，产物由 pwa-icons-check、verify-initial-workspace 等校验）；
 #     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）；
-#     aiao-desktop:verify（本地聚合目标，各项在上面的 job 里分别跑）；gateway-shell/files/projects/restart-browser-test
+#     aiao-desktop:verify（本地聚合目标，各项在上面的 job 里分别跑）；gateway-shell/files/projects/restart/window-browser-test
 #     （gateway-browser-test 已覆盖同一批 scripts/gateway-browser/*.spec.mjs）；aiao-desktop-tauri:engine-check
 #     （engine-check workflow 直接调用 apps/tauri/engine-check.mjs）、tauri-candidate（同一 workflow 里构建）。
 #   网关的 macOS 原生应用（native-ui / native-test / native-pack / native-smoke / native-icons / native-publish）：

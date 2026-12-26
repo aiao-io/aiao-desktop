@@ -1,0 +1,142 @@
+@let status = session.status();
+@let current = session.target();
+@let view = session.view();
+@let share = session.share();
+
+<header class="tb tall rw-toolbar" data-drag>
+  <app-traffic-lights />
+  <span class="rw-title">{{ i18n.t('apps.remoteWindow.name') }}</span>
+  @if (view) {
+    <span class="rw-badge" data-remote-window-mode>
+      {{ targetName() }} · {{ i18n.t('apps.remoteWindow.viewOnly') }}
+    </span>
+    <button class="btn" #stopButton (click)="stop()" data-nodrag data-remote-window-stop tabindex="0" type="button">
+      {{ i18n.t(view.phase === 'ended' ? 'apps.remoteWindow.back' : 'apps.remoteWindow.stop') }}
+    </button>
+  }
+</header>
+
+@if (!view) {
+  <section class="rw-connection" [attr.aria-label]="i18n.t('apps.remoteWindow.connection')">
+    @if (current) {
+      <p class="rw-identity" data-remote-window-target>
+        {{ current.name }} · {{ current.system }} · {{ current.address }}
+      </p>
+    }
+    @if (current || status !== 'idle') {
+      <p class="rw-note" data-remote-window-status role="status">
+        {{ i18n.t('apps.remoteWindow.status.' + status) }}
+      </p>
+    }
+    @if (showPairing()) {
+      @if (registered().length) {
+        <form class="rw-pair" (submit)="$event.preventDefault(); connect(code)">
+          <label>
+            {{ i18n.t('apps.remoteWindow.targetLabel') }}
+            <select #choice (change)="choose(choice.value)" required tabindex="0">
+              <option [selected]="!target()" value="">{{ i18n.t('apps.remoteWindow.chooseRemote') }}</option>
+              @for (item of registered(); track item.id) {
+                @if (item.capabilities.includes('screen')) {
+                  <option [selected]="selectedTarget() === item.id" [value]="item.id">
+                    {{ item.name }} · {{ item.address }}
+                  </option>
+                } @else {
+                  <option [value]="item.id" disabled>
+                    {{ i18n.t('apps.remoteWindow.notAuthorized', { name: item.name + ' · ' + item.address }) }}
+                  </option>
+                }
+              }
+            </select>
+          </label>
+          <label [hidden]="existingPairing()">
+            {{ i18n.t('apps.remoteWindow.codeLabel') }}
+            <input
+              #code
+              [disabled]="existingPairing()"
+              [required]="!existingPairing()"
+              autocomplete="off"
+              tabindex="0"
+              type="password"
+            />
+          </label>
+          <button class="btn" [disabled]="!target()" tabindex="0" type="submit">
+            {{ i18n.t('apps.remoteWindow.connect') }}
+          </button>
+        </form>
+      } @else {
+        <p class="rw-note">{{ i18n.t('apps.remoteWindow.noTargets') }}</p>
+      }
+      <button class="btn" (click)="openSettings()" data-remote-window-settings tabindex="0" type="button">
+        {{ i18n.t('apps.remoteWindow.openSettings') }}
+      </button>
+    } @else {
+      @if (status === 'disconnected') {
+        <button class="btn" (click)="session.reconnect()" tabindex="0" type="button">
+          {{ i18n.t('apps.remoteWindow.reconnect') }}
+        </button>
+      }
+      <button class="btn" #connectionButton (click)="session.resetPairing()" tabindex="0" type="button">
+        {{ i18n.t(status === 'disconnected' ? 'apps.remoteWindow.pairAgain' : 'apps.remoteWindow.disconnect') }}
+      </button>
+    }
+  </section>
+
+  @if (share && !share.enabled) {
+    <div class="rw-message" data-remote-window-off role="status">
+      <strong>{{ i18n.t('apps.remoteWindow.share.' + share.reason, { target: targetName() }) }}</strong>
+      <p>{{ i18n.t('apps.remoteWindow.share.howTo') }}</p>
+    </div>
+  } @else if (share) {
+    <section
+      class="rw-windows"
+      [attr.aria-busy]="session.listing()"
+      [attr.aria-label]="i18n.t('apps.remoteWindow.windows')"
+    >
+      <div class="rw-heading">
+        <h2>{{ i18n.t('apps.remoteWindow.windows') }}</h2>
+        <span class="rw-note">{{ i18n.t('apps.remoteWindow.viewOnly') }} · {{ until() }}</span>
+        <button class="btn" (click)="session.refresh()" data-remote-window-refresh tabindex="0" type="button">
+          {{ i18n.t('apps.remoteWindow.refresh') }}
+        </button>
+      </div>
+      @if (session.listError(); as error) {
+        <p class="rw-alert" role="alert">
+          {{ i18n.t('apps.remoteWindow.listFailed', { reason: reason(error) }) }}
+        </p>
+      } @else if (session.windows().length) {
+        <ul>
+          @for (row of session.windows(); track row.id) {
+            <li>
+              <button class="rw-row" #rowButton (click)="open(row)" data-remote-window-row tabindex="0" type="button">
+                <strong>{{ titleOf(row) }}</strong>
+                <span class="rw-note">{{ row.app }} · {{ row.width }} × {{ row.height }}</span>
+              </button>
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="rw-message" role="status">
+          {{ i18n.t(session.listing() ? 'apps.remoteWindow.loading' : 'apps.remoteWindow.empty') }}
+        </p>
+      }
+    </section>
+  }
+}
+
+<section class="rw-stage" [attr.aria-label]="i18n.t('apps.remoteWindow.viewing')" [hidden]="!view">
+  <canvas
+    #canvas
+    [attr.aria-label]="i18n.t('apps.remoteWindow.picture', { app: view?.window?.app ?? '', target: targetName() })"
+    [hidden]="view?.phase !== 'live'"
+    data-remote-window-picture
+    role="img"
+  ></canvas>
+  <div class="rw-phase" [attr.data-phase]="view?.phase" [class.rw-live]="view?.phase === 'live'">
+    <p data-remote-window-phase role="status">{{ phaseText() }}</p>
+    @if (view && reopenable()) {
+      <button class="btn" (click)="open(view.window)" tabindex="0" type="button">
+        {{ i18n.t('apps.remoteWindow.reopen') }}
+      </button>
+    }
+  </div>
+</section>

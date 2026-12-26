@@ -146,6 +146,55 @@
           <p>
             撤销会立即断开当前会话，并让未使用的配对码失效。切换认证方式请先停止服务，再启动并重新配对。关闭窗口也会停止服务。
           </p>
+          <section id="screen" aria-labelledby="screen-title" hidden>
+            <div class="endpoint">
+              <h2 id="screen-title">远程窗口</h2>
+              <strong id="screen-state" role="status">未开启</strong>
+            </div>
+            <form id="screen-setup">
+              <p id="screen-scope">
+                开启后，已配对的桌面可以查看所选应用的全部窗口，包括里面的消息、文件和密码。目前只能看，不能操作。应用名单用来减少误选，不是隔离：编辑器自带的终端也会被看到。
+              </p>
+              <label for="screen-hours">开启时长</label>
+              <select id="screen-hours" required tabindex="0">
+                <option value="">请选择</option>
+                <option value="1">1 小时</option>
+                <option value="4">4 小时</option>
+                <option value="8">8 小时</option>
+              </select>
+              <fieldset aria-describedby="screen-hint">
+                <legend>可以查看的应用</legend>
+                <div id="screen-apps"></div>
+              </fieldset>
+              <p id="screen-hint">
+                只列正在运行的应用。终端、系统设置、密码管理软件和 Mica 不能选。到期、停止服务或重启电脑后自动关闭。
+              </p>
+              <div id="screen-missing" hidden>
+                <p>
+                  <strong>缺少 macOS「屏幕录制」授权。</strong>
+                  请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里允许 Mica，再回来开启。
+                </p>
+                <ui-button id="screen-permission">
+                  <button tabindex="0" type="button">打开系统设置</button>
+                </ui-button>
+              </div>
+              <div class="row">
+                <ui-button id="screen-on" disabled>
+                  <button class="primary" aria-describedby="screen-scope" tabindex="0" type="submit">
+                    开启远程窗口
+                  </button>
+                </ui-button>
+                <ui-button id="screen-refresh"><button tabindex="0" type="button">刷新应用</button></ui-button>
+              </div>
+            </form>
+            <div id="screen-active" hidden>
+              <p id="screen-viewer" role="status"></p>
+              <p id="screen-shared"></p>
+              <p id="screen-remaining"></p>
+              <ui-button id="screen-off"><button tabindex="0" type="button">停止并关闭远程窗口</button></ui-button>
+            </div>
+            <p id="screen-error" role="alert"></p>
+          </section>
         </div>
         <p id="error" role="alert"></p>
       </section>

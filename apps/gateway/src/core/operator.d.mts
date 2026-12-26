@@ -1,3 +1,4 @@
+import type { ScreenShare } from './screen-share.mjs';
 import type { TlsOptions } from './tls-listener.mjs';
 
 export interface Gateway {
@@ -27,6 +28,7 @@ export function operatorGateway(
     efforts?: readonly string[];
     overlayRoot?: string;
     loopbackPort: number;
+    screen?: ScreenShare;
     tls?: TlsOptions;
   }
 ): Promise<Gateway>;

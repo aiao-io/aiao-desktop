@@ -31,7 +31,8 @@ export class CodingEnvironmentDialog {
     coding: 'targets.coding',
     terminal: 'targets.terminal',
     overlay: 'targets.overlay',
-    files: 'targets.files'
+    files: 'targets.files',
+    screen: 'targets.screen'
   } satisfies Record<(typeof TARGET_CAPABILITIES)[number], string>;
   protected readonly capabilities = TARGET_CAPABILITIES;
   protected readonly adding = signal(false);

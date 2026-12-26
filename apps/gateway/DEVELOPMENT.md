@@ -114,6 +114,22 @@ node apps/gateway/operator-cli.mjs
 
 运行 `pnpm nx run aiao-desktop:gateway-shell-browser-test` 验证正式构建。提供上述 Docker 变量后，该命令同时检验真实 PTY、尺寸、中断和本机时延，并通过 `docker` CLI 核对旧容器在网关重启时已经回收。`pnpm nx run aiao-desktop:gateway-shell-verify` 可直接检验网关与 Docker。
 
+### 远程窗口
+
+[ADESK-US-220](../../requirements/stories/application/ADESK-US-220-remote-window.md) 阶段 A 的网关侧（[D-36](../../requirements/decisions.md)）。只有图形版 Mica 提供，命令行版不开这项能力。
+
+- **采集程序**：`native/screen/*.swift` 编成 `Mica.app/Contents/MacOS/mica-screen`，由 `MICA_SCREEN_PATH` 告诉网关。没有这个变量时，网关不声明能力。它用 ScreenCaptureKit 采单个窗口，VideoToolbox 编 H.264，经标准输入输出与 `src/core/screen-host.mjs` 往来。
+- **授权**：`src/core/screen-share.mjs` 是唯一的授权点，状态只在内存里。开启、选应用和关闭只走 Mica 与网关之间的管道，配对连接上没有对应的命令。
+- **协议**：`src/core/screen-socket.mjs`。配对连接 `/chat` 上只能看状态、列窗口、换一次性票据；画面走独立的 `/screen`，除「已画完」和「需要关键帧」外的任何消息都会断开。
+- **积压**：采集端最多允许 6 帧没画完，超过就在编码之前跳过旧画面。
+
+```bash
+pnpm nx run aiao-desktop:gateway-window-browser-test  # 正式桌面构建 + 替身采集端，gateway-browser-test 已包含
+pnpm nx run aiao-desktop:gateway-window-verify        # 真机验收：真实采集、测试窗口与本机 Chrome，不进 CI
+```
+
+真机验收要求运行它的终端有 macOS「屏幕录制」授权，过程中会弹出一个测试窗口和一个 Chrome 窗口。截图与数字写到命令行给出的目录，默认是系统临时目录下的 `aiao-remote-window`。
+
 ### 远程文件
 
 [ADESK-US-219](../../requirements/stories/application/ADESK-US-219-remote-files.md) 的网关侧（[D-35](../../requirements/decisions.md#d-35远程文件管理的协议与授权边界)）。在目标机器设置 `AIAO_FILES_ROOTS` 为一个或多个逗号分隔的绝对目录；未设置时回退 `AIAO_CODING_WORKTREE`，再回退 `AIAO_OVERLAY_WORKTREE`，都没有就不开放。只开放远程文件时可以省略模型凭据，配对用网关显示的一次性配对码。启用后 `ready` 帧带 `files: true`。

@@ -10,7 +10,7 @@
 
 [Tauri 原生桌面版与本地运行时](epics/ADESK-EPIC-005.md) 已从候选方向立项并进入开发，三个故事都在进行中，正式安装包尚未验收。首版故事覆盖安装启动、工作区迁移、升级卸载和故障恢复，目标平台先定为 macOS 与 Windows。它不会改变当前浏览器版和 PWA 的交付边界，也不承诺浏览器与安装版实时同步。
 
-[远程应用仿真与调度](epics/ADESK-EPIC-006.md) 已从候选方向立项并进入开发。它把 local-first 桌面扩展为本地控制面和仿真显示面：[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 负责目标登记与连接，远程编码、未提交变更回显、远程终端和远程文件分别由 [US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[US-215](stories/application/ADESK-US-215-remote-terminal.md) 和 [US-219](stories/application/ADESK-US-219-remote-files.md) 承接，协议与权限边界见 [D-30](decisions.md#d-30远程编码客户端的目标形态)、[D-31](decisions.md#d-31远程网关的授权边界) 和 [D-35](decisions.md#d-35远程文件管理的协议与授权边界)。这些能力已在本机档验收，真实授权机器上的跨机与局域网验收未完成。远程 Finder、使用远程机器的网络出口和跨会话调度仍是 US-210 的后续阶段，完成范围评审前不进入当前交付承诺。
+[远程应用仿真与调度](epics/ADESK-EPIC-006.md) 已从候选方向立项并进入开发。它把 local-first 桌面扩展为本地控制面和仿真显示面：[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 负责目标登记与连接，远程编码、未提交变更回显、远程终端和远程文件分别由 [US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[US-215](stories/application/ADESK-US-215-remote-terminal.md) 和 [US-219](stories/application/ADESK-US-219-remote-files.md) 承接，协议与权限边界见 [D-30](decisions.md#d-30远程编码客户端的目标形态)、[D-31](decisions.md#d-31远程网关的授权边界) 和 [D-35](decisions.md#d-35远程文件管理的协议与授权边界)。这些能力已在本机档验收，真实授权机器上的跨机与局域网验收未完成。查看和操作另一台 Mac 上的应用窗口由 [US-220](stories/application/ADESK-US-220-remote-window.md) 承接，尚未开工；整台桌面、跨公网、Windows 被控端、剪贴板和声音是它的候选阶段。远程 Finder、使用远程机器的网络出口和跨会话调度仍是 US-210 的后续阶段，完成范围评审前不进入当前交付承诺。
 
 ## 候选方向
 
