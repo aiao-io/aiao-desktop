@@ -1,6 +1,6 @@
 # Aiao Desktop 状态总览
 
-2026-12-26 更新。当前 58 条 Done、8 条 In Progress、0 条 In Review、1 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
+2026-12-26 更新。当前 58 条 Done、9 条 In Progress、0 条 In Review、0 条 Backlog。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
 
 2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；当时没有生产发布，2026-12-06 已在两个生产域名上[复验断网重载](evidence/2026-12-06/web-production-75112ae0-readback.json)。
 
@@ -9,9 +9,9 @@
 | 状态           | 数量 |
 | -------------- | ---- |
 | ✅ Done        | 58   |
-| 🚧 In Progress | 8    |
+| 🚧 In Progress | 9    |
 | 👀 In Review   | 0    |
-| 📝 Backlog     | 1    |
+| 📝 Backlog     | 0    |
 | 🚫 Blocked     | 0    |
 | **合计**       | 67   |
 
@@ -25,7 +25,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 2026-12-05 在 macOS arm64 上复验当前隔离候选：只读磁盘映像复制安装、宿主进程禁网下首次初始化、首启中断后重试与重开均通过；本机 Chromium 网关回归 10/10（含真实 Docker PTY）。不替代整机断网、正式签名包、Windows 或双机验收。见[本机复验](evidence/2026-12-05/README.md)。
 
-## 进行中（8 条）
+## 进行中（9 条）
 
 - [ADESK-US-210 远程目标登记、能力声明与连接会话](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：支持登记和删除授权目标，能力声明与连接会话供远程应用共用。
 - [ADESK-US-213 远程编码客户端](stories/application/ADESK-US-213-remote-coding-client.md)已通过本机阶段 A。[Linux 网关开机启动](plans/gateway-cli-tasks.md)和 [Mica 0.4.2 的 Apple 芯片挂载测试](plans/ADESK-US-213-evidence.md)已通过。公开下载仍为 [Mica 0.4.0](../apps/gateway/README.md)。跨机连接和断线追赶继续验收。[阶段 A 回归](evidence/2026-12-02/coding-stage-a.txt)
@@ -41,14 +41,15 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 - 正式 Chromium 桌面通过本机 Docker 隔离 PTY 验证了目标区分、输入输出、缩放、中断、断线追赶和网关重启。网关进程退出后旧 PTY 被回收，桌面可在原地址重新配对。本机各采样 30 次，按键回显与命令输出 P95 均低于 200 ms。异机连接与局域网延迟继续验收。[ADESK-US-215 远程终端](stories/application/ADESK-US-215-remote-terminal.md) · [实测](plans/ADESK-US-215-evidence.md)
 
 - [ADESK-US-219 远程文件管理：浏览、操作与复制](stories/application/ADESK-US-219-remote-files.md)：2026-12-14 按设计稿 Q1～Q8 拍板立项（[D-35](decisions.md#d-35远程文件管理的协议与授权边界)），独立内置应用「远程文件」，索引走网关游标 + 本地 RxDB；阶段 A（本机档）2026-12-14 通过 AC#1～AC#9（[证据](evidence/2026-12-14/remote-files-local-browser.json)），阶段 B 的上传、整理、未授权目标提示与断线补齐已实现并通过本机档回归（[证据](evidence/2026-12-14/remote-files-stage-b-local-browser.json)），[同机确认卡延迟](evidence/2026-12-20/lan-latency-loopback.json)已复验，局域网档待两机取证。
+- [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：阶段 A（本机，只看）代码已完成，在本机真实窗口上测过画面、尺寸变化、清晰度和断开；还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。阶段 B（局域网，可操作）未开工。[记录](plans/ADESK-US-220-evidence.md)
 
 ## 待评审（0 条）
 
 当前没有待评审的故事。
 
-## 待开发（1 条）
+## 待开发（0 条）
 
-- [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)，产品代码尚未开工；本机延迟已用一次性原型测过，局域网还没测。
+当前没有待开发的故事。
 
 ## 按 Epic 索引
 
@@ -148,4 +149,4 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 - ✅ [ADESK-US-217 cladue 设置与退出](stories/application/ADESK-US-217-cladue-settings-and-quit.md)
 - ✅ [ADESK-US-218 cladue 记住配对](stories/application/ADESK-US-218-cladue-remember-pairing.md)
 - 🚧 [ADESK-US-219 远程文件管理：浏览、操作与复制](stories/application/ADESK-US-219-remote-files.md)
-- ⬜ [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)
+- 🚧 [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)

@@ -388,7 +388,7 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 
 ## D-36：远程窗口的范围与授权边界
 
-状态：已接受，尚未实现（[ADESK-US-220](stories/application/ADESK-US-220-remote-window.md)）。2026-12-26 用户拍板，下表四项全部采用推荐项。
+状态：已接受，尚未交付（[ADESK-US-220](stories/application/ADESK-US-220-remote-window.md)）。2026-12-26 用户拍板，下表四项全部采用推荐项。本机「只看」已写完代码，还没发布；局域网和鼠标键盘操作尚未实现。
 
 远程窗口让用户在桌面里查看和操作另一台 Mac 上的应用窗口（[ADESK-US-220](stories/application/ADESK-US-220-remote-window.md)）。能操作鼠标和键盘，就拥有那台电脑当前登录用户的权限，系统无法把它限制在某个目录或某条命令里，所以它不能随配对自动获得，也不能套用远程文件的授权目录和确认卡。
 
