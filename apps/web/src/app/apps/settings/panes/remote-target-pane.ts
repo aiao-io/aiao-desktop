@@ -36,7 +36,8 @@ export class RemoteTargetPane {
     coding: 'targets.coding',
     terminal: 'targets.terminal',
     overlay: 'targets.overlay',
-    files: 'targets.files'
+    files: 'targets.files',
+    screen: 'targets.screen'
   };
   protected readonly capabilities = TARGET_CAPABILITIES;
   protected readonly adding = signal(false);

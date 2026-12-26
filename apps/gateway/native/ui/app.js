@@ -192,8 +192,86 @@ async function detect() {
   showAuth();
 }
 
-function render({ endpoint, origin, paired, expiresAt, code, auth }) {
+const closings = {
+  off: '未开启',
+  stopped: '已关闭',
+  expired: '已到期关闭',
+  permission: '屏幕录制授权已撤销，已关闭'
+};
+let screenOn;
+
+function updateScreen() {
+  field('screen-on').disabled = !value('screen-hours') || !field('screen-apps').querySelector('input:checked');
+}
+
+function showApps({ apps, permitted }) {
+  const chosen = new Set([...field('screen-apps').querySelectorAll('input:checked')].map(input => input.value));
+  field('screen-apps').replaceChildren(
+    ...apps.map(({ id, name }) => {
+      const label = document.createElement('label');
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.value = id;
+      input.tabIndex = 0;
+      input.checked = chosen.has(id);
+      label.append(input, name);
+      return label;
+    })
+  );
+  field('screen-missing').hidden = permitted;
+  updateScreen();
+}
+
+async function askScreen(request) {
+  field('screen-error').textContent = '';
+  try {
+    const result = await invoke('gateway', { request });
+    if (result.error) field('screen-error').textContent = result.error;
+    return result;
+  } catch (error) {
+    field('screen-error').textContent = String(error);
+    return { error };
+  }
+}
+
+async function readApps() {
+  const result = await askScreen({ action: 'screen_apps' });
+  if (result.apps) showApps(result);
+}
+
+const timeLeft = expiresAt => {
+  const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60_000));
+  return minutes >= 60 ? `${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分` : `${minutes} 分`;
+};
+
+function setText(id, text) {
+  if (field(id).textContent !== text) field(id).textContent = text;
+}
+
+/** 远程窗口的状态每秒随服务状态一起更新；到期或从桌面侧断开时，这里也会跟着变。 */
+function renderScreen(screen) {
+  field('screen').hidden = !screen;
+  if (!screen) return (screenOn = undefined);
+  const { enabled, reason, expiresAt, apps, viewer } = screen;
+  field('screen-setup').hidden = enabled;
+  field('screen-active').hidden = !enabled;
+  field('screen-state').classList.toggle('online', enabled);
+  setText('screen-state', enabled ? '已开启 · 只看' : closings[reason]);
+  if (enabled) {
+    setText('screen-viewer', viewer ? `${viewer.origin} 正在查看「${viewer.app}」的窗口` : '现在没有人在查看');
+    setText('screen-shared', `可以查看：${apps.join('、')}`);
+    setText('screen-remaining', `剩余 ${timeLeft(expiresAt)}`);
+  } else if (screenOn !== false) {
+    field('screen-hours').value = '';
+    field('screen-apps').replaceChildren();
+    void readApps();
+  }
+  screenOn = enabled;
+}
+
+function render({ endpoint, origin, paired, expiresAt, code, auth, screen }) {
   const online = Boolean(endpoint);
+  renderScreen(screen);
   const wasOnline = !field('running').hidden;
   if (wasOnline !== online) resetModels();
   field('setup').hidden = online;
@@ -304,6 +382,29 @@ field('setup').onsubmit = async event => {
   showAuth();
 };
 for (const action of ['issue', 'revoke', 'stop']) onAction(action, () => command(action));
+field('screen-setup').addEventListener('change', updateScreen);
+field('screen-setup').onsubmit = async event => {
+  event.preventDefault();
+  if (field('screen-on').disabled) return;
+  const apps = [...field('screen-apps').querySelectorAll('input:checked')].map(input => input.value);
+  const result = await askScreen({ action: 'screen_on', hours: Number(value('screen-hours')), apps });
+  if (result.error) return readMissing();
+  render(result);
+  focusButton('screen-off');
+};
+/** 开启失败多半是缺授权，重新检查并指出去哪里打开，保留失败说明。 */
+async function readMissing() {
+  const message = field('screen-error').textContent;
+  await readApps();
+  if (!field('screen-error').textContent) field('screen-error').textContent = message;
+}
+onAction('screen-refresh', readApps);
+onAction('screen-permission', () => askScreen({ action: 'screen_permission' }));
+onAction('screen-off', async () => {
+  const result = await askScreen({ action: 'screen_off' });
+  if (!result.error) render(result);
+  field('screen-hours').focus();
+});
 onAction('copy', async () => {
   try {
     await navigator.clipboard.writeText(value('code'));

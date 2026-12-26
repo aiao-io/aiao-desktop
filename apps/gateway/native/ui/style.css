@@ -46,14 +46,16 @@ span {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-#state {
+#state,
+#screen-state {
   margin-left: auto;
   padding: 5px 12px;
   background: #eae8e4;
   border-radius: 20px;
   font-size: 13px;
 }
-#state::before {
+#state::before,
+#screen-state::before {
   content: '';
   display: inline-block;
   background: currentColor;
@@ -63,7 +65,8 @@ span {
   vertical-align: 2px;
   border-radius: 50%;
 }
-#state.online {
+#state.online,
+#screen-state.online {
   color: #21613f;
   background: #def0e4;
 }
@@ -223,9 +226,12 @@ button:enabled:hover {
   flex: 1;
 }
 #stop button,
+#screen-off button,
+#screen-error,
 #error {
   color: #a22b19;
 }
+#screen-error:not(:empty),
 #error:not(:empty) {
   margin-top: 16px;
 }
@@ -255,6 +261,72 @@ button:enabled:hover {
 }
 main p {
   margin-top: 5px;
+}
+#screen {
+  margin-top: 20px;
+  padding: 20px 0 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  box-shadow: none;
+}
+#screen h2 {
+  margin: 0;
+}
+#screen select {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  background: white;
+  border: 1px solid #d1cdc7;
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+#screen fieldset {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+#screen legend {
+  padding: 0;
+  font-weight: 600;
+}
+#screen-apps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2px 12px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 4px;
+}
+#screen-apps label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 3px 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+#screen-apps input {
+  flex: none;
+  width: auto;
+}
+#screen-missing {
+  margin-top: 12px;
+  padding: 12px 14px;
+  background: #fff4ec;
+  border-radius: 10px;
+}
+#screen-missing button,
+#screen-off button,
+#screen-setup > .row {
+  margin-top: 10px;
+}
+#screen-viewer {
+  color: inherit;
+  font-weight: 600;
 }
 ol {
   padding-left: 21px;

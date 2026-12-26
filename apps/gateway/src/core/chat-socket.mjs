@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer } from 'ws';
 import { codingModelSettings } from './coding-models.mjs';
 import { filesChannel } from './files-channel.mjs';
 import { overlayChannel } from './overlay-channel.mjs';
+import { SCREEN_PATH } from './screen-socket.mjs';
 import { shellChannel } from './shell-channel.mjs';
 import { turnChannel } from './turn-channel.mjs';
 
@@ -38,6 +39,7 @@ function connect(socket, authorize, config, writer, terminal) {
   let lease;
   let shell;
   let files;
+  let screen;
   let listener;
   let host;
   let hostLease;
@@ -175,6 +177,11 @@ function connect(socket, authorize, config, writer, terminal) {
         else files.command(frame);
         return;
       }
+      if (frame.kind.startsWith('screen_')) {
+        if (screen) screen.command(frame);
+        else send({ kind: 'screen_error', requestId: frame.requestId ?? null, error: 'unsupported' });
+        return;
+      }
       if (frame.kind === 'coding_detach') {
         projectId = undefined;
         return swapCoding(config.projects || config.codingDisabled ? undefined : config);
@@ -198,6 +205,7 @@ function connect(socket, authorize, config, writer, terminal) {
     if (config.projects) pendingModels = codingModelSettings(config, codingLifetime.signal, send);
     shell = terminal.connect(send, lease);
     files = config.files && filesChannel(config.files, send);
+    screen = config.screen?.commands(send, lease);
     clearTimeout(timeout);
     listener = addAbortListener(lease, () => stop());
     socket.send(
@@ -209,6 +217,7 @@ function connect(socket, authorize, config, writer, terminal) {
         ...(config.historyRetained && { historyRetained: true }),
         ...(config.shellRuntime && { isolatedShell: true }),
         ...(config.files && { files: true }),
+        ...(config.screen && { screen: true }),
         ...(config.codingDisabled && { codingDisabled: true }),
         settings: channel?.settings() ?? pendingModels?.settings(),
         ...(config.worktreePath && { worktreePath: config.worktreePath })
@@ -221,6 +230,7 @@ function connect(socket, authorize, config, writer, terminal) {
       clearTimeout(timeout);
       listener?.[Symbol.dispose]();
       files?.close();
+      screen?.close();
       if (host) return resolve();
       codingLifetime.abort();
       if (writer.socket === socket) writer.socket = null;
@@ -236,6 +246,7 @@ export function attachChat(server, allowed, authorize, config) {
   const shell = shellChannel(config?.shellRuntime);
   const clients = new Set();
   server.on('upgrade', (req, socket, head) => {
+    if (req.url === SCREEN_PATH && config?.screen?.upgrade(req, socket, head)) return;
     if (
       !config ||
       req.url !== '/chat' ||

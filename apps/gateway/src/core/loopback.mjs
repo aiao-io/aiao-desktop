@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { attachChat } from './chat-socket.mjs';
 import { createHostTickets } from './host-tickets.mjs';
 import { createPairing } from './pairing.mjs';
+import { screenChannel } from './screen-socket.mjs';
 import { tlsServer } from './tls-listener.mjs';
 
 const hostPage = readFileSync(new URL('./overlay-host.html', import.meta.url), 'utf8');
@@ -70,11 +71,12 @@ export async function startGateway(origin, config, tls) {
   const options = { maxHeaderSize: 4096, requestTimeout: 5000 };
   const server = tls ? await tlsServer(origin, tls, options, handler) : createServer(options, handler);
   const tickets = createHostTickets();
+  const screen = config?.screen && screenChannel(config.screen, origin, allowed);
   const closeChat = attachChat(
     server,
     req => allowed(req) || (hostMatches(req) && req.headers.origin === endpoint().origin),
     token => pairing.lease(origin, token),
-    config && { ...config, hostTickets: tickets, authorizeHost: token => tickets.consume(token) }
+    config && { ...config, screen, hostTickets: tickets, authorizeHost: token => tickets.consume(token) }
   );
   server.listen(tls?.port ?? config?.loopbackPort ?? 0, host);
   await once(server, 'listening');
@@ -86,6 +88,8 @@ export async function startGateway(origin, config, tls) {
     async close() {
       pairing.revoke();
       tickets.clear();
+      await config?.screen?.close();
+      screen?.close();
       await Promise.all([closeChat(), server[Symbol.asyncDispose]()]);
     }
   };

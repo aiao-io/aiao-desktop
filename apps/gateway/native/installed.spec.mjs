@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { on, once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
@@ -37,6 +37,8 @@ test(
         { encoding: 'utf8' }
       );
       assert.equal(scheme.trim(), 'aiao-mica');
+      /* 远程窗口的采集程序随包安装；退出码 0 是已有屏幕录制授权，1 是没有，其余都说明它跑不起来。 */
+      assert.ok([0, 1].includes(spawnSync(join(app, 'Contents/MacOS/mica-screen'), ['check']).status));
       const runtime = join(app, 'Contents/Resources/runtime');
       assert.ok(!existsSync(join(runtime, 'node')));
       assert.ok(!existsSync(join(runtime, 'node_modules/@anthropic-ai', `claude-agent-sdk-darwin-${process.arch}`)));

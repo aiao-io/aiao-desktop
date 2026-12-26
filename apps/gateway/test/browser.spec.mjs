@@ -1,11 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
+import { on, once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
+import WebSocket from 'ws';
 import { fixture, start } from './artifact.mjs';
 import { modelFixture, textReply } from './support/model-fixture.mjs';
+import { screenHelper } from './support/screen-helper.mjs';
 
 const nativePage = new URL('../../../dist/apps/gateway-ui/index.html', import.meta.url).href;
 
@@ -329,3 +332,122 @@ test('轻量版先准备运行环境；显示下载进度，失败时可用键�
     'auth'
   ]);
 });
+
+/** 用同一服务签发的配对码接入一个桌面，并打开第一个窗口的画面。 */
+async function watchWindow(t, { endpoint, origin, code }) {
+  const connect = async path => {
+    const socket = new WebSocket(endpoint.replace('http:', 'ws:') + path, { origin });
+    t.after(() => socket.terminate());
+    await once(socket, 'open', { signal: AbortSignal.timeout(3000) });
+    const frames = on(socket, 'message', { signal: AbortSignal.timeout(10000) });
+    return { socket, frames, send: frame => socket.send(JSON.stringify(frame)) };
+  };
+  const next = async (frames, kind) => {
+    // 不用 for await：中途返回会关掉整个消息流。
+    for (;;) {
+      const [bytes, binary] = (await frames.next()).value;
+      const frame = binary ? { kind: 'picture' } : JSON.parse(bytes);
+      if (frame.kind === kind) return frame;
+    }
+  };
+  const headers = { origin, Authorization: `Bearer ${code}` };
+  const { token } = await (await fetch(`${endpoint}/pair`, { method: 'POST', headers })).json();
+  const chat = await connect('/chat');
+  chat.send({ kind: 'auth', token });
+  await next(chat.frames, 'ready');
+  chat.send({ kind: 'screen_open', requestId: 'a', window: 1 });
+  const ticket = await next(chat.frames, 'screen_ticket');
+  const screen = await connect('/screen');
+  screen.send({ kind: 'auth_screen', token: ticket.token });
+  await next(screen.frames, 'picture');
+  return { ended: () => next(screen.frames, 'screen_ended') };
+}
+
+test(
+  'Mica 里开启远程窗口：先选时长和应用，写明能看到什么，显示正在被谁查看，停止即断开',
+  { timeout: 25000 },
+  async t => {
+    const { env, cli } = await fixture(t);
+    const { sidecar } = await import('./sidecar.mjs');
+    const { path } = await screenHelper(t);
+    const service = await sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SCREEN_PATH: path });
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await (await browser.newContext({ viewport: { width: 860, height: 900 } })).newPage();
+    page.setDefaultTimeout(4000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    let current;
+    let permitted = false;
+    const requests = [];
+    await page.exposeFunction('invoke', async (_, { request }) => {
+      requests.push(request.action);
+      if (request.action === 'prepare') return { node: 'local', claude: 'local' };
+      if (request.action === 'provider') return null;
+      if (request.action === 'auth') return { login: 'none' };
+      if (request.action === 'status' && !current) return {};
+      if (request.action === 'screen_apps' && !permitted) return { ...(await service.send(request)), permitted };
+      if (request.action === 'screen_on' && !permitted) return { error: '还没有「屏幕录制」授权' };
+      const reply = await service.send(request.action === 'start' ? { ...request, port: 0 } : request);
+      if (request.action === 'start') current = reply;
+      return reply;
+    });
+    await page.addInitScript(() => {
+      window.__TAURI__ = { core: { invoke: window.invoke }, event: { listen: async () => undefined } };
+    });
+    await page.goto(nativePage);
+    await page.getByLabel('模型 API Key').fill('fixture-secret');
+    await page.getByRole('button', { name: '启动服务', exact: true }).press('Enter');
+
+    const panel = page.getByRole('region', { name: '远程窗口' });
+    const button = name => panel.getByRole('button', { name, exact: true });
+    await panel.getByText('未开启', { exact: true }).waitFor();
+    await panel.getByText(/目前只能看，不能操作/u).waitFor();
+    const app = panel.getByRole('checkbox', { name: 'TextEdit' });
+    await app.waitFor();
+    assert.equal(await panel.getByRole('checkbox').count(), 1);
+    assert.equal(await app.isChecked(), false);
+    assert.ok(await button('开启远程窗口').isDisabled());
+    await panel.getByLabel('开启时长').selectOption({ label: '4 小时' });
+    assert.ok(await button('开启远程窗口').isDisabled());
+    await app.press('Space');
+
+    /* 缺授权：说明缺哪一项、去哪里打开，不显示为已开启。 */
+    await panel.getByText('缺少 macOS「屏幕录制」授权。').waitFor();
+    await button('开启远程窗口').press('Enter');
+    await panel.getByRole('alert').filter({ hasText: '屏幕录制' }).waitFor();
+    await panel.getByText('未开启', { exact: true }).waitFor();
+    await button('打开系统设置').press('Enter');
+    assert.ok(requests.includes('screen_permission'));
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include('#screen').analyze()).violations.map(item => item.id),
+      []
+    );
+    permitted = true;
+    await button('刷新应用').press('Enter');
+    await panel.getByText('缺少 macOS「屏幕录制」授权。').waitFor({ state: 'hidden' });
+    assert.ok(await app.isChecked());
+
+    await button('开启远程窗口').press('Enter');
+    await panel.getByText('已开启 · 只看', { exact: true }).waitFor();
+    await panel.getByText('现在没有人在查看').waitFor();
+    await panel.getByText('可以查看：TextEdit').waitFor();
+    await panel.getByText(/^剩余 (4 小时 0 分|3 小时 59 分)$/u).waitFor();
+    const viewer = await watchWindow(t, current);
+    await panel.getByText(`${current.origin} 正在查看「com.apple.TextEdit」的窗口`).waitFor();
+    assert.deepEqual(
+      (await new AxeBuilder({ page }).include('#screen').analyze()).violations.map(item => item.id),
+      []
+    );
+    const ended = viewer.ended();
+    await button('停止并关闭远程窗口').press('Enter');
+    assert.deepEqual(await ended, { kind: 'screen_ended', reason: 'stopped' });
+    await panel.getByText('已关闭', { exact: true }).waitFor();
+    /* 重新开启必须重选，不沿用上次的时长和应用。 */
+    assert.equal(await panel.getByLabel('开启时长').inputValue(), '');
+    await app.waitFor();
+    assert.equal(await app.isChecked(), false);
+    assert.deepEqual(errors, []);
+    await service.close();
+  }
+);

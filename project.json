@@ -112,6 +112,34 @@
         "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-files.spec.mjs"
       }
     },
+    "gateway-window-browser-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web"],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "cwd": ".",
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-window.spec.mjs"
+      }
+    },
+    "gateway-window-verify": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web"],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "cwd": ".",
+        "command": "node scripts/gateway-browser/remote-window.verify.mjs"
+      }
+    },
     "audit-secrets": {
       "executor": "nx:run-commands",
       "cache": false,

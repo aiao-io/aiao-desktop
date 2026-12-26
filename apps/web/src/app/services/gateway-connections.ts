@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 
 export type GatewayFrame = Record<string, unknown> & { kind: string };
 export type GatewayLoss = 'rejected' | 'unreachable' | 'disconnected' | 'failed';
-type Channel = 'coding' | 'terminal' | 'files';
+type Channel = 'coding' | 'terminal' | 'files' | 'screen';
 interface Listener {
   receive(frame: GatewayFrame): void;
   lost(reason: GatewayLoss): void;
@@ -14,10 +14,11 @@ export interface GatewayConnection {
   close(): void;
 }
 
-/** 帧按前缀分派：`shell_` 给终端，`files_` 给远程文件（ADESK-US-219），其余给编码会话。 */
+/** 帧按前缀分派：`shell_` 给终端，`files_` 给远程文件（ADESK-US-219），`screen_` 给远程窗口（ADESK-US-220），其余给编码会话。 */
 export function channelOf(kind: string): Channel {
   if (kind.startsWith('shell_')) return 'terminal';
   if (kind.startsWith('files_')) return 'files';
+  if (kind.startsWith('screen_')) return 'screen';
   return 'coding';
 }
 
@@ -170,7 +171,7 @@ class GatewayTransport {
   }
 }
 
-/** 同一桌面实例内，同一网关的聊天、终端与远程文件共享一条已授权的连接。 */
+/** 同一桌面实例内，同一网关的聊天、终端、远程文件与远程窗口共享一条已授权的连接。 */
 @Injectable({ providedIn: 'root' })
 export class GatewayConnections {
   private readonly transports = signal<ReadonlyMap<string, GatewayTransport>>(new Map());

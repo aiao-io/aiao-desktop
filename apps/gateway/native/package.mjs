@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync } from 'node:fs';
-import { cp, mkdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { cp, glob, mkdir, readFile, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { digest, installer, output, root, targets } from './release.mjs';
 
@@ -98,6 +98,16 @@ async function stageRuntime(runtime, arch) {
   }
 }
 
+/** 远程窗口的采集程序（ADESK-US-220）。放在应用包里由网关启动，macOS 把屏幕录制授权记在 Mica 名下。 */
+async function screenHelper(app, arch) {
+  const helper = join(app, 'Contents/MacOS/mica-screen');
+  const sources = await Array.fromAsync(glob('screen/*.swift'));
+  const triple = `${arch === 'x64' ? 'x86_64' : 'arm64'}-apple-macosx13.5`;
+  run('xcrun', 'swiftc', '-O', '-swift-version', '5', '-target', triple, ...sources.sort(), '-o', helper);
+  run('strip', '-x', helper);
+  run('codesign', '--force', '--sign', '-', helper);
+}
+
 async function build(arch, target) {
   const staging = join(output, arch);
   await rm(staging, { recursive: true, force: true });
@@ -110,6 +120,7 @@ async function build(arch, target) {
     await cp(join(root, 'node_modules/@ui-sdk', name, 'LICENSE'), join(resources, `ui-sdk-${name}-LICENSE`));
   }
   await stageRuntime(join(resources, 'runtime'), arch);
+  await screenHelper(app, arch);
   run('codesign', '--force', '--sign', '-', app);
   run('codesign', '--verify', '--deep', '--strict', app);
   await symlink('/Applications', join(staging, 'Applications'));
