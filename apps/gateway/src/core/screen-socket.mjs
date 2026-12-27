@@ -110,11 +110,11 @@ function connect(socket, tickets, share) {
  * 远程窗口在网关上的两个入口：配对连接里的 `screen_*` 命令（看状态、列窗口、换票据），以及独立的画面连接。
  * 开启、选应用和关闭不在这里，只能由本机操作者经 `share` 完成。
  */
-export function screenChannel(share, origin, allowed) {
+export function screenChannel(share, allowed) {
   const tickets = createHostTickets();
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
 
-  function commands(send, lease) {
+  function commands(send, lease, origin) {
     let unwatch;
     const reply = (requestId, run) =>
       run().then(
@@ -124,11 +124,19 @@ export function screenChannel(share, origin, allowed) {
       );
     async function list() {
       const rows = await share.windows();
-      const windows = rows.map(({ id, appName, title, width, height }) => ({ id, app: appName, title, width, height }));
+      const windows = rows.map(({ id, app, appName, title, width, height }) => ({
+        id,
+        app: appName,
+        bundleId: app,
+        title,
+        width,
+        height
+      }));
       return { kind: 'screen_windows', windows };
     }
-    async function open(id) {
+    async function open(id, bundleId) {
       const { window, signal } = await share.find(id);
+      if (bundleId !== undefined && bundleId !== window.app) throw new ScreenError('refused');
       const ticket = tickets.mint(AbortSignal.any([lease, signal]), origin, { window, grant: signal, lease });
       if (!ticket) throw new ScreenError('off');
       return { kind: 'screen_ticket', token: ticket.token };
@@ -141,7 +149,8 @@ export function screenChannel(share, origin, allowed) {
           return send({ kind: 'screen_state', ...share.state() });
         }
         if (frame.kind === 'screen_windows') return void reply(requestId, list);
-        if (frame.kind === 'screen_open') return void reply(requestId, () => open(frame.window));
+        if (frame.kind === 'screen_catalog') return send({ kind: 'screen_catalog', requestId, apps: share.catalog() });
+        if (frame.kind === 'screen_open') return void reply(requestId, () => open(frame.window, frame.bundleId));
         send({ kind: 'screen_error', requestId, error: 'invalid' });
       },
       close: () => unwatch?.()

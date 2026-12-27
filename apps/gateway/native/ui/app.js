@@ -18,6 +18,11 @@ let previous = Promise.resolve();
 let revoked = false;
 let poll;
 let login;
+let codingReady = false;
+let onlineAuth;
+
+const codingSelected = () => field('service-coding').checked;
+const screenSelected = () => field('service-screen').checked;
 
 const messages = {
   console: '已检测到本机 Console 登录。',
@@ -40,7 +45,7 @@ let checking = false;
 
 function updateChecks() {
   const offline = field('running').hidden;
-  field('diagnostics').hidden = offline && !login;
+  field('diagnostics').hidden = offline ? !codingSelected() || !login : onlineAuth === 'off';
   field('list-models').disabled = checking || (offline && field('start').disabled);
   field('models').disabled = field('test-model').disabled = checking;
 }
@@ -153,11 +158,13 @@ function showAuth() {
   field('login').textContent = login ? messages[login] + hint : '正在检测本机登录…';
   field('login').classList.toggle('available', available && local);
   field('credentials').hidden = !login || local;
-  field('secret').disabled = field('base').disabled = !login || local;
+  field('secret').disabled = field('base').disabled = !codingSelected() || !login || local;
   if (local) setBase(field('base').defaultValue);
   field('detect').disabled = !login;
-  field('start').disabled = !login || (local && !available);
-  field('accept').disabled = !login || field('setup').hidden;
+  field('coding-settings').hidden = !codingSelected();
+  field('start').disabled =
+    (!codingSelected() && !screenSelected()) || (codingSelected() && (!login || (local && !available)));
+  field('accept').disabled = field('setup').hidden;
   updateChecks();
 }
 
@@ -219,6 +226,7 @@ function showApps({ apps, permitted }) {
     })
   );
   field('screen-missing').hidden = permitted;
+  field('screen-empty').hidden = apps.length > 0;
   updateScreen();
 }
 
@@ -269,16 +277,17 @@ function renderScreen(screen) {
   screenOn = enabled;
 }
 
-function render({ endpoint, origin, paired, expiresAt, code, auth, screen }) {
+function render({ endpoint, origin, pairedOrigin, paired, expiresAt, code, auth, screen }) {
   const online = Boolean(endpoint);
   renderScreen(screen);
   const wasOnline = !field('running').hidden;
   if (wasOnline !== online) resetModels();
   field('setup').hidden = online;
   field('running').hidden = !online;
+  onlineAuth = auth;
   updateChecks();
   field('stop-first').hidden = !online;
-  field('accept').disabled = online || !login;
+  field('accept').disabled = online;
   field('state').classList.toggle('online', online);
   const state =
     !online ? '未启动'
@@ -293,10 +302,13 @@ function render({ endpoint, origin, paired, expiresAt, code, auth, screen }) {
     field('notice').textContent = '';
   }
   if (!online) return;
-  field('active-auth').textContent = auth === 'local' ? '当前认证：本机 Console' : '当前认证：API Key';
+  field('active-auth').textContent =
+    auth === 'off' ? '当前服务：远程窗口'
+    : auth === 'local' ? '当前认证：本机 Console'
+    : '当前认证：API Key';
   field('active-port').textContent = new URL(endpoint).port;
   field('endpoint').textContent = endpoint;
-  field('active-origin').textContent = origin;
+  field('active-origin').textContent = origin || pairedOrigin || '凭一次性配对码连接';
   const remaining = Math.ceil((expiresAt - Date.now()) / 1000);
   field('copy').disabled = !value('code') || remaining <= 0;
   field('revoke').disabled = !paired && !expiresAt;
@@ -324,15 +336,16 @@ async function run(action, options) {
     if (result.endpoint) poll = setTimeout(() => command('status'), 1000);
     if (action === 'start') {
       clearKey();
-      focusButton('copy');
+      if (result.screen) field('screen-hours').focus();
+      else focusButton('copy');
     }
-    if (!result.endpoint) await detect();
-    if (action === 'stop') field('auth').api.focus();
+    if (!result.endpoint && codingSelected() && codingReady) await detect();
+    if (action === 'stop') field(codingSelected() ? 'service-coding' : 'service-screen').focus();
     if (action === 'revoke') focusButton('issue');
     if (action === 'issue') focusButton('copy');
   } catch (error) {
     render({});
-    if (!login || options.auth === 'local') await detect();
+    if (codingSelected() && (!login || options.auth === 'local')) await detect();
     field('error').textContent = error instanceof Error ? error.message : String(error);
   }
 }
@@ -351,9 +364,11 @@ onAction('accept', () => {
   field('offer').hidden = true;
   field('auth').value = 'api';
   field('error').textContent = '';
+  field('service-coding').checked = true;
   setBase(field('suggestion').textContent);
   showAuth();
   field('key').focus();
+  return prepareCoding();
 });
 onAction('dismiss', () => {
   field('offer').hidden = true;
@@ -373,7 +388,9 @@ field('setup').onsubmit = async event => {
   field('start').disabled = field('auth').disabled = field('detect').disabled = field('accept').disabled = true;
   updateChecks();
   await command('start', {
-    ...credentials(),
+    coding: codingSelected(),
+    screen: screenSelected(),
+    ...(codingSelected() && credentials()),
     origin: value('origin').replace(/\/$/u, ''),
     port: Number(value('port')),
     projectsRoot: value('projects')
@@ -416,6 +433,32 @@ onAction('copy', async () => {
 });
 const sources = { local: '本机', cache: '缓存', download: '已下载' };
 
+function showSources(result) {
+  codingReady = Boolean(result.claude);
+  field('sources').textContent =
+    `Node.js：${sources[result.node]}${result.claude ? ' · Claude Code：' + sources[result.claude] : ''}`;
+}
+
+async function prepareCoding() {
+  showAuth();
+  if (!codingSelected() || codingReady) return;
+  try {
+    field('preparing').hidden = false;
+    field('stage').textContent = '正在准备 Claude Code…';
+    showSources(await invoke('gateway', { request: { action: 'prepare', coding: true } }));
+    if (codingSelected()) await detect();
+  } catch (error) {
+    field('service-coding').checked = false;
+    field('error').textContent = String(error);
+  } finally {
+    field('preparing').hidden = field('transfer').hidden = true;
+    showAuth();
+  }
+}
+
+field('service-coding').addEventListener('change', prepareCoding);
+field('service-screen').addEventListener('change', showAuth);
+
 function showProgress({ payload: { component, received, total } }) {
   field('transfer').hidden = false;
   field('progress').value = Math.floor((received / total) * 100);
@@ -428,12 +471,16 @@ function showProgress({ payload: { component, received, total } }) {
 async function prepare() {
   field('error').textContent = '';
   field('recovery').hidden = field('transfer').hidden = true;
-  field('stage').textContent = '正在检查这台 Mac 上的 Node.js 和 Claude Code…';
+  field('stage').textContent = '正在检查这台 Mac 上的 Node.js…';
   try {
-    const result = await invoke('gateway', { request: { action: 'prepare' } });
-    field('sources').textContent = `Node.js：${sources[result.node]} · Claude Code：${sources[result.claude]}`;
+    const result = await invoke('gateway', { request: { action: 'prepare', coding: false } });
+    field('window-service').hidden = !result.screenAvailable;
+    field('service-screen').checked = Boolean(result.screenAvailable);
+    field('service-coding').checked = !result.screenAvailable;
+    showSources(result);
     field('preparing').hidden = true;
     await command('status');
+    await prepareCoding();
   } catch (error) {
     field('transfer').hidden = true;
     field('stage').textContent = '运行环境尚未就绪。';

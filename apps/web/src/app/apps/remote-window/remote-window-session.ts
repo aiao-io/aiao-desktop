@@ -19,6 +19,7 @@ export type ScreenShareState =
 export interface RemoteWindowRow {
   readonly id: number;
   readonly app: string;
+  readonly bundleId?: string;
   readonly title: string;
   readonly width: number;
   readonly height: number;
@@ -65,8 +66,13 @@ function readShare(frame: GatewayFrame): ScreenShareState | null {
 
 function isRow(value: unknown): value is RemoteWindowRow {
   if (!value || typeof value !== 'object') return false;
-  const { id, app, title, width, height } = value as Partial<RemoteWindowRow>;
-  return [id, width, height].every(Number.isSafeInteger) && typeof app === 'string' && typeof title === 'string';
+  const { id, app, bundleId, title, width, height } = value as Partial<RemoteWindowRow>;
+  return (
+    [id, width, height].every(Number.isSafeInteger) &&
+    typeof app === 'string' &&
+    (bundleId === undefined || typeof bundleId === 'string') &&
+    typeof title === 'string'
+  );
 }
 
 /**
@@ -148,7 +154,7 @@ export class RemoteWindowSession {
     this.closeViewer();
     const opening: RemoteWindowView = { window, phase: 'opening' };
     this.view.set(opening);
-    const answer = await this.request('screen_open', { window: window.id });
+    const answer = await this.request('screen_open', { window: window.id, bundleId: window.bundleId });
     if (this.view() !== opening) return;
     const token = answer['token'];
     if (answer.kind !== 'screen_ticket' || typeof token !== 'string')

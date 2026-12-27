@@ -29,6 +29,7 @@ export const OPENED_APPS = [
   'local-chat',
   'remote-files',
   'remote-window',
+  'remote-wechat',
   'activity',
   'diskutil',
   'fontbook',

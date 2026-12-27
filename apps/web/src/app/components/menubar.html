@@ -149,6 +149,31 @@
       </button>
       <button
         class="mb-st"
+        #statusItem
+        [attr.aria-expanded]="openStatus() === 'gateway'"
+        [attr.aria-label]="i18n.t(gateway().online ? 'shell.gateway.connected' : 'shell.gateway.name')"
+        [class.open]="openStatus() === 'gateway'"
+        (click)="pressStatus($event, 'gateway')"
+        (keydown)="statusKey($event, 'gateway')"
+        (mousedown)="toggleStatus($event, 'gateway')"
+        aria-haspopup="dialog"
+        data-st="gateway"
+        tabindex="0"
+        type="button"
+      >
+        <span
+          class="mb-gateway-dot"
+          [class.online]="gateway().online"
+          [class.slow]="gateway().slow"
+          aria-hidden="true"
+        ></span>
+        <span class="mb-gateway-label">{{ i18n.t('shell.gateway.short') }}</span>
+        @if (gateway().latency !== null) {
+          <span class="mb-gateway-label" [class.slow]="gateway().slow">{{ gateway().latency }} ms</span>
+        }
+      </button>
+      <button
+        class="mb-st"
         id="mb-clock"
         #statusItem
         [attr.aria-expanded]="overlays.notifications() === 'open'"

@@ -4,6 +4,7 @@ import type { TlsOptions } from './tls-listener.mjs';
 export interface Gateway {
   url: string;
   transcriptDirectory?: string;
+  pairedOrigin(): string | null;
   pairingStatus(): { paired: boolean; expiresAt: number | null };
   issue(): string;
   revoke(): void;
@@ -12,7 +13,7 @@ export interface Gateway {
 
 export function modelBase(value: string | undefined): string | undefined;
 export function operatorGateway(
-  origin: string,
+  origin: string | null,
   apiKey: string | undefined,
   options: {
     authToken?: string;

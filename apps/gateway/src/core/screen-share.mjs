@@ -88,9 +88,12 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
     const names = new Map(listed.map(({ id, name }) => [id, name]));
     if (!chosen.every(id => names.has(id))) return { error: 'invalid' };
     if (!permitted) return { error: 'permission' };
+    const icons = (await host.icons?.([...new Set(chosen)]).catch(() => ({}))) ?? {};
+    if (closed || stops !== before) return { error: closed ? 'unavailable' : 'stopped' };
     revoke('stopped');
     grant = {
       apps: new Map(chosen.map(id => [id, names.get(id)])),
+      icons,
       expiresAt: now() + hours * HOUR_MS,
       until: uptime() + hours * HOUR_MS,
       lifetime: new AbortController(),
@@ -164,6 +167,10 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
     enable,
     disable,
     windows,
+    catalog: () => {
+      const active = current();
+      return active ? [...active.apps].map(([id, name]) => ({ id, name, icon: active.icons[id] })) : [];
+    },
     find,
     view,
     check: () => host.check(),

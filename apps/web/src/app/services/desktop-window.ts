@@ -77,6 +77,7 @@ export class DesktopWindow {
   /** 显式打开文件时更新，已运行的窗口也会收到再次打开同一文件的请求。 */
   readonly fileRequest = signal<{ readonly node: FsNode } | null>(null);
   readonly workspaceFileRequest = signal<{ readonly projectId: string; readonly path: string } | null>(null);
+  readonly remoteWindowRequest = signal<DesktopOpenOptions['remoteWindow']>(undefined);
   readonly minWidth: number;
   readonly minHeight: number;
   /**
@@ -123,6 +124,7 @@ export class DesktopWindow {
     readonly initialBox: WindowBox
   ) {
     this.appId = app.id;
+    this.remoteWindowRequest.set(options.remoteWindow);
     this.title = signal(app.name);
     this.minWidth = app.minW ?? DEFAULT_MIN_WIDTH;
     this.minHeight = app.minH ?? DEFAULT_MIN_HEIGHT;

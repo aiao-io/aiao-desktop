@@ -8,6 +8,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
   viewChild,
   viewChildren
 } from '@angular/core';
@@ -24,6 +25,7 @@ import { type RemoteWindowRow, RemoteWindowSession } from './remote-window-sessi
 import { warmUpDecoder } from './remote-window-viewer';
 
 const TARGET_KEY = 'remote-window:target';
+const WECHAT_BUNDLE_ID = 'com.tencent.xinWeChat';
 const isText = (value: unknown): value is string => typeof value === 'string';
 
 /**
@@ -42,6 +44,7 @@ export class RemoteWindowApp {
   private readonly registry = inject(RemoteTargets);
   private readonly gateways = inject(GatewayConnections);
   private readonly wm = inject(WindowManager);
+  private readonly window = inject(DesktopWindow);
   private readonly preferences = inject(Preferences);
   private readonly injector = inject(Injector);
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
@@ -55,6 +58,21 @@ export class RemoteWindowApp {
 
   protected readonly i18n = useRemoteWindowI18n();
   protected readonly session = new RemoteWindowSession(this.gateways);
+  protected readonly wechat = this.window.appId === 'remote-wechat';
+  protected readonly windowTitleKey = this.wechat ? 'apps.remoteWechat.name' : 'apps.remoteWindow.name';
+  protected readonly visibleWindows = computed(() => {
+    const windows = this.session.windows();
+    const bundleId = this.window.remoteWindowRequest()?.bundleId ?? (this.wechat ? WECHAT_BUNDLE_ID : undefined);
+    return bundleId ? windows.filter(row => row.bundleId === bundleId) : windows;
+  });
+  protected readonly appName = computed(
+    () => this.window.remoteWindowRequest()?.name ?? this.i18n.t(this.windowTitleKey)
+  );
+  protected readonly emptyMessage = computed(() => {
+    if (this.session.listing()) return 'apps.remoteWindow.loading';
+    if (!this.wechat) return 'apps.remoteWindow.empty';
+    return this.session.windows().some(row => !row.bundleId) ? 'apps.remoteWechat.update' : 'apps.remoteWechat.empty';
+  });
 
   /** 全部登记目标；没登记「远程窗口」能力的列出来但不可选，并给出去登记的入口。 */
   protected readonly registered = this.registry.entries;
@@ -96,7 +114,7 @@ export class RemoteWindowApp {
 
   constructor() {
     const menus = inject(DesktopMenus);
-    inject(DesktopWindow).setMenus(computed(() => menus.standard('remote-window')));
+    this.window.setMenus(computed(() => menus.standard(this.window.appId)));
     inject(DestroyRef).onDestroy(() => {
       this.lifetime.abort();
       this.session.close();
@@ -107,6 +125,16 @@ export class RemoteWindowApp {
     });
     const saved = this.preferences.get(TARGET_KEY, isText);
     if (saved) this.selectedTarget.set(saved);
+    effect(() => {
+      const request = this.window.remoteWindowRequest();
+      if (!request) return;
+      untracked(() => {
+        this.window.title.set(request.name);
+        this.selectedTarget.set(request.targetId);
+        const target = this.target();
+        if (target && this.gateways.isPaired(target.address)) void this.session.connect(target, '');
+      });
+    });
     this.registry.onRemoved(
       () => this.session.target()?.id,
       () => {
@@ -150,7 +178,7 @@ export class RemoteWindowApp {
     const id = this.session.view()?.window.id;
     const refreshed = this.session.closeView();
     const target = () =>
-      this.rows()[this.session.windows().findIndex(row => row.id === id)] ?? this.rows()[0] ?? this.connectionButton();
+      this.rows()[this.visibleWindows().findIndex(row => row.id === id)] ?? this.rows()[0] ?? this.connectionButton();
     this.focusNext(target);
     await refreshed;
     if (this.lifetime.signal.aborted) return;

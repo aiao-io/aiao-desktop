@@ -2,6 +2,10 @@ import { featureCatalog } from './feature-catalog';
 
 /** 「远程窗口」（ADESK-US-220）的界面文案；应用名在壳层目录（启动台、Dock 也要用）。 */
 export const REMOTE_WINDOW_EN = {
+  'apps.remoteWechat.howTo': 'Open WeChat on that Mac and select it in Mica → Remote Window to view it live here.',
+  'apps.remoteWechat.windows': 'WeChat Windows',
+  'apps.remoteWechat.empty': 'Open WeChat on that Mac, share it in Mica → Remote Window, then refresh this list.',
+  'apps.remoteWechat.update': 'Update Mica on that Mac to identify its WeChat windows.',
   'apps.remoteWindow.connection': 'Gateway connection',
   'apps.remoteWindow.targetLabel': 'Target',
   'apps.remoteWindow.chooseRemote': 'Choose a remote target',
@@ -73,6 +77,10 @@ export const REMOTE_WINDOW_EN = {
 } as const;
 
 export const REMOTE_WINDOW_ZH = {
+  'apps.remoteWechat.howTo': '在那台 Mac 上打开微信，再到 Mica 的「远程窗口」勾选微信并开启，即可在这里看实时画面。',
+  'apps.remoteWechat.windows': '微信窗口',
+  'apps.remoteWechat.empty': '请在那台 Mac 上打开微信，在 Mica 的「远程窗口」里共享微信，再刷新列表。',
+  'apps.remoteWechat.update': '请更新那台 Mac 上的 Mica，以识别微信窗口。',
   'apps.remoteWindow.connection': '网关连接',
   'apps.remoteWindow.targetLabel': '目标',
   'apps.remoteWindow.chooseRemote': '选择远程目标',

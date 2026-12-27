@@ -4,6 +4,25 @@ import { createPairing } from './pairing.mjs';
 
 const origin = 'http://127.0.0.1:4411';
 
+test('留空来源时凭一次性码配对，会话仍绑定实际桌面来源', () => {
+  const gateway = createPairing(null);
+  const code = gateway.issue();
+  const other = 'https://desktop.aiao.io';
+  for (const invalid of [undefined, 'null', '*', other + '/app']) assert.equal(gateway.exchange(invalid, code), null);
+  const first = gateway.exchange(origin, code);
+  assert.ok(first);
+  assert.equal(gateway.pairedOrigin(), origin);
+  assert.equal(gateway.exchange(other, code), null);
+  assert.equal(gateway.accepts(other, first), false);
+  const lease = gateway.lease(origin, first);
+  assert.ok(lease);
+  const second = gateway.exchange(other, gateway.issue());
+  assert.ok(second);
+  assert.equal(lease.aborted, true);
+  assert.ok(gateway.lease(other, second));
+  assert.equal(gateway.pairedOrigin(), other);
+});
+
 test('only the configured desktop origin can exchange a fresh pairing code', () => {
   const gateway = createPairing(origin);
   const code = gateway.issue();

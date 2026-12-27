@@ -19,6 +19,27 @@ enum Windows {
       .map { ["id": $0.key, "name": $0.value] }
   }
 
+  static func icons(_ ids: Set<String>) -> [String: String] {
+    var icons: [String: String] = [:]
+    for app in NSWorkspace.shared.runningApplications {
+      guard let id = app.bundleIdentifier, ids.contains(id), icons[id] == nil,
+        let image = app.icon ?? app.bundleURL.map({ NSWorkspace.shared.icon(forFile: $0.path) })
+      else { continue }
+      guard let bitmap = NSBitmapImageRep(
+        bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8,
+        samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+      ), let context = NSGraphicsContext(bitmapImageRep: bitmap) else { continue }
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = context
+      image.draw(in: NSRect(x: 0, y: 0, width: 48, height: 48))
+      NSGraphicsContext.restoreGraphicsState()
+      if let data = bitmap.representation(using: .png, properties: [:]), data.count <= 16_384 {
+        icons[id] = data.base64EncodedString()
+      }
+    }
+    return icons
+  }
+
   static func content(_ done: @escaping (SCShareableContent?) -> Void) {
     SCShareableContent.getExcludingDesktopWindows(true, onScreenWindowsOnly: false) { content, _ in done(content) }
   }

@@ -1,5 +1,15 @@
 import { useI18n } from '@aiao/rx-i18n-angular';
-import { Component, ElementRef, ViewEncapsulation, computed, inject, signal, viewChildren } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  ViewEncapsulation,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  viewChildren
+} from '@angular/core';
 import { Menubar as SdkMenubar } from '@ui-sdk/angular/menubar';
 
 import { StatusKey, StatusSnapshot, statusLabel } from '../services/aria';
@@ -7,10 +17,12 @@ import { Clock } from '../services/clock';
 import { appDisplayName } from '../services/desktop-app-name';
 import { DesktopMenus } from '../services/desktop-menus';
 import { barIndex, isKeyboardClick } from '../services/focus-order';
+import { GatewayConnections } from '../services/gateway-connections';
 import { MenuEntry, section } from '../services/menu';
 import { MenuBarMenus } from '../services/menu-bar-menus';
 import { Overlays } from '../services/overlays';
 import { PopoverCloseReason, PopoverComponent, PopoverService } from '../services/popover';
+import { RemoteTargets } from '../services/remote-targets';
 import { SystemState } from '../services/system-state';
 import { WindowManager } from '../services/window-manager';
 import { ContextMenuTrigger } from '../shared/context-menu-trigger';
@@ -22,14 +34,16 @@ import type { ContextMenuRequest } from '../shared/touch-context-menu';
 const PRESS_ECHO_MS = 600;
 
 /** 状态图标在屏幕上从左到右的顺序。 */
-const STATUS_ORDER: readonly StatusKey[] = ['bt', 'vol', 'batt', 'wifi', 'spot', 'cc', 'clock'];
+type MenubarStatus = StatusKey | 'gateway';
+const STATUS_ORDER: readonly MenubarStatus[] = ['bt', 'vol', 'batt', 'wifi', 'spot', 'cc', 'gateway', 'clock'];
 
-const PANELS: Readonly<Partial<Record<StatusKey, PopoverComponent>>> = {
+const PANELS: Readonly<Partial<Record<MenubarStatus, PopoverComponent>>> = {
   wifi: { load: () => import('./menubar/wifi-panel').then(module => module.WifiPanel) },
   bt: { load: () => import('./menubar/bluetooth-panel').then(module => module.BluetoothPanel) },
   batt: { load: () => import('./menubar/battery-panel').then(module => module.BatteryPanel) },
   vol: { load: () => import('./menubar/sound-panel').then(module => module.SoundPanel) },
-  cc: { load: () => import('./menubar/control-centre').then(module => module.ControlCentre) }
+  cc: { load: () => import('./menubar/control-centre').then(module => module.ControlCentre) },
+  gateway: { load: () => import('./menubar/gateway-panel').then(module => module.GatewayPanel) }
 };
 
 /**
@@ -45,6 +59,7 @@ const PANELS: Readonly<Partial<Record<StatusKey, PopoverComponent>>> = {
 @Component({
   selector: 'app-menubar',
   imports: [ContextMenuTrigger, Icon, BatteryIcon, SdkMenubar],
+  providers: [RemoteTargets],
   templateUrl: './menubar.html',
   styleUrl: './menubar.scss',
   encapsulation: ViewEncapsulation.None,
@@ -57,6 +72,7 @@ export class Menubar {
   private readonly menuBarMenus = inject(MenuBarMenus);
   private readonly popover = inject(PopoverService);
   private readonly clock = inject(Clock);
+  private readonly gateways = inject(GatewayConnections);
   private readonly sections = computed(() => {
     const win = this.wm.menubarOwner();
     const finderName = this.i18n.t('apps.finder.name');
@@ -84,7 +100,16 @@ export class Menubar {
   protected readonly overlays = inject(Overlays);
 
   protected readonly openMenu = signal<string | null>(null);
-  protected readonly openStatus = signal<StatusKey | null>(null);
+  protected readonly openStatus = signal<MenubarStatus | null>(null);
+  protected readonly gateway = computed(() => {
+    const live = this.gateways.status().filter(item => item.state === 'connected');
+    const latencies = live.flatMap(item => (typeof item.latency === 'number' ? [item.latency] : []));
+    return {
+      online: live.length > 0,
+      slow: live.some(item => item.latency === null || (item.latency ?? 0) >= 150),
+      latency: latencies.length ? Math.max(...latencies) : null
+    };
+  });
 
   protected readonly titles = computed(() => this.sections().map(menu => menu.label));
 
@@ -128,6 +153,15 @@ export class Menubar {
 
   constructor() {
     this.menuBarMenus.set(this.shortcutSections);
+    const targets = inject(RemoteTargets);
+    let registered = new Set<string>();
+    effect(() => {
+      const current = new Set(targets.entries().map(target => target.address));
+      untracked(() => {
+        for (const address of registered) if (!current.has(address)) this.gateways.disconnectDesktop(address);
+      });
+      registered = current;
+    });
   }
 
   /** 鼠标按下：展开；再按同一个标题收起。没有按键信息的 mousedown（读屏的「按下」、脚本派发）按键盘打开处理。 */
@@ -166,18 +200,18 @@ export class Menubar {
   }
 
   /** 状态图标是工具栏里的按钮：左右方向键、Home、End 移动，Enter 与空格走 click。 */
-  protected statusKey(event: KeyboardEvent, key: StatusKey): void {
+  protected statusKey(event: KeyboardEvent, key: MenubarStatus): void {
     this.moveFocus(event, this.statusItems(), STATUS_ORDER.indexOf(key));
   }
 
   /** 鼠标按下状态图标：与菜单一样按下就展开；时钟开关通知中心。 */
-  protected toggleStatus(event: MouseEvent, key: StatusKey): void {
+  protected toggleStatus(event: MouseEvent, key: MenubarStatus): void {
     event.preventDefault();
     this.lastPress = { key, at: event.timeStamp };
     this.status(event.currentTarget as HTMLElement, key, event.detail === 0);
   }
 
-  protected pressStatus(event: MouseEvent, key: StatusKey): void {
+  protected pressStatus(event: MouseEvent, key: MenubarStatus): void {
     if (!isKeyboardClick(event) || this.isEcho(event, key)) return;
     this.status(event.currentTarget as HTMLElement, key, true);
   }
@@ -217,7 +251,7 @@ export class Menubar {
     this.open(anchor, key, keyboard);
   }
 
-  private status(anchor: HTMLElement, key: StatusKey, keyboard: boolean): void {
+  private status(anchor: HTMLElement, key: MenubarStatus, keyboard: boolean): void {
     /* 通知中心打开时时钟带着 open，所以时钟要先于「已打开就关闭」处理。 */
     if (key === 'clock') {
       this.overlays.toggleNotifications();
@@ -289,7 +323,7 @@ export class Menubar {
   }
 
   /** 面板关了：键盘打开的，焦点回到图标（Esc、按了面板里的行）；鼠标打开的不动焦点。 */
-  private statusClosed(key: StatusKey, anchor: HTMLElement, keyboard: boolean, reason: PopoverCloseReason): void {
+  private statusClosed(key: MenubarStatus, anchor: HTMLElement, keyboard: boolean, reason: PopoverCloseReason): void {
     if (this.openStatus() === key) this.openStatus.set(null);
     if (keyboard && reason !== 'outside' && reason !== 'replaced') anchor.focus();
   }

@@ -3,6 +3,28 @@
   align-items: stretch;
 }
 
+#mb-status [data-st='gateway'] {
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.mb-gateway-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.38;
+}
+
+.mb-gateway-dot.online {
+  background: #299b57;
+  opacity: 1;
+}
+
+.mb-gateway-dot.slow {
+  background: #d99220;
+}
+
 /*
  * 窄屏（ADESK-US-005，≤ 640px）：菜单栏只留 Apple 菜单、前台应用名、电量、Wi-Fi、控制中心与时钟，
  * 其余的应用菜单和状态图标收起来，条目不再互相盖住。完整的菜单仍可从桌面宽度使用；窄屏承诺的是最低限度的可用。
@@ -12,6 +34,10 @@
   #mb-status [data-st='bt'],
   #mb-status [data-st='vol'],
   #mb-status [data-st='spot'] {
+    display: none;
+  }
+
+  .mb-gateway-label {
     display: none;
   }
 }

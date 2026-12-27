@@ -191,6 +191,7 @@ export class WindowManager {
       if (options.node) existing.fileRequest.set({ node: options.node });
       if (fileRequest) existing.workspaceFileRequest.set(fileRequest);
       if (options.section) existing.restoreOptions.update(restore => ({ ...restore, section: options.section }));
+      if (options.remoteWindow) existing.remoteWindowRequest.set(options.remoteWindow);
       if (existing.minimized()) this.unminimize(existing.id);
       else this.focus(existing.id);
       /* 再次打开是明确的使用意图：刷新后延后装载的窗口（终端、游戏）此刻装载。 */

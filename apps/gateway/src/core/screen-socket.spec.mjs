@@ -108,13 +108,15 @@ test('列表只有所选应用的窗口；直接请求其他窗口被拒绝，�
   const { ask, host } = await fixture(t);
   const { windows } = await ask({ kind: 'screen_windows' });
   assert.deepEqual(windows, [
-    { id: 11, app: 'TextEdit', title: 'Notes.txt', width: 600, height: 400 },
-    { id: 12, app: 'TextEdit', title: 'Plan.txt', width: 500, height: 300 }
+    { id: 11, app: 'TextEdit', bundleId: 'com.apple.TextEdit', title: 'Notes.txt', width: 600, height: 400 },
+    { id: 12, app: 'TextEdit', bundleId: 'com.apple.TextEdit', title: 'Plan.txt', width: 500, height: 300 }
   ]);
   for (const window of [21, 999, '11', null]) {
     const refused = await ask({ kind: 'screen_open', window });
     assert.deepEqual(refused, { kind: 'screen_error', requestId: refused.requestId, error: 'refused' });
   }
+  const wrongApp = await ask({ kind: 'screen_open', window: 11, bundleId: 'com.tencent.xinWeChat' });
+  assert.deepEqual(wrongApp, { kind: 'screen_error', requestId: wrongApp.requestId, error: 'refused' });
   assert.equal(host.captures.length, 0);
 });
 

@@ -51,7 +51,7 @@ export async function operatorGateway(
   if (consoleProfile && (apiKey || authToken || baseUrl))
     throw new Error('Console login requires the default endpoint and no other credentials.');
   const coding = Boolean(apiKey || authToken || consoleProfile);
-  if (!coding && !shell && !filesRoots?.length)
+  if (!coding && !shell && !filesRoots?.length && !screen)
     throw new Error('Set ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN in the operator terminal.');
   if (projectsRoot && (codingRoot || overlayRoot)) throw new Error('Select a projects root or a single worktree.');
   const endpoint = coding ? modelBase(baseUrl) : undefined;
@@ -67,8 +67,6 @@ export async function operatorGateway(
     let closing;
     return { ...gateway, close: () => (closing ??= gateway.close().finally(() => files.close())) };
   };
-  if (!coding)
-    return withFiles(await startGateway(origin, { shellRuntime, codingDisabled: true, pairingCode, files }, tls));
   const options = {
     shellRuntime,
     pairingCode,
@@ -77,14 +75,15 @@ export async function operatorGateway(
     files,
     screen
   };
+  if (!coding) return withFiles(await startGateway(origin, { ...options, codingDisabled: true }, tls));
   const provider = {
     claudePath,
     models,
     efforts,
     env: modelEnvironment({ apiKey, authToken, consoleProfile, baseUrl: endpoint })
   };
-  async function openWorkspace(worktree, overlayRoot, projectId) {
-    const workspace = await operatorWorkspace(origin, historyRoot, worktree?.selected, projectId, transcriptRoot);
+  async function openWorkspace(source, worktree, overlayRoot, projectId) {
+    const workspace = await operatorWorkspace(source, historyRoot, worktree?.selected, projectId, transcriptRoot);
     const { directory, projectName, transcriptDirectory } = workspace;
     const env = {
       ...provider.env,
@@ -107,41 +106,57 @@ export async function operatorGateway(
       close: workspace.close
     };
   }
-  if (projectsRoot) {
-    const catalog = await projectCatalog(projectsRoot);
+  const catalog = projectsRoot && (await projectCatalog(projectsRoot));
+  async function openScope(source) {
+    if (!catalog) return openWorkspace(source, worktree, overlayRoot);
     const workspaces = new Map();
     const projects = {
       list: catalog.list,
       async open(id) {
         const path = await catalog.resolve(id);
         const worktree = await codingWorktree(path, { project: true });
-        const { origin, branch } = worktree.selected;
-        const key = JSON.stringify([id, origin, branch]);
+        const { origin: repository, branch } = worktree.selected;
+        const key = JSON.stringify([id, repository, branch]);
         let workspace = workspaces.get(key);
         if (!workspace) {
-          workspace = openWorkspace(worktree, origin ? path : undefined, id);
+          workspace = openWorkspace(source, worktree, repository ? path : undefined, id);
           workspaces.set(key, workspace);
           void workspace.catch(() => workspaces.delete(key));
         }
         return workspace;
       }
     };
-    const gateway = withFiles(await startGateway(origin, { ...options, ...provider, projects }, tls));
+    return {
+      ...provider,
+      projects,
+      close: () =>
+        Promise.all([...workspaces.values()].map(async pending => (await pending.catch(() => undefined))?.close()))
+    };
+  }
+  if (origin === null) {
+    const scopes = new Map();
+    function resolveScope(source) {
+      let pending = scopes.get(source);
+      if (!pending) {
+        pending = openScope(source);
+        scopes.set(source, pending);
+        void pending.catch(() => scopes.delete(source));
+      }
+      return pending;
+    }
+    const gateway = withFiles(await startGateway(origin, { ...options, resolveScope }, tls));
     let closing;
     return {
       ...gateway,
       close: () =>
-        (closing ??= gateway.close().finally(async () => {
-          await Promise.all(
-            [...workspaces.values()].map(async pending => {
-              const workspace = await pending.catch(() => undefined);
-              await workspace?.close();
-            })
-          );
-        }))
+        (closing ??= gateway
+          .close()
+          .finally(() =>
+            Promise.all([...scopes.values()].map(async pending => (await pending.catch(() => undefined))?.close()))
+          ))
     };
   }
-  const workspace = await openWorkspace(worktree, overlayRoot);
+  const workspace = await openScope(origin);
   try {
     const { close, ...context } = workspace;
     const gateway = withFiles(await startGateway(origin, { ...options, ...context }, tls));

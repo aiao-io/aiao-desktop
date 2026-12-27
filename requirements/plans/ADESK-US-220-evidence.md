@@ -6,6 +6,8 @@
 
 环境：Apple M1，macOS 27.2.1，Node 26.13.1，本机 Chrome 159.0.8154.113，Playwright 1.66.0（Chromium 160），屏幕 60 Hz、1 倍缩放。第一轮在提交前的工作区里执行，代码随后提交为 `19607cc`。同一天按独立审查修正后（见[审查后的修正](#审查后的修正)），全部重跑了一遍；复审修正后（`ea7df78`），两项真机验收在 2026-12-26 晚和 12-27 凌晨又各跑了一次，其余由 CI 重跑。下表是最后一次的结果，真机的原始数据在 [result.json](../evidence/2026-12-26/remote-window/result.json) 与 [faults.json](../evidence/2026-12-26/remote-window/faults.json)。
 
+远程微信入口另做了一次真机验证。正式 Web 构建经隔离的本机回环网关连接当前 Swift 采集程序，在 Chrome 打开微信原生窗口，解码出 1764 × 2036 的实时画面。停止查看后，画布隐藏，键盘焦点回到原来的窗口条目。此次只记录画面尺寸与结果，图形版 Mica 的打包验收仍见下方记录。
+
 四种验证方式：
 
 - **单测**：`pnpm nx run aiao-desktop:gateway-test`（241 项）、`pnpm nx run aiao-desktop-gateway:test`、`browser-test`、`native-test`，以及 web 的 `test`。

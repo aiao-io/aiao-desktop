@@ -50,6 +50,7 @@ const { MODE, GRANTED, STARTED } = process.env;
 const permitted = MODE === 'later' ? existsSync(GRANTED) : MODE !== 'denied';
 
 const handlers = {
+  icons: ({ id }) => json({ id, icons: {} }),
   apps: ({ id }) =>
     json({
       id,

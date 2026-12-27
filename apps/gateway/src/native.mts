@@ -84,27 +84,36 @@ async function credentials({ auth, apiKey, baseUrl }: Request): Promise<ModelPro
 
 async function start(request: Request) {
   const { origin, port, projectsRoot } = request;
-  const provider = await credentials(request);
-  if ('error' in provider) return provider;
+  if (typeof origin !== 'string') return { error: '请检查桌面来源。' };
+  const coding = request.coding !== false;
+  if (request.screen === true && !screenHelper) return { error: '此安装包缺少远程窗口采集组件。' };
+  const screen = screenHelper && request.screen !== false ? createScreenShare(screenHost(screenHelper)) : undefined;
+  if (!coding && !screen) return { error: '请至少选择一项服务。' };
+  const provider = coding ? await credentials(request) : undefined;
+  if (provider && 'error' in provider) return provider;
   if (typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535) return { error: '端口无效。' };
   let config;
   try {
-    config = validateConfig({ origin, projectsRoot, codingRoot: '', historyRoot: '' });
+    config = validateConfig({
+      origin: origin || 'http://127.0.0.1',
+      projectsRoot: coding ? projectsRoot : '',
+      codingRoot: '',
+      historyRoot: ''
+    });
     modelBase(config.origin);
   } catch {
     return { error: '请检查桌面来源、项目目录和模型地址。仅本机允许 HTTP。' };
   }
-  const screen = screenHelper ? createScreenShare(screenHost(screenHelper)) : undefined;
   try {
-    const { apiKey, ...options } = provider;
-    const service = await operatorGateway(config.origin, apiKey, {
+    const { apiKey, ...options } = provider ?? {};
+    const service = await operatorGateway(origin ? config.origin : null, apiKey, {
       ...options,
       loopbackPort: port,
       projectsRoot: config.projectsRoot,
       screen,
       ...codingHistoryOptions({})
     });
-    return { ...service, provider, origin: config.origin, screen };
+    return { ...service, provider, origin, screen };
   } catch (error) {
     if (error instanceof Error && 'code' in error && error.code === 'EADDRINUSE') {
       return { error: '端口被占用，请更换端口或停止其他网关。' };
@@ -113,7 +122,7 @@ async function start(request: Request) {
   }
 }
 
-let gateway: (Gateway & { provider: ModelProvider; origin: string; screen?: ScreenShare }) | undefined;
+let gateway: (Gateway & { provider?: ModelProvider; origin: string; screen?: ScreenShare }) | undefined;
 const lifetime = new AbortController();
 type CheckResult = { models: string[] } | { tested: true } | { error: string };
 let checking: Promise<void> | undefined;
@@ -148,9 +157,11 @@ async function diagnostic(request: Request) {
   }
   if ('auth' in request || 'apiKey' in request || 'baseUrl' in request)
     return { error: '请先停止服务再更换模型配置。' };
+  const { provider } = gateway;
+  if (!provider) return { error: '请先启用 Claude 编码服务。' };
   if (checking) return { error: '正在检查模型，请稍候。' };
   // 运行中不能让上游网络请求占用串行管道，否则检查期间无法撤销配对。
-  checking = inspect(gateway.provider, selected).then(result => {
+  checking = inspect(provider, selected).then(result => {
     lastCheck = result;
     checking = undefined;
   });
@@ -205,11 +216,17 @@ async function handle(request: Request) {
   }
   if (action === 'revoke') gateway.revoke();
   const code = action === 'issue' || action === 'start' ? gateway.issue() : undefined;
-  const auth = gateway.provider.consoleProfile ? 'local' : 'api';
+  const auth =
+    gateway.provider ?
+      gateway.provider.consoleProfile ?
+        'local'
+      : 'api'
+    : 'off';
   const { screen } = gateway;
   return {
     endpoint: gateway.url,
     origin: gateway.origin,
+    ...(!gateway.origin && { pairedOrigin: gateway.pairedOrigin() }),
     auth,
     code,
     ...gateway.pairingStatus(),

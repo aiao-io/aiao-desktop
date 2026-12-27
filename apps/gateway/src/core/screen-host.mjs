@@ -161,6 +161,7 @@ export function screenHost(path) {
       await run('request');
     },
     apps: async () => (await request({ cmd: 'apps' })).apps,
+    icons: async apps => (await request({ cmd: 'icons', apps })).icons,
     windows: async apps => (await request({ cmd: 'windows', apps })).windows,
     capture(target, sink) {
       const session = ++nextSession;

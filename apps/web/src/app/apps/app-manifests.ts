@@ -508,6 +508,20 @@ export const DESKTOP_APP_MANIFESTS = {
     minH: 360,
     single: true
   },
+  'remote-wechat': {
+    id: 'remote-wechat',
+    name: 'Remote WeChat',
+    nameKey: 'apps.remoteWechat.name',
+    icon: 'app-remote-wechat',
+    kind: 'builtin',
+    bundleId: 'io.aiao.desktop.remote-wechat',
+    ...preinstalled,
+    w: 980,
+    h: 660,
+    minW: 520,
+    minH: 360,
+    single: true
+  },
   saltline: {
     id: 'saltline',
     name: '几猫3A大作',

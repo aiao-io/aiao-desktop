@@ -20,7 +20,7 @@
       <section aria-label="管理服务">
         <div id="preparing">
           <h2>准备运行环境</h2>
-          <p id="stage" role="status">正在检查这台 Mac 上的 Node.js 和 Claude Code…</p>
+          <p id="stage" role="status">正在检查这台 Mac 上的 Node.js…</p>
           <div id="transfer" hidden>
             <ui-progress id="progress" aria-label="运行环境下载进度" max="100" value="0">
               <ui-progress-track><ui-progress-indicator></ui-progress-indicator></ui-progress-track>
@@ -46,62 +46,83 @@
         <form id="setup" autocomplete="off" hidden>
           <h2>服务设置</h2>
           <p id="sources"></p>
-          <label id="auth-label" for="auth">认证方式</label>
-          <div class="row">
-            <ui-segmented-control id="auth" aria-describedby="login" aria-labelledby="auth-label" default-value="auto">
-              <ui-segmented-control-item tabindex="0" value="auto">自动</ui-segmented-control-item>
-              <ui-segmented-control-item value="local">本机 Console</ui-segmented-control-item>
-              <ui-segmented-control-item value="api">API Key</ui-segmented-control-item>
-            </ui-segmented-control>
-            <ui-button id="detect" disabled><button tabindex="0" type="button">重新检测</button></ui-button>
-          </div>
-          <p id="login" role="status">正在检测本机登录…</p>
-          <div id="credentials" hidden>
-            <label for="base">Base URL</label>
+          <fieldset class="services" aria-describedby="services-hint">
+            <legend>选择要启用的服务</legend>
+            <label id="window-service" hidden>
+              <input id="service-screen" tabindex="0" type="checkbox" />
+              远程窗口
+            </label>
+            <label>
+              <input id="service-coding" checked tabindex="0" type="checkbox" />
+              Claude 编码
+            </label>
+            <p id="services-hint">
+              启用远程窗口后，可在主界面选择微信等正在运行的应用。只使用远程窗口无需模型 API Key。
+            </p>
+          </fieldset>
+          <div id="coding-settings">
+            <label id="auth-label" for="auth">认证方式</label>
             <div class="row">
-              <ui-input id="provider">
-                <input
-                  id="base"
-                  disabled
-                  maxlength="2048"
-                  required
-                  spellcheck="false"
-                  type="url"
-                  value="https://api.anthropic.com"
-                />
-              </ui-input>
-              <ui-button id="reset"><button tabindex="0" type="button">恢复官方地址</button></ui-button>
+              <ui-segmented-control
+                id="auth"
+                aria-describedby="login"
+                aria-labelledby="auth-label"
+                default-value="auto"
+              >
+                <ui-segmented-control-item tabindex="0" value="auto">自动</ui-segmented-control-item>
+                <ui-segmented-control-item value="local">本机 Console</ui-segmented-control-item>
+                <ui-segmented-control-item value="api">API Key</ui-segmented-control-item>
+              </ui-segmented-control>
+              <ui-button id="detect" disabled><button tabindex="0" type="button">重新检测</button></ui-button>
             </div>
-            <label for="key">模型 API Key</label>
-            <ui-password-input class="row" id="secret" disabled required>
-              <input
-                id="key"
-                aria-describedby="privacy"
-                autocomplete="off"
-                maxlength="4096"
-                placeholder="输入你的 API Key"
-                type="password"
-              />
-              <ui-password-input-toggle>
-                <button aria-label="显示密钥" tabindex="0" type="button">
-                  <span>显示</span>
-                  <span>隐藏</span>
-                </button>
-              </ui-password-input-toggle>
-            </ui-password-input>
-            <p id="privacy">密钥只发往上方地址，不存盘，不传给桌面。换地址需重新输入。</p>
+            <p id="login" role="status">正在检测本机登录…</p>
+            <div id="credentials" hidden>
+              <label for="base">Base URL</label>
+              <div class="row">
+                <ui-input id="provider">
+                  <input
+                    id="base"
+                    disabled
+                    maxlength="2048"
+                    required
+                    spellcheck="false"
+                    type="url"
+                    value="https://api.anthropic.com"
+                  />
+                </ui-input>
+                <ui-button id="reset"><button tabindex="0" type="button">恢复官方地址</button></ui-button>
+              </div>
+              <label for="key">模型 API Key</label>
+              <ui-password-input class="row" id="secret" disabled required>
+                <input
+                  id="key"
+                  aria-describedby="privacy"
+                  autocomplete="off"
+                  maxlength="4096"
+                  placeholder="输入你的 API Key"
+                  type="password"
+                />
+                <ui-password-input-toggle>
+                  <button aria-label="显示密钥" tabindex="0" type="button">
+                    <span>显示</span>
+                    <span>隐藏</span>
+                  </button>
+                </ui-password-input-toggle>
+              </ui-password-input>
+              <p id="privacy">密钥只发往上方地址，不存盘，不传给桌面。换地址需重新输入。</p>
+            </div>
+            <label for="projects">
+              Git 项目目录
+              <span>可选</span>
+            </label>
+            <div class="row">
+              <ui-input id="directory">
+                <input id="projects" placeholder="留空仅使用独立工作区" spellcheck="false" />
+              </ui-input>
+              <ui-button id="choose"><button tabindex="0" type="button">选择目录</button></ui-button>
+            </div>
+            <p>配对后可访问此目录及其子目录中的 Git 项目。只选你愿意授权的目录。</p>
           </div>
-          <label for="projects">
-            Git 项目目录
-            <span>可选</span>
-          </label>
-          <div class="row">
-            <ui-input id="directory">
-              <input id="projects" placeholder="留空仅使用独立工作区" spellcheck="false" />
-            </ui-input>
-            <ui-button id="choose"><button tabindex="0" type="button">选择目录</button></ui-button>
-          </div>
-          <p>配对后可访问此目录及其子目录中的 Git 项目。只选你愿意授权的目录。</p>
           <ui-collapsible id="advanced">
             <ui-collapsible-trigger>
               <button aria-expanded="false" tabindex="0" type="button">高级设置</button>
@@ -109,10 +130,17 @@
             <ui-collapsible-panel hidden keep-mounted>
               <label for="port">本机端口</label>
               <input id="port" max="65535" min="1024" required type="number" value="4414" />
-              <label for="origin">允许配对的桌面来源</label>
+              <label for="origin">允许配对的桌面来源（可选）</label>
               <ui-input>
-                <input id="origin" required spellcheck="false" type="url" value="https://desktop.aiao.io" />
+                <input
+                  id="origin"
+                  aria-describedby="origin-hint"
+                  placeholder="例如 http://127.0.0.1:4411"
+                  spellcheck="false"
+                  type="url"
+                />
               </ui-input>
+              <p id="origin-hint">留空时，用一次性配对码即可连接。填写地址时只允许该桌面来源。</p>
             </ui-collapsible-panel>
           </ui-collapsible>
           <ui-button id="start" disabled>
@@ -120,32 +148,6 @@
           </ui-button>
         </form>
         <div id="running" hidden>
-          <h2>连接桌面</h2>
-          <div class="endpoint">
-            <span>网关端口</span>
-            <strong id="active-port"></strong>
-          </div>
-          <p id="endpoint"></p>
-          <p>
-            允许配对的桌面来源：
-            <strong id="active-origin"></strong>
-          </p>
-          <p id="active-auth"></p>
-          <label for="code">一次性配对码</label>
-          <input id="code" placeholder="请重新生成配对码" readonly spellcheck="false" />
-          <p id="expiry"></p>
-          <div class="row">
-            <ui-button id="copy"><button class="primary" tabindex="0" type="button">复制配对码</button></ui-button>
-            <ui-button id="issue"><button tabindex="0" type="button">重新生成</button></ui-button>
-          </div>
-          <p id="notice" role="status"></p>
-          <div class="row controls">
-            <ui-button id="revoke"><button tabindex="0" type="button">撤销配对</button></ui-button>
-            <ui-button id="stop"><button tabindex="0" type="button">停止服务</button></ui-button>
-          </div>
-          <p>
-            撤销会立即断开当前会话，并让未使用的配对码失效。切换认证方式请先停止服务，再启动并重新配对。关闭窗口也会停止服务。
-          </p>
           <section id="screen" aria-labelledby="screen-title" hidden>
             <div class="endpoint">
               <h2 id="screen-title">远程窗口</h2>
@@ -163,8 +165,9 @@
                 <option value="8">8 小时</option>
               </select>
               <fieldset aria-describedby="screen-hint">
-                <legend>可以查看的应用</legend>
+                <legend>选择允许查看的应用</legend>
                 <div id="screen-apps"></div>
+                <p id="screen-empty" hidden>先在这台 Mac 打开应用，再点「刷新应用」。</p>
               </fieldset>
               <p id="screen-hint">
                 只列正在运行的应用。系统设置、Mica
@@ -196,6 +199,32 @@
             </div>
             <p id="screen-error" role="alert"></p>
           </section>
+          <h2>连接桌面</h2>
+          <div class="endpoint">
+            <span>网关端口</span>
+            <strong id="active-port"></strong>
+          </div>
+          <p id="endpoint"></p>
+          <p>
+            允许配对的桌面来源：
+            <strong id="active-origin"></strong>
+          </p>
+          <p id="active-auth"></p>
+          <label for="code">一次性配对码</label>
+          <input id="code" placeholder="请重新生成配对码" readonly spellcheck="false" />
+          <p id="expiry"></p>
+          <div class="row">
+            <ui-button id="copy"><button class="primary" tabindex="0" type="button">复制配对码</button></ui-button>
+            <ui-button id="issue"><button tabindex="0" type="button">重新生成</button></ui-button>
+          </div>
+          <p id="notice" role="status"></p>
+          <div class="row controls">
+            <ui-button id="revoke"><button tabindex="0" type="button">撤销配对</button></ui-button>
+            <ui-button id="stop"><button tabindex="0" type="button">停止服务</button></ui-button>
+          </div>
+          <p>
+            撤销会立即断开当前会话，并让未使用的配对码失效。切换认证方式请先停止服务，再启动并重新配对。关闭窗口也会停止服务。
+          </p>
         </div>
         <p id="error" role="alert"></p>
       </section>
@@ -238,7 +267,7 @@
           </li>
           <li>
             <strong>打开 Aiao Desktop</strong>
-            <p>在同一台 Mac 上打开桌面，进入 cladue，选择「这台电脑」。默认只允许 https://desktop.aiao.io 配对。</p>
+            <p>在同一台 Mac 上打开 Web 桌面，从顶栏「网关」连接。高级设置中可填写允许配对的桌面来源。</p>
             <p>使用本地桌面时，先停止服务，在「高级设置」中填入配对页显示的桌面来源，再启动服务。</p>
           </li>
           <li>

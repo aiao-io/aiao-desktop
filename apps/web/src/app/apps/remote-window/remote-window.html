@@ -5,7 +5,7 @@
 
 <header class="tb tall rw-toolbar" data-drag>
   <app-traffic-lights />
-  <span class="rw-title">{{ i18n.t('apps.remoteWindow.name') }}</span>
+  <span class="rw-title">{{ appName() }}</span>
   @if (view) {
     <span class="rw-badge" data-remote-window-mode>
       {{ targetName() }} · {{ i18n.t('apps.remoteWindow.viewOnly') }}
@@ -18,6 +18,9 @@
 
 @if (!view) {
   <section class="rw-connection" [attr.aria-label]="i18n.t('apps.remoteWindow.connection')">
+    @if (wechat && !share) {
+      <p class="rw-note">{{ i18n.t('apps.remoteWechat.howTo') }}</p>
+    }
     @if (current) {
       <p class="rw-identity" data-remote-window-target>
         {{ current.name }} · {{ current.system }} · {{ current.address }}
@@ -87,16 +90,16 @@
   @if (share && !share.enabled) {
     <div class="rw-message" data-remote-window-off role="status">
       <strong>{{ i18n.t('apps.remoteWindow.share.' + share.reason, { target: targetName() }) }}</strong>
-      <p>{{ i18n.t('apps.remoteWindow.share.howTo') }}</p>
+      <p>{{ i18n.t(wechat ? 'apps.remoteWechat.howTo' : 'apps.remoteWindow.share.howTo') }}</p>
     </div>
   } @else if (share) {
     <section
       class="rw-windows"
       [attr.aria-busy]="session.listing()"
-      [attr.aria-label]="i18n.t('apps.remoteWindow.windows')"
+      [attr.aria-label]="i18n.t(wechat ? 'apps.remoteWechat.windows' : 'apps.remoteWindow.windows')"
     >
       <div class="rw-heading">
-        <h2>{{ i18n.t('apps.remoteWindow.windows') }}</h2>
+        <h2>{{ i18n.t(wechat ? 'apps.remoteWechat.windows' : 'apps.remoteWindow.windows') }}</h2>
         <span class="rw-note">{{ i18n.t('apps.remoteWindow.viewOnly') }} · {{ until() }}</span>
         <button class="btn" (click)="session.refresh()" data-remote-window-refresh tabindex="0" type="button">
           {{ i18n.t('apps.remoteWindow.refresh') }}
@@ -106,9 +109,9 @@
         <p class="rw-alert" role="alert">
           {{ i18n.t('apps.remoteWindow.listFailed', { reason: reason(error) }) }}
         </p>
-      } @else if (session.windows().length) {
+      } @else if (visibleWindows().length) {
         <ul>
-          @for (row of session.windows(); track row.id) {
+          @for (row of visibleWindows(); track row.id) {
             <li>
               <button class="rw-row" #rowButton (click)="open(row)" data-remote-window-row tabindex="0" type="button">
                 <strong>{{ titleOf(row) }}</strong>
@@ -119,7 +122,7 @@
         </ul>
       } @else {
         <p class="rw-message" role="status">
-          {{ i18n.t(session.listing() ? 'apps.remoteWindow.loading' : 'apps.remoteWindow.empty') }}
+          {{ i18n.t(emptyMessage()) }}
         </p>
       }
     </section>

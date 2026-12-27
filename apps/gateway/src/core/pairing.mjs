@@ -26,10 +26,14 @@ const strongFixedCode = code =>
   typeof code === 'string' && /^[A-Za-z0-9_-]{16,64}$/u.test(code) && new Set(code).size >= 8;
 
 /** 本机单用户配对；配对码只由本机操作者签发，不经网络提供。 */
+function webOrigin(value) {
+  const url = typeof value === 'string' && URL.parse(value);
+  return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
+}
+
 export function createPairing(origin, now = Date.now, fixedCode) {
-  const url = new URL(origin);
-  if (!['https:', 'http:'].includes(url.protocol) || url.origin !== origin)
-    throw new Error('Expected an exact HTTP origin');
+  if (origin !== null && !webOrigin(origin)) throw new Error('Expected an exact HTTP origin');
+  if (origin === null && fixedCode !== undefined) throw new Error('An unrestricted origin requires a one-time code');
   if (fixedCode !== undefined && !strongFixedCode(fixedCode))
     throw new Error(
       'The fixed pairing code must use 16–64 letters, digits, underscores or hyphens with at least 8 distinct characters'
@@ -40,7 +44,11 @@ export function createPairing(origin, now = Date.now, fixedCode) {
   let pending = null;
   let session = null;
   let revoked = new AbortController();
+  const allows = source => (origin === null ? webOrigin(source) : source === origin);
+  const pairedOrigin = () => (session && now() < session.expires ? session.source : null);
   return {
+    allows,
+    pairedOrigin,
     status() {
       const time = now();
       return {
@@ -60,7 +68,7 @@ export function createPairing(origin, now = Date.now, fixedCode) {
       return code.value;
     },
     exchange(source, candidate) {
-      if (source !== origin || !pending) return null;
+      if (!allows(source) || !pending) return null;
       const time = now();
       if (fixed && time >= windowEnd) {
         windowEnd = time + 60_000;
@@ -75,14 +83,14 @@ export function createPairing(origin, now = Date.now, fixedCode) {
       const token = credential(time, 3_600_000);
       revoked.abort();
       revoked = new AbortController();
-      session = token.record;
+      session = { ...token.record, source };
       return token.value;
     },
     accepts(source, token) {
-      return source === origin && matches(session, token, now());
+      return source === session?.source && matches(session, token, now());
     },
     lease(source, token) {
-      if (source !== origin || !matches(session, token, now())) return null;
+      if (source !== session?.source || !matches(session, token, now())) return null;
       return AbortSignal.any([revoked.signal, AbortSignal.timeout(Math.max(0, session.expires - now()))]);
     },
     revoke() {

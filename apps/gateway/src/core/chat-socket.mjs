@@ -35,7 +35,7 @@ function codingCapabilities(config) {
  * 接受一次认证帧；失去配对、关闭窗口或撤销后，挂起的问题与模型请求一起终止。
  * 宿主页连接走独立的 `auth_host` 票据：只被允许 overlay 帧，不占用桌面单写者席位，也不受回合生命周期影响。
  */
-function connect(socket, authorize, config, writer, terminal) {
+function connect(socket, source, authorize, config, writer, terminal) {
   let lease;
   let shell;
   let files;
@@ -43,7 +43,8 @@ function connect(socket, authorize, config, writer, terminal) {
   let listener;
   let host;
   let hostLease;
-  let context = config.projects ? undefined : config;
+  let context;
+  let authenticating = false;
   let projectId;
   let selecting = false;
   let listing;
@@ -69,7 +70,11 @@ function connect(socket, authorize, config, writer, terminal) {
       {
         ...scope,
         mintHostTicket: origin =>
-          config.hostTickets?.mint(AbortSignal.any([lease, lifetime]), origin, config.projects ? scope : undefined)
+          config.hostTickets?.mint(
+            AbortSignal.any([lease, lifetime]),
+            origin,
+            config.projects || config.resolveScope ? scope : undefined
+          )
       },
       event => {
         if (channel === next) send(event);
@@ -78,7 +83,7 @@ function connect(socket, authorize, config, writer, terminal) {
     );
     return next;
   }
-  let channel = !config.codingDisabled && context ? createChannel(context) : undefined;
+  let channel;
   const retiring = new Set();
   const cancel = recover =>
     Promise.all([channel?.cancel(), pendingModels?.pending(), shell?.disconnect(recover), ...retiring]);
@@ -157,9 +162,35 @@ function connect(socket, authorize, config, writer, terminal) {
       stopHost();
     }
   }
+  function ready() {
+    if (socket.readyState !== WebSocket.OPEN || lease.aborted) return stop();
+    context = config.projects ? undefined : config;
+    channel = !config.codingDisabled && context ? createChannel(context) : undefined;
+    if (config.projects) pendingModels = codingModelSettings(config, codingLifetime.signal, send);
+    shell = terminal.connect(send, lease);
+    files = config.files && filesChannel(config.files, send);
+    screen = config.screen?.commands(send, lease, source);
+    clearTimeout(timeout);
+    socket.send(
+      JSON.stringify({
+        kind: 'ready',
+        ...(!config.codingDisabled && { sessionRename: true, sessionSearch: true, sessionHistoryTail: true }),
+        ...codingCapabilities(config),
+        ...(config.projects && { projectSelection: true }),
+        ...(config.historyRetained && { historyRetained: true }),
+        ...(config.shellRuntime && { isolatedShell: true }),
+        ...(config.files && { files: true }),
+        ...(config.screen && { screen: true }),
+        ...(config.codingDisabled && { codingDisabled: true }),
+        settings: channel?.settings() ?? pendingModels?.settings(),
+        ...(config.worktreePath && { worktreePath: config.worktreePath })
+      })
+    );
+  }
   socket.on('message', (bytes, binary) => {
     const frame = decode(bytes, binary);
     if (!frame || socket.readyState !== WebSocket.OPEN) return stop();
+    if (authenticating) return stop();
     if (lease?.aborted) return stop();
     if (hostLease?.aborted) return stopHost();
     if (host) {
@@ -195,33 +226,23 @@ function connect(socket, authorize, config, writer, terminal) {
       channel.command(frame);
       return;
     }
-    lease = frame.kind === 'auth' && authorize(frame.token);
+    lease = frame.kind === 'auth' && authorize(source, frame.token);
     if (!lease) return stop();
     if (writer.socket) {
       socket.send(JSON.stringify({ kind: 'error', reason: 'writer_busy' }));
       return stop(1013);
     }
     writer.socket = socket;
-    if (config.projects) pendingModels = codingModelSettings(config, codingLifetime.signal, send);
-    shell = terminal.connect(send, lease);
-    files = config.files && filesChannel(config.files, send);
-    screen = config.screen?.commands(send, lease);
-    clearTimeout(timeout);
     listener = addAbortListener(lease, () => stop());
-    socket.send(
-      JSON.stringify({
-        kind: 'ready',
-        ...(!config.codingDisabled && { sessionRename: true, sessionSearch: true, sessionHistoryTail: true }),
-        ...codingCapabilities(config),
-        ...(config.projects && { projectSelection: true }),
-        ...(config.historyRetained && { historyRetained: true }),
-        ...(config.shellRuntime && { isolatedShell: true }),
-        ...(config.files && { files: true }),
-        ...(config.screen && { screen: true }),
-        ...(config.codingDisabled && { codingDisabled: true }),
-        settings: channel?.settings() ?? pendingModels?.settings(),
-        ...(config.worktreePath && { worktreePath: config.worktreePath })
-      })
+    if (!config.resolveScope) return ready();
+    authenticating = true;
+    void config.resolveScope(source).then(
+      scope => {
+        config = { ...config, ...scope };
+        authenticating = false;
+        ready();
+      },
+      () => stop(1011)
     );
   });
   socket.on('error', () => socket.terminate());
@@ -258,7 +279,7 @@ export function attachChat(server, allowed, authorize, config) {
       return;
     }
     sockets.handleUpgrade(req, socket, head, client => {
-      const closed = connect(client, authorize, config, writer, shell);
+      const closed = connect(client, req.headers.origin, authorize, config, writer, shell);
       clients.add(closed);
       void closed.finally(() => clients.delete(closed));
     });

@@ -27,7 +27,7 @@ import { describeError } from '../harness/runner.mjs';
 /** 菜单栏左侧：Apple 菜单、前台应用名、Finder 的其余菜单（窗口里是 Finder 时）。 */
 const FINDER_MENUS = ['Apple', 'Finder', 'File', 'Edit', 'View', 'Go', 'Window', 'Help'];
 /** 菜单栏右侧状态图标名称的开头，屏幕上从左到右。 */
-const STATUS_PREFIXES = ['Bluetooth', 'Sound', 'Battery', 'Wi-Fi', 'Spotlight', 'Control Centre'];
+const STATUS_PREFIXES = ['Bluetooth', 'Sound', 'Battery', 'Wi-Fi', 'Spotlight', 'Control Centre', 'Remote Gateway'];
 const CLOCK = /\d{1,2}:\d{2}/;
 
 const sameList = (actual, expected) =>
@@ -151,6 +151,8 @@ const KEYS = [
   'a11y.codingModels.keyboardControls',
   'a11y.codingModels.noViolations',
   'a11y.remoteTargets.deleteByKeyboard',
+  'a11y.remoteWechat.keyboardControls',
+  'a11y.remoteGateway.keyboardControls',
   'a11y.clock.keyboardControls',
   'a11y.clock.noViolations',
   'a11y.preview.keyboardControls',
@@ -337,7 +339,7 @@ export const a11y = {
         CLOCK.test(bar.at(-1)?.name ?? '') ? [] : [`最后一个菜单栏停靠点应是时钟，实际 ${bar.at(-1)?.name}`],
         bar.length === FINDER_MENUS.length + STATUS_PREFIXES.length + 1 ?
           []
-        : [`菜单栏停靠点 ${bar.length} 个，期望 15`],
+        : [`菜单栏停靠点 ${bar.length} 个，期望 ${FINDER_MENUS.length + STATUS_PREFIXES.length + 1}`],
         ascending(bar) ? [] : ['菜单栏的停靠点不是从左到右']
       );
       const windowNames = windowStops.map(stop => stop.name);
@@ -2053,6 +2055,48 @@ export const a11y = {
       Object.assign(codingModels, await checkCodingModelsAccessibility(session))
     );
 
+    const remoteGateway = {};
+    await guarded('remoteGateway', remoteGateway, async () => {
+      await session.helpers.closeAll();
+      await focusDocumentStart(page);
+      expect((await tabTo(info => info.region === 'menubar' && info.name.startsWith('Remote Gateway'))).found).toBe(
+        true
+      );
+      await press('Enter');
+      const panel = page.getByRole('dialog', { name: 'Remote Gateway', exact: true });
+      const settings = panel.getByRole('button', { name: 'Remote Target Settings…', exact: true });
+      await expect(settings).toBeVisible();
+      if ((await active())?.name !== 'Remote Target Settings…')
+        expect((await tabTo(info => info.name === 'Remote Target Settings…')).found).toBe(true);
+      await expect(settings).toBeFocused();
+      await press('Enter');
+      await expect(win('settings').getByRole('region', { name: 'Remote targets' })).toBeVisible();
+      remoteGateway.keyboardControls = [];
+    });
+
+    const remoteWechat = {};
+    await guarded('remoteWechat', remoteWechat, async () => {
+      await session.helpers.closeAll();
+      expect((await tabTo(isDockIcon('Launchpad'))).found).toBe(true);
+      await press('Enter');
+      await expect(page.locator('#lpad [data-lq]')).toBeFocused();
+      await page.keyboard.type('Remote WeChat');
+      const tile = page.locator('#lpad').getByRole('button', { name: 'Remote WeChat', exact: true });
+      await expect(tile).toBeVisible();
+      await press('Tab');
+      await expect(tile).toBeFocused();
+      await press('Space');
+      const window = page.getByRole('dialog', { name: 'Remote WeChat', exact: true });
+      const connection = window.getByRole('region', { name: 'Gateway connection' });
+      await expect(connection.getByText('Open WeChat on that Mac', { exact: false })).toBeVisible();
+      const network = 'Open Network Settings…';
+      expect((await tabTo(info => info.app === 'remote-wechat' && info.name === network)).found).toBe(true);
+      await expect(connection.getByRole('button', { name: network })).toBeFocused();
+      await press('Enter');
+      await expect(win('settings').getByRole('region', { name: 'Remote targets' })).toBeVisible();
+      remoteWechat.keyboardControls = [];
+    });
+
     const remoteTargets = {};
     await guarded('remoteTargets', remoteTargets, async () => {
       await session.helpers.closeAll();
@@ -2455,6 +2499,8 @@ export const a11y = {
         localChat,
         codingModels,
         remoteTargets,
+        remoteGateway,
+        remoteWechat,
         clock,
         tv,
         preview,

@@ -13,6 +13,7 @@ export type BuiltinDesktopAppId =
   | 'local-chat'
   | 'remote-files'
   | 'remote-window'
+  | 'remote-wechat'
   | 'calculator'
   | 'about'
   | 'textedit'
@@ -192,8 +193,15 @@ export type DesktopAppDefinition = DesktopAppManifest & {
 
 export type DesktopAppRegistry = Readonly<Record<DesktopAppId, DesktopAppDefinition>>;
 
+export interface RemoteWindowOpenRequest {
+  readonly targetId: string;
+  readonly bundleId: string;
+  readonly name: string;
+}
+
 /** 打开窗口的参数，按应用各取所需。 */
 export interface DesktopOpenOptions {
+  readonly remoteWindow?: RemoteWindowOpenRequest;
   /** 起始工作目录，使用 Macintosh HD 卷内路径。 */
   readonly cwd?: DiskPath;
   readonly force?: boolean;
@@ -277,6 +285,7 @@ export const LAUNCH_ORDER: readonly DesktopAppId[] = [
   'coding',
   'remote-files',
   'remote-window',
+  'remote-wechat',
   'activity',
   'diskutil',
   'fontbook',

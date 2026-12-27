@@ -37,7 +37,7 @@ struct Component {
 
 pub struct Runtime {
     pub node: PathBuf,
-    pub claude: PathBuf,
+    pub claude: Option<PathBuf>,
 }
 
 fn version(value: &str) -> Option<[u32; 3]> {
@@ -285,6 +285,7 @@ pub async fn prepare(
     root: &Path,
     home: &Path,
     cache: &Path,
+    coding: bool,
     report: impl Fn(Value),
 ) -> Result<(Runtime, Value)> {
     let manifest: Manifest =
@@ -314,6 +315,9 @@ pub async fn prepare(
         &report,
     )
     .await?;
+    if !coding {
+        return Ok((Runtime { node, claude: None }, json!({"node": node_source})));
+    }
     let (claude, claude_source) = resolve(
         "claude",
         &manifest.claude,
@@ -323,7 +327,10 @@ pub async fn prepare(
     )
     .await?;
     Ok((
-        Runtime { node, claude },
+        Runtime {
+            node,
+            claude: Some(claude),
+        },
         json!({"node": node_source, "claude": claude_source}),
     ))
 }

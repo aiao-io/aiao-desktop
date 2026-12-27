@@ -20,6 +20,7 @@ func handle(_ request: [String: Any]) {
   let current = capture?.session == session ? capture?.run : nil
   switch request["cmd"] as? String {
   case "apps": output.json(["id": id, "apps": Windows.apps()])
+  case "icons": output.json(["id": id, "icons": Windows.icons(Set(request["apps"] as? [String] ?? []))])
   case "windows":
     let apps = Set(request["apps"] as? [String] ?? [])
     Windows.content { content in

@@ -28,11 +28,12 @@ export async function startLoopback(origin, config) {
 }
 
 export async function startGateway(origin, config, tls) {
+  if (origin === null && tls) throw new Error('An unrestricted desktop origin is only supported on loopback');
   const pairing = createPairing(origin, Date.now, config?.pairingCode);
   const host = tls?.host ?? '127.0.0.1';
   const endpoint = () => new URL(`${tls ? 'https' : 'http'}://${host}:${server.address().port}`);
   const hostMatches = req => req.headers.host === endpoint().host;
-  const allowed = req => hostMatches(req) && req.headers.origin === origin;
+  const allowed = req => hostMatches(req) && req.headers.origin === (origin ?? pairing.pairedOrigin());
   const handler = (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Origin');
@@ -47,8 +48,9 @@ export async function startGateway(origin, config, tls) {
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
       return res.writeHead(200).end(hostPage);
     }
-    if (!allowed(req)) return respond(res, 403);
-    res.setHeader('Access-Control-Allow-Origin', origin);
+    const source = req.headers.origin;
+    if (!hostMatches(req) || !pairing.allows(source)) return respond(res, 403);
+    res.setHeader('Access-Control-Allow-Origin', source);
     if (req.url !== '/pair' && req.url !== '/session') return respond(res, 404);
     const method = req.url === '/pair' ? 'POST' : 'GET';
     if (req.method === 'OPTIONS') {
@@ -60,28 +62,29 @@ export async function startGateway(origin, config, tls) {
     const length = req.url === '/pair' && config?.pairingCode ? /^Bearer ([\w-]{8,64})$/u : /^Bearer ([\w-]{43})$/u;
     const bearer = length.exec(req.headers.authorization ?? '')?.[1];
     if (req.url === '/session') {
-      if (!pairing.accepts(origin, bearer)) return respond(res, 401);
+      if (!pairing.accepts(source, bearer)) return respond(res, 401);
       res.setHeader('Aiao-Gateway-Time', Date.now());
       res.setHeader('Access-Control-Expose-Headers', 'Aiao-Gateway-Time');
       return respond(res, 200);
     }
-    const token = pairing.exchange(origin, bearer);
+    const token = pairing.exchange(source, bearer);
     return token ? respond(res, 200, { token }) : respond(res, 401);
   };
   const options = { maxHeaderSize: 4096, requestTimeout: 5000 };
   const server = tls ? await tlsServer(origin, tls, options, handler) : createServer(options, handler);
   const tickets = createHostTickets();
-  const screen = config?.screen && screenChannel(config.screen, origin, allowed);
+  const screen = config?.screen && screenChannel(config.screen, allowed);
   const closeChat = attachChat(
     server,
     req => allowed(req) || (hostMatches(req) && req.headers.origin === endpoint().origin),
-    token => pairing.lease(origin, token),
+    (source, token) => pairing.lease(source, token),
     config && { ...config, screen, hostTickets: tickets, authorizeHost: token => tickets.consume(token) }
   );
   server.listen(tls?.port ?? config?.loopbackPort ?? 0, host);
   await once(server, 'listening');
   return {
     url: endpoint().origin,
+    pairedOrigin: pairing.pairedOrigin,
     pairingStatus: pairing.status,
     issue: pairing.issue,
     /** 撤销配对也关闭远程窗口（D-36）：之后配对的桌面不能沿用本人给上一台的授权。 */

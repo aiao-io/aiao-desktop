@@ -18,6 +18,7 @@ type BuiltinAppId = { [K in keyof Manifests]: Manifests[K]['kind'] extends 'buil
 export const loadFinderApp = () => import('./finder/finder').then(module => module.FinderApp);
 
 const loadTerminalStyles = windowStylesheet('terminal.css');
+const loadRemoteWindow = () => import('./remote-window/remote-window').then(m => m.RemoteWindowApp);
 
 /**
  * 内置应用的装载函数（D-18）：每个应用一次动态导入，窗口真正打开时才下载它的 chunk。
@@ -32,7 +33,8 @@ const BUILTIN_LOADERS: Readonly<Record<BuiltinAppId, AppLoader>> = {
   coding: () => import('./coding/coding').then(m => m.RemoteCodingApp),
   'local-chat': () => import('./local-chat/local-chat').then(m => m.LocalChatApp),
   'remote-files': () => import('./remote-files/remote-files').then(m => m.RemoteFilesApp),
-  'remote-window': () => import('./remote-window/remote-window').then(m => m.RemoteWindowApp),
+  'remote-window': loadRemoteWindow,
+  'remote-wechat': loadRemoteWindow,
   calculator: () => import('./calculator/calculator').then(m => m.CalculatorApp),
   about: () => import('./about/about').then(m => m.AboutApp),
   textedit: () => import('./textedit/textedit').then(m => m.TextEditApp),

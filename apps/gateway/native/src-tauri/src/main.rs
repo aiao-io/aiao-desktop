@@ -1,7 +1,11 @@
 mod runtime;
 use runtime::Runtime;
 use serde_json::{json, Value};
-use std::{path::Path, process::Stdio, time::Duration};
+use std::{
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
@@ -65,19 +69,20 @@ fn provider_base(url: &Url) -> Option<String> {
     Some(base.as_str().trim_end_matches('/').to_owned())
 }
 
+fn screen_executable() -> Option<PathBuf> {
+    std::env::current_exe()
+        .ok()
+        .map(|path| path.with_file_name("mica-screen"))
+        .filter(|path| path.is_file())
+}
+
 impl Server {
     fn launch(runtime: &Path, tools: &Runtime) -> Result<Self, &'static str> {
         let mut command = Command::new(&tools.node);
-        // 采集程序随应用打包，与主程序同一目录；开发时没有它，网关就不声明远程窗口能力。
-        let screen = std::env::current_exe()
-            .ok()
-            .map(|path| path.with_file_name("mica-screen"))
-            .filter(|path| path.is_file());
         command
             .arg(runtime.join("native.mjs"))
             .current_dir(runtime)
             .env_clear()
-            .env("MICA_CLAUDE_PATH", &tools.claude)
             .env(
                 "HOME",
                 std::env::var_os("HOME").ok_or("无法定位用户主目录。")?,
@@ -90,7 +95,10 @@ impl Server {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
-        if let Some(path) = screen {
+        if let Some(path) = &tools.claude {
+            command.env("MICA_CLAUDE_PATH", path);
+        }
+        if let Some(path) = screen_executable() {
             command.env("MICA_SCREEN_PATH", path);
         }
         let mut child = command
@@ -138,6 +146,12 @@ async fn dispatch(
 ) -> Result<Value, &'static str> {
     let mut slot = service.lock().await;
     let action = request["action"].as_str().ok_or("无效操作。")?;
+    if tools.claude.is_none()
+        && (matches!(action, "auth" | "models" | "test_model")
+            || (action == "start" && request["coding"].as_bool() != Some(false)))
+    {
+        return Err("请先准备 Claude 编码运行环境。");
+    }
     let screen = matches!(
         action,
         "screen_apps" | "screen_on" | "screen_off" | "screen_permission"
@@ -201,10 +215,12 @@ async fn gateway(
             .app_local_data_dir()
             .map_err(|_| "找不到数据目录。")?
             .join("runtime");
-        let (runtime, sources) = runtime::prepare(&root, &home, &cache, |progress| {
+        let coding = request["coding"].as_bool().unwrap_or(true);
+        let (runtime, mut sources) = runtime::prepare(&root, &home, &cache, coding, |progress| {
             let _ = app.emit_to("main", "runtime-progress", progress);
         })
         .await?;
+        sources["screenAvailable"] = json!(screen_executable().is_some());
         *tools = Some(runtime);
         return Ok(sources);
     }
@@ -377,7 +393,7 @@ mod tests {
         .unwrap();
         let tools = Runtime {
             node: path.join("node"),
-            claude: path.join("claude"),
+            claude: Some(path.join("claude")),
         };
         let service = Service::default();
         let call = |action: &str| {

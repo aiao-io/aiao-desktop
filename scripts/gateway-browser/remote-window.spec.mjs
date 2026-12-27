@@ -10,6 +10,7 @@ import { fakeScreenHost } from '../../apps/gateway/test/support/screen-host.mjs'
 
 const TITLE = 'AIAO-WINDOW-TITLE-7f3a.txt';
 const TEXTEDIT = 'com.apple.TextEdit';
+const WECHAT = 'com.tencent.xinWeChat';
 
 /** 两种系统语言下登记目标、打开应用与查看窗口要点的文案（与桌面目录一致）。 */
 const LABELS = {
@@ -97,11 +98,11 @@ const encodeKeyFrame = async (page, width, height, left, right) =>
   );
 
 /** 正式桌面构建 + 回环网关：采集端是替身，授权、票据与画面通道都是真的。 */
-async function desktopFixture(t, { locale = 'en-US' } = {}) {
+async function desktopFixture(t, { locale = 'en-US', appId = 'remote-window', appName, apps } = {}) {
   const text = LABELS[locale];
   const desktop = await startDesktopServer();
   t.after(() => desktop.close());
-  const host = fakeScreenHost();
+  const host = fakeScreenHost({ apps });
   host.list[0] = { ...host.list[0], title: TITLE };
   const share = createScreenShare(host);
   const gateway = await startLoopback(desktop.origin, { cwd: '.', env: {}, screen: share });
@@ -152,8 +153,8 @@ async function desktopFixture(t, { locale = 'en-US' } = {}) {
     await expect(pane.locator('[data-target-id]').filter({ hasText: name })).toBeVisible();
   }
   await settings.locator('.tl .c').click();
-  await helpers.launch(text.app);
-  const window = helpers.win('remote-window');
+  await helpers.launch(appName ?? text.app);
+  const window = helpers.win(appId);
   await window.waitFor();
   return {
     text,
@@ -416,5 +417,83 @@ test('中文界面只用键盘完成浏览、打开与停止，读屏名称完�
   await page.keyboard.press('Enter');
   await expect(row).toBeFocused();
   await expect.poll(() => capture.closed).toBe(true);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test('远程微信只列出获准的微信窗口，键盘开启后解码画面并可停止', async t => {
+  const fixture = await desktopFixture(t, {
+    appId: 'remote-wechat',
+    appName: 'Remote WeChat',
+    apps: [
+      { id: TEXTEDIT, name: 'WeChat' },
+      { id: WECHAT, name: '微信' }
+    ]
+  });
+  const { host, page, share, window } = fixture;
+  host.list[0].appName = 'WeChat';
+  host.list.push({ id: 31, app: WECHAT, appName: '微信', title: 'WeChat', width: 600, height: 400 });
+  await fixture.allow();
+  await fixture.connect();
+  await expect(window.getByRole('status').filter({ hasText: 'Open WeChat on that Mac' })).toBeVisible();
+  await expect(window.locator('[data-remote-window-row]')).toHaveCount(0);
+  assert.deepEqual(await share.enable({ hours: 1, apps: [TEXTEDIT, WECHAT] }), {});
+
+  const row = window.getByRole('button', { name: 'WeChat 微信 · 600 × 400', exact: true });
+  await expect(window.locator('[data-remote-window-row]')).toHaveCount(1);
+  await window.getByRole('button', { name: 'Refresh' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(row).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(window.getByRole('button', { name: 'Stop Viewing' })).toBeFocused();
+  const capture = await fixture.capture(0);
+  assert.deepEqual(capture.target, { window: 31, app: WECHAT });
+  capture.sink.status('live');
+  capture.frame(await encodeKeyFrame(page, 601, 401, 'blue', 'lime'), true);
+  const picture = window.getByRole('img', { name: 'Live picture of a 微信 window on Studio Mac' });
+  await expect(picture).toBeVisible();
+  assert.ok(close(await colorAt(picture, 100, 200), [0, 0, 255]));
+  assert.deepEqual(await violations(page), []);
+  await page.keyboard.press('Space');
+  await expect(row).toBeFocused();
+  await expect.poll(() => capture.closed).toBe(true);
+  assert.deepEqual(fixture.errors, []);
+});
+
+test('顶栏可配对，显示延迟与多个获准应用，并缓存原生图标', async t => {
+  const fixture = await desktopFixture(t, {
+    apps: [
+      { id: TEXTEDIT, name: 'TextEdit' },
+      { id: WECHAT, name: 'WeChat' }
+    ]
+  });
+  const { host, page, share, window, gateway } = fixture;
+  host.list.push({ id: 31, app: WECHAT, appName: 'WeChat', title: 'WeChat login', width: 600, height: 400 });
+  const icon = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
+  host.icons = async () => ({ [WECHAT]: icon });
+  assert.deepEqual(await share.enable({ hours: 1, apps: [TEXTEDIT, WECHAT] }), {});
+
+  const toolbar = page.locator('#mb-status');
+  await toolbar.getByRole('button', { name: 'Remote Gateway', exact: true }).press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Remote Gateway', exact: true });
+  await panel.getByLabel('Remote target').selectOption({ label: `Studio Mac · ${gateway.url}` });
+  await panel.getByLabel('Pairing code').fill(gateway.issue());
+  await panel.getByRole('button', { name: 'Connect', exact: true }).press('Enter');
+  await expect(toolbar.getByRole('button', { name: 'Remote Gateway, connected' })).toBeVisible();
+  await expect(panel.locator('[data-gateway-latency]')).toHaveAttribute('data-gateway-latency', /^\d+$/u);
+  await expect(panel.getByRole('button', { name: 'TextEdit', exact: true })).toBeVisible();
+  const wechat = panel.getByRole('button', { name: 'WeChat', exact: true });
+  await expect(wechat.locator('img')).toHaveAttribute('src', `data:image/png;base64,${icon}`);
+  assert.equal(
+    await page.evaluate(key => localStorage.getItem(key), `gateway-app-icon:${gateway.url}:${WECHAT}`),
+    icon
+  );
+  await wechat.press('Enter');
+  await expect(window.getByRole('button', { name: /^WeChat login/ })).toBeVisible();
+  await expect(window.locator('[data-remote-window-row]')).toHaveCount(1);
+
+  await toolbar.getByRole('button', { name: 'Remote Gateway, connected' }).press('Enter');
+  share.disable();
+  await expect(panel.getByRole('button', { name: 'WeChat', exact: true })).toHaveCount(0);
+  await expect(panel.getByText('Choose apps to share in Mica → Remote Window.')).toBeVisible();
   assert.deepEqual(fixture.errors, []);
 });
