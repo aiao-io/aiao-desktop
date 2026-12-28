@@ -1017,6 +1017,7 @@
     "terminalRuntimes.pythonExit",
     "terminalRuntimes.pythonInput",
     "terminalRuntimes.pythonLibraries",
+    "terminalRuntimes.pythonPending",
     "terminalRuntimes.pythonRepl",
     "terminalRuntimes.pythonReplFile",
     "terminalRuntimes.ruff",

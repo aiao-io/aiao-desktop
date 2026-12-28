@@ -52,11 +52,26 @@ test('SDK 将宿主同源 vendor 请求交回浏览器，其他 localhost 请求
   );
 });
 
+test('Python 的每个入口在运行期间都算进程存活，不会等到一半就以 0 退出', async () => {
+  const start = worker.indexOf('function keepAliveWhileRunning(api, trackHost) {');
+  assert.notEqual(start, -1, '需要安装保持 Python 进程存活的 Vivari 补丁');
+  const keepAlive = runInNewContext(`(${worker.slice(start, worker.indexOf('\n}', start) + 2)})`);
+  const running = Promise.resolve(3);
+  const tracked = [];
+  const api = keepAlive({ runCode: (...args) => (assert.deepEqual(args, ['pass', []]), running) }, promise => {
+    tracked.push(promise);
+    return promise;
+  });
+  assert.equal(await api.runCode('pass', []), 3);
+  assert.deepEqual(tracked, [running]);
+  assert.match(worker, /return keepAliveWhileRunning\(\{\s*runFile: /);
+});
+
 test('Ruff 使用宿主 ESM 加载器，修补后的两个 worker URL 都区分旧缓存', () => {
   assert.match(kernel, /globalThis\.__ocImportHost\(base \+ 'ruff_wasm.js'\)/);
   assert.match(worker, /globalThis\.__ocImportHost = \(spec\) => trackHost\(import\(spec\)\)/);
-  assert.ok(entry.includes(`/assets/${kernelName}?aiao-runtime=4"`));
-  assert.ok(kernel.includes(`/assets/${processName}?aiao-runtime=4"`));
+  assert.ok(entry.includes(`/assets/${kernelName}?aiao-runtime=5"`));
+  assert.ok(kernel.includes(`/assets/${processName}?aiao-runtime=5"`));
 });
 
 test('交互 shell 使用通用启动提示，不暴露 Vivari 品牌', () => {
