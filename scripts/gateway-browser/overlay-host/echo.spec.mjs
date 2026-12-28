@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
@@ -187,8 +187,11 @@ test('US-214 AC#6：两端各改同一文件进入冲突态，裁决界面保留
     await expect(localDraft).toBeVisible();
     await expect(workbench.getByRole('tab', { selected: true, name: 'edit.txt •' })).toBeVisible();
 
-    /* 远程端再改：watch 增量到达后进入冲突态，不静默覆盖本地缓冲。 */
-    await writeFile(remoteFile, 'remote draft v2');
+    /* 远程端再改：watch 增量到达后进入冲突态，不静默覆盖本地缓冲。
+       整份换上去：直接覆盖会先截断，网关若正好扫到空文件，裁决界面会停在打开时的那份空内容上。
+       暂存文件放在仓库外，不进回显清单。 */
+    await writeFile(`${root}.next`, 'remote draft v2');
+    await rename(`${root}.next`, remoteFile);
     const conflicts = workbench.locator('[data-action="remote-conflicts"]');
     await expect(conflicts).toBeVisible({ timeout: 30_000 });
     await expect(conflicts).toHaveText('远程冲突 (1)');
