@@ -43,13 +43,16 @@ const ready = { kind: 'ready', isolatedShell: true };
 const output = (sequence: number, data: string) => ({ kind: 'shell_output', sessionId: 'shell', sequence, data });
 
 function fixture() {
-  const fetcher = vi.fn(() => Promise.resolve(new Response(JSON.stringify({ token: 'memory-token' }))));
+  const fetcher = vi.fn(async (url: string) =>
+    url === `${target.address}/session` ? new Response() : Response.json({ token: 'memory-token' })
+  );
   vi.stubGlobal('fetch', fetcher);
   vi.stubGlobal('WebSocket', Socket);
   const gateways = new GatewayConnections();
   const write = vi.fn<(data: Uint8Array) => void>();
   const terminal = new RemoteTerminalSession(gateways, write);
-  return { fetcher, gateways, terminal, write };
+  const pairingRequests = () => fetcher.mock.calls.filter(([url]) => url === `${target.address}/pair`);
+  return { fetcher, gateways, terminal, write, pairingRequests };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -63,11 +66,11 @@ describe('远程终端', () => {
   });
 
   it('发送当前尺寸和键盘输入，分块发送 UTF-8 粘贴，按序交给 xterm 原始字节', async () => {
-    const { fetcher, terminal, write } = fixture();
+    const { pairingRequests, terminal, write } = fixture();
     await terminal.connect(target, 'code', size);
     const socket = Socket.active;
     expect(socket.url).toBe('wss://build.invalid/chat');
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(pairingRequests()).toHaveLength(1);
     socket.dispatchEvent(new Event('open'));
     socket.receive(ready);
     terminal.resize({ rows: 31, columns: 95 });
@@ -102,7 +105,7 @@ describe('远程终端', () => {
   });
 
   it('断线后用同一内存凭据续接，只追赶输出且绝不补发断线输入', async () => {
-    const { fetcher, terminal, write } = fixture();
+    const { pairingRequests, terminal, write } = fixture();
     await terminal.connect(target, 'code', size);
     const first = Socket.active;
     first.receive(ready);
@@ -126,7 +129,7 @@ describe('远程终端', () => {
     expect(terminal.status()).toBe('connected');
     expect(second.frames().at(-1)).toEqual({ kind: 'shell_resize', sessionId: 'shell', rows: 31, columns: 97 });
     expect(write.mock.calls.map(([bytes]) => [...bytes])).toEqual([[65], [66]]);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(pairingRequests()).toHaveLength(1);
     second.disconnect(1006);
     terminal.reconnect();
     Socket.active.disconnect(1008);
@@ -148,7 +151,7 @@ describe('远程终端', () => {
   });
 
   it('聊天与终端共用已配对的 WebSocket，分别释放通道', async () => {
-    const { fetcher, gateways, terminal, write } = fixture();
+    const { pairingRequests, gateways, terminal, write } = fixture();
     const shared: RemoteTarget = { ...target, capabilities: ['terminal', 'coding'] };
     const coding = new CodingSession(gateways);
     await coding.connectTarget({ entries: () => [shared] }, shared.id, 'code');
@@ -156,7 +159,7 @@ describe('远程终端', () => {
     socket.receive(ready);
     await terminal.connect(shared, '', size);
     expect(Socket.active).toBe(socket);
-    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(pairingRequests()).toHaveLength(1);
     socket.receive(start);
     socket.receive(output(1, 'QQ=='));
     expect(write).toHaveBeenCalledTimes(1);

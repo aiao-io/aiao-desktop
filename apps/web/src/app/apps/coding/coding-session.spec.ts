@@ -23,6 +23,15 @@ class Socket extends EventTarget {
   }
 }
 const tokenReply = () => new Response(JSON.stringify({ token: 'synthetic-value' }));
+
+function stubGatewayPairing() {
+  const pair = vi.fn<(url: string, options: RequestInit) => Promise<Response>>(async () => tokenReply());
+  vi.stubGlobal('fetch', (url: string, options: RequestInit) =>
+    url.endsWith('/session') ? Promise.resolve(new Response()) : pair(url, options)
+  );
+  return pair;
+}
+
 const pairingStore = () => ({
   remember: vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined),
   clear: vi.fn<() => Promise<unknown>>().mockResolvedValue(undefined)
@@ -334,13 +343,9 @@ describe('记住配对（ADESK-US-218）', () => {
     expect(pairing.remember).not.toHaveBeenCalled();
   });
   it('会话凭据失效不忘记已验证的配对码，重新配对被拒后才清除', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi
-        .fn()
-        .mockResolvedValueOnce(tokenReply())
-        .mockResolvedValueOnce(new Response(null, { status: 401 }))
-    );
+    stubGatewayPairing()
+      .mockResolvedValueOnce(tokenReply())
+      .mockResolvedValueOnce(new Response(null, { status: 401 }));
     vi.stubGlobal('WebSocket', Socket);
     const pairing = pairingStore();
     const session = new CodingSession(new GatewayConnections(), pairing);
@@ -769,13 +774,13 @@ it('非法设置帧与非法工作树路径不进入界面状态', async () => {
 });
 
 async function pairedSession() {
-  vi.stubGlobal('fetch', vi.fn().mockImplementation(tokenReply));
+  const pair = stubGatewayPairing();
   vi.stubGlobal('WebSocket', Socket);
   const session = new CodingSession();
   await session.connect('1234', 'code');
   const socket = Socket.latest;
   socket.frame({ kind: 'ready' });
-  return { session, socket };
+  return { session, socket, pair };
 }
 
 it('真机同步发送当前仓库和所选提交，确认成功后才推进远端版本', async () => {
@@ -1379,7 +1384,7 @@ it('文件预览能力单独协商，校验列表并隔离旧请求', async () =
 });
 
 it('用原配对重连回环网关并恢复当前回合的历史，保留输入草稿', async () => {
-  const { session, socket } = await pairedSession();
+  const { session, socket, pair } = await pairedSession();
   session.submit('Interrupted prompt');
   socket.frame({ kind: 'started', turnId: 'turn', sessionId: 'active-session' });
   socket.frame({ kind: 'text', turnId: 'turn', text: 'partial answer' });
@@ -1393,8 +1398,11 @@ it('用原配对重连回环网关并恢复当前回合的历史，保留输入�
   expect(replacement).not.toBe(socket);
   replacement.dispatchEvent(new Event('open'));
   expect(replacement.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'auth', token: 'synthetic-value' }));
-  expect(fetch).toHaveBeenCalledTimes(1);
   replacement.frame({ kind: 'ready' });
+  expect(pair).toHaveBeenCalledExactlyOnceWith(
+    'http://127.0.0.1:1234/pair',
+    expect.objectContaining({ method: 'POST' })
+  );
   expect(replacement.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'sessions', offset: 0 }));
   replacement.frame({ kind: 'sessions', offset: 0, rows: [{ id: 'active-session', title: 'Interrupted prompt' }] });
   expect(replacement.send).toHaveBeenLastCalledWith(

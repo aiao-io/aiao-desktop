@@ -15,9 +15,13 @@ class Socket extends EventTarget {
   }
 
   /** 网关接受认证。 */
-  ready() {
+  ready(capabilities: { screen?: boolean } = {}) {
     this.dispatchEvent(new Event('open'));
-    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ kind: 'ready' }) }));
+    this.frame({ kind: 'ready', ...capabilities });
+  }
+
+  frame(frame: GatewayFrame) {
+    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(frame) }));
   }
 
   drop(code = 1006) {
@@ -44,15 +48,19 @@ describe('同一网关共用一条连接', () => {
   let gateways: GatewayConnections;
   let codes: string[];
   let answer: (code: string) => Response | Promise<Response>;
+  let probe: (options: RequestInit) => Promise<Response>;
 
   beforeEach(() => {
     codes = [];
     Socket.opened = [];
     answer = code => Response.json({ token: `token-${code}` });
+    probe = async () => new Response();
     vi.stubGlobal('WebSocket', Socket);
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, { headers }: { headers: { Authorization: string } }) => {
+      vi.fn(async (url: string, options: RequestInit & { headers: { Authorization: string } }) => {
+        if (url === `${origin}/session`) return probe(options);
+        const { headers } = options;
         const code = headers.Authorization.replace('Bearer ', '');
         codes.push(code);
         return answer(code);
@@ -60,7 +68,10 @@ describe('同一网关共用一条连接', () => {
     );
     gateways = new GatewayConnections();
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
   const settle = () => new Promise(resolve => setTimeout(resolve));
 
@@ -153,5 +164,69 @@ describe('同一网关共用一条连接', () => {
     Socket.opened.at(-1)!.ready();
     expect(codes).toEqual(['one', 'two']);
     expect(coding.seen).toEqual(['ready']);
+  });
+
+  it('共享连接用会话凭据探测延迟，顶栏断开后停止探测和重连', async () => {
+    vi.useFakeTimers();
+    const session = vi
+      .fn<(options: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(new Response())
+      .mockRejectedValueOnce(new TypeError('offline'));
+    probe = session;
+    const terminal = listener();
+    const connection = gateways.join(origin, 'one', 'terminal', terminal)!;
+    expect(gateways.connectDesktop(origin, '')).toBe(true);
+    expect(gateways.status()).toEqual([{ address: origin, state: 'connecting', latency: undefined, apps: [] }]);
+    await connection.opened;
+    expect(session).not.toHaveBeenCalled();
+    Socket.opened[0].ready();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(gateways.status()[0]).toMatchObject({ state: 'connected', latency: expect.any(Number) });
+    expect(session).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ headers: { Authorization: 'Bearer token-one' } })
+    );
+
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(gateways.status()[0]).toMatchObject({ state: 'connected', latency: null });
+    gateways.disconnectDesktop(origin);
+    expect(terminal.seen).toEqual(['ready', 'lost:disconnected']);
+    expect(gateways.status()[0]).toMatchObject({ state: 'disconnected', latency: undefined });
+    expect(connection.reconnect()).toBe(false);
+    await vi.advanceTimersByTimeAsync(8_000);
+    expect(session).toHaveBeenCalledTimes(2);
+    expect(codes).toEqual(['one']);
+    connection.close();
+    expect(gateways.status()).toEqual([]);
+  });
+
+  it('顶栏显示授权应用、复用缓存图标，撤回授权后忽略迟到的目录', async () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
+    const app = { id: 'com.example.editor', name: 'Editor' };
+    const icon = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mNg+A8AAwIB/3sTTosAAAAASUVORK5CYII=';
+    const catalog = [{ ...app, icon: `data:image/png;base64,${icon}` }];
+
+    expect(gateways.connectDesktop(origin, 'one')).toBe(true);
+    await vi.waitFor(() => expect(Socket.opened).toHaveLength(1));
+    const socket = Socket.opened[0];
+    socket.ready({ screen: true });
+    expect(socket.send).toHaveBeenLastCalledWith(JSON.stringify({ kind: 'screen_watch' }));
+    socket.frame({ kind: 'screen_state', enabled: true });
+    const first: GatewayFrame = JSON.parse(socket.send.mock.lastCall![0]);
+    expect(first).toEqual({ kind: 'screen_catalog', requestId: expect.any(String) });
+    socket.frame({ ...first, apps: [null, { id: '' }, { ...app, icon }] });
+    expect(gateways.status()[0].apps).toEqual(catalog);
+    expect(storage.get(`gateway-app-icon:${origin}:${app.id}`)).toBe(icon);
+
+    socket.frame({ kind: 'screen_state', enabled: true });
+    const second: GatewayFrame = JSON.parse(socket.send.mock.lastCall![0]);
+    expect(second.requestId).not.toBe(first.requestId);
+    socket.frame({ ...second, apps: [app] });
+    expect(gateways.status()[0].apps).toEqual(catalog);
+
+    socket.frame({ kind: 'screen_state', enabled: false });
+    socket.frame({ ...second, apps: [app] });
+    expect(gateways.status()[0].apps).toEqual([]);
+    gateways.disconnectDesktop(origin);
   });
 });
