@@ -220,7 +220,7 @@ describe('同一网关共用一条连接', () => {
 
     socket.frame({ kind: 'screen_state', enabled: true });
     const second: GatewayFrame = JSON.parse(socket.send.mock.lastCall![0]);
-    expect(second.requestId).not.toBe(first.requestId);
+    expect(second['requestId']).not.toBe(first['requestId']);
     socket.frame({ ...second, apps: [app] });
     expect(gateways.status()[0].apps).toEqual(catalog);
 
