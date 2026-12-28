@@ -114,7 +114,7 @@ test('原生管理界面：键盘查看帮助、配置、启动、重发、撤�
   assert.equal(await page.getByLabel('模型 API Key').getAttribute('type'), 'password');
   await button('高级设置').press('Space');
   const origin = page.getByLabel('允许配对的桌面来源');
-  assert.equal(await origin.inputValue(), '');
+  assert.equal(await origin.inputValue(), 'https://desktop.aiao.io');
   await origin.fill('http://localhost:4410/');
   await base.fill(provider.env.ANTHROPIC_BASE_URL);
   const check = button('读取模型列表');
@@ -400,6 +400,9 @@ test(
     await page.goto(nativePage);
     assert.ok(await page.getByLabel('模型 API Key').isHidden());
     assert.ok(await page.getByRole('checkbox', { name: '远程窗口' }).isChecked());
+    /* 来源默认是正式桌面；这一条走本人清空来源的路径。 */
+    await page.getByRole('button', { name: '高级设置', exact: true }).press('Space');
+    await page.getByLabel('允许配对的桌面来源').fill('');
     await page.getByRole('button', { name: '启动服务', exact: true }).press('Enter');
 
     const panel = page.getByRole('region', { name: '远程窗口' });
