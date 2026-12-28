@@ -459,10 +459,10 @@ async function prepareCoding() {
 field('service-coding').addEventListener('change', prepareCoding);
 field('service-screen').addEventListener('change', showAuth);
 
-function showProgress({ payload: { component, received, total } }) {
+function showProgress({ payload: { component, host, received, total } }) {
   field('transfer').hidden = false;
   field('progress').value = Math.floor((received / total) * 100);
-  const stage = received === total ? `正在校验并安装 ${component}…` : `正在下载 ${component}…`;
+  const stage = received === total ? `正在校验并安装 ${component}…` : `正在从 ${host} 下载 ${component}…`;
   if (field('stage').textContent !== stage) field('stage').textContent = stage;
   const mib = size => (size / 1024 / 1024).toFixed(1);
   field('amount').textContent = `${mib(received)} / ${mib(total)} MiB`;

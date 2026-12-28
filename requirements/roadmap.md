@@ -13,7 +13,7 @@
 5. **[桌面小组件管理](stories/desktop/ADESK-US-216-desktop-widgets.md)**：已完成右键移除、编辑模式、换序和配置持久化；验收见故事与[台账](verification-report.md)。
 6. **[ADESK-US-133 本地模型聊天](stories/desktop/ADESK-US-133-local-chat.md)**：`main-RPPY4NCI.js` 已复验桌面 Chrome 四个真实 WebGPU 模型的加载与生成、缓存重开和缺失缓存负例。[完整取证](evidence/2026-12-06/local-chat-webgpu-maps-streamline.json)。结论只适用于该正式 Web 产物，不代替原生 WebView 或整机断网。
 7. **[ADESK-US-219 远程文件管理](stories/application/ADESK-US-219-remote-files.md)**：2026-12-14 按设计稿 Q1～Q8 拍板立项（[D-35](decisions.md#d-35远程文件管理的协议与授权边界)）。阶段 A 本机档（网关授权目录与裁决、索引游标、浏览预览、复制到本地与远程内复制）2026-12-14 已通过，阶段 B 的上传与整理同日在本机档跑通，依赖 [ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 阶段 A 的目标登记与连接底座；阶段 B 的上传、整理与局域网延迟与 US-213/214/215 的异机验收一起排。
-8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）代码已完成，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测；随 Mica 提供给用户之前，必须先用 Apple 开发者证书签名并公证。阶段 B（局域网，可操作）排在 US-213 的异机连接之后，开工前先补测局域网延迟，并要先有 Apple 开发者证书、给图形版 Mica 补上局域网 HTTPS。
+8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）代码已完成，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。往后的顺序见[远程窗口与网关](#远程窗口与网关2026-12-28)。
 
 后续 overlay 修复产物 `main-UOEFY5E5.js` 已通过[本机双域隔离、线上 Aiao Code 嵌入、字节门禁与发布 dry-run](evidence/2026-12-05/web-release-overlay-preflight.json)。同指纹的[独立 Brotli 冷启动](evidence/2026-12-05/launch-latency-overlay-candidate.json) P95 2973 ms（30 次），通过 3000 ms 门槛；[产品聚合门禁](evidence/2026-12-05/product-verify-overlay.json)在 US-214 AC#14 失败，未发布。修复 Git 提交与快照字节读取竞争后，[聚合重跑](evidence/2026-12-05/product-verify-overlay-race.json)中 US-214 AC#14 与宿主页 5/5 通过；全量仍因真实 Docker 终端用例在发送首条命令时失败而未通过。只读复验确认既有生产版在普通 HTTP 下与已发布摘要一致，但 Chromium 收到的自定义域入口仍被改写。[复验证据](evidence/2026-12-05/web-release-production-edge-recheck.json)；[发布说明](../README.md#发布)登记了只排除此域名、先验旧版再发新版的顺序。
 
@@ -26,6 +26,25 @@
 12 月 5 日生产配置复验：Finder 拆包后在开机阶段并行预热，Terminal 样式按需加载；现有首屏与组件样式预算均无告警，冷启动门槛仍达成。[测量与回归](evidence/2026-12-05/first-load-budget.json)。已补齐 [SQLite worker 归因与字节门禁](evidence/2026-12-05/sqlite-worker-attribution.json)，以及 [PWA 安装暖缓存与断网首次打开](evidence/2026-12-05/pwa-install-cache.json) 的独立正反验收；另验证了[浏览器实际安装登记和独立窗口离线重开](evidence/2026-12-05/pwa-standalone-reopen.json)。[固定基线复验](evidence/2026-12-05/boot-catalog-boundary.json)确认磁盘工具恢复提示不占开机链；最终候选也已按标准口径[独立复测启动耗时](evidence/2026-12-05/launch-latency-current-candidate.json)。以上未纳入生产发布。
 
 2026-12-06 合入上游备忘录与 Dock 改动后，本机生成新 Web 入口 `main-PAKCHRAE.js`。[合并后定向回归](evidence/2026-12-06/desktop-notes-dock-upstream-integration.json)通过：Web 单测 3071/3071、E2E 单测 108/108，Chromium 的备忘录、桌面外壳和备份三组均一次通过。同一固定入口本机嵌入真实线上 Aiao Code [9/9、无桌面或应用错误](evidence/2026-12-06/web-notes-dock-live-aiao-code.json)，未发布桌面。此前 `main-6JRYQMC3.js` 的性能、完整产品与原生回执不可沿用为新入口的验收结果。 [冻结全仓及新入口只读本机预检](evidence/2026-12-06/workspace-affected-frozen-pre-notes-dock.json)分别绑定各自提交和产物；新入口测试了 638 个发布文件、双回环 6 次响应与数据隔离，未发布。 新入口[产品门禁](evidence/2026-12-06/product-verify-notes-dock-candidate.json)未通过；[独立 Brotli 冷启动](evidence/2026-12-06/launch-latency-notes-dock-candidate.json)通过（P95 2892 ms）。 同一新版 `main-2EYMPIV3.js` 的本机 dry-run 通过，无上传；回环桌面固定入口嵌入真实线上 Aiao Code **9/9**。[固定产物及浏览器回执](evidence/2026-12-06/web-update-guidance-release-preflight.json)。 同一冻结产物的[双回环来源隔离](evidence/2026-12-06/web-update-guidance-local-domains.json)通过，不抵扣线上双域。 新版[产品门禁及独立冷启动](evidence/2026-12-06/product-verify-update-guidance-candidate.json)分别通过／通过。 [该冻结提交的全仓 affected](evidence/2026-12-06/workspace-affected-update-guidance-candidate.json)通过。 快进后新入口 `main-PTWH67XJ.js` 的[定向复验](evidence/2026-12-06/post-f84bcf24a-targeted-verification.json)未全通过；不沿用旧全仓回执。 Finder 分栏左键回归随后[修复并复验](evidence/2026-12-06/finder-column-parent-keyboard-regression.json)。 [冷启动、Aiao Code 离线与最新托管头预检](evidence/2026-12-06/finder-and-release-sync-verification.json)分别绑定两个产物，尚未发布。 新构建的[产品总门禁](evidence/2026-12-06/finder-and-release-sync-product-gate.json)未通过。 修正废纸篓及截图样例假设后，[同一冻结构建对应的产品复验](evidence/2026-12-06/sample-smoke-fix-product-gate.json)未通过。
+
+## 远程窗口与网关（2026-12-28）
+
+目标是在一台 Mac 上看到并操作另一台 Mac 的应用窗口。先收好两个未合并的分支，再做跨机配对和鼠标键盘。正式签名优先级低，放在最后。
+
+| 顺序 | 工作                                                                                                                                                       | 依赖                                                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| 1    | 合并 [#40](https://github.com/aiao-io/aiao-desktop/pull/40)：从顶栏连接 Mica。合并前把允许配对的来源默认值改回正式桌面                                     | 无                                                          |
+| 2    | 收尾 [#48](https://github.com/aiao-io/aiao-desktop/pull/48)：从 main 另开分支，只取日历聚焦测试和引擎检查的触发路径，然后关闭原 PR。属于工程维护，不立故事 | 无，可与第 1 项并行                                         |
+| 3    | US-220 的[菜单与输入法原型](stories/application/ADESK-US-220-remote-window.md#阶段-b-开工前的原型)，同时补测局域网延迟                                     | 菜单与输入法一台 Mac 即可；延迟要两台                       |
+| 4    | [ADESK-US-221 跨机配对](stories/application/ADESK-US-221-gateway-pairing-code.md)：可手抄的短配对码、次数限制与来源限制                                    | 第 1 项（改的是同一段配对代码）                             |
+| 5    | US-220 阶段 B：局域网连接、鼠标键盘、菜单与查看期间不熄屏                                                                                                  | 第 3、4 项；US-213 的异机连接；图形版 Mica 支持局域网 HTTPS |
+| 6    | [ADESK-US-222 画面信息与诊断复制](stories/application/ADESK-US-222-remote-window-diagnostics.md)                                                           | 第 1、5 项                                                  |
+| 7    | [ADESK-US-014 Mica 安装包的正式签名与发布检查](stories/platform/ADESK-US-014-mica-signed-release.md)                                                       | 第 5 项；Apple Developer Program 与证书                     |
+
+- 第 3 项的结论会决定第 5 项怎么采集画面，做不到时先改验收标准，不直接开工。
+- 第 3、4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
+- 第 7 项完成之前，带远程窗口的 Mica 只供自己试用，不提供给其他用户（[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
+- 经 Tailscale 跨网络连接还没有决定，留在[后续方向](future-requirements.md#候选方向)，不在这个顺序里。
 
 ## 自动完成增量（2026-11-17）
 

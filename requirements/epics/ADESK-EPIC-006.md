@@ -23,7 +23,9 @@ Aiao Desktop 作为本地控制面和仿真显示面，让用户在当前桌面�
 - [ ] 仅向本地回显远程工作区未提交变更，git 提交后清理 overlay 数据（[ADESK-US-214](../stories/application/ADESK-US-214-working-tree-overlay-sync.md)）。
 - [ ] 在桌面 Terminal 里连接远程目标执行命令，与客户端、编辑器回显共同组成远程控制面（[ADESK-US-215](../stories/application/ADESK-US-215-remote-terminal.md)）。
 - [ ] 在桌面浏览、预览、复制与整理授权远程目录里的文件（[ADESK-US-219](../stories/application/ADESK-US-219-remote-files.md)）。
-- [ ] 经被控端本人限时开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)）。
+- [ ] 经被控端本人限时开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)），画面异常时能查看并复制诊断信息（[ADESK-US-222](../stories/application/ADESK-US-222-remote-window-diagnostics.md)）。
+- [ ] 两台电脑之间能手动输入短配对码完成配对，桌面来源默认受限（[ADESK-US-221](../stories/application/ADESK-US-221-gateway-pairing-code.md)）。
+- [ ] 提供给用户的 Mica 安装包都经过正式签名与公证，不合格的包发不出来（[ADESK-US-014](../stories/platform/ADESK-US-014-mica-signed-release.md)）。
 
 ## 故事
 
@@ -37,6 +39,9 @@ Aiao Desktop 作为本地控制面和仿真显示面，让用户在当前桌面�
 - [ADESK-US-218 cladue 记住配对](../stories/application/ADESK-US-218-cladue-remember-pairing.md) (Medium)
 - [ADESK-US-219 远程文件管理：浏览、操作与复制](../stories/application/ADESK-US-219-remote-files.md) (High)
 - [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](../stories/application/ADESK-US-220-remote-window.md) (High)
+- [ADESK-US-221 跨机配对：可手抄的配对码与桌面来源限制](../stories/application/ADESK-US-221-gateway-pairing-code.md) (High)
+- [ADESK-US-222 远程窗口的画面信息与诊断复制](../stories/application/ADESK-US-222-remote-window-diagnostics.md) (Low)
+- [ADESK-US-014 Mica 安装包的正式签名与发布检查](../stories/platform/ADESK-US-014-mica-signed-release.md) (Low)
 
 ## 非目标
 
