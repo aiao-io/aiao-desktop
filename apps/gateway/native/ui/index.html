@@ -251,9 +251,10 @@
             <button aria-expanded="false" tabindex="0" type="button">首次启动需要下载什么？</button>
           </ui-collapsible-trigger>
           <ui-collapsible-panel hidden keep-mounted>
+            <p>优先使用签名、版本和架构匹配的本机 Node.js 与 Claude Code。没有兼容版本时才下载，合计最多约 185 MiB。</p>
             <p>
-              优先使用签名、版本和架构匹配的本机 Node.js 与 Claude Code。没有兼容版本时，分别从 nodejs.org 和 npm
-              官方仓库下载，合计最多约 175 MiB。
+              系统时区在中国大陆时先用国内镜像（npmmirror、华为云），其他地区先用 nodejs.org 和 npm
+              官方仓库。太慢或中断会自动换源，接着已下载的部分继续。无论从哪里下载，内容都要与安装包内的校验值一致。
             </p>
             <p>不会覆盖已有安装。下载失败时，请检查网络和可用磁盘空间，再点「重试」。已校验的组件无需重新下载。</p>
           </ui-collapsible-panel>

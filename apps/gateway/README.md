@@ -43,7 +43,14 @@
 DMG 约 8–9 MiB，包含界面、网关和 SDK 的 JavaScript 部分，不含 Node.js 和 Claude Code 二进制文件。Mica 分别检查这两个组件，优先使用签名、架构和版本符合要求的本机程序，其次使用已校验的缓存。两项都满足时，准备环境不需要联网。模型请求仍需能连接所配置的服务。
 
 - 本机复用要求发行方签名及当前架构，Node.js 26.x，Claude Code 2.1.x 且不低于 2.1.346。检查 `~/.local/bin`、`/opt/homebrew/bin`、`/usr/local/bin` 及 nvm 和 Volta 的默认 Node 版本目录。不加载 shell 配置，脚本包装器和未经发行方签名的版本不会被执行。
-- 缺少兼容版本时，Mica 自动从 `nodejs.org` 下载 Node.js（约 29–31 MiB），从 `registry.npmjs.org` 下载 SDK 对应的 Claude Code（约 142–143 MiB）。两项都缺时合计约 172–173 MiB。页面显示当前组件和进度；失败请检查网络与磁盘空间，点「重试」，已经装好的组件不用重下。
+- 缺少兼容版本时，Mica 自动下载 Node.js（约 29–31 MiB）和 SDK 对应的 Claude Code（约 142–153 MiB）。两项都缺时合计不超过约 185 MiB。页面显示当前组件、下载源和进度；失败请检查网络与磁盘空间，点「重试」，已经装好的组件不用重下。
+- 下载源按系统时区排先后，不查询 IP 归属地。每秒不到 256 KiB 持续 15 秒，或连接中断，就换下一个源并接着已下载的部分继续；全都慢时再来一轮，只要还在传就等它下完。
+
+  | 系统时区 | Node.js                                     | Claude Code                                              |
+  | -------- | ------------------------------------------- | -------------------------------------------------------- |
+  | 中国大陆 | `cdn.npmmirror.com` → 华为云 → `nodejs.org` | `registry.npmmirror.com` → 华为云 → `registry.npmjs.org` |
+  | 其他地区 | `nodejs.org` → `cdn.npmmirror.com` → 华为云 | `registry.npmjs.org` → `registry.npmmirror.com` → 华为云 |
+
 - 下载归档及解压后的程序都要符合安装包内的 SHA-256。缓存位于 `~/Library/Application Support/io.aiao.gateway/runtime/`，不修改系统安装和 PATH。退出 Mica 后可以删除该目录回收空间；下次启动时会按需重新下载。
 
 ### 已登录 Claude，为什么还要密钥？
@@ -67,7 +74,7 @@ DMG 约 8–9 MiB，包含界面、网关和 SDK 的 JavaScript 部分，不含 
 ```bash
 pnpm nx run aiao-desktop-gateway:native-test
 pnpm nx run aiao-desktop-gateway:native-pack
-MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke # 可选：从空缓存实测两项官方下载
+MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke # 可选：从空缓存实测官方源和每个镜像
 pnpm nx run aiao-desktop-gateway:native-publish --dry-run
 pnpm nx run aiao-desktop-gateway:native-publish
 ```

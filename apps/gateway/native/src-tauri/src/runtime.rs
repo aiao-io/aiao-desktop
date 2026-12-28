@@ -1,4 +1,4 @@
-//! Mica 的两个原生依赖分别选择：受信的本机版本 → 已校验缓存 → 官方固定归档。
+//! Mica 的两个原生依赖分别选择：受信的本机版本 → 已校验缓存 → 固定归档（官方源或镜像，摘要相同才用）。
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -13,9 +13,34 @@ use std::{
 use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
 const DISK: &str = "无法写入运行环境，请检查磁盘空间和目录权限。";
-const NETWORK: &str = "下载未完成，请检查网络是否能访问 nodejs.org 和 registry.npmjs.org。";
+const NETWORK: &str = "下载未完成，官方源和镜像都没有下完。请检查网络后重试。";
 const INVALID: &str = "运行环境校验失败，未使用下载的文件。请重试。";
 const MANIFEST: &str = "安装清单无效，请重新安装 Mica。";
+
+const CURL: &str = "/usr/bin/curl";
+/// 每秒低于这个字节数就换下一个源。
+const SLOW: u32 = 256 * 1024;
+
+const NODE: &str = "https://nodejs.org/dist/";
+const NPM: &str = "https://registry.npmjs.org/";
+/// 官方源在 Cloudflare 的全球节点上，只有中国大陆明显偏慢，也只有那里有同时带这两份归档的公共镜像。
+/// 新增镜像前先核对它有固定的版本、支持 Range；按官方地址的前缀替换。
+const MIRRORS: [(&str, [&str; 2]); 2] = [
+    (
+        NODE,
+        [
+            "https://cdn.npmmirror.com/binaries/node/",
+            "https://repo.huaweicloud.com/nodejs/",
+        ],
+    ),
+    (
+        NPM,
+        [
+            "https://registry.npmmirror.com/",
+            "https://repo.huaweicloud.com/repository/npm/",
+        ],
+    ),
+];
 
 type Result<T> = std::result::Result<T, &'static str>;
 
@@ -154,43 +179,58 @@ fn private_file(path: &Path) -> Result<File> {
         .map_err(|_| DISK)
 }
 
-async fn download(item: &Component, archive: &Path, progress: impl Fn(u64)) -> Result<()> {
-    let mut output = private_file(archive)?;
-    let mut curl = Command::new("/usr/bin/curl")
+/// 按系统时区判断，不查询 IP 归属地。判断错了也只影响先后，慢的源会被换掉。
+fn in_china(zone: &Path) -> bool {
+    ["Asia/Shanghai", "Asia/Urumqi"]
+        .iter()
+        .any(|name| zone.ends_with(name))
+}
+
+fn sources(official: &str, china: bool) -> Vec<String> {
+    let mut urls = vec![official.to_owned()];
+    for (prefix, mirrors) in MIRRORS {
+        if let Some(path) = official.strip_prefix(prefix) {
+            urls.extend(mirrors.map(|mirror| format!("{mirror}{path}")));
+        }
+    }
+    if china {
+        urls.rotate_left(1);
+    }
+    urls
+}
+
+/// 从一个源下载，接着 output 里已有的部分继续。返回 NETWORK 时已下载的部分仍可用，返回 INVALID 时不可用。
+async fn fetch(
+    curl: &str,
+    url: &str,
+    slowest: u32,
+    size: u64,
+    output: &mut File,
+    progress: &impl Fn(u64),
+) -> Result<()> {
+    let mut received = output.metadata().map_err(|_| DISK)?.len();
+    let mut child = Command::new(curl)
         .env_clear()
-        .args([
-            "--disable",
-            "--proto",
-            "=https",
-            "--fail",
-            "--silent",
-            "--connect-timeout",
-            "20",
-            "--speed-limit",
-            "1024",
-            "--speed-time",
-            "45",
-            "--max-time",
-            "1800",
-            "--url",
-            &item.url,
-        ])
+        .args(["--disable", "--proto", "=https", "--fail", "--silent"])
+        .args(["--location", "--max-redirs", "3"])
+        .args(["--connect-timeout", "10", "--max-time", "1800"])
+        .args(["--speed-time", "15", "--speed-limit", &slowest.to_string()])
+        .args(["--continue-at", &received.to_string(), "--url", url])
         .kill_on_drop(true)
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|_| NETWORK)?;
-    let mut stream = curl.stdout.take().ok_or(NETWORK)?;
+    let mut stream = child.stdout.take().ok_or(NETWORK)?;
     let mut buffer = vec![0; 65536];
-    let mut received = 0;
-    let mut reported = 0;
-    progress(0);
+    let mut reported = received;
+    progress(received);
     loop {
         let n = stream.read(&mut buffer).await.map_err(|_| NETWORK)?;
         if n == 0 {
             break;
         }
         received += n as u64;
-        if received > item.size {
+        if received > size {
             return Err(INVALID);
         }
         output.write_all(&buffer[..n]).map_err(|_| DISK)?;
@@ -199,11 +239,61 @@ async fn download(item: &Component, archive: &Path, progress: impl Fn(u64)) -> R
             reported = received;
         }
     }
-    if !curl.wait().await.is_ok_and(|exit| exit.success()) || received != item.size {
-        return Err(NETWORK);
+    let finished = child.wait().await.is_ok_and(|exit| exit.success());
+    if received == size {
+        progress(received);
+        return Ok(());
     }
-    progress(received);
-    Ok(())
+    // 正常结束却不够长：有的镜像对不存在的文件返回 200 的网页。
+    Err(if finished { INVALID } else { NETWORK })
+}
+
+/// 依次尝试各个源。第一轮太慢就换；都慢时再来一轮，只要还在传就等它下完。
+async fn download(
+    curl: &str,
+    urls: &[String],
+    item: &Component,
+    directory: &Path,
+    target: &Path,
+    progress: impl Fn(&str, u64),
+) -> Result<()> {
+    let archive = directory.join("archive.part");
+    let part = directory.join("executable.part");
+    let clean = || {
+        let _ = fs::remove_file(&archive);
+        let _ = fs::remove_file(&part);
+    };
+    let attempt = async {
+        clean();
+        let mut output = private_file(&archive)?;
+        let mut failure = NETWORK;
+        for slowest in [SLOW, 1024] {
+            for url in urls {
+                let report = |received| progress(url, received);
+                let mut result = fetch(curl, url, slowest, item.size, &mut output, &report).await;
+                if result.is_ok() {
+                    result = install(item, &archive, &part, target).await;
+                }
+                match result {
+                    Err(NETWORK) => failure = NETWORK,
+                    Err(INVALID) => {
+                        failure = INVALID;
+                        clean();
+                        output = private_file(&archive)?;
+                    }
+                    done => return done,
+                }
+            }
+            // 一个字节都没有收到，说明是连不上而不是慢，不必再等一轮。
+            if output.metadata().map_err(|_| DISK)?.len() == 0 {
+                break;
+            }
+        }
+        Err(failure)
+    };
+    let result = attempt.await;
+    clean();
+    result
 }
 
 async fn install(item: &Component, archive: &Path, part: &Path, target: &Path) -> Result<()> {
@@ -234,6 +324,7 @@ async fn resolve(
     item: &Component,
     paths: Vec<PathBuf>,
     cache: &Path,
+    urls: &[String],
     report: &impl Fn(Value),
 ) -> Result<(PathBuf, &'static str)> {
     for candidate in paths {
@@ -256,28 +347,18 @@ async fn resolve(
         fs::set_permissions(&target, Permissions::from_mode(0o700)).map_err(|_| DISK)?;
         return Ok((target, "cache"));
     }
-    let archive = directory.join("archive.part");
-    let part = directory.join("executable.part");
-    let clean = || {
-        let _ = fs::remove_file(&archive);
-        let _ = fs::remove_file(&part);
-    };
-    clean();
     let component = if name == "node" {
         "Node.js"
     } else {
         "Claude Code"
     };
-    let progress = |received| {
-        report(json!({"component": component, "received": received, "total": item.size}))
+    let progress = |url: &str, received| {
+        let host = url.split('/').nth(2);
+        report(
+            json!({"component": component, "host": host, "received": received, "total": item.size}),
+        )
     };
-    let result = async {
-        download(item, &archive, progress).await?;
-        install(item, &archive, &part, &target).await
-    }
-    .await;
-    clean();
-    result?;
+    download(CURL, urls, item, &directory, &target, progress).await?;
     Ok((target, "download"))
 }
 
@@ -290,12 +371,8 @@ pub async fn prepare(
     let manifest: Manifest =
         serde_json::from_slice(&fs::read(root.join("runtime.json")).map_err(|_| MANIFEST)?)
             .map_err(|_| MANIFEST)?;
-    if !manifest.node.url.starts_with("https://nodejs.org/dist/")
-        || !manifest
-            .claude
-            .url
-            .starts_with("https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-")
-    {
+    let claude = format!("{NPM}@anthropic-ai/claude-agent-sdk-darwin-");
+    if !manifest.node.url.starts_with(NODE) || !manifest.claude.url.starts_with(&claude) {
         return Err(MANIFEST);
     }
     for item in [&manifest.node, &manifest.claude] {
@@ -306,11 +383,13 @@ pub async fn prepare(
             return Err(MANIFEST);
         }
     }
+    let china = fs::read_link("/etc/localtime").is_ok_and(|zone| in_china(&zone));
     let (node, node_source) = resolve(
         "node",
         &manifest.node,
         candidates(home, "node"),
         cache,
+        &sources(&manifest.node.url, china),
         &report,
     )
     .await?;
@@ -319,6 +398,7 @@ pub async fn prepare(
         &manifest.claude,
         candidates(home, "claude"),
         cache,
+        &sources(&manifest.claude.url, china),
         &report,
     )
     .await?;
@@ -387,8 +467,111 @@ mod tests {
         fs::remove_dir_all(root).unwrap();
     }
 
+    #[test]
+    fn mirrors_come_first_only_in_mainland_china() {
+        let zone = |name| in_china(&Path::new("/var/db/timezone/zoneinfo").join(name));
+        assert!(zone("Asia/Shanghai") && zone("Asia/Urumqi"));
+        assert!(!zone("Asia/Hong_Kong") && !zone("America/New_York"));
+        let node = "https://nodejs.org/dist/v26.13.0/node.tar.xz";
+        assert_eq!(
+            sources(node, true),
+            [
+                "https://cdn.npmmirror.com/binaries/node/v26.13.0/node.tar.xz",
+                "https://repo.huaweicloud.com/nodejs/v26.13.0/node.tar.xz",
+                node,
+            ]
+        );
+        let claude = "https://registry.npmjs.org/@anthropic-ai/sdk/-/sdk-1.tgz";
+        assert_eq!(
+            sources(claude, false),
+            [
+                claude,
+                "https://registry.npmmirror.com/@anthropic-ai/sdk/-/sdk-1.tgz",
+                "https://repo.huaweicloud.com/repository/npm/@anthropic-ai/sdk/-/sdk-1.tgz",
+            ]
+        );
+    }
+
+    // 用假的 curl 固定每个源的表现：slow 传 100 字节后因太慢退出，page 返回短网页，
+    // forged 长度对而内容不对，down 连不上，good 从要求的位置传完。
+    #[test]
+    fn switching_sources_resumes_and_never_installs_other_content() {
+        let root = std::env::temp_dir().join(format!("mica-switch-{}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        fs::write(root.join("node"), vec![b'n'; 4096]).unwrap();
+        let good = root.join("good");
+        let packed = std::process::Command::new("/usr/bin/tar")
+            .args(["-cf", "good", "node"])
+            .current_dir(&root)
+            .status();
+        assert!(packed.unwrap().success());
+        let archive = fs::read(&good).unwrap();
+        let curl = root.join("curl");
+        fs::write(
+            &curl,
+            r#"#!/bin/sh
+cd "${0%/*}"
+while [ "$1" != --continue-at ]; do shift; done
+echo "$2 $4" >> log
+rest() { /usr/bin/tail -c +"$(($1 + 1))" good; }
+case $4 in
+  slow) rest "$2" | /usr/bin/head -c 100; exit 28 ;;
+  page) echo '<html>' ;;
+  forged) rest "$2" | /usr/bin/tr n x ;;
+  down) exit 7 ;;
+  good) rest "$2" ;;
+esac
+"#,
+        )
+        .unwrap();
+        fs::set_permissions(&curl, Permissions::from_mode(0o700)).unwrap();
+        let item = Component {
+            url: String::new(),
+            member: "node".into(),
+            version: "26.13.0".into(),
+            size: archive.len() as u64,
+            sha256: format!("{:x}", Sha256::digest(&archive)),
+            executable: format!("{:x}", Sha256::digest(vec![b'n'; 4096])),
+        };
+        let target = root.join("installed");
+        let run = |urls: &[&str]| {
+            let _ = fs::remove_file(root.join("log"));
+            let _ = fs::remove_file(&target);
+            let urls: Vec<_> = urls.iter().map(|url| url.to_string()).collect();
+            let result = tauri::async_runtime::block_on(download(
+                curl.to_str().unwrap(),
+                &urls,
+                &item,
+                &root,
+                &target,
+                |_, _| (),
+            ));
+            assert_eq!(result.is_ok(), target.exists());
+            assert!(!root.join("archive.part").exists() && !root.join("executable.part").exists());
+            let log = fs::read_to_string(root.join("log")).unwrap();
+            (result, log.lines().collect::<Vec<_>>().join(", "))
+        };
+        assert_eq!(run(&["slow", "good"]), (Ok(()), "0 slow, 100 good".into()));
+        assert_eq!(run(&["page", "good"]), (Ok(()), "0 page, 0 good".into()));
+        assert_eq!(
+            run(&["slow", "forged", "good"]),
+            (Ok(()), "0 slow, 100 forged, 0 good".into())
+        );
+        assert_eq!(
+            run(&["slow", "down"]),
+            (Err(NETWORK), "0 slow, 100 down, 100 slow, 200 down".into())
+        );
+        assert_eq!(
+            run(&["down", "down"]),
+            (Err(NETWORK), "0 down, 0 down".into())
+        );
+        assert_eq!(run(&["forged"]), (Err(INVALID), "0 forged".into()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
     // 由 installed.spec.mjs 传入只读挂载目录和空的临时 HOME。常规冒烟复用构建归档，
-    // MICA_CHECK_DOWNLOADS=1 才访问真实下载源；两条路径都检查二次命中和本机优先级。
+    // MICA_CHECK_DOWNLOADS=1 才访问真实下载源，官方源和每个镜像各完整下载一遍；
+    // 两条路径都检查二次命中和本机优先级。
     #[test]
     #[ignore = "requires mounted Mica DMG"]
     fn mounted_runtime() {
@@ -402,15 +585,23 @@ mod tests {
                 let dir = cache.join(&item.executable);
                 let target = dir.join(name);
                 if std::env::var("MICA_CHECK_DOWNLOADS").as_deref() == Ok("1") {
-                    let last = std::sync::atomic::AtomicU64::new(0);
-                    let report = |progress: Value| {
-                        use std::sync::atomic::Ordering::Relaxed;
-                        let bytes = progress["received"].as_u64().unwrap();
-                        assert!(last.swap(bytes, Relaxed) <= bytes);
-                    };
-                    let (_, source) = resolve(name, &item, vec![], &cache, &report).await.unwrap();
-                    assert_eq!(source, "download");
-                    assert_eq!(last.into_inner(), item.size);
+                    for url in sources(&item.url, true) {
+                        let _ = fs::remove_file(&target);
+                        let started = std::time::Instant::now();
+                        let last = std::sync::atomic::AtomicU64::new(0);
+                        let report = |progress: Value| {
+                            use std::sync::atomic::Ordering::Relaxed;
+                            let bytes = progress["received"].as_u64().unwrap();
+                            assert!(last.swap(bytes, Relaxed) <= bytes);
+                        };
+                        let only = [url];
+                        let (_, source) = resolve(name, &item, vec![], &cache, &only, &report)
+                            .await
+                            .unwrap_or_else(|error| panic!("{}: {error}", only[0]));
+                        assert_eq!(source, "download");
+                        assert_eq!(last.into_inner(), item.size);
+                        println!("{:.1?} {}", started.elapsed(), only[0]);
+                    }
                 } else {
                     fs::create_dir_all(&dir).unwrap();
                     let archive = archives.join(item.url.rsplit('/').next().unwrap());
@@ -419,12 +610,12 @@ mod tests {
                         .unwrap();
                 }
                 let no_download = |_: Value| panic!("unexpected download");
-                let (path, source) = resolve(name, &item, vec![], &cache, &no_download)
+                let (path, source) = resolve(name, &item, vec![], &cache, &[], &no_download)
                     .await
                     .unwrap();
                 assert_eq!(source, "cache");
                 assert_eq!(path, target);
-                let (_, source) = resolve(name, &item, vec![path], &cache, &no_download)
+                let (_, source) = resolve(name, &item, vec![path], &cache, &[], &no_download)
                     .await
                     .unwrap();
                 assert_eq!(source, "local");

@@ -300,7 +300,9 @@ test('轻量版先准备运行环境；显示下载进度，失败时可用键�
           window.calls.push(request.action);
           if (request.action === 'prepare') {
             if (++attempt === 1) {
-              progress({ payload: { component: 'Claude Code', received: 5242880, total: 10485760 } });
+              progress({
+                payload: { component: 'Claude Code', host: 'mirror.test', received: 5242880, total: 10485760 }
+              });
               return new Promise((_, reject) => (window.fail = () => reject('下载失败，请检查网络。')));
             }
             return { node: 'local', claude: 'cache' };
@@ -316,7 +318,7 @@ test('轻量版先准备运行环境；显示下载进度，失败时可用键�
   const progress = page.getByRole('progressbar', { name: '运行环境下载进度' });
   await progress.waitFor();
   assert.equal(await progress.getAttribute('aria-valuenow'), '50');
-  await page.getByText(/正在下载 Claude Code/u).waitFor();
+  await page.getByText(/正在从 mirror\.test 下载 Claude Code/u).waitFor();
   assert.ok(await page.getByRole('button', { name: '启动服务' }).isHidden());
   assert.ok(!(await page.evaluate(() => window.calls.includes('auth'))));
   await page.evaluate(() => window.fail());
