@@ -59,7 +59,7 @@ aiao-desktop/
     └── check-*.mjs             # 需求与密钥门禁
 ```
 
-`aiao-desktop` 是产品聚合项目。`apps/web` 构建到仓库的 `dist/apps/web`，`apps/e2e` 从产物侧验收。数据由 aiao-io/rxdb 的 `@aiao/rxdb` 等平台包提供，集成协议由 `@aiao/orbit` 提供。Aiao Code 源码在 aiao-io/aiao-vscode 仓库的 `apps/aiao-vscode/`，本产品通过已登记的远程地址加载它。[依赖方向](AGENTS.md#依赖方向) · [产品拆分决策](requirements/decisions.md#d-02产品根目录与应用拆分)
+`aiao-desktop` 是产品聚合项目。`apps/web` 构建到仓库的 `dist/apps/web`，`apps/e2e` 从产物侧验收。数据由 aiao-io/aiao 的 `@aiao/rx` 等平台包提供，集成协议由 `@aiao/orbit` 提供。Aiao Code 源码在 aiao-io/aiao-vscode 仓库的 `apps/aiao-vscode/`，本产品通过已登记的远程地址加载它。[依赖方向](AGENTS.md#依赖方向) · [产品拆分决策](requirements/decisions.md#d-02产品根目录与应用拆分)
 
 `apps/web/src/app/apps/` 有 32 个子目录。`shelf/` 共用一个组件承载 Podcasts、TV、Books 三个 ID，`web-app/` 承载 Aiao Code 和将来安装的远程应用。Launchpad 与 Trash 在桌面外壳处理。[组件绑定](apps/web/src/app/apps/registry.ts) · [运行时登记表](apps/web/src/app/services/application-registry.ts) · [系统入口](apps/web/src/app/services/app-launcher.ts)
 
@@ -69,7 +69,7 @@ aiao-desktop/
 | ------------ | ---------------- | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `finder`     | Finder           | ✅ 已实现（当前范围） | 管理桌面虚拟磁盘。目录导航、搜索、导入导出、重命名、移动、废纸篓恢复与按文件类型打开。文件体存浏览器 OPFS。                                  | [源码](apps/web/src/app/apps/finder/finder.ts) · [文件管理](apps/e2e/src/groups/file-management.mjs)                                                       |
 | `github`     | GitHub Desktop   | ✅ 已实现（当前范围） | 浏览器工作区的版本管理，与 Terminal、Aiao Code 共用仓库。                                                                                    | [故事](requirements/stories/application/ADESK-US-209-github-opfs-workbench.md)                                                                             |
-| `coding`     | Remote Coding    | 🚧 本机链路已接通     | 独立聊天请求、提问回答与取消；不是远程终端，也不能编辑仓库。                                                                                 | [试用](gateway/README.md)                                                                                                                                  |
+| `coding`     | Remote Coding    | 🚧 本机链路已接通     | 独立聊天请求、提问回答与取消；不是远程终端，也不能编辑仓库。                                                                                 | [试用](apps/gateway/DEVELOPMENT.md)                                                                                                                        |
 | `podcasts`   | Podcasts         | ✅ 已实现（当前范围） | 搜索样例节目，在本地音频播放器中打开自己的文件。                                                                                             | [本地书架验收](apps/e2e/src/groups/media-shelves.mjs)                                                                                                      |
 | `tv`         | TV               | ✅ 已实现（当前范围） | 搜索样例影视目录，打开本机影片，解码失败后可重选。                                                                                           | [本地书架验收](apps/e2e/src/groups/media-shelves.mjs)                                                                                                      |
 | `books`      | Books            | ✅ 已实现（当前范围） | 搜索样例书目，阅读本机 UTF-8 文本和 Markdown 原文。                                                                                          | [本地书架验收](apps/e2e/src/groups/media-shelves.mjs)                                                                                                      |

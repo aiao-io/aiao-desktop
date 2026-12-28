@@ -1,5 +1,5 @@
-import { I18n } from '@aiao/rxdb-i18n';
-import { I18N } from '@aiao/rxdb-i18n-angular';
+import { I18n } from '@aiao/rx-i18n';
+import { I18N } from '@aiao/rx-i18n-angular';
 import { inject, type Provider } from '@angular/core';
 import { BehaviorSubject, type Subscription } from 'rxjs';
 
@@ -28,7 +28,7 @@ export function isGithubAppLanguage(value: unknown): value is GithubAppLanguage 
 export const githubAppLocale$ = new BehaviorSubject<string | null>(null);
 
 /**
- * GitHub 应用的独立 i18n 运行时：静态模式（不接 RxDB，语言偏好由 `Preferences` 单独持久化，
+ * GitHub 应用的独立 i18n 运行时：静态模式（不接 AiaoRx，语言偏好由 `Preferences` 单独持久化，
  * 不与桌面的 `I18nSettings` 单例冲突），复用桌面命名空间的目录——`apps.github.*` key 原样命中。
  *
  * - 语言为 `desktop` 时镜像桌面运行时：订阅 `locale$`，桌面切语言应用即时跟随；

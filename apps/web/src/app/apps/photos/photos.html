@@ -314,7 +314,7 @@
                     [attr.data-pstrip]="item.id"
                     [class.on]="item.id === photo.id"
                     (click)="open(item.id)"
-                    (keydown.enter)="open(item.id)"
+                    (keydown.enter)="$event.preventDefault(); open(item.id)"
                     tabindex="-1"
                   />
                 }

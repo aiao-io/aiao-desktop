@@ -35,6 +35,7 @@ export const upgradeProtection = {
   description: '降级保护、新旧标签页并存拒绝写入、损坏的库不静默修补、抹掉本地数据后重新开始',
   keys: [
     'upgradeProtection.newerDataShowsUpdateNotice',
+    'upgradeProtection.newerDataIgnoresShortcuts',
     'upgradeProtection.newerDataOffersNoErase',
     'upgradeProtection.newerDataNotWritten',
     'upgradeProtection.dataIntactAfterReturning',
@@ -67,6 +68,11 @@ export const upgradeProtection = {
     result.newerDataShowsUpdateNotice = (await problemTitle(desktop.page)).includes('needs to be updated');
     const newer = problemOf(desktop.page);
     result.newerDataOffersNoErase = (await newer.askErase.count()) === 0 && (await newer.reload.isVisible());
+    /* 拦截界面挡得住鼠标和焦点，桌面的快捷键也不能在它背后开东西。 */
+    await desktop.page.keyboard.press('Meta+Space');
+    await desktop.page.keyboard.press('Meta+Comma');
+    await desktop.page.waitForTimeout(500);
+    result.newerDataIgnoresShortcuts = (await desktop.page.locator('#spot, .win[data-app="settings"]').count()) === 0;
     await desktop.page.close();
     const afterNewer = await surgery(session, async db => ({
       preferences: await db.preferences(),

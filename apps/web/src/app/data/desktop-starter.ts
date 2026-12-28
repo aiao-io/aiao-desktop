@@ -1,4 +1,4 @@
-import type { TransactionExecutor } from '@aiao/rxdb';
+import type { TransactionExecutor } from '@aiao/rx';
 
 import { DesktopFile } from '../disk/desktop-file.entity';
 import { DATA_LOCATION_KEY, RESTORE_PENDING_KEY, dataLocation } from './desktop-data-location';
@@ -130,13 +130,16 @@ export function installInitialWorkspace(
       await host.discard(paths.database);
       await host.discard(paths.files);
     };
-    await recoverPendingRestore({ storage: stagingStorage, discard });
+    /* 启动时已先按落盘记录改正过指针，读不出记录就走不到这里。 */
+    const recorded = async () => [];
+    await recoverPendingRestore({ storage: stagingStorage, discard, recorded });
     if (storage.getItem(DATA_LOCATION_KEY) !== null || !(await host.isEmpty())) return false;
     const volume = await load();
     await restoreDesktopData(
       {
         storage: stagingStorage,
         discard,
+        recorded,
         prepare: generation => writeVolume(host, pathsFor(generation), volume),
         exclusiveWrite: task => host.exclusive(DATA_WRITE_LOCK, task),
         generation: host.generation

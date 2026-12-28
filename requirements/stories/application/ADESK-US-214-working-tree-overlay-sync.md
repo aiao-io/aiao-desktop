@@ -89,12 +89,13 @@ capabilities: []
 - 冲突语义对齐本仓库已接受的「同步冲突与 git 一致」决策：依托分支与工作树，冲突停在合并状态由用户裁决，不做 CRDT、不改进 LWW。引擎没有逐实体挂起冲突存储（`MERGE`/`DEFER` 整轮 fail-closed 回滚），v1 冲突走应用层：overlay 行冲突标志 + 裁决流，不依赖引擎 conflictResolver；overlay 行也避开默认 LWW（按 `createdAt` 决胜）。
 - 复制通道、大文件上限与断线补齐的具体选型见 [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)（传输走网关 WebSocket，宿主页 + 一次性票据，Q9 拍板；单文件超过 512 KiB 拒收并提示原因）。
 - 风险：内容哈希对重命名与 CRLF 的判定、`.gitignore` 外文件、大仓库变更捕获的性能；实现阶段以真实仓库规模验证。
+- 有登记分支的目标不用连上就能打开工作区面板。连接完成后面板保留，连接断开或换掉时收起，由[浏览器用例](../../../scripts/gateway-browser/overlay-repository.spec.mjs)守住。
 
 ## 实现文件
 
-- 网关从操作者选定的工作树读取 origin、分支与提交，通过已配对连接提供仓库身份。[读取工作树](../../../gateway/overlay-repository.mjs)
+- 网关从操作者选定的工作树读取 origin、分支与提交，通过已配对连接提供仓库身份。[读取工作树](../../../apps/gateway/src/core/overlay-repository.mjs)
 - 远程编码窗口按本地 GitHub 工作树的 origin 与分支列出匹配项。网关已验证工作树快照、路径版本增量、回执和按版本读取字节区间。桌面已支持手动刷新、250 ms 实时更新、持久化和校验后预览。远端提交后，已通过本地提交树核对 blob 并清理相应行。本地先提交的路径也能清理，重开桌面后继续抑制相同内容。双向推送与手动拉取已在同一真实 Git 裸库通过验收。[网关实测](../../evidence/2026-12-02/overlay-pairing.txt)。[配对窗口](../../../apps/web/src/app/apps/coding/coding.ts)
-- 工作台注入走网关宿主页协议：桌面经一次性宿主票据推绑定，工作台嵌宿主页（iframe + MessagePort），宿主页凭票据连网关拉快照与 watch 增量，Aiao Code 会话按 US-413 注入文件树与编辑器；超 512 KiB 的行拒收并在问题面板提示。端到端由 `nx run aiao-desktop:gateway-overlay-host-test` 验收（AC#9 回显与 watch 增量、AC#10 超限拒收）。[宿主页入口](../../../gateway/overlay-host-browser.mjs) · [端口协议](../../../gateway/overlay-host-port.mjs) · [一次性票据](../../../gateway/host-tickets.mjs) · [工作台回显源](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/gateway-overlay-source.ts)
+- 工作台注入走网关宿主页协议：桌面经一次性宿主票据推绑定，工作台嵌宿主页（iframe + MessagePort），宿主页凭票据连网关拉快照与 watch 增量，Aiao Code 会话按 US-413 注入文件树与编辑器；超 512 KiB 的行拒收并在问题面板提示。端到端由 `nx run aiao-desktop:gateway-overlay-host-test` 验收（AC#9 回显与 watch 增量、AC#10 超限拒收）。[宿主页入口](../../../apps/gateway/src/core/overlay-host-browser.mjs) · [端口协议](../../../apps/gateway/src/core/overlay-host-port.mjs) · [一次性票据](../../../apps/gateway/src/core/host-tickets.mjs) · [工作台回显源](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/apps/aiao-vscode/src/workbench/gateway-overlay-source.ts)
 
 ## References
 

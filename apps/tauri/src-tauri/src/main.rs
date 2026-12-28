@@ -9,7 +9,7 @@ mod registry;
 mod updater;
 mod workspace;
 
-use aiao_rxdb_tauri::commands::{self, DesktopHost};
+use aiao_rx_tauri::commands::{self, DesktopHost};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -42,7 +42,7 @@ impl WorkspaceState {
 #[tauri::command]
 async fn desktop_workspace_path(app: tauri::AppHandle) -> Result<String, String> {
     workspace_io(app, |workspace, _| {
-        Ok(workspace.root.to_string_lossy().into_owned())
+        Ok(workspace::shown_path(&workspace.root))
     })
     .await
 }
@@ -59,11 +59,10 @@ async fn workspace_io<T: Send + 'static>(
                 .app_local_data_dir()
                 .map_err(|error| error.to_string())?;
             let workspace = Workspace::open(path).map_err(|error| error.to_string())?;
-            app.manage(DesktopHost::new(
-                &app,
-                workspace.root.clone(),
-                &[MAIN_WINDOW],
-            ));
+            let host = workspace
+                .start(|root| DesktopHost::new(&app, root, &[MAIN_WINDOW]))
+                .map_err(|error| error.to_string())?;
+            app.manage(host);
             Ok(workspace)
         })?;
         work(&workspace, &app).map_err(|error| error.to_string())
@@ -209,6 +208,8 @@ fn main() {
                 engine_check::grant(app.handle())?;
                 engine_check::spawn_watchdog(app.handle().clone());
             }
+            #[cfg(target_os = "macos")]
+            exit::guard_terminate(app.handle())?;
             // 主窗口在配置里是 `create: false`：从同一份配置建窗，才能装上新窗口与下载的处理。
             let config = app
                 .config()
@@ -226,7 +227,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            commands::rxdb_desktop_request,
+            commands::rx_desktop_request,
             desktop_workspace_path,
             desktop_workspace_metadata,
             desktop_update_workspace_metadata,
@@ -241,6 +242,8 @@ fn main() {
             updater::desktop_save_update,
             exit::desktop_request_exit,
             exit::desktop_exit_pending,
+            exit::desktop_exit_received,
+            exit::desktop_exit_asking,
             exit::desktop_resolve_exit,
             engine_check::desktop_engine_check_report,
             engine_check::desktop_engine_check_activate,
@@ -283,7 +286,7 @@ mod tests {
         let data = tempfile::tempdir().unwrap();
         let blocker = Workspace::open(data.path().into()).unwrap();
         let original_root = blocker.root.clone();
-        let original_body = original_root.join("rxdb-files/keep");
+        let original_body = original_root.join("rx-files/keep");
         std::fs::write(&original_body, b"keep").unwrap();
         let state = WorkspaceState::default();
         let open = || Workspace::open(data.path().into()).map_err(|error| error.to_string());

@@ -35,14 +35,27 @@ export class FakeMediaQuery {
   }
 }
 
+type LockTask = () => Promise<unknown>;
+/** `request` 在锁名之后的两种参数形式：只有任务，或选项加任务。 */
+type LockArguments = [LockTask] | [LockOptions, LockTask];
+
 /** 安装替身 `matchMedia`，所有查询共用同一个 {@link FakeMediaQuery}。 */
 export function stubMatchMedia(query: FakeMediaQuery): void {
   vi.stubGlobal('matchMedia', () => query);
 }
 
-/** 安装不排队的 `navigator.locks`：磁盘卷用它做跨标签页独占，单测里直接执行任务。返回 `request` 的 spy。 */
+/**
+ * 安装不排队的 `navigator.locks`：磁盘卷用它做跨标签页独占，单测里直接执行任务。`query` 列出任务还没结束的锁。
+ * 返回 `request` 的 spy。
+ */
 export function stubLocks() {
-  const request = vi.fn((_name: string, task: () => Promise<unknown>) => task());
-  vi.stubGlobal('navigator', { locks: { request } });
+  const held: { readonly name: string }[] = [];
+  const request = vi.fn((name: string, ...rest: LockArguments) => {
+    const task = rest.length === 1 ? rest[0] : rest[1];
+    const lock = { name };
+    held.push(lock);
+    return task().finally(() => held.splice(held.indexOf(lock), 1));
+  });
+  vi.stubGlobal('navigator', { locks: { request, query: async () => ({ held: [...held] }) } });
   return request;
 }

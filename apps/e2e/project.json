@@ -130,6 +130,20 @@
         "command": "node src/verify-keyboard.mjs"
       }
     },
+    "verify-voiceover": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web"],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "cwd": "apps/e2e",
+        "command": "node src/verify-voiceover.mjs"
+      }
+    },
     "verify-saltline": {
       "executor": "nx:run-commands",
       "cache": false,

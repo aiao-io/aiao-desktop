@@ -1,5 +1,5 @@
-import { isRxDBBackupError } from '@aiao/rxdb';
-import { StorageBackendError } from '@aiao/rxdb-plugin-storage';
+import { isAiaoRxBackupError } from '@aiao/rx';
+import { StorageBackendError } from '@aiao/rx-plugin-storage';
 import { Component, inject, signal } from '@angular/core';
 
 import {
@@ -170,7 +170,7 @@ export class BackupPanel {
   private messageOf(error: unknown): string {
     if (error instanceof DesktopBackupError) return this.i18n.t(archiveErrorMessages[error.code]);
     if (
-      isRxDBBackupError(error, 'storage_full') ||
+      isAiaoRxBackupError(error, 'storage_full') ||
       (error instanceof StorageBackendError && error.code === 'disk_full')
     )
       return this.i18n.t('error.backup.storageFull');

@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-26",
+  "story": "ADESK-US-106",
+  "start": {
+    "commit": "ee2e008",
+    "schema": 2026122501,
+    "deployment": "https://610065ff.aiao-desktop.pages.dev",
+    "entry": "main-LWJUGHQM.js",
+    "indexSha256": "b47a2fa041ac124d8536c1c50510fe833d1ce3d3def89a91155f479a56285e59",
+    "production": true
+  },
+  "target": {
+    "schema": 2026122601
+  },
+  "command": "AIAO_DESKTOP_PREVIOUS_URL=https://610065ff.aiao-desktop.pages.dev node src/smoke.mjs --group=upgrade-previous",
+  "runs": 2,
+  "result": {
+    "invalidTrashMetadataRejected": true,
+    "previousBuildHasOlderSchema": true,
+    "originStaysTheSame": true,
+    "dataSurvivesUpgrade": true,
+    "fileBodySurvivesUpgrade": true,
+    "versionRecordWritten": true,
+    "tablesOnlyAdded": true,
+    "reopenFindsNoMissingTables": true,
+    "previousBuildRefusesUpgradedData": true,
+    "upgradedDataNotWrittenByPrevious": true,
+    "dataIntactAfterReturning": true
+  },
+  "earlierRuns": "改检查组之前跑了两次，都停在等访达窗口：桌面已恢复、数据完整，但恢复的布局里只有文本编辑",
+  "limits": "本机 Chromium；旧产物从线上读取，新产物在同一来源下由本机服务器代答；没有改动线上部署"
+}

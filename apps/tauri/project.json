@@ -93,6 +93,38 @@
         "command": "node apps/tauri/engine-check.mjs"
       }
     },
+    "macos-exit-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/macos-exit-acceptance.mjs"
+      }
+    },
+    "macos-lifecycle-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/macos-lifecycle-acceptance.mjs"
+      }
+    },
+    "windows-lifecycle-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/windows-lifecycle-acceptance.mjs"
+      }
+    },
+    "windows-recovery-acceptance": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [],
+      "options": {
+        "command": "node apps/tauri/windows-recovery-acceptance.mjs"
+      }
+    },
     "verify-embedded-web": {
       "executor": "nx:run-commands",
       "cache": false,

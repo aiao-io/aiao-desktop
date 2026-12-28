@@ -1,4 +1,4 @@
-import { I18N } from '@aiao/rxdb-i18n-angular';
+import { I18N } from '@aiao/rx-i18n-angular';
 import { DestroyRef, InjectionToken, Service, effect, inject, signal, untracked } from '@angular/core';
 
 import { ApplicationRegistry } from './application-registry';
@@ -42,12 +42,18 @@ export const RESTORE_YIELD = new InjectionToken<() => Promise<void>>('RESTORE_YI
   factory: () => () => new Promise<void>(resolve => setTimeout(resolve, 0))
 });
 
-/** 布局变化后等多久才写回：连续拖动、缩放、切换窗口只在停手后写一次。 */
-const SAVE_DELAY = 400;
+/**
+ * 布局变化后等多久才写回（毫秒）。只用来合并一次操作引起的几处变化：打开窗口会先后改列表、层叠和几何。
+ * 关掉浏览器时页面随即消失，还没写完的改动会丢（见 {@link WindowLayoutStore.flush}），所以不能等得更久。
+ */
+const SAVE_DELAY = 50;
+
+/** 连续操作时两次写回至少隔多久（毫秒）：每次写库都在变更历史里留一条，飞快地切换窗口不必次次都写。 */
+const SAVE_INTERVAL = 400;
 
 const UNAVAILABLE_NOTICE = 'Window positions won’t be remembered: this browser blocks tab storage.';
 const UNREADABLE_NOTICE = 'Couldn’t read the saved window layout, so the desktop starts fresh.';
-const RESUME_UNREADABLE_NOTICE = 'Couldn’t read the saved browser session, so the desktop starts fresh.';
+const RESUME_UNREADABLE_NOTICE = 'Couldn’t read the windows from last time, so the desktop starts fresh.';
 const SAVE_FAILED_NOTICE = 'Couldn’t save the window layout.';
 
 type StoredJson = object | string | number | boolean | null;
@@ -75,7 +81,7 @@ interface Collected {
  * 标签页之间既不覆盖也不同步，新标签页从空桌面开始。会话存储取不到时不退回任何共享的键：停用布局保存并提示。
  * 已知限制：浏览器的“复制标签页”会连会话存储一起复制，两个标签页因此共用一个标识（各自恢复出同一份布局，之后后写的覆盖先写的）。
  *
- * **写回**：窗口列表、层叠、几何、最小化 / 缩放状态或开窗参数变了，停手 0.4 秒后写一次；用户主动关闭的窗口立即从布局里移除；
+ * **写回**：窗口列表、层叠、几何、最小化 / 缩放状态或开窗参数变了，50 毫秒后写一次，连续操作时两次之间至少隔 0.4 秒；用户主动关闭的窗口立即从布局里移除；
  * 页面隐藏、关闭时调用 {@link flush} 把待写的立刻写出去。恢复完成之前不写，免得把还没恢复出来的空桌面写成布局。
  *
  * **恢复**（{@link restore}，桌面启动流程后段，磁盘挂好之后）：先恢复前台窗口，其余可见窗口按原来的层叠从上到下
@@ -103,8 +109,10 @@ export class WindowLayoutStore {
   private readonly notice = signal<string | null>(null);
   private started: Promise<number> | null = null;
   /** 恢复完成才开始记录变化。 */
-  private armed = false;
+  private readonly armed = signal(false);
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** 上一次写回的时刻（`performance.now()`）。 */
+  private savedAt = Number.NEGATIVE_INFINITY;
   /** 最近一次观察到（已写或待写）的窗口记录的 JSON；`null` 表示库里的内容需要被覆盖。 */
   private latest: string | null = null;
   private openIds: ReadonlySet<string> = new Set();
@@ -122,6 +130,11 @@ export class WindowLayoutStore {
       const collected = this.collect();
       untracked(() => this.observe(collected));
     });
+    /* 用户切回本页就算最近在用：窗口没有变化时不会触发保存，这里把当前窗口发布成最近工作区。 */
+    effect(() => {
+      if (!this.armed() || this.browserSession.activations() === 0) return;
+      untracked(() => this.publish(this.collect().windows));
+    });
     effect(() => this.showNotice());
     inject(DestroyRef).onDestroy(() => clearTimeout(this.timer));
   }
@@ -135,9 +148,12 @@ export class WindowLayoutStore {
     return (this.started ??= this.run());
   }
 
-  /** 把待写的布局立刻写出去：页面隐藏、关闭时调用，免得停手之前的改动随页面一起丢了。 */
+  /**
+   * 把待写的布局立刻写出去：页面隐藏、关闭时调用。切到别的标签页时能写完；关掉浏览器时写库多半来不及完成，
+   * 靠的是平时改动后很快就写（{@link SAVE_DELAY}）。
+   */
   flush(): void {
-    if (!this.armed) return;
+    if (!this.armed()) return;
     const collected = this.collect();
     this.observe(collected);
     if (this.timer !== undefined) this.save();
@@ -145,12 +161,19 @@ export class WindowLayoutStore {
     if (this.browserSession.isClosing()) void this.browserSession.close();
   }
 
-  /** 宿主退出前等待当前布局真实落盘，不靠页面销毁事件完成异步写入。 */
+  /**
+   * 宿主退出前等待当前布局真实落盘，不靠页面销毁事件完成异步写入。布局只是窗口摆放：存不下（磁盘满）也放行，
+   * 否则每次退出都失败，用户只能强制退出；未保存的文稿在这之前已由各窗口询问过。
+   */
   async saveBeforeExit(): Promise<void> {
-    if (!this.armed || this.key === null) return;
+    if (!this.armed() || this.key === null) return;
     clearTimeout(this.timer);
     this.timer = undefined;
-    await this.preferences.set(this.key, this.snapshot());
+    try {
+      await this.preferences.set(this.key, this.snapshot());
+    } catch (error) {
+      console.error('退出前保存窗口布局失败', error);
+    }
   }
 
   private async run(): Promise<number> {
@@ -185,7 +208,7 @@ export class WindowLayoutStore {
       : fromResume ? null
       : parsed.unreadable || skipped.length > 0 ? null
       : JSON.stringify(parsed.windows);
-    this.armed = true;
+    this.armed.set(true);
     this.observe(this.collect());
     this.prune(key).catch((error: unknown) => console.error('清理遗留的窗口布局失败', error));
     return planned.windows.length;
@@ -250,9 +273,9 @@ export class WindowLayoutStore {
     return { windows, ids: new Set(live.map(win => win.id)) };
   }
 
-  /** 快照有实质变化才动作：有窗口被关闭立即写，其余防抖。 */
+  /** 快照有实质变化才动作：有窗口被关闭立即写，其余稍等片刻合并着写。 */
   private observe({ windows, ids }: Collected): void {
-    if (!this.armed) return;
+    if (!this.armed()) return;
     const json = JSON.stringify(windows);
     const closed = [...this.openIds].some(id => !ids.has(id));
     this.openIds = ids;
@@ -264,13 +287,15 @@ export class WindowLayoutStore {
 
   private schedule(): void {
     clearTimeout(this.timer);
-    this.timer = setTimeout(() => this.save(), SAVE_DELAY);
+    const wait = this.savedAt + SAVE_INTERVAL - performance.now();
+    this.timer = setTimeout(() => this.save(), Math.max(SAVE_DELAY, wait));
   }
 
   private save(): void {
     clearTimeout(this.timer);
     this.timer = undefined;
     if (this.key === null) return;
+    this.savedAt = performance.now();
     const layout = this.snapshot();
     const windows = layout.windows;
     this.preferences.set(this.key, layout).then(
@@ -279,6 +304,11 @@ export class WindowLayoutStore {
       },
       () => this.reportSaveFailure()
     );
+    this.publish(windows);
+  }
+
+  /** 把窗口发布成浏览器级的最近工作区；本页不是最近活跃的标签页时由协调器忽略。 */
+  private publish(windows: readonly WindowRecord[]): void {
     void this.browserSession.saveResume(windows).catch(() => this.reportSaveFailure());
   }
 

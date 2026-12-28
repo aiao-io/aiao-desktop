@@ -22,7 +22,7 @@ const file = (path: string, size = 3): RemoteFileEntry => ({
   version: `${size}:1`
 });
 
-/** 与 RxDB 实现同样语义的内存索引：reset 清空，再按 upsert / removal 更新。 */
+/** 与 AiaoRx 实现同样语义的内存索引：reset 清空，再按 upsert / removal 更新。 */
 function memoryStore(initial?: RemoteIndexState) {
   let state: RemoteIndexState = initial ?? { cursor: null, roots: [], entries: [], truncated: false };
   const store: RemoteIndexStore = {
@@ -87,6 +87,32 @@ async function connected(state?: RemoteIndexState) {
 }
 
 describe('远程文件会话', () => {
+  it('删除登记后断开文件连接，收起索引且不能再重连', async () => {
+    const { session, gateway } = await connected({ cursor: null, entries: [file('a')], roots: [], truncated: false });
+    gateway.receive({ kind: 'ready', files: true });
+    const syncing = session.sync();
+    gateway.lose('disconnected');
+    session.clearTarget();
+    await expect(syncing).rejects.toEqual(new RemoteFilesError('disconnected'));
+    expect(session.syncError()).toBeNull();
+    expect(gateway.connection.close).toHaveBeenCalledOnce();
+    expect(session.target()).toBeNull();
+    expect(session.entries()).toEqual([]);
+    session.reconnect();
+    expect(gateway.connection.reconnect).not.toHaveBeenCalled();
+  });
+
+  it('加载索引时删除登记，迟到的索引不会重新显示或触发连接', async () => {
+    const { store } = memoryStore({ cursor: null, entries: [file('a')], roots: [], truncated: false });
+    const gateway = fakeGateway();
+    const session = new RemoteFilesSession(gateway.gateways, store);
+    const pending = session.connect(target, '123456');
+    session.clearTarget();
+    await pending;
+    expect(session.entries()).toEqual([]);
+    expect(gateway.gateways.join).not.toHaveBeenCalled();
+  });
+
   it('没有 files 能力的目标不连接，网关没声明能力时停在 disabled', async () => {
     const gateway = fakeGateway();
     const session = new RemoteFilesSession(gateway.gateways, memoryStore().store);

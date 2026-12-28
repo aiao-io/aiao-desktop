@@ -21,9 +21,10 @@ dependencies = [
 name = "aiao-desktop"
 version = "0.1.0"
 dependencies = [
- "aiao-rxdb-tauri",
+ "aiao-rx-tauri",
  "base64 0.22.1",
  "drag",
+ "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "rfd",
@@ -39,9 +40,9 @@ dependencies = [
 ]
 
 [[package]]
-name = "aiao-rxdb-tauri"
+name = "aiao-rx-tauri"
 version = "0.0.25"
-source = "git+https://github.com/aiao-io/rxdb?tag=v0.0.29#3e75ddd35af44a056dc4794555642fde17c15e35"
+source = "git+https://github.com/aiao-io/aiao?tag=v0.0.31#595bb8c7383fca991c764b31726fa9299261c511"
 dependencies = [
  "libc",
  "rusqlite",
@@ -3496,9 +3497,9 @@ dependencies = [
 
 [[package]]
 name = "tauri-build"
-version = "2.7.4"
+version = "2.7.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "adddb0e648752aaac5da9c3c3c6a68e1e87cab55e3b757b18a9441ef8c3ac614"
+checksum = "73d80784e874fa117b9b00a6680cf2f9b8a51bbd14406bea980cf8f328b00646"
 dependencies = [
  "anyhow",
  "cargo_toml",
@@ -3658,9 +3659,9 @@ dependencies = [
 
 [[package]]
 name = "tauri-utils"
-version = "2.10.2"
+version = "2.10.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "362ab21cd4cc713f2a02b1a9b5688198b1541cfb6907c4281e9190e0f0ef4aa3"
+checksum = "28d1d33d4453c5df0bf1672dbc7ada69d8ed74f56a4316d964a4aa73d4ecd3ad"
 dependencies = [
  "anyhow",
  "brotli",

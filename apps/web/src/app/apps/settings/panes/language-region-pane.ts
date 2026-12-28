@@ -1,4 +1,4 @@
-import { useI18n } from '@aiao/rxdb-i18n-angular';
+import { useI18n } from '@aiao/rx-i18n-angular';
 import { Component, computed } from '@angular/core';
 
 /** 面板展示的语言：'zh' 目录是中文消息的双注册，归并展示为 zh-Hans。 */
@@ -34,7 +34,8 @@ export const effectiveLanguageOf = (locale: string): string =>
           [attr.aria-label]="i18n.t(option.labelKey)"
           [attr.data-lang]="option.locale"
           (click)="select(option.locale)"
-          (keydown.enter)="select(option.locale)"
+          (keydown.enter)="$event.preventDefault(); select(option.locale)"
+          (keydown.space)="$event.preventDefault(); select(option.locale)"
           role="button"
           tabindex="0"
         >

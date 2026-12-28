@@ -1,4 +1,4 @@
-import { useI18n } from '@aiao/rxdb-i18n-angular';
+import { useI18n } from '@aiao/rx-i18n-angular';
 import { DOCUMENT } from '@angular/common';
 import {
   Component,
@@ -352,6 +352,7 @@ export class Dock implements DockView, DockDropTarget {
     else if (slot.app) this.launcher.activate(slot.app.id);
   }
 
+  /** 激活会把焦点移进窗口；不拦默认行为，同一次 Enter 会接着按下窗口里拿到焦点的按钮。 */
   protected activateByKey(event: Event, slot: DockSlot): void {
     event.preventDefault();
     this.activateSlot(slot);

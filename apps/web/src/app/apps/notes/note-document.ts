@@ -6,7 +6,8 @@ import type { Note } from './notes.entities';
 
 export type NoteSnapshot = Readonly<Pick<Note, 'id' | 'body' | 'title'>>;
 export interface NoteWrite {
-  readonly base: NoteSnapshot;
+  /** 库里现有的内容；`null` 表示这条笔记还没写进库，要新建。 */
+  readonly base: NoteSnapshot | null;
   readonly value: NoteSnapshot;
 }
 
@@ -43,6 +44,8 @@ export const sameNoteContent = (left: NoteSnapshot, right: NoteSnapshot): boolea
 export class NoteDocument {
   private readonly content = signal<NoteSnapshot | null>(null);
   private readonly base = signal<NoteSnapshot | null>(null);
+  /** 新笔记刚打开时的样子；打开已有的笔记时是 `null`。 */
+  private readonly origin = signal<NoteSnapshot | null>(null);
   private readonly writing = signal(false);
   private readonly failure = signal('');
   private pending: Promise<boolean> | null = null;
@@ -54,7 +57,13 @@ export class NoteDocument {
   readonly dirty = computed(() => {
     const value = this.content();
     const base = this.base();
-    return value !== null && base !== null && !sameNoteContent(value, base);
+    return value !== null && (base === null || !sameNoteContent(value, base));
+  });
+  /** 还没写进库、用户也没动过的新笔记：丢掉它不会少任何内容。 */
+  readonly blank = computed(() => {
+    const value = this.content();
+    const origin = this.origin();
+    return value !== null && origin !== null && this.base() === null && sameNoteContent(value, origin);
   });
 
   constructor(
@@ -66,11 +75,20 @@ export class NoteDocument {
     return !this.dirty() && this.discard(note);
   }
 
+  /** 打开一条还没写进库的新笔记：不改也要存，第一次写入就是新建。 */
+  openNew(note: NoteSnapshot): boolean {
+    if (!this.open(note)) return false;
+    this.origin.set(this.content());
+    this.base.set(null);
+    return true;
+  }
+
   discard(note: NoteSnapshot | null): boolean {
     if (this.disposed || this.saving()) return false;
     const value = note ? { id: note.id, title: note.title, body: note.body } : null;
     this.content.set(value);
     this.base.set(value);
+    this.origin.set(null);
     this.failure.set('');
     return true;
   }
@@ -106,7 +124,7 @@ export class NoteDocument {
       while (this.dirty() && !this.disposed) {
         const value = this.value();
         const base = this.base();
-        if (!value || !base) return false;
+        if (!value) return false;
         await this.write({ base, value });
         if (!this.disposed) this.base.set(value);
       }

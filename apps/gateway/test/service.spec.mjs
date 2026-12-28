@@ -31,7 +31,7 @@ test('无模型配置时管理页仍可访问，保存后重启加载，配对�
   if (process.getuid) assert.equal((await stat(tokenFile)).mode & 0o777, 0o600);
   const page = await fetch(first.admin);
   assert.equal(page.status, 200);
-  assert.match(await page.text(), /Aiao Gateway/u);
+  assert.match(await page.text(), /Mica/u);
   assert.equal(page.headers.get('cache-control'), 'no-store');
   const api = adminApi(first.admin, token);
   assert.equal((await (await api('status')).json()).phase, 'unconfigured');

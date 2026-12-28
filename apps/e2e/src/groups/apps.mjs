@@ -28,6 +28,7 @@ export const OPENED_APPS = [
   'coding',
   'local-chat',
   'remote-files',
+  'remote-window',
   'activity',
   'diskutil',
   'fontbook',

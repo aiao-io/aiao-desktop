@@ -10,6 +10,10 @@ const FILE_NAME = 'upgrade-user.txt';
 const FILE_BODY = 'Aiao Desktop 升级文件正文';
 
 const TABLES = `SELECT "name" FROM sqlite_master WHERE "type" = 'table' ORDER BY "name"`;
+/** `@aiao/rx` 0.0.30 改名的内部表：连接时自动改名，行都带过去。只认这几张，别的表少了仍算失败。 */
+const RENAMED_TABLES = new Map(
+  ['branch', 'change', 'grant_state', 'sync'].map(name => [`rxdb$rxdb_${name}`, `rx$rx_${name}`])
+);
 const RECORD = `SELECT "value" FROM "desktop$system_preference" WHERE "key" = 'schema:desktop'`;
 
 /** 等阻断界面（`components/data-problem.html`）出现并读出标题；等不到返回空串。 */
@@ -64,6 +68,7 @@ export const upgradePrevious = {
     const origin = previous.url ?? server.origin;
     const context = await session.browser.newContext({
       viewport: { width: 1440, height: 900 },
+      locale: 'en-US',
       serviceWorkers: 'block'
     });
     context.on('page', page => page.on('pageerror', error => session.errors.push(error.message)));
@@ -116,10 +121,11 @@ export const upgradePrevious = {
       const [recordBefore, tablesBefore] = await query(previous.dist ?? current, [RECORD, TABLES]);
 
       if (!previous.url) await serveCurrent();
+      /* 从这里起，桌面恢复的是上次留下的窗口，不一定有访达；用户的文件出现在桌面上，说明库已经读出来。 */
       page = await context.newPage();
       await page.goto(`${origin}/?boot=0`, { waitUntil: 'domcontentloaded' });
       helpers = createHelpers(page);
-      await helpers.win('finder').waitFor();
+      await helpers.desktopIcon(FILE_NAME).waitFor();
       const kept = await readUserData(page, helpers);
       const upgradedBody = await readUserFile(page, helpers, FILE_NAME);
       await page.close();
@@ -146,7 +152,7 @@ export const upgradePrevious = {
       await page.goto(`${origin}/?boot=0`, { waitUntil: 'domcontentloaded' });
       helpers = createHelpers(page);
       const reopened = await helpers
-        .win('finder')
+        .desktopIcon(FILE_NAME)
         .waitFor({ timeout: 20_000 })
         .then(
           () => true,
@@ -169,7 +175,7 @@ export const upgradePrevious = {
       page = await context.newPage();
       await page.goto(`${origin}/?boot=0`, { waitUntil: 'domcontentloaded' });
       helpers = createHelpers(page);
-      await helpers.win('finder').waitFor();
+      await helpers.desktopIcon(FILE_NAME).waitFor();
       const returned = await readUserData(page, helpers);
       const returnedBody = await readUserFile(page, helpers, FILE_NAME);
       await page.close();
@@ -185,7 +191,9 @@ export const upgradePrevious = {
           fileBodySurvivesUpgrade: fileBody === FILE_BODY && upgradedBody === fileBody,
           versionRecordWritten:
             recordAfter.length === 1 && JSON.parse(recordAfter[0][0]).version === schemaVersionOf(current),
-          tablesOnlyAdded: namesBefore.every(name => namesAfter.includes(name)),
+          tablesOnlyAdded: namesBefore.every(
+            name => namesAfter.includes(name) || namesAfter.includes(RENAMED_TABLES.get(name))
+          ),
           reopenFindsNoMissingTables,
           previousBuildRefusesUpgradedData,
           upgradedDataNotWrittenByPrevious: JSON.stringify(recordAfterPrevious) === JSON.stringify(recordUpgraded),

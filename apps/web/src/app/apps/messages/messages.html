@@ -247,7 +247,9 @@
       <svg class="mac-alert-icon" appIcon="app-messages"></svg>
       <h2 class="mac-dialog-title">{{ i18n.t('apps.messages.deleteConversationTitle', { name: target.name }) }}</h2>
       <p class="mac-dialog-message" [id]="deleteMessageId">
-        {{ i18n.t('apps.messages.deleteConversationMessage') }}
+        {{
+          i18n.t(native ? 'apps.messages.deleteConversationNativeMessage' : 'apps.messages.deleteConversationMessage')
+        }}
       </p>
       <div class="mac-dialog-actions">
         <button class="mac-dialog-button" (click)="cancelDelete()" data-autofocus tabindex="0" type="button">

@@ -546,7 +546,7 @@ describe('FileSystem 废纸篓', () => {
     expect(await fs.readText([...TRASH, 'a 2.txt'])).toBe('two');
   });
 
-  it('撤销排在刚发起的删除之后，恢复同一 RxDB 行和文件体，并通知终端', async () => {
+  it('撤销排在刚发起的删除之后，恢复同一 AiaoRx 行和文件体，并通知终端', async () => {
     const { fs, files, changes } = await mounted();
     const original = [...DESKTOP, 'undo.txt'];
     const trashed = [...TRASH, 'undo.txt'];

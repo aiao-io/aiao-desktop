@@ -1,3 +1,5 @@
+import { passes } from '../harness/helpers.mjs';
+
 /** Dock 图标缩到的最小点按尺寸（像素），与 Dock 的最小图标尺寸一致。 */
 const MIN_TARGET = 22;
 
@@ -65,6 +67,61 @@ async function touchDrag(session, from, to) {
 }
 
 /**
+ * 双点同一处。产品按触摸事件自带的时间判断两次点按隔得够不够近，所以在 Chromium 里经 CDP 直接写明时间：
+ * 两次点按固定相隔 150 毫秒，机器再慢也还是一次双点。其他引擎没有 CDP，只能真的连点两次。
+ */
+async function doubleTap(session, { x, y }) {
+  const { page, engine } = session;
+  if (engine !== 'chromium') {
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    return;
+  }
+  const cdp = await session.context.newCDPSession(page);
+  const began = Date.now() / 1000 - 0.2;
+  const touch = (type, after) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      timestamp: began + after,
+      touchPoints: type === 'touchEnd' ? [] : [{ x, y }]
+    });
+  await Promise.all([
+    touch('touchStart', 0),
+    touch('touchEnd', 0.05),
+    touch('touchStart', 0.15),
+    touch('touchEnd', 0.2)
+  ]);
+  await cdp.detach();
+}
+
+/**
+ * 等窗口停住，返回停住后的位置与大小：开窗动画走完，并且连续几帧都没有变化。
+ * 动画走到一半时量到的位置，等点下去时窗口已经不在那里了。
+ */
+const settledBox = async window => {
+  await window.evaluate(
+    (element, { still, timeout }) =>
+      new Promise((resolve, reject) => {
+        const deadline = performance.now() + timeout;
+        let last = '';
+        let frames = 0;
+        const check = () => {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          const box = [x, y, width, height].join(' ');
+          frames = box === last && !element.classList.contains('opening') ? frames + 1 : 0;
+          last = box;
+          if (frames >= still) resolve();
+          else if (performance.now() > deadline) reject(new Error(`窗口 ${timeout} 毫秒后还在动：${box}`));
+          else requestAnimationFrame(check);
+        };
+        check();
+      }),
+    { still: 5, timeout: 10_000 }
+  );
+  return window.boundingBox();
+};
+
+/**
  * 窄屏与触屏（ADESK-US-005 AC#2、AC#3）：390×844 的视口、触摸输入。承诺的是最低限度的可用，不是移动端专门设计：
  * 菜单栏与 Dock 不溢出且点得到，窗口不跑出屏幕，没有横向滚动，触摸能拖动与缩放窗口。
  */
@@ -96,7 +153,7 @@ export const narrowScreen = {
   ],
   async run(session) {
     const { page } = session;
-    const { win, closeAll, appears, shows } = session.helpers;
+    const { win, closeAll, appears, disappears, shows } = session.helpers;
     await session.openDesktop();
     const viewport = page.viewportSize();
     const narrowScreen = {};
@@ -219,16 +276,32 @@ export const narrowScreen = {
       (await firstTile.getAttribute('data-app')) === smallerEntries[shorterEntries.length];
     await page.setViewportSize(viewport);
     await launchpad.locator('[data-lq]').fill('Calculator');
-    const tile = await launchpad.locator('.app[data-app="calculator"]').boundingBox();
-    await page.touchscreen.tap(centerOf(tile).x, centerOf(tile).y);
-    narrowScreen.launchpadTapLaunches = await appears(win('calculator'), 5_000);
-    await closeAll();
+    /* 等搜索结果只剩计算器再点；`tap` 会等图标停住，并确认点到的就是它。 */
+    const result = grid.locator('.app[data-app="calculator"]:only-child');
+    narrowScreen.launchpadTapLaunches =
+      (await passes(result.tap({ timeout: 5_000 }))) && (await appears(win('calculator'), 5_000));
+
+    /* 后面每一段都从空桌面开始：前一段没通过时，启动台或窗口可能还停在半路，不能连累下一段。
+       启动台收起的动画期间它还盖着 Dock，要等它离开页面。 */
+    const clearDesktop = async () => {
+      if (await launchpad.isVisible()) await page.keyboard.press('Escape');
+      await disappears(page.locator('#lpad'));
+      await closeAll();
+    };
+    const finder = win('finder').last();
+    const openFinder = async () => {
+      await clearDesktop();
+      await tapDock('finder');
+      await finder.waitFor();
+      return settledBox(finder);
+    };
+    await clearDesktop();
 
     /* 打开几个窗口：全部在屏幕内（菜单栏之下、Dock 之上，不超出左右边缘）。 */
     for (const app of ['finder', 'notes', 'calculator']) {
       await tapDock(app);
       await win(app).first().waitFor();
-      await page.waitForTimeout(350);
+      await settledBox(win(app).last());
     }
     const onScreen = box =>
       box.x >= -0.5 &&
@@ -239,69 +312,54 @@ export const narrowScreen = {
     narrowScreen.windowsStayOnScreen = boxes.every(onScreen);
 
     /* 触摸拖动标题栏移动窗口，拖右下角缩放窗口。 */
-    await closeAll();
-    await tapDock('finder');
-    const finder = win('finder').last();
-    await finder.waitFor();
-    await page.waitForTimeout(400);
+    const opened = await openFinder();
     /* 窄屏上窗口已经是最小尺寸（打开时就比视口窄 60 像素），只能往外拉：拉大 10 像素，仍在屏幕内。
        先缩放再拖动：窗口拖到下面会被 Dock 盖住右下角的缩放把手。 */
-    const opened = await finder.boundingBox();
     const corner = centerOf(await finder.locator('.rz-se').boundingBox());
     await touchDrag(session, corner, { x: corner.x + 10, y: corner.y + 10 });
-    await page.waitForTimeout(250);
-    const resized = await finder.boundingBox();
+    const resized = await settledBox(finder);
     narrowScreen.touchResizeResizesWindow =
       Math.abs(resized.width - (opened.width + 9)) <= 4 &&
       Math.abs(resized.height - (opened.height + 9)) <= 4 &&
       resized.x + resized.width <= viewport.width;
 
     /* 触摸拖动标题栏移动窗口：垂直方向跟着手指（不检查水平方向，窗口已经贴着屏幕边缘）。 */
-    const before = await finder.boundingBox();
     const dragTitle = () => finder.locator('.fx-title').boundingBox().then(centerOf);
     const grab = await dragTitle();
     await touchDrag(session, grab, { x: grab.x - 10, y: grab.y + 60 });
-    await page.waitForTimeout(250);
-    const moved = await finder.boundingBox();
-    narrowScreen.touchDragMovesWindow = Math.abs(moved.y - (before.y + 60)) <= 4;
+    const moved = await settledBox(finder);
+    narrowScreen.touchDragMovesWindow = Math.abs(moved.y - (resized.y + 60)) <= 4;
 
     /* 往屏幕外拖：松手后窗口仍然在屏幕内。 */
     await touchDrag(session, await dragTitle(), { x: viewport.width - 4, y: viewport.height - 40 });
-    await page.waitForTimeout(400);
-    const edge = await finder.boundingBox();
+    const edge = await settledBox(finder);
     narrowScreen.touchDragKeepsWindowOnScreen =
       edge.x < viewport.width - 40 && edge.y < viewport.height - 30 && edge.x + edge.width > 40;
 
-    await closeAll();
-    await tapDock('finder');
-    await finder.waitFor();
-    await page.waitForTimeout(400);
-    const windowedBox = await finder.boundingBox();
+    /* 双点标题栏放大，再双点还原：每次都等窗口停住再点。 */
+    await openFinder();
     // 模拟浏览器不会为触摸生成 dblclick。
     await finder.evaluate(frame => frame.addEventListener('dblclick', event => event.stopPropagation(), true));
-    const doubleTapTitle = async () => {
-      const { x, y } = await dragTitle();
-      await page.touchscreen.tap(x, y);
-      await page.touchscreen.tap(x, y);
-    };
-    await doubleTapTitle();
+    await doubleTap(session, await dragTitle());
     const zoomed = await shows(page.locator('.win[data-app="finder"].zoomed'));
-    await doubleTapTitle();
+    await settledBox(finder);
+    await doubleTap(session, await dragTitle());
     narrowScreen.touchTitleTogglesZoom = zoomed && (await shows(page.locator('.win[data-app="finder"]:not(.zoomed)')));
 
     const green = finder.locator('[data-w="zoom"]');
     const menubarLocator = page.locator('#menubar');
     const dockwrap = page.locator('#dockwrap');
     const touchFullscreen = async exit => {
+      const windowedBox = await openFinder();
       await green.tap();
       const entered = await shows(page.locator('#stage.fullscreen'));
-      const full = await finder.boundingBox();
+      const full = await settledBox(finder);
       const fillsViewport =
         full.x === 0 && full.y === 0 && full.width === viewport.width && full.height === viewport.height;
       const chromeHidden = !(await menubarLocator.isVisible()) && !(await dockwrap.isVisible());
       await exit();
       const exited = await shows(page.locator('#stage:not(.fullscreen)'));
-      const restored = await finder.boundingBox();
+      const restored = await settledBox(finder);
       const sameBox = Object.keys(windowedBox).every(key => restored[key] === windowedBox[key]);
       return (
         entered &&

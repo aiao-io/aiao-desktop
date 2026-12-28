@@ -63,6 +63,12 @@
             {{ i18n.t('apps.coding.modelsLoading') }}
           } @else if (catalog === 'unavailable') {
             {{ i18n.t('apps.coding.modelsFailed') }}
+            @if (!compact()) {
+              @if (choices.modelCatalogHttpStatus; as status) {
+                (HTTP {{ status }})
+              }
+              {{ i18n.t('apps.coding.modelsCheckGateway') }}
+            }
           } @else if (catalog === 'ready' && choices.models.length === 0) {
             {{ i18n.t('apps.coding.modelsEmpty') }}
           }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-choose-projects"
+description = "Enables the choose_projects command without any pre-configured scope."
+commands.allow = ["choose_projects"]
+
+[[permission]]
+identifier = "deny-choose-projects"
+description = "Denies the choose_projects command without any pre-configured scope."
+commands.deny = ["choose_projects"]

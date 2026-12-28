@@ -75,7 +75,7 @@ export function wranglerEnv(env) {
   return { ...env, NODE_OPTIONS: `${options} --dns-result-order=ipv6first`.trim() };
 }
 
-/** 新建经典 Pages 项目。wrangler 4.158 不带 `--force` 会转给 Workers 版 Pages 并失败；项目建好后不再需要它。 */
+/** 新建经典 Pages 项目。wrangler（4.158 与 4.173 都核对过，是隐藏参数）不带 `--force` 会转给 Workers 版 Pages 并失败；项目建好后不再需要它。 */
 export function createProjectArgs({ projectName, productionBranch }) {
   return ['pages', 'project', 'create', projectName, '--production-branch', productionBranch, '--force'];
 }

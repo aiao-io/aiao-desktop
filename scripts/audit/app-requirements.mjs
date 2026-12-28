@@ -1,6 +1,5 @@
 import { open, readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { checkAiaoReferences, RXDB_LINKED_PATHS_FILE } from './aiao-github-references.mjs';
 import {
   acIdsOf,
   checkFrontmatter,
@@ -25,7 +24,6 @@ function idPatterns(prefix) {
   };
 }
 
-/** 目录下的 Markdown（含 `.template.md`：模板不参与故事与状态统计，但地址照样逐处扫描）。 */
 async function markdownFiles(dir) {
   const entries = await readdir(dir, { withFileTypes: true });
   const groups = await Promise.all(entries.map(entry => markdownEntry(path.join(dir, entry.name), entry)));
@@ -34,10 +32,8 @@ async function markdownFiles(dir) {
 
 function markdownEntry(file, entry) {
   if (entry.isDirectory()) return markdownFiles(file);
-  return entry.name.endsWith('.md') ? [file] : [];
+  return entry.name.endsWith('.md') && !entry.name.endsWith('.template.md') ? [file] : [];
 }
-
-const isTemplate = doc => doc.file.endsWith('.template.md');
 
 function unquote(value) {
   if (value.startsWith('"')) return JSON.parse(value);
@@ -194,14 +190,32 @@ function checkDependencies(stories, ids, errors) {
   for (const id of byId.keys()) visit(id);
 }
 
-/** 镜像来源：aiao-io/rxdb 发布 0.0.29 的提交，拆分前 5 个产品与全部平台故事都在里面。 */
-export const RXDB_PLATFORM_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
+/** 平台仓库：AiaoRX 平台（`@aiao/rx*` 与平台故事）2026-12 从 aiao-io/rxdb 迁到 aiao-io/aiao。 */
+export const PLATFORM_REPOSITORY = 'aiao';
 
-/** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/rxdb-platform-stories.mjs 按固定提交生成。 */
-export const PLATFORM_STORY_INDEX = 'requirements/external/rxdb-platform-stories.json';
+/** 镜像来源：aiao-io/aiao 发布 0.0.31 的提交（tag v0.0.31），全部平台故事都在里面。 */
+export const PLATFORM_COMMIT = '595bb8c7383fca991c764b31726fa9299261c511';
 
-/** 文档里钉在 {@link RXDB_PLATFORM_COMMIT} 的 rxdb 路径登记表：生成脚本逐条用 git 核实过它们在该提交里存在。 */
-export const RXDB_LINKED_PATHS = RXDB_LINKED_PATHS_FILE;
+/** 平台故事镜像索引相对仓库根的位置；索引由 scripts/audit/platform-stories.mjs 按固定提交生成。 */
+export const PLATFORM_STORY_INDEX = 'requirements/external/rx-platform-stories.json';
+
+/** 文档里钉在 {@link PLATFORM_COMMIT} 的 aiao-io/aiao 路径登记表：生成脚本逐条用 git 核实过它们在该提交里存在。 */
+export const PLATFORM_LINKED_PATHS = 'requirements/external/aiao-linked-paths.json';
+
+/**
+ * aiao-io/rxdb 发布 0.0.29 的提交：拆分前 5 个产品（aiao-vscode、aiao-media、Admin 模板……）都在里面。
+ * 指向这些已拆出产品的历史链接继续钉在这里，平台文件改链到 {@link PLATFORM_COMMIT}。
+ */
+export const RXDB_ARCHIVE_COMMIT = '3e75ddd35af44a056dc4794555642fde17c15e35';
+
+/** 文档里钉在 {@link RXDB_ARCHIVE_COMMIT} 的 aiao-io/rxdb 路径登记表。 */
+export const RXDB_LINKED_PATHS = 'requirements/external/rxdb-linked-paths.json';
+
+/** 受登记表约束的 aiao-io 仓库：链接必须钉在对应提交、路径必须已登记。 */
+export const PINNED_REPOSITORIES = {
+  [PLATFORM_REPOSITORY]: { commit: PLATFORM_COMMIT, registry: PLATFORM_LINKED_PATHS },
+  rxdb: { commit: RXDB_ARCHIVE_COMMIT, registry: RXDB_LINKED_PATHS }
+};
 
 async function platformStoryIds(workspaceRoot, errors) {
   let text;
@@ -218,12 +232,12 @@ async function platformStoryIds(workspaceRoot, errors) {
 async function checkCapabilities(stories, workspaceRoot, errors) {
   const references = stories.flatMap(story => story.capabilities.map(id => ({ story, id })));
   if (!references.length) return;
-  // 平台故事留在 aiao-io/rxdb；只对照镜像索引校验，不扫描本仓库的故事目录。
+  // 平台故事在 aiao-io/aiao；只对照镜像索引校验，不扫描本仓库的故事目录。
   const known = await platformStoryIds(workspaceRoot, errors);
   if (!known) return;
   for (const { story, id } of references) {
-    if (!/^rxdb:US-\d+$/.test(id) || !known.has(id.slice(5)))
-      errors.push(`${story.rel}: capabilities ${id} 必须引用存在的 rxdb:US-XXX 平台故事`);
+    if (!/^rx:US-\d+$/.test(id) || !known.has(id.slice(3)))
+      errors.push(`${story.rel}: capabilities ${id} 必须引用存在的 rx:US-XXX 平台故事`);
   }
 }
 
@@ -292,8 +306,28 @@ function headings(text) {
   return slugs;
 }
 
-/** 本仓库内的相对链接：目标文件与 Markdown 标题锚点必须存在。外部地址由 {@link checkAiaoReferences} 逐处扫描。 */
-async function checkLink(doc, raw, errors) {
+/** aiao-io 组织内的 GitHub 文件链接必须钉在 40 位提交 SHA 上，分支名会随对方仓库演进而失效。 */
+const AIAO_GITHUB_FILE = /^https:\/\/github\.com\/aiao-io\/([\w.-]+)\/(?:blob|tree)\/([^/#]+)\/([^#]+)/;
+
+function checkPinnedLink(doc, raw, linkedPaths, errors) {
+  const match = AIAO_GITHUB_FILE.exec(raw);
+  if (!match) return;
+  const [, repository, ref, target] = match;
+  if (!/^[0-9a-f]{40}$/.test(ref)) {
+    errors.push(`${doc.rel}: aiao-io 仓库链接必须固定到 40 位提交 SHA → ${raw}`);
+    return;
+  }
+  const pinned = PINNED_REPOSITORIES[repository];
+  if (!pinned) return;
+  if (ref !== pinned.commit) errors.push(`${doc.rel}: aiao-io/${repository} 链接必须钉在 ${pinned.commit} → ${raw}`);
+  else if (!linkedPaths.get(repository).has(decodeURIComponent(target)))
+    errors.push(
+      `${doc.rel}: ${decodeURIComponent(target)} 未在 ${pinned.registry} 登记（用 scripts/audit/platform-stories.mjs 核实后生成）`
+    );
+}
+
+async function checkLink(doc, raw, linkedPaths, errors) {
+  checkPinnedLink(doc, raw, linkedPaths, errors);
   if (/^(?:[a-z][\w+.-]*:|\/\/)/i.test(raw)) return;
   const [target, anchor] = decodeURI(raw).split('#');
   const file = target ? path.resolve(path.dirname(doc.file), target) : doc.file;
@@ -313,23 +347,31 @@ async function checkLink(doc, raw, errors) {
   }
 }
 
-async function readLinkedPaths(workspaceRoot) {
+async function readRegistry(workspaceRoot, registry) {
   try {
-    return new Set(JSON.parse(await readFile(path.join(workspaceRoot, RXDB_LINKED_PATHS), 'utf8')));
+    return new Set(JSON.parse(await readFile(path.join(workspaceRoot, registry), 'utf8')));
   } catch (error) {
     if (error.code === 'ENOENT') return new Set();
     throw error;
   }
 }
 
+async function readLinkedPaths(workspaceRoot) {
+  const entries = await Promise.all(
+    Object.entries(PINNED_REPOSITORIES).map(async ([repository, { registry }]) => [
+      repository,
+      await readRegistry(workspaceRoot, registry)
+    ])
+  );
+  return new Map(entries);
+}
+
 async function checkLinks(documents, linkedPaths, errors) {
   for (const doc of documents) {
-    errors.push(...checkAiaoReferences(doc, { commit: RXDB_PLATFORM_COMMIT, linkedPaths, template: isTemplate(doc) }));
-    if (isTemplate(doc)) continue;
     const targets = [...maskCode(doc.text).matchAll(/\]\((?:<([^>]+)>|([^\s)]+))(?:\s+"[^"]*")?\)/g)].map(
       match => match[1] ?? match[2]
     );
-    for (const target of targets) await checkLink(doc, target, errors);
+    for (const target of targets) await checkLink(doc, target, linkedPaths, errors);
   }
 }
 
@@ -351,10 +393,9 @@ export async function checkAppRequirements({
   const errors = [];
   const requirementsRoot = path.join(appRoot, 'requirements');
   const files = await markdownFiles(requirementsRoot);
-  const scanned = await Promise.all(
+  const documents = await Promise.all(
     files.map(async file => ({ file, rel: path.relative(requirementsRoot, file), text: await readFile(file, 'utf8') }))
   );
-  const documents = scanned.filter(doc => !isTemplate(doc));
   const stories = collectDocuments(documents, 'stories', ids, errors);
   const epics = collectDocuments(documents, 'epics', ids, errors);
   checkIdentity(stories, 'story', ids.story, errors);
@@ -380,7 +421,7 @@ export async function checkAppRequirements({
       errors.push(`roadmap.md: 未覆盖未关闭故事 ${story.fm.id}`);
   }
   const linkedPaths = await readLinkedPaths(workspaceRoot);
-  await checkLinks(scanned, linkedPaths, errors);
+  await checkLinks(documents, linkedPaths, errors);
   for (const folder of linkRoots) {
     const files = await markdownFiles(path.join(appRoot, folder));
     const extra = await Promise.all(

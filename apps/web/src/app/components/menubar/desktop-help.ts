@@ -1,9 +1,12 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
+import { DesktopData } from '../../data/desktop-data';
 import { useHelpI18n } from '../../i18n/help-catalog';
 import { PopoverService } from '../../services/popover';
 import { ExternalContentPage } from './external-content-page';
 
 const TOPICS = ['local', 'erase', 'remote', 'permissions', 'shortcuts'] as const;
+/** 安装版另有说法的主题；其余主题两边通用。 */
+const NATIVE_TOPICS: ReadonlySet<(typeof TOPICS)[number]> = new Set(['local', 'erase', 'permissions', 'shortcuts']);
 
 @Component({
   selector: 'app-desktop-help',
@@ -65,6 +68,7 @@ const TOPICS = ['local', 'erase', 'remote', 'permissions', 'shortcuts'] as const
   `
 })
 export class DesktopHelp {
+  private readonly native = inject(DesktopData).native;
   protected readonly i18n = useHelpI18n();
   protected readonly popover = inject(PopoverService);
   protected readonly external = signal(false);
@@ -74,7 +78,7 @@ export class DesktopHelp {
     return TOPICS.map(id => ({
       id,
       title: this.i18n.t(`shell.help.${id}.title`),
-      text: this.i18n.t(`shell.help.${id}.text`)
+      text: this.i18n.t(`shell.help.${id}.${this.native && NATIVE_TOPICS.has(id) ? 'nativeText' : 'text'}`)
     })).filter(topic => `${topic.title} ${topic.text}`.toLocaleLowerCase().includes(needle));
   });
   readonly initialQuery = input('');

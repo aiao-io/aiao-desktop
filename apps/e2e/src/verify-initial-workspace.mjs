@@ -1,20 +1,18 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 import { outputRoot, startDesktopServer } from './desktop-server.mjs';
 import { openSqliteShell } from './fixtures/sqlite-shell.mjs';
+import { createHelpers } from './harness/helpers.mjs';
+import { blockExternal, saveOnDesktop, state, verifyCrashes } from './initial-workspace-crashes.mjs';
 
 const archive = '**/initial-workspace/**';
-const selectionKey = 'aiao-desktop:data-location';
-const pendingKey = 'aiao-desktop:starter-pending';
 
 async function withinContext(browser, origin, run) {
   const context = await browser.newContext({ locale: 'en-US', serviceWorkers: 'block' });
   try {
-    await context.route(
-      url => url.origin !== origin,
-      route => route.abort()
-    );
+    await blockExternal(context, origin);
     return await run(context);
   } finally {
     await context.close();
@@ -76,17 +74,6 @@ async function loginWhileAssetsPending(browser, origin) {
       styles.resolve();
     }
   });
-}
-
-function state(page) {
-  return page.evaluate(
-    async ({ selectionKey, pendingKey }) => {
-      const parse = key => JSON.parse(localStorage.getItem(key) ?? 'null');
-      const root = await navigator.storage.getDirectory();
-      return { selection: parse(selectionKey), pending: parse(pendingKey), paths: await Array.fromAsync(root.keys()) };
-    },
-    { selectionKey, pendingKey }
-  );
 }
 
 async function twoTabs(browser, origin) {
@@ -163,6 +150,22 @@ async function interrupted(browser, origin) {
   });
 }
 
+/** 导出一份桌面上有 `in-backup.txt` 的备份，供强杀用例恢复。 */
+async function exportBackup(browser, origin) {
+  return withinContext(browser, origin, async context => {
+    const page = await context.newPage();
+    const helpers = createHelpers(page);
+    await enter(page, origin);
+    await saveOnDesktop({ page, helpers }, 'in-backup.txt');
+    await helpers.launch('Disk Utility');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('app-backup-panel').getByRole('button', { name: 'Export Backup', exact: true }).click()
+    ]);
+    return readFile(await download.path());
+  });
+}
+
 async function badOrMissingArchive(browser, origin, status) {
   await withinContext(browser, origin, async context => {
     const corrupt = route => route.fulfill({ status, body: 'unavailable workspace archive' });
@@ -201,6 +204,7 @@ try {
   await interrupted(browser, server.origin);
   await badOrMissingArchive(browser, server.origin, 200);
   await badOrMissingArchive(browser, server.origin, 404);
+  const crashes = await verifyCrashes(server.origin, await exportBackup(browser, server.origin));
   console.log(
     JSON.stringify({
       browser: browser.version(),
@@ -210,7 +214,8 @@ try {
       interrupted: true,
       corrupt: true,
       missing: true,
-      retainsOldVolume: true
+      retainsOldVolume: true,
+      crashes
     })
   );
 } finally {

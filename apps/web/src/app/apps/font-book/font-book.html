@@ -32,11 +32,14 @@
         @for (font of visibleFonts(); track font.name; let i = $index) {
           <div
             class="si"
+            [attr.aria-current]="font.name === current()?.name ? 'true' : null"
             [attr.data-fi]="i"
             [class.on]="font.name === current()?.name"
             [style.opacity]="isDisabled(font.name) ? 0.45 : null"
             (click)="selectFont(font.name)"
-            (keydown.enter)="selectFont(font.name)"
+            (keydown.enter)="$event.preventDefault(); selectFont(font.name)"
+            (keydown.space)="$event.preventDefault(); selectFont(font.name)"
+            role="button"
             tabindex="0"
           >
             <span class="nm" [style.font-family]="font.stack">{{ font.name }}</span>

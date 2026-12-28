@@ -1,6 +1,6 @@
 # aiao-desktop 产品约定
 
-遵循 [aiao-io/rxdb 的 AGENTS.md](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/AGENTS.md)（本仓库拆出前的仓库根）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
+遵循 [aiao-io/aiao 的 AGENTS.md](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/AGENTS.md)（平台仓库根；本仓库 2026-12-14 从它的前身 aiao-io/rxdb 拆出）的角色、代码哲学与铁律；本文件只补充本产品的目录边界与依赖规则。治理依据是[应用级需求与项目治理办法](requirements/application-governance.md)。
 
 ## 产品组成
 
@@ -11,27 +11,31 @@
 | `.`            | `aiao-desktop`         | `scope:aiao-desktop`                                     | 本地开发入口 `dev` 与开发导航、需求门禁、密钥扫描、聚合验证 `verify` |
 | `apps/web`     | `aiao-desktop-web`     | `scope:aiao-desktop` `type:app` `layer:ui` `angular-app` | Angular 桌面（浏览器）                                               |
 | `apps/e2e`     | `aiao-desktop-e2e`     | `scope:aiao-desktop` `type:e2e`                          | 对 web 正式构建跑的 Chromium 冒烟                                    |
-| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node CLI 安装包与回环管理页                                          |
+| `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node 网关运行时、CLI、回环管理页与 Tauri 网关安装包                  |
 | `apps/tauri`   | `aiao-desktop-tauri`   | `scope:aiao-desktop` `type:app` `layer:ui`               | [Tauri 候选宿主与打包](apps/tauri/README.md)                         |
 
-`gateway/` 是 US-213 的 Node 侧开发入口，由产品根 `gateway-test` 和 `gateway-browser-test` 验证。操作者入口直接从交互终端运行，见[本机试用](gateway/README.md)。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
+`apps/gateway` 是 US-213 的 Node 网关。安装版 CLI 和[本机试用入口](apps/gateway/DEVELOPMENT.md#本机试用)共用 `src/core/`，后者直接从交互终端运行，不进安装包。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
 
-`apps/gateway` 构建时收录 `gateway/` 的 Node 运行时与资源。管理页通过回环管理 API 配置本机服务。桌面继续通过独立的配对和会话协议连接网关。
+`apps/gateway/native` 是独立的 Tauri 网关 Mica，不是 `apps/tauri` 桌面宿主。通过独立 Node 进程复用 `src/core/`。Node 和 Claude Code 不打入 DMG，原生宿主优先复用兼容且签名可信的本机程序，缺失时按包内清单下载和校验。仅 `native-publish` 向 R2 上传校验过的网关安装包与摘要，web 提供下载链接，也可通过 `aiao-mica://configure` 提议公开的模型地址。地址需在 Mica 中确认，密钥不得进入桌面或链接。
+
+产品根 `gateway-test` 验证运行时，`gateway-browser-test` 跑 `scripts/gateway-browser/` 下的跨应用回归。管理页通过回环管理 API 配置本机服务。桌面继续通过独立的配对和会话协议连接网关。
 
 ## 依赖方向
 
 ```text
 apps/e2e ──（只读构建产物 dist/apps/web）──> apps/web
 apps/e2e ──（native-csp 只读取内容安全策略）──> apps/tauri
-apps/web ──> 平台包（@aiao/rxdb、@aiao/rxdb-angular、@aiao/rxdb-adapter-sqlite-wasm（浏览器）、@aiao/rxdb-adapter-tauri（安装版）、@aiao/rxdb-plugin-tree、@aiao/rxdb-plugin-storage、@aiao/utils、@aiao/orbit）
+apps/web ──> 平台包（@aiao/rx、@aiao/rx-angular、@aiao/rx-adapter-sqlite-wasm（浏览器）、@aiao/rx-adapter-tauri（安装版）、@aiao/rx-plugin-tree、@aiao/rx-plugin-storage、@aiao/utils、@aiao/orbit）
 apps/web ──（用户加载模型时）──> WebLLM 模型与编译程序下载源
 apps/web ──（运行时，经 Orbit 的 iframe）──> 集成应用的线上地址（https://vscode.aiao.io）
-apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/rxdb）
-apps/e2e、gateway/browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
+apps/e2e ──（只读已安装 npm 包 @aiao/orbit 的 dist，拼替身应用）──> @aiao/orbit（源码在 aiao-io/aiao）
+apps/e2e、scripts/gateway-browser/overlay-host ──（只读 AIAO_VSCODE_DIST 指向的正式产物）──> Aiao Code（在 aiao-io/aiao-vscode 仓库）
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
+apps/gateway/native/ui ──（native-ui 本地打包）──> @ui-sdk/web、@ui-sdk/core
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
-apps/tauri ──（原生 SQLite 与文件体）──> aiao-rxdb-tauri crate（aiao-io/rxdb 的 v0.0.29 tag，Cargo git 依赖）
-apps/gateway ──（构建时收录运行时文件）──> gateway/
+apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.0.31 tag，Cargo git 依赖）
+scripts/dev ──（本机开发导航）──> apps/gateway/src/core
+scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的测试工具
 产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway
 ```
 
@@ -49,18 +53,19 @@ apps/gateway ──（构建时收录运行时文件）──> gateway/
 
 规则来自 [ADESK-US-108](requirements/stories/desktop/ADESK-US-108-accessibility.md)；新代码照着写，否则会写回「看得见点不到」的老样子。
 
-- **可聚焦**：可点击的元素必须能用 Tab 键到、用 Enter / 空格触发。优先用原生 `<button>`；自绘元素写 `role` 加 `tabindex="0"`，并同时处理 Enter 与空格。**显式写出 `tabindex="0"`**：WebKit（Safari）在 macOS 默认设置下，Tab 只会停在带显式 tabindex 的元素和输入框上，没写 tabindex 的原生按钮也会被跳过。
+- **可聚焦**：可点击的元素必须能用 Tab 键到、用 Enter / 空格触发。优先用原生 `<button>`；自绘元素写 `role` 加 `tabindex="0"`，并同时处理 Enter 与空格，两者都要 `preventDefault()`：处理时焦点若移到别的按钮上，同一次按键会接着把那颗按钮按下去。**显式写出 `tabindex="0"`**：WebKit（Safari）在 macOS 默认设置下，Tab 只会停在带显式 tabindex 的元素和输入框上，没写 tabindex 的原生按钮也会被跳过。
 - **不要再写 `tabindex="-1"` 来绕 lint。** `interactive-supports-focus` 只检查「有没有 tabindex」，写 `-1` 能过 lint，元素却不在 Tab 顺序里，键盘用户到不了它。`-1` 只有三种正当用途，用的地方要在旁边写明：脚本聚焦的容器（窗口、浮层容器）；roving tabindex 的非停靠项（整组只有一个 `tabindex="0"`，方向键移动选择，如 Finder 的条目）；由 `aria-activedescendant` 管理的选项与弹出菜单里的项（聚焦搜索的结果、`MenuList`）。
 - **焦点环**用 `:focus-visible`：只在键盘操作时出现，鼠标点击不出现。全局默认样式在 `styles.scss` 的「键盘焦点环」一节（优先级为 0，组件自己写的焦点样式直接覆盖它）；不要用 `:focus` 画环，也不要写 `outline: none` 去掉它而不补替代样式。
 - **名称与角色**：图标按钮必须有 `aria-label`；装饰性 SVG 必须 `aria-hidden="true"`（`appIcon` 指令已自带）；自绘部件按 WAI-ARIA 给角色与状态（菜单 `menu` / `menuitem`、开关 `switch` + `aria-checked`、列表 `listbox` / `option`、滑块 `slider`）。窗口是 `role="dialog"`、名称是窗口标题，后台窗口 `aria-hidden`（不用 `inert`：它会让鼠标点后台窗口无法把它调到前台）。
 - **浮层**（启动台、聚焦搜索、通知中心、阻断界面）打开时焦点进入浮层、Tab 不漏到下面的桌面、关闭时焦点回到打开它的元素：加 `FocusTrap` 指令（`src/app/shared/focus-trap.ts`）。弹出菜单与面板走 `PopoverService`：键盘打开的传 `focus: true`，`onClose` 带着关闭原因（Esc、Tab、执行命令、点外面……）决定焦点去哪里。盖住整个桌面的东西（锁屏、开机画面、阻断界面）出现时，桌面层整体 `inert`。
-- 新增交互界面时，在冒烟的 `a11y` 检查组里补无障碍树（role / name）与纯键盘路径的检查项；本机读屏实测的清单与结论记录表见 [apps/e2e/VOICEOVER.md](apps/e2e/VOICEOVER.md)。
+- 新增交互界面时，在冒烟的 `a11y` 检查组里补无障碍树（role / name）与纯键盘路径的检查项；真实 VoiceOver 的走查清单、判定口径与结论见 [apps/e2e/VOICEOVER.md](apps/e2e/VOICEOVER.md)；改了焦点管理或外壳组件后，手动触发 [aiao-desktop-voiceover 工作流](.github/workflows/aiao-desktop-voiceover.yml)。
+- **读屏的时序**：移焦点到窗口之前，先同步去掉窗口的 `aria-hidden`（`WindowFrame.syncAriaHidden`），读屏对隐藏节点上的焦点事件不出声。焦点只移一次、直接到最终位置，到达时内容已经渲染好：紧挨着的两次移动，或到达后内容整体换掉，都会打断正在念的标题。`role="status"` 只给用户需要立刻知道的结果；随数据自己变化的文字（条数、剩余空间）不做实时区域，会盖掉正在念的内容。
 
 ## 需求
 
 - 故事编号 `ADESK-US-XXX`、史诗 `ADESK-EPIC-XXX`，约定见 [requirements/CONVENTIONS.md](requirements/CONVENTIONS.md)。
 - 改动可见行为时同步改冒烟（[apps/e2e/src/smoke.mjs](apps/e2e/src/smoke.mjs)），并在故事的验收证据里指向对应检查项。
-- 平台能力用 `capabilities: [rxdb:US-XXX]` 引用，不复制根故事。
+- 平台能力用 `capabilities: [rx:US-XXX]` 引用，不复制根故事。
 
 ## 常用命令
 
@@ -76,6 +81,7 @@ pnpm nx run aiao-desktop-e2e:e2e-firefox    # Firefox / WebKit 上的冒烟：D-
 pnpm nx run aiao-desktop-e2e:e2e-webkit     # 同上
 pnpm nx run aiao-desktop-e2e:verify-saltline   # 本机 Chrome（有 GPU）里的游戏实测，不进 CI
 pnpm nx run aiao-desktop-e2e:verify-keyboard   # 本机真实键盘实测（要有人按键），不进 CI
+pnpm nx run aiao-desktop-e2e:verify-voiceover  # 真实 VoiceOver 走查：会接管前台并要求自动化授权，只在 aiao-desktop-voiceover 工作流的 runner 上跑，不在自己的机器上跑
 pnpm nx run aiao-desktop-e2e:verify-aiao-code  # 线上验收（要外网，--desktop-url 验已发布的桌面），不进 CI；应用有控制台错误即判失败
 pnpm nx run aiao-desktop:deploy             # 一键发布到 Cloudflare Pages（--dry-run 只检查，--preview 发到 Preview 分支）
 pnpm nx run aiao-desktop-tauri:tauri-candidate # 本机原生候选包，安装与真实设备验收另跑

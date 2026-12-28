@@ -55,6 +55,15 @@ const DESCRIBE_FOCUS = () => {
 /** 当前键盘焦点元素的描述（见 {@link DESCRIBE_FOCUS}）。 */
 export const focusInfo = page => page.evaluate(DESCRIBE_FOCUS);
 
+/** 把顺序焦点导航的起点放回文档开头（页面刚加载时就在那里）：之后的第一个 Tab 落在文档里的第一个可聚焦元素上。 */
+export const focusDocumentStart = page =>
+  page.evaluate(() => {
+    document.activeElement?.blur();
+    document.body.tabIndex = -1;
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+  });
+
 /** 反复检查，直到 `check` 返回 true 或超时；返回有没有等到。条件等待，不用固定延时。 */
 export async function eventually(check, { timeout = 10_000, interval = 100 } = {}) {
   const deadline = Date.now() + timeout;

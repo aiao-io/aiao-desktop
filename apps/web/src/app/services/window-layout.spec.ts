@@ -6,10 +6,12 @@ import { DESKTOP_APP_MANIFESTS } from '../apps/app-manifests';
 import { DesktopData } from '../data/desktop-data';
 import { Preferences } from '../data/preferences';
 import { SystemPreference } from '../data/system-preference.entity';
+import { TabSync } from '../data/tab-sync';
 import { configureServices } from '../testing/angular';
 import { stubLocks, stubViewport } from '../testing/browser';
 import { StubApp, testApps } from '../testing/desktop-apps';
 import { FakeDesktopData } from '../testing/fake-desktop-data';
+import { FakeLifecycle, SilentChannel } from '../testing/fake-tab-sync';
 import { ApplicationRuntime } from './application-runtime';
 import { BROWSER_SESSION_LIFECYCLE, BrowserSessionRestore, DESKTOP_LAYOUT_SESSION_ID } from './browser-session-restore';
 import { AppLoader, DESKTOP_APPS, DesktopAppId, DesktopAppRegistry } from './desktop-apps';
@@ -79,6 +81,8 @@ interface Options {
   readonly own?: unknown;
   /** 偏好表里的其他行（其他标签页的布局、别的偏好）。 */
   readonly others?: Readonly<Record<string, unknown>>;
+  /** 另一个此刻开着的标签页的标识。 */
+  readonly openTab?: string;
   /** 会话存储；`null` 是浏览器取不到会话存储。默认是已有标识 {@link TAB} 的存储。 */
   readonly storage?: TabStorage | null;
   /** 磁盘上存在的文件（卷内路径）。 */
@@ -93,6 +97,7 @@ function setup(options: Options = {}) {
   const [width, height] = options.viewport ?? [1440, 900];
   stubViewport(width, height);
   stubLocks();
+  if (options.openTab) void new TabSync({ channel: new SilentChannel() }).markOpen(options.openTab);
   const data = new FakeDesktopData();
   const table = data.table<{ id?: string; key: string; value: unknown }>(SystemPreference);
   if (options.own !== undefined) table.seed([{ key: OWN, value: options.own }]);
@@ -121,6 +126,7 @@ function setup(options: Options = {}) {
     )
   };
   const session = { boot: signal<BootRun | null>(null), locked: signal(false) };
+  const lifecycle = new FakeLifecycle();
   /* 恢复时窗口之间让出主线程：用例手动放行每一次，才看得到“逐个”。 */
   const gates: (() => void)[] = [];
   const yielded = vi.fn(() => new Promise<void>(resolve => gates.push(resolve)));
@@ -139,7 +145,7 @@ function setup(options: Options = {}) {
     { provide: Session, useValue: session },
     { provide: TAB_STORAGE, useValue: storage },
     { provide: DESKTOP_LAYOUT_SESSION_ID, useValue: options.nativeSessionId ?? null },
-    { provide: BROWSER_SESSION_LIFECYCLE, useValue: undefined },
+    { provide: BROWSER_SESSION_LIFECYCLE, useValue: lifecycle },
     { provide: RESTORE_YIELD, useValue: yielded },
     { provide: DESKTOP_APPS, useValue: apps }
   ]);
@@ -163,6 +169,7 @@ function setup(options: Options = {}) {
     table,
     data,
     session,
+    lifecycle,
     fs,
     loads,
     yielded,
@@ -350,6 +357,20 @@ describe('WindowLayoutStore 恢复', () => {
     expect(ctx.savedApps()).toEqual(['notes', 'calculator']);
   });
 
+  it('切回本标签页就成为最近的工作区：窗口没有变化也发布当前窗口', async () => {
+    const ctx = await started({
+      own: layoutOf(rec('notes')),
+      others: { [WINDOW_RESUME_KEY]: resumeOf(rec('calculator')) }
+    });
+    await vi.advanceTimersByTimeAsync(400);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['calculator']);
+
+    ctx.lifecycle.fire('focus');
+    TestBed.tick();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ctx.savedResume()?.windows.map(window => window.appId)).toEqual(['notes']);
+  });
+
   it('有其他活跃标签页时不领取浏览器会话快照', async () => {
     const ctx = await started({
       others: {
@@ -360,7 +381,8 @@ describe('WindowLayoutStore 恢复', () => {
           updatedAt: NOW,
           lastActiveAt: NOW
         }
-      }
+      },
+      openTab: 'tab-bbbb-0002'
     });
     expect(ctx.restored).toBe(0);
     expect(ctx.apps()).toEqual([]);
@@ -461,7 +483,8 @@ describe('WindowLayoutStore 恢复', () => {
       requestFullscreen: vi.fn(),
       keepOnScreen: vi.fn(),
       focusContent: vi.fn(),
-      holdsFocus: vi.fn(() => false)
+      holdsFocus: vi.fn(() => false),
+      awaitsFocus: vi.fn(() => false)
     };
     ctx.wm.unminimize(notes.id);
     await settle();
@@ -641,39 +664,95 @@ describe('WindowLayoutStore 写回', () => {
     expect(ctx.savedApps()).toEqual(['notes']);
   });
 
-  it('打开窗口后停手 0.4 秒才写一次，值带版本、写入时间和窗口记录', async () => {
+  it('打开窗口后等 50 毫秒写一次，值带版本、写入时间和窗口记录', async () => {
     const ctx = await started();
     const win = ctx.wm.open('notes');
     await tick();
-    await vi.advanceTimersByTimeAsync(399);
+    await vi.advanceTimersByTimeAsync(49);
     expect(ctx.saved()).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1);
     expect(ctx.writeCount()).toBe(1);
     expect(ctx.saved()).toEqual({
       version: 1,
-      updatedAt: NOW + 400,
+      updatedAt: NOW + 50,
       windows: [{ appId: 'notes', name: 'Notes', box: win?.box(), minimized: false, zoomed: false, options: {} }]
     });
   });
 
-  it('连续的拖动、缩放、切换窗口合并成一次写入，记的是最后的状态', async () => {
+  it('紧接着发生的几处变化合并成一次写入，记的是最后的状态', async () => {
     const ctx = await started();
     const notes = ctx.wm.open('notes');
     const calculator = ctx.wm.open('calculator');
     await tick();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(30);
     notes?.box.set({ left: 10, top: 40, width: 500, height: 300 });
     await tick();
-    await vi.advanceTimersByTimeAsync(300);
+    await vi.advanceTimersByTimeAsync(30);
     ctx.wm.focus(notes?.id ?? '');
     await tick();
-    await vi.advanceTimersByTimeAsync(399);
+    await vi.advanceTimersByTimeAsync(49);
     expect(ctx.writeCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(1);
     expect(ctx.writeCount()).toBe(1);
     expect(ctx.savedApps()).toEqual(['calculator', 'notes']);
     expect(ctx.saved()?.windows[1]?.box).toEqual({ left: 10, top: 40, width: 500, height: 300 });
     expect(calculator?.zIndex()).toBeLessThan(notes?.zIndex() ?? 0);
+  });
+
+  it('连续操作时两次写入至少隔 0.4 秒；停下来之后的下一次改动又很快就写', async () => {
+    const ctx = await started();
+    const win = ctx.wm.open('notes');
+    const move = async (left: number) => {
+      win?.box.set({ left, top: 40, width: 500, height: 300 });
+      await tick();
+    };
+    await tick();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(ctx.writeCount()).toBe(1);
+
+    for (let step = 1; step <= 3; step++) {
+      await move(step * 10);
+      await vi.advanceTimersByTimeAsync(100);
+    }
+    expect(ctx.writeCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(ctx.writeCount()).toBe(2);
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(30);
+
+    await vi.advanceTimersByTimeAsync(400);
+    await move(99);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(ctx.writeCount()).toBe(3);
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(99);
+  });
+
+  it('连续改动停下来以后，最后一次的布局一定写进去：上限只推迟写入，不丢掉它', async () => {
+    const ctx = await started();
+    const win = ctx.wm.open('notes');
+    await tick();
+    await vi.advanceTimersByTimeAsync(50);
+
+    const writes: number[] = [];
+    let seen = ctx.writeCount();
+    const start = performance.now();
+    for (let step = 1; step <= 20; step++) {
+      win?.box.set({ left: step, top: 40, width: 500, height: 300 });
+      await tick();
+      for (let ms = 0; ms < 70; ms += 10) {
+        await vi.advanceTimersByTimeAsync(10);
+        if (ctx.writeCount() === seen) continue;
+        seen = ctx.writeCount();
+        writes.push(performance.now() - start);
+      }
+    }
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(ctx.saved()?.windows[0]?.box.left).toBe(20);
+    expect(writes.length).toBeGreaterThan(1);
+    expect(writes.slice(1).every((at, index) => at - writes[index] >= 400)).toBe(true);
+    const settled = ctx.writeCount();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(ctx.writeCount()).toBe(settled);
   });
 
   it('最小化、缩放状态变化会写回', async () => {
@@ -762,6 +841,14 @@ describe('WindowLayoutStore 写回', () => {
     nativeWrite.resolve();
     await pending;
     expect(ctx.table.rows.find(row => row.key === key)?.value).toMatchObject({ windows: [{ appId: 'notes' }] });
+  });
+
+  it('退出前存不下布局：只记日志，不拦住退出', async () => {
+    const ctx = await started();
+    ctx.wm.open('notes');
+    ctx.create.mockRejectedValueOnce(new Error('disk full'));
+    await expect(ctx.store.saveBeforeExit()).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledWith('退出前保存窗口布局失败', expect.any(Error));
   });
 
   it('flush 把待写的布局立刻写出去（页面隐藏、关闭时用）；没有待写的就什么也不做', async () => {

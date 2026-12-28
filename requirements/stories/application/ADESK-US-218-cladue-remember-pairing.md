@@ -60,7 +60,7 @@ capabilities: []
 
 ## 技术笔记
 
-- 持久化对象只有配对码，不是会话凭据：`gateway/pairing.mjs` 的 1 小时 session token 与前端 `GatewayTransport` 的 token 仍只存内存，不落盘；D-31 的会话凭据模型不变。
+- 持久化对象只有配对码，不是会话凭据：`apps/gateway/src/core/pairing.mjs` 的 1 小时 session token 与前端 `GatewayTransport` 的 token 仍只存内存，不落盘；D-31 的会话凭据模型不变。
 - 存储：`CladuePairing` 使用 `cladue.pairing.v1`，按本机端口或登记 ID 和来源保存 8–64 位配对码，兼容旧版单条与多端口记录，不保存异机网关。
 - 自动连接：打开 cladue 时读取最近一次已验证的记录；直接本机端口沿用 `connect`，已登记回环来源在核对权限后沿用登记连接路径。401 清除对应记录；网关不可达保留并允许重试。
 - 记住/清除只认连接自己的生命周期：每次 join 的监听器闭包消费本次本机尝试的码（ready 帧成功才写），401 只清本机连接的记录，取消、失败、断开或换连远程都不会让未验证的码落到库里。
@@ -71,7 +71,7 @@ capabilities: []
 
 ## 验收证据
 
-- `gateway/browser/coding-models.spec.mjs` 验证正式构建在退出或页面刷新后自动连接；覆盖直接填写端口、通过设置登记并配对回环网关和断开即忘记。切换已保存端口会重新读取模型目录。
+- `scripts/gateway-browser/coding-models.spec.mjs` 验证正式构建在退出或页面刷新后自动连接；覆盖直接填写端口、通过设置登记并配对回环网关和断开即忘记。切换已保存端口会重新读取模型目录。
 - `cladue-pairing.spec.ts` 验证兼容旧版记录，区分本机端口和已登记的回环网关，撤销只影响该网关。
 
 ## 实现文件
@@ -81,7 +81,7 @@ capabilities: []
 - `apps/web/src/app/services/desktop-backup.ts`（快照摘除/写回；归档格式本身不变）
 - `apps/web/src/app/i18n/coding-catalog.ts` / `messages-zh.ts` / `messages-en.ts`
 - `apps/web/src/app/apps/settings/panes/remote-target-pane.ts`（设置内配对、断开）
-- `gateway/browser/coding-models.spec.mjs`（浏览器冒烟）
+- `scripts/gateway-browser/coding-models.spec.mjs`（浏览器冒烟）
 
 ## References
 

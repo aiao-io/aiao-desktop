@@ -82,9 +82,9 @@ export class RemoteTransfers {
   ) {}
 
   /** 切到一个网关的任务列表；上次没跑完的由存储标为中断。 */
-  async load(scope: string): Promise<void> {
+  async load(scope: string | undefined): Promise<void> {
     this.scope = scope;
-    const items = await this.store.list(scope);
+    const items = scope ? await this.store.list(scope) : [];
     if (this.scope === scope) this.items.set(items);
   }
 

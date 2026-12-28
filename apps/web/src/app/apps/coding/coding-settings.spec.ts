@@ -20,6 +20,7 @@ import { RemoteTargets } from '../../services/remote-targets';
 import { WindowManager } from '../../services/window-manager';
 import { FocusTrap } from '../../shared/focus-trap';
 import { configureServices } from '../../testing/angular';
+import { CodingGatewayDownload } from './coding-gateway-download';
 import { CodingModelControls } from './coding-model-controls';
 import modelControlsTemplate from './coding-model-controls.html?raw';
 import { CODING_SESSION, type CodingChoiceSettings } from './coding-session';
@@ -37,6 +38,7 @@ function fakeChat() {
     targetId: signal<string | null>(null),
     environmentSwitch: signal<string | null>(null),
     canSwitchSession: signal(true),
+    projectSwitching: signal(false),
     canSubmitToProject: signal(true),
     settings: signal<CodingChoiceSettings | null>(null),
     refreshModels: vi.fn(),
@@ -69,7 +71,7 @@ async function render(remembered: { port: string; code: string } | null = null) 
   TestBed.overrideComponent(CodingSettings, {
     set: {
       // Icon 不注册：JIT 下它的必需 signal input 会抛 NG0950，模板里的 appIcon 保持普通属性即可。
-      imports: [CodingModelControls, FocusTrap, RemoteTargetPaneStub],
+      imports: [CodingGatewayDownload, CodingModelControls, FocusTrap, RemoteTargetPaneStub],
       template,
       templateUrl: undefined,
       styleUrl: undefined
@@ -229,6 +231,15 @@ it('退出应用：断开网关并关闭窗口', async () => {
   expect(windows.close).toHaveBeenCalledWith('coding-window');
 });
 
+it('旧版网关配对后未提供模型目录时提示先选文件夹，而非要求重新连接', async () => {
+  const { chat, root, settle } = await render();
+  chat.ready.set(true);
+  chat.canSubmitToProject.set(false);
+  await settle();
+  expect(root.textContent).toContain('apps.coding.chooseFolderForModels');
+  expect(root.textContent).not.toContain('apps.coding.modelUnavailable');
+});
+
 it('未连接时模型分区显示不可用提示，不渲染下拉框', async () => {
   const { root } = await render();
   expect(root.textContent).toContain('apps.coding.modelUnavailable');
@@ -280,4 +291,68 @@ it('已连接且网关报告任务工作树时显示工作树路径', async () =
   chat.worktreePath.set(null);
   await settle();
   expect(root.textContent).not.toContain('apps.coding.worktreeInfo');
+});
+
+it('本机开发桌面提供可复制的精确配对来源，不带路径、查询参数或片段', async () => {
+  vi.stubGlobal('location', new URL('http://localhost:4410/desktop?tab=1#coding'));
+  const { root } = await render();
+  const origin = root.querySelector<HTMLInputElement>('app-coding-gateway-download input[readonly]');
+  expect(origin?.value).toBe('http://localhost:4410');
+  expect(origin?.tabIndex).toBe(0);
+});
+
+it('线上桌面不显示本地开发的来源设置提示', async () => {
+  vi.stubGlobal('location', new URL('https://desktop.aiao.io/'));
+  const { root } = await render();
+  expect(root.querySelector('app-coding-gateway-download input[readonly]')).toBeNull();
+});
+
+it('本机设置展示两个架构的 R2 安装包、默认端口和键盘可达的安装帮助', async () => {
+  const { root } = await render();
+  const links = Array.from(root.querySelectorAll<HTMLAnchorElement>('.downloads a'));
+  expect(links).toHaveLength(2);
+  for (const [index, arch] of ['arm64', 'x64'].entries()) {
+    const link = links[index];
+    expect(link.href).toBe(`https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-${arch}.dmg`);
+    expect(link.rel).toContain('noreferrer');
+    expect(link.target).toBe('_blank');
+    expect(link.tabIndex).toBe(0);
+  }
+  const help = root.querySelector<HTMLButtonElement>('app-coding-gateway-download button');
+  expect(help?.tabIndex).toBe(0);
+  expect(help?.getAttribute('aria-expanded')).toBe('false');
+  help?.click();
+  await Promise.resolve();
+  expect(help?.getAttribute('aria-expanded')).toBe('true');
+  expect(root.querySelector<HTMLInputElement>('input[inputmode="numeric"]')?.value).toBe('4414');
+});
+
+it('桌面只将公开模型 Base URL 交给 Mica，默认官方地址，私密参数和非回环 HTTP 不产生链接', async () => {
+  const { root, settle } = await render();
+  const panel = root.querySelector('app-coding-gateway-download');
+  const base = panel?.querySelector<HTMLInputElement>('input[type=url]');
+  if (!base || !panel) throw new Error('Missing API Base URL');
+  const link = () => panel.querySelector('a[href^="aiao-mica:"]')?.getAttribute('href');
+  const change = async (value: string) => {
+    base.value = value;
+    base.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+  };
+  expect(base.value).toBe('https://api.anthropic.com');
+  expect(link()).toBe('aiao-mica://configure?base=https%3A%2F%2Fapi.anthropic.com');
+  expect(panel.querySelector('input[type=password]')).toBeNull();
+  for (const invalid of [
+    '',
+    'http://bad.example',
+    'https://user:pass@host.test',
+    'https://host.test?secret=1',
+    'https://host.test#key',
+    'file:///tmp',
+    'not a URL'
+  ]) {
+    await change(invalid);
+    expect(link()).toBeUndefined();
+  }
+  await change('http://127.0.0.1:8000/anthropic/');
+  expect(link()).toBe('aiao-mica://configure?base=http%3A%2F%2F127.0.0.1%3A8000%2Fanthropic');
 });

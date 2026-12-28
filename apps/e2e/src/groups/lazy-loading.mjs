@@ -35,6 +35,7 @@ const APP_SELECTORS = [
   'app-remote-coding',
   'app-local-chat',
   'app-remote-files',
+  'app-remote-window',
   'app-notes',
   'app-calculator',
   'app-calendar',

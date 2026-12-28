@@ -176,7 +176,7 @@ describe('RxdbDiskStore 写入与读取', () => {
     expect(await names(store, [])).toEqual(['a.md']);
   });
 
-  it('覆盖写入后留下的是新文件体：RxDB 的 update 就地改实体，不能把刚上传的新文件体当成旧的删掉', async () => {
+  it('覆盖写入后留下的是新文件体：AiaoRx 的 update 就地改实体，不能把刚上传的新文件体当成旧的删掉', async () => {
     const { store, files, storage } = setup();
     await store.write(['a.md'], text('v1'));
     const oldBlob = files.rows.find(item => item.name === 'a.md')?.contentId;

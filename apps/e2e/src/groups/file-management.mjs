@@ -5,6 +5,7 @@ import { expect as playwrightExpect } from 'playwright/test';
 
 import { surgery } from '../harness/database.mjs';
 import { diskText, traced } from '../harness/host-calls.mjs';
+import { dropFiles } from '../harness/user-file.mjs';
 
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const text = '文件往返 🌏\nsecond line';
@@ -83,6 +84,7 @@ export const fileManagement = {
     'fileManagement.columnActionsUseExactPath',
     'fileManagement.galleryActionsAndDuplicateShortcut',
     'fileManagement.galleryScrollAndFolderVisibility',
+    'fileManagement.viewKeptAfterQuickClose',
     'fileManagement.openWithOpensSelectedFile',
     'fileManagement.openWithSubmenuOpensApp',
     'fileManagement.getInfoShowsPanel',
@@ -170,7 +172,7 @@ export const fileManagement = {
       expect(trace.at(-1)?.detached).toBe(true);
     };
     const trashDockIcon = page.locator('#dock .di[data-app="trash"]');
-    await desktop.drop({ files: payload('from-desktop.txt', Buffer.from(text)) }, { timeout: 5_000 });
+    await dropFiles(desktop, payload('from-desktop.txt', Buffer.from(text)));
     const desktopFile = desktop.locator('[data-id="file:from-desktop.txt"]');
     await expect(desktopFile).toBeVisible();
     result.dropsOnDesktop = (await diskText(session, 'from-desktop.txt')) === text;
@@ -223,12 +225,9 @@ export const fileManagement = {
     await expect(desktopFile).toBeVisible();
     result.desktopUndoMoveToTrash = (await diskText(session, 'from-desktop.txt')) === text;
     await trashDesktopFile();
-    await desktop.drop({ files: payload('drag-trash.txt', Buffer.from(text)) });
+    await dropFiles(desktop, payload('drag-trash.txt', Buffer.from(text)));
     await expect(desktop.locator('[data-id="file:drag-trash.txt"]')).toBeVisible();
-    await desktop.drop(
-      { files: payload('desktop-to-finder.txt', Buffer.from(text)) },
-      { position: { x: 420, y: 420 } }
-    );
+    await dropFiles(desktop, payload('desktop-to-finder.txt', Buffer.from(text)), { position: { x: 420, y: 420 } });
     await expect(desktop.locator('[data-id="file:desktop-to-finder.txt"]')).toBeVisible();
     await dragDesktopIcon('drag-trash.txt', trashDockIcon);
     await expect(desktop.locator('[data-id="file:drag-trash.txt"]')).toHaveCount(0);
@@ -255,7 +254,7 @@ export const fileManagement = {
     result.desktopFolderDrag = true;
     const lowerFolder = await newDesktopFolder();
     const upperFolder = await newDesktopFolder();
-    await desktop.drop({ files: payload('desktop-to-lower-folder.txt', Buffer.from(text)) });
+    await dropFiles(desktop, payload('desktop-to-lower-folder.txt', Buffer.from(text)));
     const lower = desktop.locator(`[data-id="file:${lowerFolder}"]`);
     const lowerBox = await lower.boundingBox();
     const file = desktop.locator('[data-id="file:desktop-to-lower-folder.txt"]');
@@ -291,7 +290,7 @@ export const fileManagement = {
     ).toBeVisible();
     await helpers.closeAll();
     const desktopPair = ['desktop-to-finder.txt', 'desktop-to-finder-pair.txt'];
-    await desktop.drop({ files: payload(desktopPair[1], Buffer.from(text)) });
+    await dropFiles(desktop, payload(desktopPair[1], Buffer.from(text)));
     await desktop.locator(`[data-id="file:${targetFolder}"]`).dblclick();
     await expect(page.locator('.win.front[data-app="finder"]:not(.closing) [data-title]')).toHaveText(targetFolder);
     await expect(
@@ -320,9 +319,10 @@ export const fileManagement = {
     await dragDesktopIcon(targetFolder, trashDockIcon);
     await expect(desktop.locator(`[data-id="file:${targetFolder}"]`)).toHaveCount(0);
     result.desktopFolderDragToTrash = true;
-    await desktop.locator('[data-id="file:Projects"]').drop({
-      files: payload('from-desktop-folder.txt', Buffer.from(text))
-    });
+    await dropFiles(
+      desktop.locator('[data-id="file:Projects"]'),
+      payload('from-desktop-folder.txt', Buffer.from(text))
+    );
     await expect.poll(() => diskText(session, 'from-desktop-folder.txt')).toBe(text);
     await desktop.locator('[data-id="hd"]').drop({ files: payload('rejected.txt', Buffer.from(text)) });
     await expect(desktop.locator('[data-id="file:rejected.txt"]')).toHaveCount(0);
@@ -392,7 +392,7 @@ export const fileManagement = {
       /* 开窗动画期间窗口几何还在动：落点会被侧栏/行覆盖。等全部 Finder 窗口的 opening 清零再放。 */
       await sidebarReady();
       await expect(finder()).not.toHaveClass(/opening/);
-      await finder().locator('[data-body]').drop({ files });
+      await dropFiles(finder().locator('[data-body]'), files);
       await expect(item(files[0].name)).toBeVisible();
     };
     const downloaded = async name => {
@@ -437,7 +437,7 @@ export const fileManagement = {
     await expect(projects).toHaveClass(/\bfile-drop-active\b/);
     await expect(projects).toHaveCSS('outline-style', 'none');
     await expect(projects.locator('.art')).toHaveCSS('outline-style', 'solid');
-    await projects.drop({ files: payload('from-folder.txt', Buffer.from(text)) });
+    await dropFiles(projects, payload('from-folder.txt', Buffer.from(text)));
     await projects.dblclick();
     await expect(trashWin.locator('[role="option"][data-name="from-desktop-folder.txt"]')).toBeVisible();
     await expect(trashWin.locator('[role="option"][data-name="from-folder.txt"]')).toBeVisible();
@@ -447,9 +447,7 @@ export const fileManagement = {
     /* 工作窗换成刚导航过的废纸篓窗（已是普通目录视图）：后续 Downloads 落点、弹簧与导入都作用在它上面。 */
     await bindWorking(trashWin);
     await frontFinder();
-    await finder()
-      .locator('[data-place="Downloads"]')
-      .drop({ files: payload('from-sidebar.txt', Buffer.from(text)) });
+    await dropFiles(finder().locator('[data-place="Downloads"]'), payload('from-sidebar.txt', Buffer.from(text)));
     await expect(finder().locator('[data-title]')).toHaveText('Projects');
     await place('Downloads');
     await expect(item('from-sidebar.txt')).toBeVisible();
@@ -457,9 +455,7 @@ export const fileManagement = {
 
     /* 同级只差大小写的名字算同名，与库里归一化的唯一索引同口径（像 macOS）：拖入追加序号，改名被拒，原文件不动。 */
     await frontFinder();
-    await finder()
-      .locator('[data-body]')
-      .drop({ files: payload('FROM-SIDEBAR.txt', Buffer.from('cased')) });
+    await dropFiles(finder().locator('[data-body]'), payload('FROM-SIDEBAR.txt', Buffer.from('cased')));
     await expect(item('FROM-SIDEBAR 2.txt')).toBeVisible();
     result.importCaseVariantGetsNewName =
       (await item('FROM-SIDEBAR.txt').count()) === 0 &&
@@ -511,11 +507,10 @@ export const fileManagement = {
           : window.__originalFileReader.call(this);
       };
     });
-    await finder()
-      .locator('[data-body]')
-      .drop({
-        files: [payload('readable.txt', Buffer.from('readable')), payload('unreadable.txt', Buffer.from('unreadable'))]
-      });
+    await dropFiles(finder().locator('[data-body]'), [
+      payload('readable.txt', Buffer.from('readable')),
+      payload('unreadable.txt', Buffer.from('unreadable'))
+    ]);
     await expect(page.locator('#toast')).toContainText('Unable to read test file');
     await page.evaluate(() => {
       File.prototype.arrayBuffer = window.__originalFileReader;
@@ -1030,9 +1025,7 @@ export const fileManagement = {
     result.dragCopy = (await diskText(session, 'drag-copy.txt')) === text;
 
     await expect(item('drag-move.txt')).toBeVisible();
-    await finder()
-      .locator('[data-body]')
-      .drop({ files: payload('drag-move-pair.txt', Buffer.from(text)) });
+    await dropFiles(finder().locator('[data-body]'), payload('drag-move-pair.txt', Buffer.from(text)));
     const finderPair = ['drag-move.txt', 'drag-move-pair.txt'];
     await item(finderPair[0]).dispatchEvent('click');
     await item(finderPair[1]).dispatchEvent('click', { metaKey: true });
@@ -1060,7 +1053,7 @@ export const fileManagement = {
     await expect(columnDivider).not.toHaveAttribute('aria-valuenow', oldColumnWidth);
     result.columnWidthDrag = true;
     const column = finder().getByRole('listbox', { name: 'nested copy', exact: true });
-    await column.drop({ files: payload('from-column.txt', Buffer.from(text)) });
+    await dropFiles(column, payload('from-column.txt', Buffer.from(text)));
     await expect(column.locator('[data-name="from-column.txt"]')).toBeVisible();
     result.dropsOnVisibleColumn = (await diskText(session, 'from-column.txt')) === text;
     await rename('child.txt', 'column-child.txt');
@@ -1210,6 +1203,20 @@ export const fileManagement = {
     await page.mouse.wheel(420, 0);
     await expect.poll(() => strip.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
     result.galleryScrollAndFolderVisibility = true;
+
+    /* 换视图后马上关窗也要记住：两次点击在同一步里完成。重开时偏好可能还在写，所以换个目录再回来看。 */
+    await finder().evaluate(node => {
+      node.querySelector('[data-view="icon"]').click();
+      node.querySelector('.tl .c').click();
+    });
+    await helpers.closeAll();
+    await page.locator('#dock .di[data-app="finder"]').click();
+    await expect(async () => {
+      await place('Documents');
+      await place('Desktop');
+      await expect(finder().locator('[data-view="icon"]')).toHaveAttribute('aria-pressed', 'true', { timeout: 500 });
+    }).toPass({ timeout: 10_000 });
+    result.viewKeptAfterQuickClose = true;
 
     return { fileManagement: result };
   }

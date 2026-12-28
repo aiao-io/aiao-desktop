@@ -2,6 +2,8 @@
 
 [用户故事](../stories/application/ADESK-US-215-remote-terminal.md)
 
+2026-12-20，`874b406` 加验收脚本修订。Docker Linux 隔离 PTY 接入[五段回环演练](../evidence/2026-12-20/lan-latency-loopback.json)，从网关到 xterm 渲染回调，按键回显 P95 为 79.02 ms，命令输出 P95 为 24.54 ms。需要实际远程终端的 AC#1、#7 继续开放。
+
 2026-12-02 在本机 Docker 的 Linux 环境验证低权限进程。有效 capability 为零，启用了 seccomp 和 `no-new-privileges`。进程只看到回环网卡，可以写入 `/work`，写入只读根卷时收到 `EROFS`。交互 PTY 从 24×80 改为 31×97，经终端输入 Ctrl+C 后，容器进程收到 `SIGINT` 并以 0 退出。网关接线、桌面交互和跨机验收待完成。 [容器配置和 PTY 事件](../evidence/2026-12-02/remote-terminal-local-isolation.json)
 
 2026-12-03，Chromium 使用正式桌面构建，经配对网关连接本机 Docker Linux。Terminal 只显示授权终端能力的目标，配对失败后保留选择，重试后显示目标身份和隔离会话状态。本地标签与远程标签可以并存。独立关闭远程标签会回收 PTY。实际窗口缩放把 PTY 从 23×99 改到 25×107，Ctrl+C 返回 130，低权限进程写入根卷被拒绝。各 30 次采样的按键回显 P95 为 63.15 ms，输出显示 P95 为 47.73 ms。[完整样本与 Docker 验证结果](../evidence/2026-12-03/remote-terminal-local-browser.json)

@@ -2,6 +2,12 @@
 
 [用户故事](../stories/application/ADESK-US-219-remote-files.md)
 
+## 2026-12-20 分块取消与确认卡
+
+`874b406` 加[浏览器用例](../../scripts/gateway-browser/remote-files.spec.mjs)，AC#4 在网关读取 630,000 字节的 `big.log` 时暂缓第二块。核对首块 65,536 字节进度、总量、取消按钮的文件名说明，按 Enter 取消，放行在途块后无第三次读取。按空格重试同一任务，从偏移 0 开始，Finder 下载的字节与源文件一致。
+
+AC#14 在[五段回环演练](../evidence/2026-12-20/lan-latency-loopback.json)确认卡 P95 为 53.90 ms。未代替 AC#10～#14 的 A/B 两机验收。
+
 ## 2026-12-14 阶段 A（本机档）
 
 `pnpm nx run aiao-desktop:gateway-files-browser-test` 在本机 macOS 27.2.1（Node 26.12.0，Playwright 1.66.0，Chromium 160）上对正式构建连跑 3 轮全部通过。用例在「设置」登记只授 Files 的回环网关目标后打开「远程文件」，逐条对应 AC#1～AC#9 的观察见[证据](../evidence/2026-12-14/remote-files-local-browser.json)。同批 `aiao-desktop-web:test` 与 `aiao-desktop:gateway-test` 全部通过。

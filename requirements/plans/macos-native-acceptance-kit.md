@@ -2,6 +2,8 @@
 
 这份清单覆盖 [US-010](ADESK-US-010-evidence.md) 的整机离线首次启动，以及 [US-012](ADESK-US-012-evidence.md) 的系统覆盖故障复验。使用当前 Mac 即可；不需要第二台 Mac。不改 `/Applications`、真实工作区或系统安全策略。
 
+安装、升级中断、删除与重装读回已有 [CI runner 的自动验收](../evidence/2026-12-25/macos-lifecycle-ci.json)，做法见 [apps/tauri](../../apps/tauri/README.md#macos-安装生命周期验收)；它不核对界面，也不代替下面的人工记录。
+
 整机离线包不含后续的原生拖出实现。验证[跨窗口拖入系统 Finder](native-file-drag-acceptance.md)时用另一份较新的隔离候选和空 HOME，不启动或替换下文预留的离线包。
 
 ## 整机断网首次启动（US-010 #3、#7 的 macOS 部分）

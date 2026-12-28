@@ -3,7 +3,12 @@ import { expect } from 'playwright/test';
 export const appleMenu = {
   name: 'apple-menu',
   description: '关于本机、强制退出和关机确认的外观与操作',
-  keys: ['appleMenuDialogs.about', 'appleMenuDialogs.forceQuit', 'appleMenuDialogs.shutdown'],
+  keys: [
+    'appleMenuDialogs.about',
+    'appleMenuDialogs.forceQuit',
+    'appleMenuDialogs.shutdown',
+    'appleMenuDialogs.confirmIgnoresDesktopShortcuts'
+  ],
   async run(session) {
     const { page, helpers } = session;
     await session.openDesktop();
@@ -60,10 +65,33 @@ export const appleMenu = {
     await page.keyboard.press('Escape');
     await expect(shutdown).toBeHidden();
     await expect(notes).toBeVisible();
+
+    /* 没有前台窗口时 ⌘J 打开桌面的视图选项；确认框盖住桌面时不能在它背后打开。 */
+    await helpers.closeAll();
+    const viewOptions = page.locator('#layer-menu .pop');
+    await choose('Shut Down…');
+    await expect(shutdown).toBeVisible();
+    await page.keyboard.press('Meta+J');
+    await page.waitForTimeout(500);
+    const openedBehind = await viewOptions.count();
+    await page.keyboard.press('Escape');
+    await expect(shutdown).toBeHidden();
+    await page.keyboard.press('Meta+J');
+    await expect(viewOptions).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(viewOptions).toBeHidden();
+
     await choose('Shut Down…');
     await shutdown.getByRole('button', { name: 'Shut Down', exact: true }).click();
     await expect(shutdown).toBeHidden();
     await expect(page.getByRole('button', { name: 'Start up', exact: true })).toBeVisible();
-    return { appleMenuDialogs: { about: true, forceQuit: true, shutdown: true } };
+    return {
+      appleMenuDialogs: {
+        about: true,
+        forceQuit: true,
+        shutdown: true,
+        confirmIgnoresDesktopShortcuts: openedBehind === 0
+      }
+    };
   }
 };

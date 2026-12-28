@@ -135,7 +135,7 @@ function inside(root, path) {
   return Boolean(within) && !within.startsWith('..') && !isAbsolute(within);
 }
 
-function database(path) {
+export function database(path) {
   assert(statSync(path).isFile(), 'Workspace database is missing.');
   assert(
     ['wal', 'journal'].every(suffix => !statSync(`${path}-${suffix}`, { throwIfNoEntry: false })?.size),
@@ -144,7 +144,7 @@ function database(path) {
   return new DatabaseSync(pathToFileURL(path).href + '?mode=ro&immutable=1', { readOnly: true });
 }
 
-function quickCheck(db) {
+export function quickCheck(db) {
   const results = db.prepare('pragma quick_check').all();
   assert.deepEqual(
     results.map(row => row.quick_check),
@@ -212,8 +212,8 @@ function readData(path) {
 
 export function readOfflineWorkspace(root) {
   const registry = readRegistry(join(root, 'workspace-state.sqlite'));
-  const { check, diskSeed, appearance, files, marker } = readData(join(root, 'rxdb-data/aiao-desktop.sqlite'));
-  const bodiesRoot = realpathSync(join(root, 'rxdb-files/aiao-desktop-files'));
+  const { check, diskSeed, appearance, files, marker } = readData(join(root, 'rx-data/aiao-desktop.sqlite'));
+  const bodiesRoot = realpathSync(join(root, 'rx-files/aiao-desktop-files'));
   assert(inside(realpathSync(root), bodiesRoot), 'Bodies directory is outside the workspace.');
   const markerPath = resolve(bodiesRoot, marker);
   assert(

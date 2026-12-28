@@ -12,6 +12,7 @@ export type BuiltinDesktopAppId =
   | 'coding'
   | 'local-chat'
   | 'remote-files'
+  | 'remote-window'
   | 'calculator'
   | 'about'
   | 'textedit'
@@ -275,6 +276,7 @@ export const LAUNCH_ORDER: readonly DesktopAppId[] = [
   'github',
   'coding',
   'remote-files',
+  'remote-window',
   'activity',
   'diskutil',
   'fontbook',

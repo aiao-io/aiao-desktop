@@ -61,7 +61,7 @@ describe('应用登记表', () => {
       ids.filter(id => DESKTOP_APP_MANIFESTS[id as keyof typeof DESKTOP_APP_MANIFESTS].kind === kind);
     expect(byKind('system')).toEqual(['launchpad', 'trash']);
     expect(byKind('web')).toEqual(['vscode']);
-    expect(byKind('builtin')).toHaveLength(35);
+    expect(byKind('builtin')).toHaveLength(36);
     expect(DESKTOP_APP_MANIFESTS.coding).toMatchObject({
       kind: 'builtin',
       single: true,
@@ -73,6 +73,14 @@ describe('应用登记表', () => {
       single: true,
       nameKey: 'apps.remoteFiles.name',
       icon: 'app-remote-files',
+      showInApplications: true,
+      defaultPinned: false
+    });
+    expect(DESKTOP_APP_MANIFESTS['remote-window']).toMatchObject({
+      kind: 'builtin',
+      single: true,
+      nameKey: 'apps.remoteWindow.name',
+      icon: 'app-remote-window',
       showInApplications: true,
       defaultPinned: false
     });

@@ -74,7 +74,8 @@ function attachFrame(wm: WindowManager, win: DesktopWindow) {
     requestFullscreen: vi.fn(),
     keepOnScreen: vi.fn(),
     focusContent: vi.fn(),
-    holdsFocus: vi.fn(() => false)
+    holdsFocus: vi.fn(() => false),
+    awaitsFocus: vi.fn(() => false)
   };
   win.frame = frame;
   return frame;
@@ -298,7 +299,8 @@ describe('WindowManager 激活延后的窗口', () => {
       requestFullscreen: vi.fn(),
       keepOnScreen: vi.fn(),
       focusContent: vi.fn(),
-      holdsFocus: vi.fn(() => false)
+      holdsFocus: vi.fn(() => false),
+      awaitsFocus: vi.fn(() => false)
     };
     wm.unminimize(win.id);
     await settle();

@@ -1,0 +1,122 @@
+{
+  "format": "aiao-desktop.smoke",
+  "version": 1,
+  "measuredAt": "2026-12-24T19:17:57.005Z",
+  "source": {
+    "sha": "e27649efc9a78c1ab37cf3dc1b2d7c6b42c4c938",
+    "changes": ""
+  },
+  "environment": {
+    "os": "darwin",
+    "release": "27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19",
+    "engine": "chromium",
+    "channel": "chromium",
+    "headless": true,
+    "virtualAudioOutput": true
+  },
+  "artifact": {
+    "root": "/private/tmp/claude-501/s/715200912540/scratchpad/cand/art/web",
+    "files": 665,
+    "indexSha256": "0b653c6568622eb5ad2bccd6c0fd1e88595e118176376017827c1f668490fc06",
+    "inventorySha256": "676fa32ff652e6d8db46aa350c32e581fe35ee8d038e4d52281eb087de80f89a"
+  },
+  "method": {
+    "previousBuild": null,
+    "parallel": 1,
+    "groups": [
+      "browser-session-restore"
+    ],
+    "isolatedOrigins": true,
+    "integratedArtifactTransport": "loopback-http",
+    "interceptedExternalRequests": true
+  },
+  "seconds": 104.98225787500002,
+  "outcomes": [
+    {
+      "group": "browser-session-restore",
+      "result": {
+        "sessionRestore": {
+          "browserProcessRestartRestoresWindows": true,
+          "persistentChromiumProfile": true,
+          "corruptSnapshotStartsFresh": true,
+          "abruptCloseRestoresWindows": [
+            "应有 notes 窗口，实际 finder",
+            "不该有 finder 窗口，实际 finder"
+          ],
+          "recentActiveTabWins": [
+            "会话快照应是 calculator，实际 notes"
+          ],
+          "returnedTabWins": [
+            "会话快照应是 calculator，实际 notes"
+          ],
+          "activeTabDoesNotDuplicateResume": [],
+          "explicitCloseNotRestored": [],
+          "failedWindowDoesNotBlock": []
+        }
+      },
+      "problems": [
+        "检查项未通过：sessionRestore.abruptCloseRestoresWindows = [\"应有 notes 窗口，实际 finder\",\"不该有 finder 窗口，实际 finder\"]",
+        "检查项未通过：sessionRestore.recentActiveTabWins = [\"会话快照应是 calculator，实际 notes\"]",
+        "检查项未通过：sessionRestore.returnedTabWins = [\"会话快照应是 calculator，实际 notes\"]"
+      ],
+      "failedKeys": [
+        "sessionRestore.abruptCloseRestoresWindows",
+        "sessionRestore.recentActiveTabWins",
+        "sessionRestore.returnedTabWins"
+      ],
+      "missingKeys": [],
+      "extraKeys": [],
+      "crashed": null,
+      "pageErrors": [],
+      "pageErrorStacks": [],
+      "seconds": 104.82854025,
+      "attempts": 1,
+      "failedAttempts": [
+        {
+          "attempt": 1,
+          "seconds": 104.82854025,
+          "problems": [
+            "检查项未通过：sessionRestore.abruptCloseRestoresWindows = [\"应有 notes 窗口，实际 finder\",\"不该有 finder 窗口，实际 finder\"]",
+            "检查项未通过：sessionRestore.recentActiveTabWins = [\"会话快照应是 calculator，实际 notes\"]",
+            "检查项未通过：sessionRestore.returnedTabWins = [\"会话快照应是 calculator，实际 notes\"]"
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "sessionRestore": {
+      "browserProcessRestartRestoresWindows": true,
+      "persistentChromiumProfile": true,
+      "corruptSnapshotStartsFresh": true,
+      "abruptCloseRestoresWindows": [
+        "应有 notes 窗口，实际 finder",
+        "不该有 finder 窗口，实际 finder"
+      ],
+      "recentActiveTabWins": [
+        "会话快照应是 calculator，实际 notes"
+      ],
+      "returnedTabWins": [
+        "会话快照应是 calculator，实际 notes"
+      ],
+      "activeTabDoesNotDuplicateResume": [],
+      "explicitCloseNotRestored": [],
+      "failedWindowDoesNotBlock": []
+    }
+  },
+  "limitations": {
+    "known": [],
+    "unexpected": [
+      "[browser-session-restore] 检查项未通过或缺失：sessionRestore.abruptCloseRestoresWindows",
+      "[browser-session-restore] 检查项未通过或缺失：sessionRestore.recentActiveTabWins",
+      "[browser-session-restore] 检查项未通过或缺失：sessionRestore.returnedTabWins"
+    ],
+    "stale": []
+  },
+  "passed": false,
+  "clean": false
+}

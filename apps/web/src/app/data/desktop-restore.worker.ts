@@ -1,6 +1,6 @@
-import { isRxDBBackupError } from '@aiao/rxdb';
-import { RxDBAdapterSqlite } from '@aiao/rxdb-adapter-sqlite-wasm';
-import { createOpfsStorageFilesystem } from '@aiao/rxdb-plugin-storage';
+import { isAiaoRxBackupError } from '@aiao/rx';
+import { AiaoRxAdapterSqlite } from '@aiao/rx-adapter-sqlite-wasm';
+import { createOpfsStorageFilesystem } from '@aiao/rx-plugin-storage';
 
 import { dataLocation, requireRestoreGeneration } from './desktop-data-location';
 import { DESKTOP_ADAPTER, createDesktopDatabase } from './desktop-database';
@@ -13,22 +13,10 @@ export interface DesktopRestoreRequest {
   readonly archive?: Blob;
 }
 
-/** 恢复成功时附带各阶段完成时刻（毫秒，从 Worker 收到请求算起），供 WKWebView 备份探针定位慢在哪一步。 */
-export type DesktopRestoreTimings = Readonly<Record<string, number>>;
-
 export type DesktopRestoreReply =
-  | { readonly ok: true; readonly timings?: DesktopRestoreTimings }
-  | { readonly ok: false; readonly message: string; readonly code?: 'storage_full' };
+  { readonly ok: true } | { readonly ok: false; readonly message: string; readonly code?: 'storage_full' };
 
-async function execute(
-  scope: DedicatedWorkerGlobalScope,
-  data: unknown,
-  timings: Record<string, number>
-): Promise<void> {
-  const started = performance.now();
-  const mark = (phase: string): void => {
-    timings[phase] = Math.round(performance.now() - started);
-  };
+async function execute(scope: DedicatedWorkerGlobalScope, data: unknown): Promise<void> {
   const discard = scope.name === 'aiao-desktop-restore-discard';
   if (!discard && scope.name !== 'aiao-desktop-restore') throw new Error('Unknown restore worker.');
   if (!data || typeof data !== 'object') throw new Error('Invalid restore request.');
@@ -44,13 +32,12 @@ async function execute(
   const filesystem = createOpfsStorageFilesystem(location.filesRoot, { localAdapterName: DESKTOP_ADAPTER });
   try {
     const adapter = await database.getAdapter(DESKTOP_ADAPTER);
-    if (!(adapter instanceof RxDBAdapterSqlite)) throw new Error('The restore adapter is unavailable.');
-    mark('adapter-opened');
+    if (!(adapter instanceof AiaoRxAdapterSqlite)) throw new Error('The restore adapter is unavailable.');
     if (discard) {
       await retryOnLockContention(
         () => adapter.cleanupIncompleteRestore(),
         LOCK_RETRY_DELAYS,
-        error => isRxDBBackupError(error, 'target_busy')
+        error => isAiaoRxBackupError(error, 'target_busy')
       );
       await adapter.disconnect();
       await adapter.dropStorage();
@@ -58,11 +45,10 @@ async function execute(
       return;
     }
     if (!(archive instanceof Blob)) throw new Error('No backup was selected.');
-    await prepareDesktopGeneration(database, adapter, filesystem, archive, mark);
+    await prepareDesktopGeneration(database, adapter, filesystem, archive);
   } finally {
     filesystem.dispose();
     await database.destroy();
-    mark('closed');
   }
 }
 
@@ -81,13 +67,12 @@ if (self instanceof DedicatedWorkerGlobalScope) {
     // 专用 Worker 只从创建者持有的端口接收消息，浏览器投递时 origin 为空、source 为 null。
     if (!event.isTrusted || event.origin !== '' || event.source !== null) return;
     scope.onmessage = null;
-    const timings: Record<string, number> = {};
-    void execute(scope, event.data, timings).then(
-      () => scope.postMessage({ ok: true, timings } satisfies DesktopRestoreReply),
+    void execute(scope, event.data).then(
+      () => scope.postMessage({ ok: true } satisfies DesktopRestoreReply),
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error);
         const storageFull =
-          isRxDBBackupError(error, 'storage_full') ||
+          isAiaoRxBackupError(error, 'storage_full') ||
           (error instanceof DOMException && error.name === 'QuotaExceededError');
         scope.postMessage(
           (storageFull ?

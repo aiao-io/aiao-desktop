@@ -12,7 +12,9 @@ Aiao Desktop 使用 `ADESK-US-*` / `ADESK-EPIC-*` 编号，在本目录独立统
 
 产品根保留 `aiao-desktop` 这个 Nx 项目名，承载需求门禁、安全门禁与聚合验证 `verify`；子项目名加后缀（`aiao-desktop-web`、`aiao-desktop-e2e`）。e2e 只通过 web 的构建产物验证行为，不 import web 的源码。眼下没有跨应用共用的代码，不建产品私有包；出现真实的共用需要时，按治理办法建 `@aiao-desktop/*` 私有包。
 
-US-213 的阶段 A 驱动原型位于 `gateway/`，归产品根 Nx 目标验收；产品根的私有 manifest 声明 Node 专用依赖。它与浏览器运行时独立，不变更既有 web、e2e 的依赖方向。
+2026-12-24 注：Tauri 候选宿主与打包在 `apps/tauri`，背景见 [D-27](#d-27原生安装版使用-tauri)。
+
+US-213 的 Node 网关归 `apps/gateway`，交互终端入口与安装版 CLI 共用 `apps/gateway/src/core/`。产品根的私有 manifest 声明 Node 专用依赖。跨应用浏览器回归放在 `scripts/gateway-browser/`，由产品根 Nx 目标验收；web、e2e 不导入网关模块。
 
 ## D-03：只有前端，敏感密钥不进产物
 
@@ -34,13 +36,13 @@ Photos 的内置样片由桌面以同源 WebP 按需提供。Photos 的在线搜
 
 ## D-06：本地开发用固定端口与开发导航
 
-本地开发统一用 `pnpm nx dev aiao-desktop` 启动，做法参考 aiao-media 的开发入口（2026-11-12 用户要求）。端口固定：Web 开发服务器 4410、正式构建预览 4411、开发导航 4412，统一登记在 `scripts/dev/services.mjs`，与仓库里多数 Angular 应用的 4200、Web Desktop 与 aiao-media 的 4300 段、aiao-model-design 的 4400 段错开。端口被占用时直接失败，不自动换号，因为导航页上的链接依赖固定地址。
+本地开发统一用 `pnpm nx dev aiao-desktop` 启动，做法参考 aiao-media 的开发入口（2026-11-12 用户要求）。端口固定：Web 开发服务器 4410、正式构建预览 4411、开发导航 4412（2026-12-24 注：后来加入的 cladue 网关固定用 4413，登记在同一文件；它的端口被占用时只在导航页显示状态，其他开发入口仍可用），统一登记在 `scripts/dev/services.mjs`，与仓库里多数 Angular 应用的 4200、Web Desktop 与 aiao-media 的 4300 段、aiao-model-design 的 4400 段错开。端口被占用时直接失败，不自动换号，因为导航页上的链接依赖固定地址。
 
-产品没有服务端，开发导航由产品根的本地 Node 服务提供：只监听 `127.0.0.1`，只接受指向本机的 Host，不进入 web 的构建产物，页面里也不放任何密钥（[D-03](#d-03只有前端敏感密钥不进产物)）。正式构建预览不随代码热更新，不随 `nx dev` 启动，需要时单独运行。
+产品没有服务端（2026-12-24 注：这里指网页版；后来加入的 Node 网关见 [D-02](#d-02产品根目录与应用拆分)），开发导航由产品根的本地 Node 服务提供：只监听 `127.0.0.1`，只接受指向本机的 Host，不进入 web 的构建产物，页面里也不放任何密钥（[D-03](#d-03只有前端敏感密钥不进产物)）。正式构建预览不随代码热更新，不随 `nx dev` 启动，需要时单独运行。
 
 ## D-07：系统数据存在本地 SQLite
 
-系统数据都存在浏览器本地的一个 RxDB 库里：磁盘的目录树与元数据、系统设置、桌面图标位置、最近使用，以及各内置应用的数据。技术栈是 `@aiao/rxdb` 加 `@aiao/rxdb-adapter-sqlite-wasm`，接法与 dev-rxdb-angular 相同：OPFS 可用时，库文件在专用 Worker 里以 OPFSCoopSyncVFS 落在 OPFS，否则用 IndexedDB——这只是库文件的后备：文件体（[D-08](#d-08文件体由-storage-插件放在-opfs)）与 Vivari 镜像（[D-09](#d-09终端按需复制磁盘)）仍放在 OPFS，没有 OPFS 的浏览器上整块磁盘是否可用没有验收（见[验收台账](verification-report.md#尚未证明)）。用户于 2026-11-12 拍板：用仓库自己的 RxDB 与现成插件管理全部数据，不另造存储；适配器在 sqlite-wasm 与 wa-sqlite 之间选了前者，因为它带 FTS5。
+系统数据都存在浏览器本地的一个 RxDB 库里：磁盘的目录树与元数据、系统设置、桌面图标位置、最近使用，以及各内置应用的数据。技术栈是 `@aiao/rx` 加 `@aiao/rx-adapter-sqlite-wasm`，接法与 dev-rxdb-angular 相同：OPFS 可用时，库文件在专用 Worker 里以 OPFSCoopSyncVFS 落在 OPFS，否则用 IndexedDB——这只是库文件的后备：文件体（[D-08](#d-08文件体由-storage-插件放在-opfs)）与 Vivari 镜像（[D-09](#d-09终端按需复制磁盘)）仍放在 OPFS，没有 OPFS 的浏览器上整块磁盘是否可用没有验收（见[验收台账](verification-report.md#尚未证明)）。用户于 2026-11-12 拍板：用仓库自己的 RxDB 与现成插件管理全部数据，不另造存储；适配器在 sqlite-wasm 与 wa-sqlite 之间选了前者，因为它带 FTS5。
 
 首次打开时写入内置内容，之后保留所有改动，这取代了 [ADESK-US-101](stories/desktop/ADESK-US-101-desktop-shell-baseline.md) 范围里的「不保存状态」。初始数据按数据域各写一次：每个域在一个事务里写入数据和 `seed:<domain>` 标记，要么完整写入，要么什么都没写。改了内置内容只影响新库与抹掉后的磁盘，已有的库不会被覆盖；`/Applications` 下的 `.app` 包元数据是例外，它由应用清单投影，清单升级时补齐，见 [D-17](#d-17应用清单是唯一真相源applications-是系统投影)。外网内容（地图、天气、网页）不进库（[D-04](#d-04外网内容可缺失)）。
 
@@ -52,7 +54,7 @@ Photos 的内置样片由桌面以同源 WebP 按需提供。Photos 的在线搜
 
 ## D-08：文件体由 storage 插件放在 OPFS
 
-磁盘的目录树是 `@aiao/rxdb-plugin-tree` 的邻接表实体 `DesktopFile`，记录父子关系、名字、种类、大小、MIME 与修改时间。文件体交给 `@aiao/rxdb-plugin-storage`，按随机名平铺在 OPFS 的 `aiao-desktop-files/blobs/` 下，所以改名与移动只改目录树，不搬文件体。用户于 2026-11-12 在「内容也存 SQLite」和「交给 storage 插件」之间选了后者。
+磁盘的目录树是 `@aiao/rx-plugin-tree` 的邻接表实体 `DesktopFile`，记录父子关系、名字、种类、大小、MIME 与修改时间。文件体交给 `@aiao/rx-plugin-storage`，按随机名平铺在 OPFS 的 `aiao-desktop-files/blobs/` 下，所以改名与移动只改目录树，不搬文件体。用户于 2026-11-12 在「内容也存 SQLite」和「交给 storage 插件」之间选了后者。
 
 内置二进制样例包括程序生成的 PNG 和 PDF、合成音频 MP3，以及可在 Preview 播放的 H.264 MP4 和 MOV。Finder 与终端显示的大小取自文件实际内容，初始日期是首次复制进卷的时间。磁盘工具的「抹掉」会清除文件行与文件体，再写入内置内容。
 
@@ -80,7 +82,7 @@ Vivari 1.3.0 的 fs-change 事件不报虚拟机里进程自己的写入，所�
 
 ## D-11：集成应用经 Orbit 隔离运行
 
-集成应用用仓库自己维护的 `@aiao/orbit` 运行（第一版 Web Desktop 也用它，但两个产品各自接线）：预装应用共用桌面页的运行内核，允许来源从登记表推导；批准目录应用每个窗口独立创建运行内核，只放行该已安装版本的精确 HTTPS 来源；每个窗口一个实例，应用在独立的 iframe 文档里运行，桌面不代理也不改写应用的 DOM 与样式。
+集成应用用仓库自己维护的 `@aiao/orbit`（2026-12-24 注：拆仓后源码在平台仓库 `aiao-io/aiao`，本仓库从 npm 安装）运行（第一版 Web Desktop 也用它，但两个产品各自接线）：预装应用共用桌面页的运行内核，允许来源从登记表推导；批准目录应用每个窗口独立创建运行内核，只放行该已安装版本的精确 HTTPS 来源；每个窗口一个实例，应用在独立的 iframe 文档里运行，桌面不代理也不改写应用的 DOM 与样式。
 
 窗口与实例一一对应：打开即装载，应用显式报告就绪后才算打开成功；最小化动画结束后通知应用隐藏，还原前通知显示，iframe 始终不移动、不重载；关闭即销毁。失败（加载失败、超时、应用自报失败、整页导航）只影响所在窗口，窗口给出原因与重试，重试新建实例。父页面无法感知焦点在两个跨源 iframe 之间移动，所以后台的集成应用窗口盖激活层，点一下只激活窗口，再把键盘焦点交给应用。
 
@@ -96,13 +98,13 @@ Orbit 是两个产品共用的包：Aiao Desktop 与 Web Desktop 各自接线、
 2. 接入 `@aiao/orbit/client`：在路由与业务初始化之前调用 `connectOrbitClient()`；真实渲染完成后调用 `ready()`；启动失败调用 `fail(原因)`。独立打开（不在桌面里）时 `connectOrbitClient()` 返回空，应用照常启动。握手令牌由嵌入方随地址传入，不是秘密；只接受特定桌面的应用在连接时传 `acceptHostOrigin`，信任宿主时以浏览器给出的 `orbit.context.hostOrigin` 为准，不信宿主自报的属性（2026-11-24 分支评审补充）。
 3. 不做整页导航（Orbit 视为失败）；不依赖弹窗与模态框；不依赖 `showOpenFilePicker()`、`showDirectoryPicker()` 这类文件句柄 API——它们在跨源 iframe 里被浏览器拒绝并抛 `SecurityError`（Aiao Code 的 `showDirectoryPicker` 已实测）；数据留在应用自己的来源里。
 
-普通 `<input type="file">` 不在第 3 条的限制里：HTML 标准给 `showPicker()` 保留了对 file / color 类型的跨源例外。它在 Orbit 的 sandbox 与桌面界面里能否使用没有验收，应用要依赖它之前先在桌面里实测；桌面不替应用代办浏览器的文件选择。
+普通 `<input type="file">` 不在第 3 条的限制里：HTML 标准给 `showPicker()` 保留了对 file / color 类型的跨源例外。它在 Orbit 的 sandbox 与桌面界面里能否使用没有验收，应用要依赖它之前先在桌面里实测（2026-12-24 注：Aiao Code 的本机文件夹输入已由 [US-208](stories/application/ADESK-US-208-aiao-code-file-copy.md) #5 在本地正式构建上验收，其他用法仍要先实测）；桌面不替应用代办浏览器的文件选择。
 
 接入说明写在[产品 README](../README.md#接入集成应用)。契约以后要放宽（例如放行弹窗、由桌面代办文件选择）时，先改 Orbit 与本条，再立故事。
 
 ## D-13：Aiao Code 用线上发布版本
 
-第一个集成应用是 Aiao Code（仓库里的 `apps/aiao-vscode`），桌面登记的入口是它的线上地址 `https://vscode.aiao.io/`（用户于 2026-11-13 指定），不打包进桌面，也不固定版本：Aiao Code 发布即生效，Orbit 的版本标识只是身份元数据。代价是 Aiao Code 的发布可能弄坏桌面里的接入，所以 Aiao Code 的发布流程在发布后要跑桌面的线上验收（`aiao-desktop-e2e:verify-aiao-code`）；冒烟拦截全部外网请求，用替身应用验证桌面这一侧，不依赖线上。
+第一个集成应用是 Aiao Code（仓库里的 `apps/aiao-vscode`；2026-12-24 注：拆仓后在独立仓库 `aiao-io/aiao-vscode`），桌面登记的入口是它的线上地址 `https://vscode.aiao.io/`（用户于 2026-11-13 指定），不打包进桌面，也不固定版本：Aiao Code 发布即生效，Orbit 的版本标识只是身份元数据。代价是 Aiao Code 的发布可能弄坏桌面里的接入，所以 Aiao Code 的发布流程在发布后要跑桌面的线上验收（`aiao-desktop-e2e:verify-aiao-code`）；冒烟拦截全部外网请求，用替身应用验证桌面这一侧，不依赖线上。
 
 Aiao Code 为接入补了 `Cross-Origin-Resource-Policy: cross-origin`，带 COEP 的任意站点都能嵌入它；嵌入范围本来就不受限（没有 `frame-ancestors`），这次没有收紧，避免打断第一版 Web Desktop 对它的嵌入。
 
@@ -146,13 +148,13 @@ Aiao Code 为接入补了 `Cross-Origin-Resource-Policy: cross-origin`，带 COE
 几个有意的选择：
 
 1. **分支显式传 `--branch main`**：wrangler 省略它时取当前 Git 分支，只会更新 Preview，在功能分支上发布时尤其容易误以为发到了线上。
-2. **wrangler 固定版本（4.158.0），经 `pnpm dlx` 取用，不进依赖**：发布工具只在发布者本机用，不让依赖图和锁文件跟着它变。新建项目的 `--force`、子进程的 DNS 顺序这类踩坑细节见 [ADESK-US-003](stories/platform/ADESK-US-003-cloudflare-pages-deploy.md) 的技术笔记。
+2. **wrangler 固定版本，是根 `package.json` 的开发依赖，经 `pnpm exec` 取用**：发布工具只在发布者本机用，版本由锁文件钉住。原先经 `pnpm dlx` 取用、不进依赖，拆仓后改成现在的做法。新建项目的 `--force`、子进程的 DNS 顺序这类踩坑细节见 [ADESK-US-003](stories/platform/ADESK-US-003-cloudflare-pages-deploy.md) 的技术笔记。
 3. **线上核对上传前锁定的文件指纹**：Pages 对不存在的路径回 `index.html` 且状态码 200，只看状态码会假绿。产物检查记录每个文件的字节数与 SHA-256，上传后只与这份清单比较，不重读可能被重新构建的目录。内容差异一律失败，包括 `ngsw.json` 仅时间戳不一致。预检还用同一批产物字节核对 `ngsw.json` 的缓存分组和其文件摘要：缓存入口必须存在，分组与摘要表一致，缺失资源或字节不符则拒绝上传，不改写原清单。Angular 缓存摘要用于验证离线资源自洽，不替代发布对账的 SHA-256。上传工具只读临时副本：逐文件与清单核对并重扫密钥，检查失败不得发起任何项目查询或上传。本次对账使用内存中的文件指纹。上传结束清理临时副本。历史部署已有指纹清单时，可用 `verify-upload`、原始清单摘要和该次独立部署地址逐文件复验。后续浏览器验收使用日志中的本次上传入口摘要。[对账基准回归](evidence/2026-12-06/web-release-pinned-dist-digests.json)和[本机上传输入复验](evidence/2026-12-06/web-release-upload-snapshot.json)不代表在线发布通过。本次部署独有的地址逐文件核对，要求每个响应都带 COOP、COEP 与 X-Frame-Options，并且立即一致；生产 Pages 别名、自定义域名或 Preview 别名必须在同一轮匹配入口 `index.html`、PWA 清单 `ngsw.json` 与 Service Worker `ngsw-worker.js` 的本次指纹及必需响应头；不从相同的首页推断离线版本相同，也不把不同轮通过的文件拼成一次通过。入口用普通和 Chromium 导航请求头各核对一次，不代替真实浏览器。别名返回 200 但内容或响应头不符时，在 2 分钟的传播窗口内间隔 5 秒重查整组；请求另有超时，404、重定向和请求重试后仍失败不再等传播。`verify-upload --aliases` 使用同一份上传指纹只读复验当前别名，不轮询传播；默认 `verify-upload` 仍只核对独立部署。
 4. **先等地址连得上**：新建项目的 `*.<项目>.pages.dev` 证书要几分钟才签发，这段时间部署地址与分支别名都是 TLS 握手失败（首次发布实测），生产地址 `<项目>.pages.dev` 不受影响。命令会提示并等待，超时才算失败。
 5. **不重复跑冒烟**：发布前的完整门禁是 `aiao-desktop:verify`（与 CI 同款），发布命令只守住托管相关的失败（响应头、文件内容、域名）。发布后用本次上传产物的 `index.html` SHA-256 约束 `aiao-desktop-e2e:verify-domains` 和 `aiao-desktop-e2e:verify-aiao-code --desktop-url=<线上地址>`，不把浏览器命中旧部署或边缘改写算作本次验收。验证双域名数据隔离，以及线上桌面加线上 Aiao Code 的真实组合；集成应用有页面错误或控制台错误即判失败。
 6. **从 Pages 确定生产回滚点**：已有生产部署时，核对其编号、独立地址、项目域名、生产分支与自定义域名绑定。可选的 `--previous-index-sha256` 使用独立留存的旧入口摘要，追加旧版独立地址、生产 Pages 别名与全部绑定域名的普通及 Chromium 入口核对。`aiao-desktop:preflight-production` 可在上传前单独查询现有项目与生产部署。主页通过 `Cache-Control: no-transform` 保持上传后的入口字节，发布后仍按实际产物验收页面和离线版本。
 7. **发布可绑定独立验收的完整产物**：`--expected-artifact-sha256` 使用事前留存的摘要，计算基准为按相对路径排序的 `{path,size,sha256}` 数组的紧凑 JSON（UTF-8），包含 Pages 配置与 PWA 文件。在复制上传副本或访问 Pages 前比较，不符立即拒绝；dry-run 可做同样的本机核对。它不等于旧版入口摘要，也不替代副本复核、密钥扫描、线上逐文件对账或浏览器验收。验收后应使用原产物，而非重新构建（哪怕首页相同且只变了 `ngsw.json` 时间戳）。见[冻结候选 dry-run 复验](evidence/2026-12-06/web-release-verified-artifact-dry-run.json)。
-8. **wrangler 子进程有时限**：查询与新建项目 5 分钟（首次含 `pnpm dlx` 下载），上传 10 分钟，超时终止整个进程组（`pnpm dlx` 之下还有 node 与 wrangler，只结束最外层会留下继续上传的孤儿）并失败；上传超时的信息提醒到 Pages 面板核对是否已产生部署。时限、传播等待与自定义域名都登记在 `scripts/deploy/config.mjs`。
+8. **wrangler 子进程有时限**：查询与新建项目 5 分钟（首次含 `pnpm dlx` 下载），上传 10 分钟（2026-12-24 注：wrangler 现在经 `pnpm exec` 取用，见第 2 点，发布时不再下载；时限不变，本条里的 `pnpm dlx` 是当时的做法），超时终止整个进程组（`pnpm dlx` 之下还有 node 与 wrangler，只结束最外层会留下继续上传的孤儿）并失败；上传超时的信息提醒到 Pages 面板核对是否已产生部署。时限、传播等待与自定义域名都登记在 `scripts/deploy/config.mjs`。
 
 回滚：命令在发布前读出当前的生产部署并在结尾打印，在 Pages 面板的部署页回滚到它。回滚只换静态产物，浏览器里已升级的数据不会跟着回滚：回滚目标早于具备降级保护的构建时，旧构建会直接打开新结构的库，所以数据升级过之后，回滚目标要先对照 [ADESK-US-106](stories/desktop/ADESK-US-106-database-upgrade-path.md) 的「回滚目标」表。
 
@@ -160,7 +162,7 @@ Pages 没有绑定自定义域名的 CLI，域名由用户在面板 Custom domai
 
 ## D-17：应用清单是唯一真相源，Applications 是系统投影
 
-**状态：已实现，待完成故事验收与依赖关闭**（[ADESK-US-205](stories/application/ADESK-US-205-application-management.md)）。
+**状态：已实现并验收，故事已关闭**（[ADESK-US-205](stories/application/ADESK-US-205-application-management.md)）。
 
 应用的身份、来源、运行类型、展示位置、Dock 默认固定状态和是否可移除，都登记在应用清单中。`/Applications` 里的 `.app` 是清单的系统投影：首次建库或清单升级时幂等生成包元数据，不能再维护一份独立的应用名称数组。包通过稳定的 `appId` / `bundleId` 回到清单，显示名只用于界面，不参与启动匹配。
 
@@ -187,7 +189,7 @@ Applications、Launchpad、Spotlight、Dock 和菜单栏都从同一个清单投
 
 ## D-18：应用懒加载与宿主系统能力统一
 
-**状态：已实现，待完成故事验收与依赖关闭**（[ADESK-US-206](stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）。
+**状态：已实现并验收，故事已关闭**（[ADESK-US-206](stories/application/ADESK-US-206-lazy-app-runtime-and-host-capabilities.md)）。
 
 桌面启动优先保证 shell 轻量：菜单栏、窗口管理、Dock、清单元数据、应用目录和系统服务急切加载，Finder 也按壳层处理——桌面启动后会自动打开一个 Finder 窗口，其组件单独拆包，与连库并行预热，仍按壳层启动资源处理；其余任何应用实现、应用 seed、bundled HTML 入口和 remote-web iframe 都在真正打开时加载。预装描述的是安装与保护状态，不是加载策略。`registry.ts` 不再静态 import 所有内置组件，应用实现通过 dynamic import 拆成按应用加载的 chunk；应用数据初始化也按功能域延迟，触发点是该数据域第一次被读取，而不是第一次打开该应用：通知中心的小组件（日历、天气、股票、提醒事项）在壳层里读这些域，读取时触发对应域的种子。
 
@@ -237,7 +239,7 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-22：运营批准目录与版本切换
 
-2026-11-17，依据用户“完成所有不需要人工干预的任务”的授权，按 [US-207](stories/application/ADESK-US-207-approved-app-catalog.md) 实施。当前为未发布源码增量，交付状态以故事与证据为准。
+2026-11-17，依据用户“完成所有不需要人工干预的任务”的授权，按 [US-207](stories/application/ADESK-US-207-approved-app-catalog.md) 实施。当时为未发布源码增量，交付状态以故事与证据为准。
 
 - 目录与桌面同源，构建固定 SHA-256；缓存只有摘要在当前构建批准列表中且内容重新验真后才可授予能力。远程目录不能自行扩大来源、权限或版本。单项非法条目明确报告，重复版本和冲突身份一并拒绝。
 - 安装集只保存应用 ID、当前版本和上一版本。可运行入口、包标识和两层权限始终来自批准目录；可选应用 ID 使用 `catalog:` 前缀，不能替代预装应用。正式目录初始为空，实际条目和不可变历史入口由运营及发布方提供；测试目录是明示的受控夹具。
@@ -249,7 +251,7 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-23：受控游戏暂停与真实运行状态
 
-状态：本地正式构建自动验收完成，未发布（ADESK-US-112）。2026-11-17 按用户自动完成授权实施，范围与验证见[计划](plans/2026-11-17-runtime-capabilities.md)。
+状态：本地正式构建自动验收完成，当时未发布（ADESK-US-112）。2026-11-17 按用户自动完成授权实施，范围与验证见[计划](plans/2026-11-17-runtime-capabilities.md)。
 
 - 只对自带游戏增加明确的生命周期桥接：停止 `setAnimationLoop` 与 AudioContext，恢复绘制前重设时钟；最小化、锁屏、睡眠、页面不可见均隐藏。可见但未获焦点的窗口仍可绘制。
 - 暂停不卸载 iframe、不清空游戏状态；运行中的游戏进入自身暂停菜单，恢复窗口后由用户继续。音频仅恢复此前已允许播放的上下文，不绕过浏览器的用户手势要求。
@@ -278,12 +280,13 @@ Worker 在桌面稳定后注册，最长等待 30 秒。普通标签页只预缓
 
 ## D-26：浏览器关闭后只恢复最近活跃工作区
 
-2026-11-20，新增 [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)，2026-11-21 已按 AC 关闭：桌面 Chrome 持久上下文验收通过（最近活跃标签页、恢复权竞争、持久快照、显式关闭、损坏快照与单窗口失败恢复），见[验收台账](verification-report.md)。
+2026-11-20，新增 [ADESK-US-128 浏览器关闭后恢复工作区](stories/desktop/ADESK-US-128-browser-session-restore.md)，2026-11-21 已按 AC 关闭：桌面 Chrome 持久上下文验收通过（最近活跃标签页、恢复权竞争、持久快照、显式关闭、损坏快照与单窗口失败恢复），见[验收台账](verification-report.md)。2026-12-24 复查后因 AC#9 的保留重新列为进行中，见[复查记录](verification-report.md#2026-12-24-us-128-直接关掉浏览器后恢复)；2026-12-25 负责人接受下面的边界后关闭。
 
 - 现有 `windows:layout:<tabId>` 继续负责单个标签页的刷新与浏览器保留标签页恢复。新增 `windows:resume` 作为最近一次可恢复工作区的独立快照，不改变新标签页从空桌面开始的约定。
 - 当前有活跃 Aiao Desktop 标签页时，新标签页不领取最近工作区。浏览器重新打开且没有可用标签页布局时，只有一个新标签页能取得恢复权，避免同一组窗口复制到多个标签页。
 - 最近活跃工作区只保存当前 Origin 的本地数据。清除站点数据、换浏览器、换设备和换 Origin 不共享恢复快照；窗口内部草稿和应用运行状态仍由各自故事负责。
 - 快照写入使用现有偏好锁与版本校验，正常窗口变化先防抖提交，页面隐藏和 `pagehide` 补写。异常终止时只恢复最近一次完整提交的快照，不根据半条记录推断用户状态。
+- 2026-12-25 负责人确认：移动窗口后不到 0.1 秒就关掉浏览器，这次移动的位置可以丢，不为此另写 localStorage（与 [D-07](#d-07系统数据存在本地-sqlite) 一致）。只影响窗口摆放，不影响文件和文稿。
 
 ## D-27：原生安装版使用 Tauri
 
@@ -321,7 +324,7 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 
 ## D-30：远程编码客户端的目标形态
 
-状态：已接受，尚未实现（[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)、[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[ADESK-US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[ADESK-US-215](stories/application/ADESK-US-215-remote-terminal.md)）。2026-12-01 用户拍板：先做 US-213 阶段 A；US-214 v1 采用网关协议，不用 RxDB 变更日志复制，且仅远程到本地；US-210 收窄为远程目标登记与连接底座。其余已接受选项与依据见[可行性研究](plans/remote-coding-client-feasibility.md)「开放决策点」：
+状态：已接受；本机档已实现并通过验收，真实授权目标的跨机连接与局域网延迟待验，四个故事仍为进行中（[ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)、[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[ADESK-US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)、[ADESK-US-215](stories/application/ADESK-US-215-remote-terminal.md)）。2026-12-01 用户拍板：先做 US-213 阶段 A；US-214 v1 采用网关协议，不用 RxDB 变更日志复制，且仅远程到本地；US-210 收窄为远程目标登记与连接底座。其余已接受选项与依据见[可行性研究](plans/remote-coding-client-feasibility.md)「开放决策点」：
 
 - 客户端形态：登记为桌面内置应用（builtin 组件），从 Dock 与启动台打开；agent 网关是独立可部署产物（远程目标上跑的 Node 进程），客户端本体不写死桌面耦合，后续可提取为独立 B/S 产品。
 - overlay 协议与存储：US-214 v1 由远程网关通过应用层协议发送快照、带版本号的增量与回执；桌面以本地 RxDB 实体持久化，不把远端网关当作 RxDB replication backend。RxDB 网关远端角色另随平台 US-712 阶段 B 立项。文件字节不进入变更日志，按需走外置载荷通道（manifest + 字节区间拉取），以支持提交后清理。
@@ -334,6 +337,10 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 阶段 A 的编码网关只监听回环地址。每条连接都要核对精确的桌面来源与目标身份；来源校验不能代替用户配对。编码网关由操作者配置可重复使用的固定配对码。配对换取的会话凭据独立且限时，可立即撤销。固定码和会话凭据均不得进入 URL、日志或桌面备份。断线重连重新检查授权，未配对或已撤销时不得执行任何操作。
 
 连接成功不等于获得文件或命令权限。引擎运行在用户授权的隔离工作区中；没有可验证的 OS 隔离时不开放 shell。桌面不接收或中转 Claude.ai 登录凭据。阶段 B 的真实远程连接需额外验证传输加密、目标身份与权限撤销，不沿用本机 HTTP 的信任条件。
+
+2026-12-24 注：以上边界不变，补记实现现状。网关默认仍只监听回环地址；用 CLI 运行时，操作者指定私有 IPv4 接口并提供证书后，可改用 HTTPS 监听，目前只在同一台机器上测试过（回环，以及同机 Docker 私网里的 Linux 网关），跨机验收待真实授权设备（[ADESK-US-213](stories/application/ADESK-US-213-remote-coding-client.md) 阶段 B）。除固定配对码外，Mica 和未配置固定码的 CLI 签发一次性配对码，60 秒内有效、只能用一次。
+
+2026-12-26 注（[D-36](#d-36远程窗口的范围与授权边界)）：查看和操作应用窗口是单独的能力，不受「没有可验证的 OS 隔离时不开放 shell」保护，因此默认关闭，由被控端本人限时开启。编码、终端和文件的边界不变。
 
 ## D-32：cladue 设置弹窗与退出
 
@@ -378,3 +385,27 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 - 落点：远程 → 本地默认落进 Downloads，可改选任意 Finder 目录，走现有导入路径。实现补充：改选目录用桌面保存面板，用户在面板里确认覆盖同名文件时才覆盖（与 TextEdit 另存一致），其余重名一律按 Finder 规则改名。
 - 去重：按 SHA-256 只查授权目录里的文件与本窗口经手过的内容，不建网关侧内容池，不做本地全盘扫描。
 - 本地数据：远程文件索引、去重与任务集合存本地 RxDB，不进 Finder 投影与桌面备份；用户显式复制到本地的文件是普通 Finder 文件。
+
+## D-36：远程窗口的范围与授权边界
+
+状态：已接受，尚未交付（[ADESK-US-220](stories/application/ADESK-US-220-remote-window.md)）。2026-12-26 用户拍板，下表四项全部采用推荐项。本机「只看」已写完代码，还没发布；局域网和鼠标键盘操作尚未实现。
+
+远程窗口让用户在桌面里查看和操作另一台 Mac 上的应用窗口（[ADESK-US-220](stories/application/ADESK-US-220-remote-window.md)）。能操作鼠标和键盘，就拥有那台电脑当前登录用户的权限，系统无法把它限制在某个目录或某条命令里，所以它不能随配对自动获得，也不能套用远程文件的授权目录和确认卡。
+
+| 问题             | 决定                                                                                | 没有采用的做法与原因                                                                                 |
+| ---------------- | ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| 控制到什么范围   | 首版只做单个应用窗口，整台桌面留作候选                                              | 首版就做整台桌面：更像常见的远程控制软件，但通知、密码和其他应用都会被看到，应用名单也不再起作用     |
+| 怎样允许连接     | 被控端本人限时开启，可选 1、4、8 小时，到期自动关闭；期间连接不再逐次确认           | 每次连接都在被控端点确认：更稳妥，但人不在那台电脑旁就用不了。一直开启：方便，但忘关就长期暴露       |
+| 哪些应用可以用   | 本人逐个勾选，默认一个不选；系统设置、Mica 自己，以及已知的终端和密码管理软件不能选 | 允许选终端：更方便，但等于放弃 [D-31](#d-31远程网关的授权边界)「没有可验证的 OS 隔离时不开放 shell」 |
+| 用什么签名和发布 | 采集和输入放在图形网关 Mica 里；提供给用户之前，必须用 Apple 开发者证书签名并公证   | 继续用临时签名：不需要证书，但每次更新都要重新授予屏幕录制和辅助功能授权，只适合自己试用             |
+
+其余约定：
+
+- **由被控端决定**：开启、选应用、「只看」或「可操作」都只能在被控端的 Mica 里完成。桌面登记目标能力、配对成功都不会开启它，网关也不提供远程开启的接口。
+- **名单不可能齐全**：不能选的终端和密码管理软件按应用标识逐个登记，没登记的仍会出现在列表里，由本人自己避开。Mica 的开启界面和说明书都写明这一点（2026-12-26 负责人确认，原来的说法是「终端、密码管理软件不能选」）。
+- **与 D-31 的关系**：远程窗口是 D-31 之外的单独能力，不改变编码、终端和文件的边界。应用名单用来减少误操作，不是系统隔离：选了自带终端的编辑器，对方就能在里面执行命令。Mica 的开启界面要写明这一点。
+- **随时能停**：被控端始终显示正在被谁查看，并能一键停止；到期、撤销配对、退出 Mica 或重启后都关闭，不会自动恢复。同一时间只有一个桌面、一个远程窗口。
+- **输入只给目标窗口**：注入前由被控端核对目标窗口，被其他窗口或系统授权框挡住时丢弃输入。断线期间的输入不补发。
+- **不留存**：画面、窗口标题和按键内容不进日志、本地库和桌面备份，不提供录屏。
+- **连接**：沿用现有的来源校验、配对和 TLS，画面走独立的 WebSocket，用一次性票据接入。首版只支持本机和局域网，不经过任何第三方服务器。跨公网需要信令和中继，另立决策。
+- **参考 OpenUU 的界限**：借鉴它的采集、编码、解码和键盘处理。不采用它的配对和授权：网页端把密码明文存在 localStorage，连过一次的浏览器默认长期免密；默认密码只有 6 位数字，寻址服务器拿到的校验值可以离线穷举；文件和终端默认全开。也不使用它的公共中继。

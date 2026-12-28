@@ -35,6 +35,8 @@ export interface WindowFrameHandle {
    * 焦点不会凭空消失）。关闭、最小化之后据此决定要不要把焦点交给下一个窗口。
    */
   holdsFocus(): boolean;
+  /** 新开的窗口还在装载应用，装载好后会自己接过键盘焦点。 */
+  awaitsFocus(): boolean;
 }
 
 /**
@@ -58,6 +60,8 @@ export class DesktopWindow {
   readonly closing = signal(false);
   readonly closePending = signal(false);
   readonly hasUnsavedChanges = signal(false);
+  /** 「要不要关闭」的询问正开着，等用户作答。 */
+  readonly closeAsking = signal(false);
   confirmClose: (() => Promise<boolean>) | null = null;
   readonly minimized = signal(false);
   /** 窗口完全收进 Dock（最小化动画结束）时为 true，还原动画开始前变回 false。 */

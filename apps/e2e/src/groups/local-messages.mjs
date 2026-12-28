@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { pressUntil } from '../harness/a11y.mjs';
+import { contrast } from '../harness/contrast.mjs';
 import { surgery } from '../harness/database.mjs';
 import { traced } from '../harness/host-calls.mjs';
 
@@ -53,28 +54,6 @@ async function mockAssistantWorker(session) {
   );
   return () => loads;
 }
-
-const contrast = element => {
-  const style = getComputedStyle(element);
-  const luminance = color => {
-    const values = color.match(/[\d.]+/g).map(Number);
-    if (values.length > 3 && values[3] !== 1) return null;
-    const linear = values.slice(0, 3).map(channel => {
-      const value = channel / 255;
-      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-    });
-    return linear[0] * 0.2126 + linear[1] * 0.7152 + linear[2] * 0.0722;
-  };
-  const ink = luminance(style.color);
-  const colors = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [style.backgroundColor];
-  return Math.min(
-    ...colors.map(color => {
-      const surface = luminance(color);
-      if (ink === null || surface === null) return 0;
-      return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
-    })
-  );
-};
 
 async function checkFixedSidebarHeader(page, win) {
   const grip = await win.locator('[data-rz="s"]').boundingBox();

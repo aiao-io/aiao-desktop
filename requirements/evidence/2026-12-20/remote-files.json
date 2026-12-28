@@ -1,0 +1,16 @@
+{
+  "dateLocal": "2026-12-20",
+  "base": "874b406",
+  "story": "ADESK-US-219",
+  "scope": "串行验证的网关浏览器套件通过 22 项，无跳过。下列为其中远程文件四项。",
+  "environment": "macOS 27.2.1 arm64 / Node 26.12.0 / Chromium 160.0.8195.19 / main-I6QFOC4W.js",
+  "target": "aiao-desktop:gateway-browser-test",
+  "spec": "scripts/gateway-browser/remote-files.spec.mjs",
+  "tests": [
+    "✔ 浏览授权目录、预览、复制到本机与去重、远程复制经确认卡，刷新后索引与任务仍在 (10612.552ms)",
+    "✔ 下载显示分块进度，键盘取消后不再请求下一块，重试原任务得到完整文件 (6449.603042ms)",
+    "✔ 网关按版本、链接与缺失拒绝时界面给出原因；没有授权目录时显示能力不可用；文案随系统语言 (5321.480542ms)",
+    "✔ 整理与上传都经确认卡：新建、改名、移动、上传与同内容免传、覆盖、删除；断线期间的变化重连后按游标补齐 (9063.145667ms)"
+  ],
+  "command": "pnpm nx run aiao-desktop:verify --parallel=1 --output-style=stream"
+}

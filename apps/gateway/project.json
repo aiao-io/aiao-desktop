@@ -7,7 +7,7 @@
   "targets": {
     "build": {
       "executor": "nx:run-commands",
-      "inputs": ["default", "{workspaceRoot}/gateway/**/*", "{workspaceRoot}/package.json", "{workspaceRoot}/LICENSE"],
+      "inputs": ["default", "{workspaceRoot}/package.json", "{workspaceRoot}/LICENSE"],
       "outputs": ["{workspaceRoot}/dist/apps/gateway"],
       "options": { "command": "node apps/gateway/build.mjs" }
     },
@@ -26,13 +26,67 @@
     },
     "browser-test": {
       "executor": "nx:run-commands",
-      "dependsOn": ["build"],
+      "dependsOn": ["build", "native-ui"],
       "options": { "command": "node apps/gateway/test/artifact.mjs browser" }
     },
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
       "options": { "command": "npm pack ./dist/apps/gateway --pack-destination ./dist/apps" }
+    },
+    "native-ui": {
+      "executor": "nx:run-commands",
+      "inputs": [
+        "{projectRoot}/native/ui/**/*",
+        "{projectRoot}/native/build-ui.mjs",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/pnpm-lock.yaml"
+      ],
+      "outputs": ["{workspaceRoot}/dist/apps/gateway-ui"],
+      "options": { "command": "node apps/gateway/native/build-ui.mjs" }
+    },
+    "native-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/gateway/native",
+        "command": "cargo test --locked --release --manifest-path src-tauri/Cargo.toml"
+      },
+      "dependsOn": ["native-icons", "native-ui"]
+    },
+    "native-pack": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["build", "native-icons", "native-ui"],
+      "options": {
+        "cwd": "apps/gateway/native",
+        "command": "node package.mjs"
+      }
+    },
+    "native-publish": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/gateway/native",
+        "command": "node publish.mjs"
+      },
+      "dependsOn": ["native-smoke"]
+    },
+    "native-icons": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/gateway/native",
+        "command": "tauri icon ui/mark.svg -o src-tauri/icons"
+      }
+    },
+    "native-smoke": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/gateway/native",
+        "command": "node --test installed.spec.mjs"
+      }
     }
   }
 }

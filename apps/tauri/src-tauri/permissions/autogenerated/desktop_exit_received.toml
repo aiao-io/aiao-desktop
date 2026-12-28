@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-desktop-exit-received"
+description = "Enables the desktop_exit_received command without any pre-configured scope."
+commands.allow = ["desktop_exit_received"]
+
+[[permission]]
+identifier = "deny-desktop-exit-received"
+description = "Denies the desktop_exit_received command without any pre-configured scope."
+commands.deny = ["desktop_exit_received"]

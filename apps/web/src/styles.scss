@@ -4066,6 +4066,9 @@ button.sw {
   gap: 6px;
   flex-wrap: wrap;
 }
+.nt-recovery .btn:disabled {
+  opacity: 0.45;
+}
 .nt-doc {
   flex: 1;
   min-height: 0;

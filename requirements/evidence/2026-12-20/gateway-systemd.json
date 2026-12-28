@@ -1,0 +1,48 @@
+{
+  "dateLocal": "2026-12-20",
+  "story": "ADESK-US-213",
+  "base": "874b406",
+  "scope": "在一张磁盘上启动两次，验证 Linux 开机自启。没有物理网卡、远端浏览器或真实模型。",
+  "host": "macOS 27.2.1 arm64, Docker 29.9.3",
+  "guest": "Debian 12 arm64, Linux 6.1.0-59, systemd 252, Node 26.12.0, QEMU virt",
+  "package": "@aiao-desktop/gateway@0.2.0",
+  "tarballSha256": "b99443c47f6486a75c6ab4734b0ede48b95699a4a2caec2e5f7edf85788f7334",
+  "unit": "apps/gateway/deploy/aiao-gateway.service",
+  "unitSha256": "419abf47a0c6fa6d1b867ef5c036748bc3ff6f875a6256d465baa450aa8579df",
+  "steps": [
+    "pnpm nx run aiao-desktop-gateway:build",
+    "cd dist/apps/gateway && npm pack",
+    "npm install --global --no-audit --no-fund --ignore-scripts ./aiao-desktop-gateway-0.2.0.tgz",
+    "使用专用服务用户和未修改的随包服务单元，在离线系统盘启用服务。环境文件只提供虚构 API Key 和回环模型地址。",
+    "systemctl --root=\"$base\" enable aiao-gateway.service adesk-boot-probe.service",
+    "在同一磁盘上先后冷启动两次。观察单元仅设置 After=aiao-gateway.service，未声明 Wants/Requires，不触发网关启动。检查完成后关机。"
+  ],
+  "bootCommand": "timeout 270 qemu-system-aarch64 -machine virt -cpu max -m 1024 -smp 2 -nographic -monitor none -nic none -no-reboot -kernel /vmlinuz -initrd /initrd.img -append \"console=ttyAMA0 root=/dev/vda rw rootwait panic=1 quiet loglevel=4 systemd.show_status=false\" -drive if=virtio,format=raw,file=/scratch/disk.img",
+  "assertions": [
+    "systemctl is-enabled --quiet aiao-gateway",
+    "systemctl is-active --quiet aiao-gateway",
+    "systemctl show aiao-gateway -p NRestarts --value",
+    "核对主进程用户、状态目录与管理令牌文件权限，不读取令牌。",
+    "GET http://127.0.0.1:4413/ 返回 200，127.0.0.1:4414 可建立 TCP 连接。"
+  ],
+  "runs": [
+    {
+      "boot": 1,
+      "serial": [
+        "ADESK-BOOT kernel=6.1.0-59-arm64 pid1=systemd node=v26.12.0 boot=981b3e8f-8486-4f4d-b80f-e02c8b7ee299",
+        "ADESK-BOOT enabled=1 active=1 restarts=0 user=aiao-gateway state=700 tokenMode=600 admin=200 loopback=4414",
+        "ADESK-BOOT exit=0"
+      ],
+      "poweredOff": true
+    },
+    {
+      "boot": 2,
+      "serial": [
+        "ADESK-BOOT kernel=6.1.0-59-arm64 pid1=systemd node=v26.12.0 boot=d9d8e131-f610-4f46-8b91-989d275f22aa",
+        "ADESK-BOOT enabled=1 active=1 restarts=0 user=aiao-gateway state=700 tokenMode=600 admin=200 loopback=4414",
+        "ADESK-BOOT exit=0"
+      ],
+      "poweredOff": true
+    }
+  ]
+}

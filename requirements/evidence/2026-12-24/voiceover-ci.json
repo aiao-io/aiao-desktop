@@ -1,0 +1,2838 @@
+{
+  "story": "ADESK-US-108 AC#6",
+  "date": "2026-12-24T14:18:34.696Z",
+  "driver": "工具驱动真实 VoiceOver：按键经 System Events 发出，播报取自 VoiceOver；不是人工操作，也不是真实物理键盘",
+  "environment": {
+    "commit": "cbcaeb5",
+    "changes": [],
+    "macOS": "26.7.3 (25G342)",
+    "voiceOver": "10",
+    "chrome": "159.0.8154.59",
+    "language": "en-US",
+    "runnerImage": "20261215.0569.1"
+  },
+  "url": "http://127.0.0.1:49276/?boot=0",
+  "steps": [
+    {
+      "id": "V01",
+      "title": "Tab 进入菜单栏",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 0,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Apple collapsed submenu (1 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Apple"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Finder collapsed submenu (2 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Finder"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V02",
+      "title": "左右切换菜单标题，向下打开，Esc 回到标题",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "ArrowRight",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "New Finder Window menu item (1 of 10) menu File"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Finder Window⌘N"
+          }
+        },
+        {
+          "input": "ArrowRight",
+          "spoken": [
+            "Edit expanded submenu (4 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Cut⌘X"
+          },
+          "missing": [
+            "没念名称「Cut⌘X」"
+          ],
+          "reread": [
+            "Cut menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Escape",
+          "spoken": [
+            "Edit collapsed submenu (4 of 8)"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Edit"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V03",
+      "title": "Tab 走完菜单栏、Finder 窗口，到 Dock",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Apple collapsed submenu (1 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Apple"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Finder collapsed submenu (2 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Edit collapsed submenu (4 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Edit"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "View collapsed submenu (5 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "View"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Go collapsed submenu (6 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Go"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Window collapsed submenu (7 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Window"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Help collapsed submenu (8 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Help"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Bluetooth, on dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Bluetooth, on"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Sound, 65% dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Sound, 65%"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Battery, 84% dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Battery, 84%"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Wi-Fi, Prasen 5G dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Wi-Fi, Prasen 5G"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Spotlight dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Spotlight"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Control Centre dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Control Centre"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Thu, Dec 24 2:19 PM dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Thu, Dec 24 2:19 PM"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Steve Jobs dialog Close button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Close"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Minimize button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Minimize"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "You are currently on a button, inside of a dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Zoom"
+          },
+          "missing": [
+            "没有播报"
+          ],
+          "reread": [
+            "Zoom button has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "AirDrop button Favourites group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "AirDrop"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Recents button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Recents"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Desktop button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Documents button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Documents"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Downloads button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Downloads"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Applications button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Applications"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Steve Jobs current item button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "iCloud Drive button iCloud group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "iCloud Drive"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Macintosh HD button Locations group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Macintosh HD"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Network button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Network"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Red button Tags group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Red"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Orange button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Orange"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Green button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Green"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Blue button",
+            "Shortcuts available: 'Alt+ArrowUp Alt+ArrowDown' You are currently on a button. To click this button, press Control-Option-Space."
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Blue"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "vertical splitter 200 pixels Sidebar"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "separator",
+            "tag": "div",
+            "name": "Sidebar"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Back dimmed button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Back"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Forward dimmed button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Forward"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Icons selected toggle button View group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Icons"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "List toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "List"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Columns toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Columns"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Gallery toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Gallery"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Sort menu pop up button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Sort"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Share button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Share"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "More menu pop up button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "More"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Search edit text"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "input",
+            "name": "Search"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Desktop, Folder selected (1 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Desktop, Folder"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Macintosh HD button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Macintosh HD"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Users button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Users"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Steve Jobs button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Desktop button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Finder Running button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Launchpad button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "launchpad",
+            "role": "button",
+            "tag": "div",
+            "name": "Launchpad"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V04",
+      "title": "从 Dock 打开启动台",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 0,
+      "entries": [
+        {
+          "input": "Enter",
+          "spoken": [
+            "Launchpad Search dialog with 4 items Search Launchpad edit text"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": null,
+            "role": null,
+            "tag": "input",
+            "name": "Search Launchpad"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Finder button Applications group"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Safari button"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": "safari",
+            "role": "button",
+            "tag": "div",
+            "name": "Safari"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Mail button"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": "mail",
+            "role": "button",
+            "tag": "div",
+            "name": "Mail"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Safari button"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": "safari",
+            "role": "button",
+            "tag": "div",
+            "name": "Safari"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Finder button"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Search Launchpad Search edit text"
+          ],
+          "focus": {
+            "region": "launchpad",
+            "app": null,
+            "role": null,
+            "tag": "input",
+            "name": "Search Launchpad"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V05",
+      "title": "在启动台输入 Notes 并打开",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 0,
+      "entries": [
+        {
+          "input": "输入 Notes",
+          "spoken": [
+            "Notes",
+            "You are currently on a text field, inside of a dialog. To enter text in this field, type. To exit this group, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "launchpad",
+            "tag": "input",
+            "id": null,
+            "role": null,
+            "name": "Search Launchpad",
+            "text": "",
+            "app": null,
+            "windowName": null,
+            "x": 390,
+            "y": 54,
+            "width": 221,
+            "height": 20,
+            "visible": true,
+            "hiddenByAria": false,
+            "focusVisible": true,
+            "outline": "none 3px"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Notes dialog Close and 2 more items and 13 more items group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "notes",
+            "role": "dialog",
+            "tag": "app-window-frame",
+            "name": "Notes"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V06",
+      "title": "从菜单栏打开 Spotlight，输入 Finder，Esc 回到入口",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 0,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Spotlight dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Spotlight"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Spotlight Spotlight Search dialog Spotlight Search list box pop up expanded combo box"
+          ],
+          "focus": {
+            "region": "spotlight",
+            "app": null,
+            "role": "combobox",
+            "tag": "input",
+            "name": "Spotlight Search"
+          }
+        },
+        {
+          "input": "输入 Finder",
+          "spoken": [
+            "Finder, Application Top Hit group (1 of 2)"
+          ],
+          "focus": {
+            "region": "spotlight",
+            "tag": "input",
+            "id": "ui-sdk-ng-23-input",
+            "role": "option",
+            "name": "Finder, Application",
+            "text": "",
+            "app": null,
+            "windowName": null,
+            "x": 251,
+            "y": 117,
+            "width": 511,
+            "height": 33,
+            "visible": true,
+            "hiddenByAria": false,
+            "focusVisible": true,
+            "outline": "none 3px"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Search the web for “Finder”, Safari selected"
+          ],
+          "focus": {
+            "region": "spotlight",
+            "app": null,
+            "role": "option",
+            "tag": "input",
+            "name": "Search the web for “Finder”, Safari"
+          }
+        },
+        {
+          "input": "ArrowUp",
+          "spoken": [
+            "Finder, Application"
+          ],
+          "focus": {
+            "region": "spotlight",
+            "app": null,
+            "role": "option",
+            "tag": "input",
+            "name": "Finder, Application"
+          }
+        },
+        {
+          "input": "Escape",
+          "spoken": [
+            "Spotlight dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Spotlight"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V07",
+      "title": "从 Dock 打开 Finder",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "You are currently on a button, inside of a toolbar. To click this button, press Control-Option-Space. Press Control-Option-Command-Slash to bring up the more content menu. To navigate items on this toolbar, press @VOModifier(), and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          },
+          "missing": [
+            "没有播报"
+          ],
+          "reread": [
+            "Finder Running button has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Desktop button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V08",
+      "title": "目录列表：移动、改名、取消、打开，越过首屏",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Desktop, Folder selected (1 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Desktop, Folder"
+          }
+        },
+        {
+          "input": "ArrowRight",
+          "spoken": [
+            "Documents, Folder selected (2 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Documents, Folder"
+          }
+        },
+        {
+          "input": "ArrowRight",
+          "spoken": [
+            "Downloads, Folder selected (3 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Downloads, Folder"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "You are currently on a text field, inside of a dialog. To enter text in this field, type. To exit this group, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "input",
+            "name": "Name"
+          },
+          "missing": [
+            "没有播报"
+          ],
+          "reread": [
+            "Downloads Name edit text has keyboard focus contents selected"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Escape",
+          "spoken": [
+            "Downloads, Folder selected (3 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Downloads, Folder"
+          }
+        },
+        {
+          "input": "Meta+ArrowDown",
+          "spoken": [
+            "Item 01.txt, Plain text selected (1 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 01.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 07.txt, Plain text selected (7 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 07.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 13.txt, Plain text selected (13 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 13.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 19.txt, Plain text selected (19 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 19.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 25.txt, Plain text selected (25 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 25.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 31.txt, Plain text selected (31 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 31.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 37.txt, Plain text selected (37 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 37.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 43.txt, Plain text selected (43 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 43.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 49.txt, Plain text selected (49 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 49.txt, Plain text"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Item 55.txt, Plain text selected (55 of 60)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Item 55.txt, Plain text"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V09",
+      "title": "Go 菜单选 Desktop",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Go collapsed submenu (6 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Go"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Go expanded submenu (6 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Recents⇧⌘F"
+          },
+          "missing": [
+            "没念名称「Recents⇧⌘F」"
+          ],
+          "reread": [
+            "Recents menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Documents menu item (2 of 7)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Documents⇧⌘O"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Desktop menu item (3 of 7)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Desktop⇧⌘D"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Projects, Folder selected (1 of 4)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Projects, Folder"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V10",
+      "title": "用菜单关闭 Finder 窗口",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "File expanded submenu (3 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Finder Window⌘N"
+          },
+          "missing": [
+            "没念名称「New Finder Window⌘N」"
+          ],
+          "reread": [
+            "New Finder Window menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "New Folder menu item (2 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Folder⇧⌘N"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Open menu item (4 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Open⌘O"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Close Window menu item (5 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Close Window⌘W"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Notes dialog Task item checkbox for Easing out beats easing in — arrivals matter more than departures. unchecked checkbox list 4 items"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "notes",
+            "role": null,
+            "tag": "input",
+            "name": "Task item checkbox for Easing out beats easing in — arrivals matter more than departures."
+          }
+        }
+      ]
+    },
+    {
+      "id": "V11",
+      "title": "同一应用的两个窗口之间循环切换",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 4,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "You are currently on a button, inside of a toolbar. To click this button, press Control-Option-Space. To navigate items on this toolbar, press @VOModifier(), and then Up Arrow, Down Arrow, Left Arrow, or Right Arrow. To exit this toolbar, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          },
+          "missing": [
+            "没有播报"
+          ],
+          "reread": [
+            "Finder button has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Close and 2 more items and 6 more items group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "dialog",
+            "tag": "app-window-frame",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Go collapsed submenu (6 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Go"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Go expanded submenu (6 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Recents⇧⌘F"
+          },
+          "missing": [
+            "没念名称「Recents⇧⌘F」"
+          ],
+          "reread": [
+            "Recents menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Documents menu item (2 of 7)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Documents⇧⌘O"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Desktop menu item (3 of 7)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Desktop⇧⌘D"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Projects, Folder selected (1 of 4)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Projects, Folder"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "File expanded submenu (3 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Finder Window⌘N"
+          },
+          "missing": [
+            "没念名称「New Finder Window⌘N」"
+          ],
+          "reread": [
+            "New Finder Window menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Close and 2 more items and 6 more items group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "dialog",
+            "tag": "app-window-frame",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Meta+Backquote",
+          "spoken": [],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "dialog",
+            "tag": "app-window-frame",
+            "name": "Steve Jobs"
+          },
+          "reread": [
+            "Close and 2 more items and 6 more items group has keyboard focus"
+          ],
+          "note": "⌘` 没有让页面切换窗口（被系统或浏览器占用），改走 Window 菜单里的同一命令"
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Window collapsed submenu (7 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Window"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Window expanded submenu (7 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Minimize⌘M"
+          },
+          "missing": [
+            "没念名称「Minimize⌘M」"
+          ],
+          "reread": [
+            "Minimize menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Zoom menu item (2 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Zoom"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Fill menu item (3 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Fill⌃⌥⏎"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Steve Jobs checked menu item (5 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitemcheckbox",
+            "tag": "div",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Desktop menu item (6 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitemcheckbox",
+            "tag": "div",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Cycle Through Windows menu item (8 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Cycle Through Windows⌘`"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Desktop dialog Projects, Folder selected (1 of 4)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Projects, Folder"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V12",
+      "title": "最小化前台窗口，再从 Dock 还原",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Notes Running button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "notes",
+            "role": "button",
+            "tag": "div",
+            "name": "Notes"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Notes dialog Task item checkbox for Easing out beats easing in — arrivals matter more than departures. unchecked checkbox list 4 items"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "notes",
+            "role": null,
+            "tag": "input",
+            "name": "Task item checkbox for Easing out beats easing in — arrivals matter more than departures."
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Window collapsed submenu (7 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Window"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Window expanded submenu (7 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Minimize⌘M"
+          },
+          "missing": [
+            "没念名称「Minimize⌘M」"
+          ],
+          "reread": [
+            "Minimize menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Desktop button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "Notes Running button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "notes",
+            "role": "button",
+            "tag": "div",
+            "name": "Notes"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Notes dialog Task item checkbox for Easing out beats easing in — arrivals matter more than departures. unchecked checkbox list 4 items"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "notes",
+            "role": null,
+            "tag": "input",
+            "name": "Task item checkbox for Easing out beats easing in — arrivals matter more than departures."
+          }
+        }
+      ]
+    },
+    {
+      "id": "V13",
+      "title": "关闭最后一个窗口，再重新打开",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 3,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Notes collapsed submenu (2 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Notes"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Notes expanded submenu (2 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "About Notes"
+          },
+          "missing": [
+            "没念名称「About Notes」"
+          ],
+          "reread": [
+            "About Notes menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Settings… menu item (3 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Settings…⌘,"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Hide Notes menu item (5 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Hide Notes⌘H"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Hide Others menu item (6 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Hide Others⌥⌘H"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Show All menu item (7 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Show All"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Quit Notes menu item (9 of 9)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Quit Notes⌘Q"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Desktop button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "File expanded submenu (3 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Finder Window⌘N"
+          },
+          "missing": [
+            "没念名称「New Finder Window⌘N」"
+          ],
+          "reread": [
+            "New Finder Window menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "New Folder menu item (2 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Folder⇧⌘N"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Open menu item (4 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Open⌘O"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Close Window menu item (5 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Close Window⌘W"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Desktop dialog Projects button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Projects"
+          }
+        },
+        {
+          "input": "Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "File expanded submenu (3 of 8)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Finder Window⌘N"
+          },
+          "missing": [
+            "没念名称「New Finder Window⌘N」"
+          ],
+          "reread": [
+            "New Finder Window menu item has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "New Folder menu item (2 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "New Folder⇧⌘N"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Open menu item (4 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Open⌘O"
+          }
+        },
+        {
+          "input": "ArrowDown",
+          "spoken": [
+            "Close Window menu item (5 of 10)"
+          ],
+          "focus": {
+            "region": "popover",
+            "app": null,
+            "role": "menuitem",
+            "tag": "div",
+            "name": "Close Window⌘W"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Finder button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Enter",
+          "spoken": [
+            "Steve Jobs dialog Close and 2 more items and 6 more items group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "dialog",
+            "tag": "app-window-frame",
+            "name": "Steve Jobs"
+          }
+        }
+      ]
+    },
+    {
+      "id": "V14",
+      "title": "Shift+Tab 从 Dock 反向走回菜单栏",
+      "passed": true,
+      "interrupted": false,
+      "problems": [],
+      "rereads": 1,
+      "entries": [
+        {
+          "input": "Tab",
+          "spoken": [
+            "Launchpad button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "launchpad",
+            "role": "button",
+            "tag": "div",
+            "name": "Launchpad"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Finder Running button"
+          ],
+          "focus": {
+            "region": "dock",
+            "app": "finder",
+            "role": "button",
+            "tag": "div",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Steve Jobs dialog Desktop button Path navigation"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Steve Jobs button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Users button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Users"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Macintosh HD button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Macintosh HD"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Desktop, Folder selected (1 of 7)"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "option",
+            "tag": "div",
+            "name": "Desktop, Folder"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Search edit text"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "input",
+            "name": "Search"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "More menu pop up button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "More"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Share button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Share"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Sort menu pop up button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Sort"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Gallery toggle button View group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Gallery"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Columns toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Columns"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "List toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "List"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Icons selected toggle button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Icons"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Forward dimmed button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Forward"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Back dimmed button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Back"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "vertical splitter 200 pixels Sidebar"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": "separator",
+            "tag": "div",
+            "name": "Sidebar"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Blue button Tags group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Blue"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Green button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Green"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Orange button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Orange"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Red button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Red"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Network button Locations group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Network"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Macintosh HD button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Macintosh HD"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "iCloud Drive button iCloud group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "iCloud Drive"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Steve Jobs current item button Favourites group"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Steve Jobs"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Applications button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Applications"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Downloads button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Downloads"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Documents button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Documents"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Desktop button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Desktop"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Recents button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Recents"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "AirDrop button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "AirDrop"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "You are currently on a button, inside of a dialog. To click this button, press Control-Option-Space. To exit this group, press Control-Option-Shift-Up Arrow."
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Zoom"
+          },
+          "missing": [
+            "没有播报"
+          ],
+          "reread": [
+            "Zoom button has keyboard focus"
+          ],
+          "unread": []
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Minimize button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Minimize"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Close button"
+          ],
+          "focus": {
+            "region": "window",
+            "app": "finder",
+            "role": null,
+            "tag": "button",
+            "name": "Close"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Thu, Dec 24 2:26 PM dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Thu, Dec 24 2:26 PM"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Control Centre dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Control Centre"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Spotlight dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Spotlight"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Wi-Fi, Prasen 5G dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Wi-Fi, Prasen 5G"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Battery, 81% dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Battery, 81%"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Sound, 65% dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Sound, 65%"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Bluetooth, on dialog pop up collapsed button"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": null,
+            "tag": "button",
+            "name": "Bluetooth, on"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Help collapsed submenu (8 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Help"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Window collapsed submenu (7 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Window"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Go collapsed submenu (6 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Go"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "View collapsed submenu (5 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "View"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Edit collapsed submenu (4 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Edit"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "File collapsed submenu (3 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "File"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Finder collapsed submenu (2 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Finder"
+          }
+        },
+        {
+          "input": "Shift+Tab",
+          "spoken": [
+            "Apple collapsed submenu (1 of 8) menu bar Menu bar"
+          ],
+          "focus": {
+            "region": "menubar",
+            "app": null,
+            "role": "menuitem",
+            "tag": "button",
+            "name": "Apple"
+          }
+        }
+      ]
+    }
+  ],
+  "passed": true,
+  "voiceOverStopped": true
+}

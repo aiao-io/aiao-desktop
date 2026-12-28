@@ -129,7 +129,7 @@ describe('MessageDrafts', () => {
     const id = drafts.get('A')?.id;
     write.mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
     await drafts.save('A');
-    expect(drafts.get('A')?.error).toContain('storage is full');
+    expect(drafts.get('A')?.error).toContain('Storage is full');
     drafts.edit('A', 'changed');
     expect(drafts.get('A')).toMatchObject({ id, text: 'changed', error: '' });
     write.mockRejectedValueOnce(new MessageSaveError('conflict'));

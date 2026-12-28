@@ -5,73 +5,107 @@
 ## 前置
 
 - A、B 两机同一局域网，互通（`ping` 可达），B 机 IP 记为 `LAN_IP`。
-- 两机都装 Node 26+ 与 git；B 机另装 Docker（US-215 终端验收需要，见 [网关配置](../../gateway/README.md#远程终端)）。
-- A 机检出本仓库并完成 `pnpm install`；B 机只需仓库里的 `gateway/`（连同 `test-support/` 与 `package.json` 依赖即可）。
+- 两机都装 Node 26+ 与 git；B 机另装 Docker（US-215 终端验收需要，见 [网关配置](../../apps/gateway/DEVELOPMENT.md#远程终端)）。
+- A 机检出本仓库并完成 `pnpm install`；B 机需要 `apps/gateway/`、`scripts/gateway-browser/` 和根 `package.json` 声明的依赖，保留仓库相对目录结构。
 
 ## 第 1 步：B 机启动网关
 
+在 B 机检出目录的交互终端里运行一条命令。终端段另需先设置 `AIAO_SHELL_DOCKER_SOCKET` 和 `AIAO_SHELL_IMAGE_ID`。
+
 ```bash
-# B 机，工作树根目录
-mkdir -p /tmp/adesk-remote && git -C /tmp/adesk-remote init -b main
-git -C /tmp/adesk-remote remote add origin git@github.com:Example/Notebook.git
-echo original > /tmp/adesk-remote/edit.txt && git -C /tmp/adesk-remote add -A
-git -C /tmp/adesk-remote -c user.name=Fixture -c user.email=test@example.invalid -c commit.gpgsign=false commit -m base
-# 生成含 subjectAltName=IP:<LAN_IP> 的自签证书（SAN 必须是 B 机局域网 IP；网关强制私网地址）
-openssl req -x509 -newkey rsa:2048 -nodes -keyout /tmp/adesk-key.pem -out /tmp/adesk-cert.pem \
-  -days 1 -subj /CN=lan-gateway -addext subjectAltName=IP:<LAN_IP>
-# 以 TLS 启动插桩网关（混合内容要求跨机宿主页必须 https；监听地址/端口/证书一律经环境变量；
-# AIAO_DESKTOP_ORIGIN 填 A 机桌面的实际来源：生产桌面填 https://desktop.aiao.io，本机回环冒烟同样填它
-# （A 侧脚本用路由拦截把本地构建顶替成该生产来源；工作台握手只信任该来源的宿主，TLS 网关也只收 https 桌面来源）；
-# lan-instrument 是 operator-cli 的超集，自带时间戳端点与编辑驱动，步骤 4/5 共用）
-AIAO_DESKTOP_ORIGIN=https://desktop.aiao.io AIAO_GATEWAY_BIND=<LAN_IP> AIAO_GATEWAY_PORT=4499 \
-AIAO_GATEWAY_CERT=/tmp/adesk-cert.pem AIAO_GATEWAY_KEY=/tmp/adesk-key.pem \
-AIAO_OVERLAY_WORKTREE=/tmp/adesk-remote LAN_TS_PORT=4601 \
-ANTHROPIC_API_KEY=fixture-not-a-credential ANTHROPIC_BASE_URL=http://<A 机 IP>:4599 \
-AIAO_SHELL_DOCKER_SOCKET=<绝对路径> AIAO_SHELL_IMAGE_ID=<镜像完整 ID> \
-node gateway/browser/lan-instrument.mjs
+LAN_IP=<B 机局域网 IPv4> node scripts/gateway-browser/lan-target.mjs
 ```
+
+它依次准备好全新的合成 Git 工作树、含 IP SAN 的一次性自签证书（一天有效）和只监听 B 机回环的模型替身，再以 TLS 启动插桩网关，桌面来源固定为 `https://desktop.aiao.io`（A 机脚本让该来源返回本地构建）。不需要也不要提供真实模型凭据。终端里可用的操作：
+
+| 输入     | 作用                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------- |
+| 回车     | 签发一个配对码，只显示在这个终端                                                             |
+| `stop`   | 只杀网关进程，与网关崩溃相同：它起的模型子进程留着，会把没说完的回复写完；会话历史保留       |
+| `start`  | 在原地址、原证书、原历史目录上重启网关                                                       |
+| `forget` | 网关停着时清空会话历史，重启后之前的会话都不能恢复；只在第 3 步的脚本提示时用                |
+| `quit`   | 结束它起过的全部进程，包括崩溃后留下的模型子进程，再删除临时目录，连同私钥、工作树和合成历史 |
+
+默认模式与 `--recovery` 只差模型替身；两种模式的会话历史都放在这个临时目录里，重启后仍在，`quit` 时删除。启动失败、关掉终端窗口与 `quit` 走同一套收尾。
+
+端口默认 4499（网关）和 4601（时间戳），可用 `LAN_GATEWAY_PORT`、`LAN_TS_PORT` 改。把打印路径指向的公开证书复制到 A 机，在 A 机设置 `LAN_CERT` 为副本的绝对路径；私钥只留在 B 机。
 
 配对码每次签发后 60 秒有效，只能用一次；第 2 步用过的码不能给第 4 步。仅在隔离验收网段临时开放 4499 和 4601 给 A 机，完成后关闭插桩。时间戳服务随网关绑定指定接口，`/edit` 只用于合成 Git 工作树，不得把插桩服务用于生产。终端验收须同时提供 Docker 套接字与已安装镜像的完整 ID。
 
 ## 第 2 步：A 机登记目标并配对
 
-1. 打开受验的 HTTPS 桌面，进入 Settings → 网络 → Remote targets。地址栏的来源必须与 B 机 `AIAO_DESKTOP_ORIGIN` 完全一致（协议、域名和端口）。按第 1 步原样启动时，`pnpm nx serve` 默认的本地 HTTP 来源不是可用替代。只使用按本套件限制作用域的可信测试证书，不关闭系统证书验证。
-2. 名称任意、系统环境选 B 机系统、网关地址填 `https://LAN_IP:4499`，勾选 Coding / overlay（与终端，如测 US-215）。
-3. 授权声明勾选后 Register target，行内填入 `PAIR_CODE` → Connect，行显示 Connected。
+1. 打开受验的 HTTPS 桌面，进入 Settings → Remote targets → Add target。地址栏的来源必须是第 1 步固定的 `https://desktop.aiao.io`，`pnpm nx serve` 默认的本地 HTTP 来源不是可用替代。只使用按本套件限制作用域的可信测试证书，不关闭系统证书验证。
+2. 名称任意、系统环境选 B 机系统、网关地址填 `https://LAN_IP:4499`，按本次范围勾选 Coding、工作区回显、Terminal 和 Files。
+3. 勾选授权声明后点击 Register target。授权 Coding 的目标在该行点 Pair…，输入一次性配对码并点 Connect，确认行显示 Connected 和会话 ID。只授权 Files 或 Terminal 时，在 Remote Files 或 Terminal 内选择该目标并配对。
 
 ## 第 3 步：US-210 AC#3 / AC#4（连接、断开、重连、未授权）
 
-| 操作                     | 预期                                                                   |
-| ------------------------ | ---------------------------------------------------------------------- |
-| B 机停掉网关进程         | 目标行显示不可达，状态不是 Connected；正在进行的会话明确失败           |
-| 重新启动网关             | 目标行显示未连接；旧配对码不能复用，由 B 机签发新码后手动 Connect 恢复 |
-| 换一个错误配对码 Connect | 配对被拒绝，行不进入 Connected                                         |
-| 打开会话后查看目标关联   | 会话标出登记目标的名字与地址                                           |
+连接、断开、重连与会话恢复由同一个脚本逐步验收。B 机改用恢复模式启动第 1 步的命令（`lan-target.mjs --recovery`），A 机完成正式构建后，在交互终端里运行：
+
+```bash
+LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_CERT="$LAN_CERT" \
+  node scripts/gateway-browser/lan-recovery.mjs --receipt=<回执文件.json>
+```
+
+脚本在 A 机操作桌面，需要 B 机动作时提示操作者去 B 机终端回车取码、输入 `stop`、`start` 或 `forget`；配对码由人抄写，不经网络取。脚本自己登记、授权和删除目标，不用先做第 2 步。它依次核对：
+
+| 步骤           | 通过条件                                                                     |
+| -------------- | ---------------------------------------------------------------------------- |
+| 没有登记目标   | 会话里没有可选的远程目标，也没有发送入口                                     |
+| 没勾授权声明   | 不能登记                                                                     |
+| 只授权了 Files | 目标行没有配对入口，会话里也选不到它；到这一步为止桌面没有向网关发过任何请求 |
+| 错误配对码     | 显示配对被拒绝，目标行没有连接 ID                                            |
+| 新配对码       | 连接成功，会话标出登记目标的名字与地址                                       |
+| 主动断开       | 目标行与会话都变为未连接；用新码可以再连上                                   |
+| 网关停掉       | 会话与目标行都变为未连接；重连显示明确的失败原因                             |
+| 网关重启       | 旧配对码被拒绝，新码可以恢复，目标身份不变                                   |
+| 删除目标       | 在恢复步骤之后做：删除已连接的目标后连接断开，会话里不再有它，也没有发送入口 |
 
 ### 在途编码会话恢复（US-213 AC#11 / #12）
 
-不要拿延迟套件的 `Connected` 或自动重试当作会话恢复证据。此段在独立的测试工作区执行，登记目标沿用已授权的 B 机。另开 B 机终端，在 checkout 根目录启动只监听 B 机回环的模型替身，无需真实模型凭据：
+同一次运行里，脚本在断线前发送两条固定提示：第一条取得完整回复，点「Continue this conversation」后在同一会话发送第二条，模型替身送达正文但不结束。不点继续就是另开会话。延迟采样里的 `Connected` 或自动重试不能当作会话恢复的证据。
+
+| 步骤                             | 通过条件                                                              |
+| -------------------------------- | --------------------------------------------------------------------- |
+| 一轮完成、同一会话另一轮停在半路 | 两轮正文都可见，第二轮仍在进行中                                      |
+| 会话回放                         | 两轮各出现一次、保留原文，分别标为 `Completed` 与 `Reply interrupted` |
+| 继续同一会话                     | 取得完整回复；重新打开后三轮都在同一会话里，没有多余的回复            |
+| 断线后才说完的一轮               | 网关停掉后模型才送完后一半；重连后全文只出现一次，标为 `Completed`    |
+| 会话记录已经没了                 | 网关停着时 `forget`；重连后写明找不到中断的会话，能发起并完成新会话   |
+
+回执记录每一步的结果、时间与 A 机环境，旁边留断线前、断线中、重连、续聊、补齐、不可恢复六张截图。判定方法：
+
+- `scope` 由网关地址判定：地址属于本机时是 `same-machine`，`accepts` 为空，不能用来关闭故事；只有 `two-devices` 且全部步骤通过才列出验收条款。
+- `criteria` 按条款写出哪些步骤测到了、哪些没有。
+- `failure` 写出失败的步骤与原因；失败发生在步骤之外（如登记目标、重启网关）时 `step` 为空，`after` 是它前面通过的那一步。只要页面已经打开就另留一张 `failed` 截图。用过的配对码不写进回执。
+- `limits` 是脚本测不到的情形：断线都由结束网关进程造成，网关仍在运行、只有网络中断的情形没有测；真实浏览器的本地网络授权提示也没有测。关闭故事前由人判断要不要另外取证。
+
+B 机的设备型号、系统版本与检出提交由操作者补进归档。
+
+改脚本后先在本机演练，全程自动：
 
 ```bash
-node gateway/browser/lan-support.mjs --recovery-model
+node scripts/gateway-browser/lan-recovery.mjs --loopback
 ```
 
-1. 在 B 机用第 1 步的 TLS、地址、端口及桌面来源启动网关。为本轮额外设置 `AIAO_CODING_HISTORY_ROOT`（私有、空的绝对路径，重启时保留）和 `ANTHROPIC_BASE_URL=http://127.0.0.1:4599`（不要指向步骤 4 的 A 机替身）。不要同时开第二个写同一历史目录的网关。
-2. 在 A 机从 Remote Coding 选择已登记的 B 机并配对，记录显示的目标名字、地址及连接状态。发送 `LAN recovery: complete`，等待完整回复「桌面」。同一会话再发送 `LAN recovery: hold`；替身会送达「桌面」但保持流打开。等到正文可见、请求仍进行中，记录两轮提示、回复及状态，不存配对码或连接票据。
-3. 只在 B 机终止**本轮专用网关**，不关闭模型替身、不删除历史目录。A 机应显示断开或明确失败，不能继续显示已连接。在相同地址、来源和历史目录重启网关后，确认旧配对码被明确拒绝，再签发新码；A 机重选时，同一目标身份应保持不变。
-4. 检查原会话回放：完成轮只出现一次、保留原回复，未完整结束的回合保留浏览器在断线前已看到的文字，明确标为 `Reply interrupted`，不能标为完成、主动取消或无声消失。检查继续会话入口，向可恢复会话发送下一条 `LAN recovery: complete` 并取得完整回复，已完成记录仍可读。不可恢复的回合不得假装续上旧流；记录界面的状态和实际提供的处理入口。归档断线前、断线中、重连和续聊四个检查点的截图及设备/版本，按实际结果登记。回环跑通也不抵扣 A/B 两机结果。
+2026-12-25 在同一台 Mac 的回环上演练，14 步全部通过，[回执](../evidence/2026-12-25/lan-recovery-loopback.json)的 `scope` 为 `same-machine`。US-210、US-213 的跨机条款仍待两台设备。
+
+脚本的浏览器只钉住 B 机这张证书并关闭了本地网络访问检查，证明不了真实浏览器的一次性授权提示；这一项仍按第 2 步人工确认。
 
 ## 第 4 步：延迟采样（US-213 AC#14/16、US-215 AC#7、US-214 AC#12、US-219 AC#14 局域网档）
 
-延迟口径的起算点都在 B 机（网关进程内的时间戳），第 1 步的 lan-instrument.mjs 已带时间戳 SSE 端点与编辑驱动，沿用即可。text 和 permission 段需要确定的响应内容和样本数，使用第 1 步配置的模型替身，不使用真实模型凭据；A 机脚本会在指定接口启动该替身。
+延迟口径的起算点都在 B 机（网关进程内的时间戳），第 1 步启动的插桩网关已带时间戳 SSE 端点与编辑驱动，沿用即可。text 和 permission 段需要确定的响应内容和样本数，由第 1 步的模型替身提供，不使用真实模型凭据。若 B 机还在恢复模式，先 `quit`，再不带 `--recovery` 重新启动。
 
-先在 A 机构建生产产物，再在 B 机按回车生成新配对码，并立即在 A 机执行（配置中的占位值替换为实际值）：
+在 A 机设置 `LAN_IP` 和 `LAN_CERT` 并完成正式构建。再在 B 机按回车签发新码，在 A 机终端输入后立即开始采样。
 
 ```bash
 pnpm nx run aiao-desktop-web:build
-LAN_GATEWAY_URL=https://LAN_IP:4499 LAN_TS_URL=http://LAN_IP:4601 LAN_PAIR_CODE=<PAIR_CODE> \
-LAN_CERT=/tmp/adesk-cert.pem LAN_MODEL_BIND=<A 机 IP> \
-  pnpm nx run aiao-desktop:gateway-lan-latency
+(
+  read -rs PAIR_CODE
+  LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_TS_URL="http://$LAN_IP:4601" \
+    LAN_PAIR_CODE="$PAIR_CODE" LAN_CERT="$LAN_CERT" \
+    pnpm nx run aiao-desktop:gateway-lan-latency --excludeTaskDependencies
+)
 ```
 
 脚本分五段采样，全部满足才算通过（`--skip` 可跳过已另行取证的段）：
@@ -99,15 +133,18 @@ files 段的授权目录默认就是第 1 步的回显工作树（`edit.txt` 所
 1. **本地网络访问（LNA）**：Chrome 阻止公共站点访问本地/局域网地址，无头或拒绝授权时报 `ERR_BLOCKED_BY_LOCAL_NETWORK_ACCESS_CHECKS`。真实用户会看到一次性授权提示（「允许 vscode.aiao.io 访问本地网络设备」），点允许即放行；自动化等价于 Playwright 的 `context.grantPermissions(['local-network-access'], { origin: 'https://vscode.aiao.io' })`。
 2. **混合内容 + COEP**：https 页面不能嵌非回环的 http iframe（混合内容，`ERR_BLOCKED_BY_RESPONSE`），且工作台带 `COEP: require-corp`，宿主页响应必须同时带 `Cross-Origin-Resource-Policy: cross-origin` 与 `Cross-Origin-Embedder-Policy: credentialless`（网关已内置这两个头）。
 
-因此跨机验收时网关必须走 TLS（第 1 步已在 B 机生成含 `subjectAltName=IP:<LAN_IP>` 的证书并以 TLS 启动），A 机对网关证书做一次性钉扎：
+因此跨机验收时网关必须走 TLS（第 1 步已在 B 机生成含 `subjectAltName=IP:$LAN_IP` 的证书并以 TLS 启动），A 机对网关证书做一次性钉扎：
 
-1. 把 B 机的 `/tmp/adesk-cert.pem` 复制到 A 机（路径记为 `LAN_CERT`）。
+1. 沿用第 1 步的公钥证书副本及 `LAN_CERT`。
 2. 在 A 机仓库根目录执行以下命令。脚本从证书计算 SPKI 指纹，以 `--ignore-certificate-errors-spki-list` 只钉住 B 机证书，不修改系统信任；测试浏览器单独关闭 LNA 检查，不能证明真实浏览器的一次性授权流程。工作台默认使用发布页 `https://vscode.aiao.io`；未发布所需代码时，先在 aiao-io/aiao-vscode 的检出里运行 `pnpm nx run aiao-vscode:build:production`，再加 `LAN_VSCODE_DIST="<aiao-vscode 检出的绝对路径>/apps/aiao-vscode/dist/browser"` 用本地构建替换该来源。先执行 `pnpm nx run aiao-desktop-web:build:production` 并准备上述工作台构建，再向 B 机获取有 60 秒时限的新配对码，避免构建期间过期。
 
    ```bash
-   LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_TS_URL="http://$LAN_IP:4601" \
-   LAN_PAIR_CODE="$PAIR_CODE" LAN_CERT=/tmp/adesk-cert.pem \
-   pnpm nx run aiao-desktop:gateway-lan-echo --excludeTaskDependencies
+   (
+     read -rs PAIR_CODE
+     LAN_GATEWAY_URL="https://$LAN_IP:4499" LAN_TS_URL="http://$LAN_IP:4601" \
+       LAN_PAIR_CODE="$PAIR_CODE" LAN_CERT="$LAN_CERT" \
+       pnpm nx run aiao-desktop:gateway-lan-echo --excludeTaskDependencies
+   )
    ```
 
 3. 判定：远程 `edit.txt` 的未提交改动出现在 Aiao Code 文件树与编辑器；超 512KiB 的文件不静默截断，在桌面行与工作台问题面板提示原因。
@@ -123,6 +160,10 @@ US-413 需要在已经打开同一文件的情况下，逐次写入 30 个可唯
 2026-12-05 的[隔离原型回环分段](../evidence/2026-12-05/aiao-code-lan-editor-phase-trace.json)已按上述端点收齐 30 个样本，两轮 P95 分别为 1125.28 ms、915.98 ms，均未通过。网关取按版本内容的 P95 为 194 ms；浏览器收到回执到编辑器显示的 P95 为 807.43 ms，还需排查工作区处理。另复现旧工作台在一次性票据续发时重建已认证连接（签发数从 1 变 2、宿主认证次数也从 1 变 2），使某次编辑只经全量快照到达、无法算增量样本。隔离修复通过定向单测、构建及新旧双产物正反例：同样续发一次，修复版仍是原连接，且编辑器可读回续发后写入的正文；修复后的独立回环收齐 30 次，P95 为 882.55 ms，仍高于 500 ms。探针和协议修复同步到实际工作树后，以两份正式产物再取满 30 次，P95 为 899.73 ms，门禁退出 1；宿主页及恢复检查、Aiao Code 真实构建文件往返通过。产物和协议源摘要前后一致。Web Git 读取合批后，以 `main-5RXSB3KH.js` 和同一 Aiao Code 产物再次取满 30 次，P95 为 522.52 ms，门禁仍退出 1。以上均为本机回环，不计两机结果。
 
 2026-12-06 用相同桌面与网关，对工作台 HEAD 历史复用前后做 [A/B/B/A 各 30 次本机回环](../evidence/2026-12-06/aiao-code-editor-head-history-qualification.json)：旧版 P95 545.25 / 559.27 ms，候选 443.36 / 440.31 ms。候选仅在已显示的历史与同项目完整 HEAD 匹配时复用。两次候选过了 500 ms 本机门槛，真实两机仍按上文取证。
+
+## 2026-12-20 本机复验
+
+在同一台 Mac 的回环上用 `874b406` 正式网页 `main-FJUJDUWJ.js` 和本次修订的脚本执行步骤 4。五段均完成，终端按键、输出分开计算，六项各 30 次，校时偏差上界 5 ms。[前后校时和全样本](../evidence/2026-12-20/lan-latency-loopback.json)。回环无法证明异机网络、设备授权与断线恢复。
 
 ## 第 6 步：证据回填
 

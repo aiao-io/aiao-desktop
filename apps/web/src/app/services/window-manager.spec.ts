@@ -65,7 +65,8 @@ function attachFrame(wm: WindowManager, win: DesktopWindow) {
     keepOnScreen: vi.fn(),
     requestFullscreen: vi.fn(),
     focusContent: vi.fn(),
-    holdsFocus
+    holdsFocus,
+    awaitsFocus: vi.fn(() => false)
   };
   win.frame = frame;
   return frame;
@@ -1299,6 +1300,53 @@ describe('WindowManager 未保存内容关闭协商', () => {
     expect(win.closePending()).toBe(false);
     expect(show).toHaveBeenCalledWith(expect.stringContaining('write failed'));
     expect(await wm.confirmProcessExit(async () => undefined)).toBe(true);
+  });
+
+  it('原生退出只在窗口真的询问用户时通知；能立即答复的不通知', async () => {
+    const { wm } = setup();
+    const quiet = open(wm, 'notes');
+    const editor = open(wm, 'textedit');
+    const choice = Promise.withResolvers<boolean>();
+    quiet.hasUnsavedChanges.set(true);
+    quiet.confirmClose = vi.fn(async () => true);
+    editor.confirmClose = vi.fn(async () => true);
+    const asking = vi.fn();
+    expect(await wm.confirmProcessExit(async () => undefined, asking)).toBe(true);
+    TestBed.tick();
+    expect(asking).not.toHaveBeenCalled();
+
+    editor.confirmClose = vi.fn(() => {
+      editor.closeAsking.set(true);
+      return choice.promise;
+    });
+    const request = wm.confirmProcessExit(async () => undefined, asking);
+    await vi.waitFor(() => expect(editor.confirmClose).toHaveBeenCalledOnce());
+    TestBed.tick();
+    expect(asking).toHaveBeenCalledOnce();
+    editor.closeAsking.set(false);
+    choice.resolve(false);
+    expect(await request).toBe(false);
+    editor.closeAsking.set(true);
+    TestBed.tick();
+    expect(asking).toHaveBeenCalledOnce();
+  });
+
+  it('关窗的询问已经开着时退出：在等它作答，也要通知', async () => {
+    const { wm } = setup();
+    const win = open(wm, 'textedit');
+    const choice = Promise.withResolvers<boolean>();
+    win.confirmClose = () => {
+      win.closeAsking.set(true);
+      return choice.promise;
+    };
+    wm.close(win.id);
+    TestBed.tick();
+    const asking = vi.fn();
+    const request = wm.confirmProcessExit(async () => undefined, asking);
+    TestBed.tick();
+    expect(asking).toHaveBeenCalledOnce();
+    choice.resolve(false);
+    expect(await request).toBe(false);
   });
 
   it('保存错误取消整批关闭并显示原因，随后允许重试', async () => {

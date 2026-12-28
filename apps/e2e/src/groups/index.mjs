@@ -52,6 +52,7 @@ import { narrowScreen } from './narrow-screen.mjs';
 import { nativeCsp } from './native-csp.mjs';
 import { nativeStartupRecovery } from './native-startup-recovery.mjs';
 import { noteDrafts } from './note-drafts.mjs';
+import { noteTyping } from './note-typing.mjs';
 import { notesActions } from './notes-actions.mjs';
 import { notesFolders } from './notes-folders.mjs';
 import { offlineResources } from './offline-resources.mjs';
@@ -95,6 +96,7 @@ export const GROUPS = [
   { ...localMail, weight: 45 },
   { ...localMessages, weight: 40 },
   { ...noteDrafts, weight: 40 },
+  { ...noteTyping, engines: ['chromium'], weight: 20 },
   { ...notesActions, weight: 20 },
   { ...notesFolders, weight: 20 },
   { ...reminderDrafts, weight: 35 },

@@ -1,0 +1,114 @@
+{
+  "format": "aiao-desktop.smoke",
+  "version": 1,
+  "measuredAt": "2026-12-24T22:30:21.583Z",
+  "source": {
+    "sha": "4f1da3760a4cf1f9698602de6ccf7781aae3feb0",
+    "changes": ""
+  },
+  "environment": {
+    "os": "darwin",
+    "release": "27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19",
+    "engine": "chromium",
+    "channel": null,
+    "headless": true,
+    "virtualAudioOutput": true
+  },
+  "artifact": {
+    "root": "/private/tmp/claude-501/s/715200912540/scratchpad/main-web",
+    "files": 665,
+    "indexSha256": "e5c1acd96e66c94273f94158d2172529a48e3f8a82e6a72ea6a9a1728b8cb06a",
+    "inventorySha256": "d1e0561d464aa3454f68f619bf545d4d3742cb4879c323c00c236e78b266cfd3"
+  },
+  "method": {
+    "previousBuild": null,
+    "parallel": 1,
+    "groups": [
+      "browser-session-restore"
+    ],
+    "isolatedOrigins": true,
+    "integratedArtifactTransport": "loopback-http",
+    "interceptedExternalRequests": true
+  },
+  "seconds": 80.839187667,
+  "outcomes": [
+    {
+      "group": "browser-session-restore",
+      "result": {
+        "sessionRestore": {
+          "browserProcessRestartRestoresWindows": true,
+          "persistentChromiumProfile": true,
+          "corruptSnapshotStartsFresh": true,
+          "abruptCloseRestoresWindows": [],
+          "recentActiveTabWins": [],
+          "returnedTabWins": [
+            "应有 notes 窗口，实际 finder"
+          ],
+          "returnedToEmbeddedAppWins": [
+            "最近工作区快照应是 [finder,notes]，实际 [finder,calculator]"
+          ],
+          "activeTabDoesNotDuplicateResume": [],
+          "explicitCloseNotRestored": [],
+          "failedWindowDoesNotBlock": []
+        }
+      },
+      "problems": [
+        "检查项未通过：sessionRestore.returnedTabWins = [\"应有 notes 窗口，实际 finder\"]",
+        "检查项未通过：sessionRestore.returnedToEmbeddedAppWins = [\"最近工作区快照应是 [finder,notes]，实际 [finder,calculator]\"]"
+      ],
+      "failedKeys": [
+        "sessionRestore.returnedTabWins",
+        "sessionRestore.returnedToEmbeddedAppWins"
+      ],
+      "missingKeys": [],
+      "extraKeys": [],
+      "crashed": null,
+      "pageErrors": [],
+      "pageErrorStacks": [],
+      "seconds": 80.702437459,
+      "attempts": 1,
+      "failedAttempts": [
+        {
+          "attempt": 1,
+          "seconds": 80.702437459,
+          "problems": [
+            "检查项未通过：sessionRestore.returnedTabWins = [\"应有 notes 窗口，实际 finder\"]",
+            "检查项未通过：sessionRestore.returnedToEmbeddedAppWins = [\"最近工作区快照应是 [finder,notes]，实际 [finder,calculator]\"]"
+          ]
+        }
+      ]
+    }
+  ],
+  "checks": {
+    "sessionRestore": {
+      "browserProcessRestartRestoresWindows": true,
+      "persistentChromiumProfile": true,
+      "corruptSnapshotStartsFresh": true,
+      "abruptCloseRestoresWindows": [],
+      "recentActiveTabWins": [],
+      "returnedTabWins": [
+        "应有 notes 窗口，实际 finder"
+      ],
+      "returnedToEmbeddedAppWins": [
+        "最近工作区快照应是 [finder,notes]，实际 [finder,calculator]"
+      ],
+      "activeTabDoesNotDuplicateResume": [],
+      "explicitCloseNotRestored": [],
+      "failedWindowDoesNotBlock": []
+    }
+  },
+  "limitations": {
+    "known": [],
+    "unexpected": [
+      "[browser-session-restore] 检查项未通过或缺失：sessionRestore.returnedTabWins",
+      "[browser-session-restore] 检查项未通过或缺失：sessionRestore.returnedToEmbeddedAppWins"
+    ],
+    "stale": []
+  },
+  "passed": false,
+  "clean": false
+}

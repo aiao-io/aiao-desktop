@@ -1,0 +1,317 @@
+{
+  "dateLocal": "2026-12-20",
+  "base": "874b4063f3d0e8ad6a97d6b81b76b5ae741e0e8e",
+  "scope": "本机 TLS 回环演练，含验收脚本修复。局域网异机未验收。",
+  "environment": {
+    "os": "macOS 27.2.1",
+    "cpu": "Apple M1 Max",
+    "node": "v26.12.0",
+    "playwright": "1.66.0",
+    "desktop": "main-FJUJDUWJ.js",
+    "gateway": "scripts/gateway-browser/lan-instrument.mjs",
+    "address": "https://127.0.0.1:4499",
+    "docker": "29.9.3",
+    "image": "sha256:5828f715db2986bd4d6fb260870dedf9684a689f878b915037bff43c847af31f"
+  },
+  "command": "pnpm nx run aiao-desktop:gateway-lan-echo --excludeTaskDependencies -- --measure-editor",
+  "vscode": "4a85288ab4c68e7917ad1337d7e3ee20e91b5df5",
+  "concurrent": [
+    "aiao-desktop:verify",
+    "aiao-desktop-tauri:test-native"
+  ],
+  "exitCode": 1,
+  "results": [
+    {
+      "measurement": "lan-workbench-echo",
+      "edit": "remote draft",
+      "visible": true
+    },
+    {
+      "measurement": "lan-workbench-editor",
+      "browser": "160.0.8195.19",
+      "beforeClock": [
+        {
+          "sentAt": 1797706062245,
+          "receivedAt": 1797706062257,
+          "gatewayTime": 1797706062256
+        },
+        {
+          "sentAt": 1797706062257,
+          "receivedAt": 1797706062289,
+          "gatewayTime": 1797706062287
+        },
+        {
+          "sentAt": 1797706062289,
+          "receivedAt": 1797706062313,
+          "gatewayTime": 1797706062312
+        },
+        {
+          "sentAt": 1797706062313,
+          "receivedAt": 1797706062322,
+          "gatewayTime": 1797706062321
+        },
+        {
+          "sentAt": 1797706062322,
+          "receivedAt": 1797706062333,
+          "gatewayTime": 1797706062332
+        },
+        {
+          "sentAt": 1797706062333,
+          "receivedAt": 1797706062366,
+          "gatewayTime": 1797706062364
+        },
+        {
+          "sentAt": 1797706062366,
+          "receivedAt": 1797706062371,
+          "gatewayTime": 1797706062370
+        },
+        {
+          "sentAt": 1797706062371,
+          "receivedAt": 1797706062443,
+          "gatewayTime": 1797706062442
+        }
+      ],
+      "afterClock": [
+        {
+          "sentAt": 1797706138815,
+          "receivedAt": 1797706138854,
+          "gatewayTime": 1797706138853
+        },
+        {
+          "sentAt": 1797706138854,
+          "receivedAt": 1797706138858,
+          "gatewayTime": 1797706138857
+        },
+        {
+          "sentAt": 1797706138858,
+          "receivedAt": 1797706138862,
+          "gatewayTime": 1797706138861
+        },
+        {
+          "sentAt": 1797706138862,
+          "receivedAt": 1797706138866,
+          "gatewayTime": 1797706138865
+        },
+        {
+          "sentAt": 1797706138866,
+          "receivedAt": 1797706138871,
+          "gatewayTime": 1797706138870
+        },
+        {
+          "sentAt": 1797706138871,
+          "receivedAt": 1797706138897,
+          "gatewayTime": 1797706138896
+        },
+        {
+          "sentAt": 1797706138897,
+          "receivedAt": 1797706138909,
+          "gatewayTime": 1797706138908
+        },
+        {
+          "sentAt": 1797706138909,
+          "receivedAt": 1797706138918,
+          "gatewayTime": 1797706138917
+        }
+      ],
+      "beforeBounds": {
+        "lowerMs": -2,
+        "upperMs": 5
+      },
+      "afterBounds": {
+        "lowerMs": -2,
+        "upperMs": 4
+      },
+      "upperMs": 5,
+      "probes": [
+        {
+          "id": 0,
+          "gatewayAt": 1797706063160,
+          "editorAt": 1797706063906.585
+        },
+        {
+          "id": 1,
+          "gatewayAt": 1797706065308,
+          "editorAt": 1797706066237.07
+        },
+        {
+          "id": 2,
+          "gatewayAt": 1797706066487,
+          "editorAt": 1797706067320.13
+        },
+        {
+          "id": 3,
+          "gatewayAt": 1797706068437,
+          "editorAt": 1797706068961.79
+        },
+        {
+          "id": 4,
+          "gatewayAt": 1797706069646,
+          "editorAt": 1797706070177.32
+        },
+        {
+          "id": 5,
+          "gatewayAt": 1797706071352,
+          "editorAt": 1797706071869.215
+        },
+        {
+          "id": 6,
+          "gatewayAt": 1797706072871,
+          "editorAt": 1797706073514.65
+        },
+        {
+          "id": 7,
+          "gatewayAt": 1797706074278,
+          "editorAt": 1797706075308.415
+        },
+        {
+          "id": 8,
+          "gatewayAt": 1797706076113,
+          "editorAt": 1797706077220.86
+        },
+        {
+          "id": 9,
+          "gatewayAt": 1797706078405,
+          "editorAt": 1797706079569.995
+        },
+        {
+          "id": 10,
+          "gatewayAt": 1797706080996,
+          "editorAt": 1797706081916
+        },
+        {
+          "id": 11,
+          "gatewayAt": 1797706082784,
+          "editorAt": 1797706084305.41
+        },
+        {
+          "id": 12,
+          "gatewayAt": 1797706085540,
+          "editorAt": 1797706087911.58
+        },
+        {
+          "id": 13,
+          "gatewayAt": 1797706088507,
+          "editorAt": 1797706089877.24
+        },
+        {
+          "id": 14,
+          "gatewayAt": 1797706091436,
+          "editorAt": 1797706093051.17
+        },
+        {
+          "id": 15,
+          "gatewayAt": 1797706095263,
+          "editorAt": 1797706098472.32
+        },
+        {
+          "id": 16,
+          "gatewayAt": 1797706100971,
+          "editorAt": 1797706104089.36
+        },
+        {
+          "id": 17,
+          "gatewayAt": 1797706105780,
+          "editorAt": 1797706106802.12
+        },
+        {
+          "id": 18,
+          "gatewayAt": 1797706107760,
+          "editorAt": 1797706108889.37
+        },
+        {
+          "id": 19,
+          "gatewayAt": 1797706110571,
+          "editorAt": 1797706111950.15
+        },
+        {
+          "id": 20,
+          "gatewayAt": 1797706112660,
+          "editorAt": 1797706114724.345
+        },
+        {
+          "id": 21,
+          "gatewayAt": 1797706116001,
+          "editorAt": 1797706117342.28
+        },
+        {
+          "id": 22,
+          "gatewayAt": 1797706118376,
+          "editorAt": 1797706119452.28
+        },
+        {
+          "id": 23,
+          "gatewayAt": 1797706120721,
+          "editorAt": 1797706122171.41
+        },
+        {
+          "id": 24,
+          "gatewayAt": 1797706123697,
+          "editorAt": 1797706125514.27
+        },
+        {
+          "id": 25,
+          "gatewayAt": 1797706126836,
+          "editorAt": 1797706127843.035
+        },
+        {
+          "id": 26,
+          "gatewayAt": 1797706128372,
+          "editorAt": 1797706129055.555
+        },
+        {
+          "id": 27,
+          "gatewayAt": 1797706130213,
+          "editorAt": 1797706131227.11
+        },
+        {
+          "id": 28,
+          "gatewayAt": 1797706132755,
+          "editorAt": 1797706133990.99
+        },
+        {
+          "id": 29,
+          "gatewayAt": 1797706135515,
+          "editorAt": 1797706138224.1
+        }
+      ],
+      "samplesMs": [
+        751.5849609375,
+        934.070068359375,
+        838.1298828125,
+        529.7900390625,
+        536.320068359375,
+        522.215087890625,
+        648.64990234375,
+        1035.4150390625,
+        1112.860107421875,
+        1169.9951171875,
+        925,
+        1526.409912109375,
+        2376.580078125,
+        1375.239990234375,
+        1620.169921875,
+        3214.320068359375,
+        3123.360107421875,
+        1027.1201171875,
+        1134.3701171875,
+        1384.14990234375,
+        2069.344970703125,
+        1346.280029296875,
+        1081.280029296875,
+        1455.409912109375,
+        1822.27001953125,
+        1012.034912109375,
+        688.554931640625,
+        1019.110107421875,
+        1240.989990234375,
+        2714.10009765625
+      ],
+      "p95Ms": 3123.360107421875,
+      "thresholdMs": 500
+    },
+    {
+      "measurement": "lan-workbench-oversize-rejected",
+      "reasonShown": true
+    }
+  ]
+}

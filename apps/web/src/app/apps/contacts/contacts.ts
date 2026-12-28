@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, viewChild } from '@angular/core';
 
-import { useI18n } from '@aiao/rxdb-i18n-angular';
+import { useI18n } from '@aiao/rx-i18n-angular';
 
 import { DesktopData } from '../../data/desktop-data';
 import { ALL_ROWS, liveQuery } from '../../data/live-query';
@@ -73,7 +73,7 @@ type ContactField = readonly [label: string, value: string];
               [class.on]="chosen"
               (appContextMenu)="menu($event, contact.id)"
               (click)="select(contact.id)"
-              (keydown.enter)="select(contact.id)"
+              (keydown.enter)="$event.preventDefault(); select(contact.id)"
               (keydown.space)="$event.preventDefault(); select(contact.id)"
               (keydown)="rowKey($event)"
               role="option"

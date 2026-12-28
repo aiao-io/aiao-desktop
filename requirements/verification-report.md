@@ -1,5 +1,250 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-28 US-213 Mica 下载换源
+
+Mica 首次启动下载 Node.js 和 Claude Code 时，系统时区在中国大陆先用 npmmirror 和华为云，其他地区先用官方源；太慢或中断就换源，接着已下载的部分继续。代码已完成，还没有打包发布，已公开的 0.4.0 仍只用官方源。
+
+- **真实下载**：Intel Mac 上用 0.4.2 的清单（SDK 0.3.346）从空缓存下载，两个组件在官方源、npmmirror、华为云各完整下一遍，归档与程序摘要都一致。当前锁定的 SDK 0.3.358 只核对了两种架构在三个源上的文件大小和 Range 支持。
+- **速度没有结论**：测试机走代理，各源都约 9 MiB/s，接近本机带宽上限。不走代理的国内网络还没有测。
+- **换源与续传**：单测用替身验证太慢后续传、短网页和伪造内容不安装、都慢时再来一轮、都连不上时不多等。
+- **其他地区**：官方源都在 Cloudflare 全球节点上。查过的镜像里，只有俄罗斯 Yandex 有这个版本的 Node.js，没有找到中国以外带 Claude Code 的公共镜像，所以没有加入。
+- **门禁**：Rust 单测 8 项、管理界面 5 项、安装包与发布脚本 16 项通过。`native-smoke` 没有通过：本机的 0.4.2 安装包早于远程窗口采集程序，要重新打包后再跑。
+
+## 2026-12-26 US-220 远程窗口阶段 A（本机，只看）
+
+本人在 Mica 里限时开放所选应用后，桌面里能看到这台 Mac 上单个窗口的实时画面，不能操作。代码已完成，还没有发布。12 条标准通过 9 条，逐条结果见[验收记录](plans/ADESK-US-220-evidence.md)。
+
+- **真机通过**：五次改尺寸都跟上；静止后与系统截图逐字相同，反复快速翻页再停下也一样清晰；网页每秒卡住 0.9 秒、持续 30 秒，恢复后 75 毫秒追上；停止后 7 毫秒断开，之后没有新画面。编码器丢帧、出错时能恢复，恢复不了就结束并说明。原始数据：[验收](evidence/2026-12-26/remote-window/result.json)、[故障](evidence/2026-12-26/remote-window/faults.json)。
+- **没有通过**：
+  - 延迟：每 30 帧取第 95 百分位，预算 100 毫秒。六轮共 72 组，11 组超标，测量时机器都很忙（系统负载 28～194，8 核）。其中一轮全部达标。
+  - 没有在打包后的 Mica 里真实授权过一次。锁屏时打开窗口只显示「已锁屏」，已实测；正在看时锁屏还没有实测。
+- **数据版本**：升到 `2026122601`。从线上生产版本升级、换回旧版、再换回新版都通过，[后果与记录](stories/desktop/ADESK-US-106-database-upgrade-path.md#2026-12-26-远程窗口能力)要写进发布说明。
+- **门禁**：网关 241 项、安装包 16 项、Mica 界面 5 项、远程窗口浏览器回归 4 项都通过。网页单测 3590 项里有 20 项在机器很忙时失败，多数是超时；涉及的 11 个文件单独重跑 218 项全部通过。
+
+## 2026-12-25 网页版发布 `ee2e008`
+
+产品负责人同意后，15:57 把 `ee2e008` 直接发到生产，没有先发预览。部署 `610065ff-7605-4e5d-9ade-a2d2e44f9a43`（<https://610065ff.aiao-desktop.pages.dev>），完整产物摘要 `b4fea3d6…`，入口摘要 `b47a2fa0…`。
+
+- 上传前：`preflight-production` 通过，三个地址都是旧版入口 `0941318702…`；dry-run 的完整产物摘要与候选一致。
+- 上传后对账：部署地址 663 个文件一致；`aiao-desktop.pages.dev` 与 `desktop.aiao.io` 的入口和两个 PWA 文件一致，响应头齐全。
+- 线上验收：`verify-domains` 通过，两个域名的数据互不可见；`verify-aiao-code` 在两个域名都是 9/9，没有控制台错误。
+- 没有验：线上 PWA 断网重开；用真实旧版资料在线上升级。
+- 回滚点：`817db711-d74a-4631-aa62-7a5f9a482fda`（`ed90a04`）。出问题时优先发修复版，不退回旧版（负责人确认），原因见[发布记录](plans/2026-12-25-web-release.md#数据与回滚)。
+
+[证据](evidence/2026-12-25/web-release-ee2e008.json)
+
+## 2026-12-25 US-116 新建备忘录后马上打字
+
+新建备忘录后马上打字，前几个字会丢：原来要等旧笔记和新笔记都写完库、列表刷新后，才换上新笔记并放光标，这段时间的按键没有去处。现在在点「新建」的同一步里换上新笔记并放好光标，写库在后面进行，没有加延时或重试。
+
+真实按键，新建后连打 14 个键，新旧两版交替测。「丢字」是有键没进新笔记的轮数，括号里是每轮丢的键数；「光标」是点下到光标就位的毫秒数（最小到最大）。
+
+| 机器    | 入口                     | 按键间隔 | 改之前丢字      | 改之后丢字 | 改之前光标 | 改之后光标 |
+| ------- | ------------------------ | -------- | --------------- | ---------- | ---------- | ---------- |
+| 不限速  | 点「新建」               | 60 毫秒  | 20 / 20（4–6）  | 0 / 20     | 223–460    | 7–17       |
+| 不限速  | 点「新建」               | 120 毫秒 | 10 / 10（2–3）  | 0 / 20     | 213–345    | 9–12       |
+| 不限速  | ⌘N                       | 60 毫秒  | 20 / 20（3–7）  | 0 / 10     | 没有量     | 没有量     |
+| 不限速  | 刚改过旧笔记就点「新建」 | 60 毫秒  | 20 / 20（4–7）  | 0 / 20     | 229–486    | 8–22       |
+| 慢 6 倍 | 点「新建」               | 60 毫秒  | 10 / 10（5–8）  | 0 / 10     | 403–798    | 75–85      |
+| 慢 6 倍 | ⌘N（负载偏高）           | 60 毫秒  | 20 / 20（6–10） | 0 / 10     | 没有量     | 没有量     |
+| 慢 6 倍 | 刚改过旧笔记（负载偏高） | 60 毫秒  | 10 / 10（7–10） | 0 / 10     | 712–963    | 91–107     |
+
+只收测量前后 1 分钟负载都低于 15 的批次；标「负载偏高」的两行测时负载 12 到 21。因负载过高作废的批次方向相同：改之后 60 轮没有丢字，改之前另有 60 轮，每轮都丢。
+
+冒烟 `note-typing` 的 10 项检查守住不丢字、不串、撤销、组字、写库失败与焦点。写库的快慢由检查自己控制，不依赖机器速度。
+
+没有覆盖：组字用 Chromium 的输入法接口模拟，没有用真实中文输入法。从 Dock 或聚焦搜索打开备忘录后直接打字，字进不了笔记，因为焦点在窗口上；这一项没有改，另行处理。
+
+- 环境：2026-12-25，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建；改之前是 `ee2e008`。
+
+## 2026-12-25 US-110 访达换视图后马上关窗
+
+访达换视图后要等 0.25 秒才写库，这段时间里关掉窗口，这次切换就丢了；线上的 `ee2e008` 也这样。现在换视图、换排序马上写，拖滑块仍等停下来再写，关窗前把还没写的写掉。
+
+先切到列表，再切回图标，之后马上关窗或刷新页面，各 3 次：
+
+| 操作                 | `ee2e008` 记住 | 改之后记住 |
+| -------------------- | -------------- | ---------- |
+| 同一步里关窗，再打开 | 0 / 3          | 3 / 3      |
+| 隔 0.1 秒刷新页面    | 0 / 3          | 3 / 3      |
+| 立刻刷新页面         | 0 / 3          | 1 / 3      |
+
+尚未做到：换完视图立刻刷新页面，或关掉浏览器，来不及写完库，仍可能丢。
+
+冒烟 `a11y` 曾因此失败：前面的检查切回图标后马上重置桌面，访达之后一直停在列表视图。另修了公共的「重置桌面」步骤：机器忙时刚关掉的访达会在刷新后恢复出来，原来只看「只有一个访达」就当成默认的，现在要停在个人目录才算。
+
+- 环境：2026-12-25，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建，负载 16 到 46。
+
+## 2026-12-25 US-128 移动窗口后马上关掉浏览器
+
+窗口布局原来在停手 0.4 秒后才写库，这段时间里关掉浏览器，改动就丢了。现在单独一次改动 50 毫秒后保存；连续操作时两次写库至少隔 0.4 秒，停下来以后最后一次的布局一定会写。没有另开存储，仍只写本地 SQLite。
+
+松手后隔一段时间关掉浏览器，重开后窗口在新位置的次数：
+
+| 松手到关闭 | 改之前 | 改之后 |
+| ---------- | ------ | ------ |
+| 0 毫秒     | 0 / 3  | 0 / 4  |
+| 50 毫秒    | 没有测 | 1 / 4  |
+| 75 毫秒    | 没有测 | 2 / 4  |
+| 100 毫秒   | 0 / 3  | 4 / 4  |
+| 150 毫秒   | 没有测 | 4 / 4  |
+| 300 毫秒   | 0 / 3  | 没有测 |
+| 450 毫秒   | 3 / 3  | 没有测 |
+
+关掉一个窗口不等 50 毫秒，马上开始写。隔一段时间再关掉浏览器，重开后这个窗口没有回来的次数：0 毫秒 1 / 4，50、100、150 毫秒都是 4 / 4（只测了改之后）。
+
+冒烟 `sessionRestore.quickCloseKeepsMovedWindow` 守住移动窗口这一项：松手约 0.25 秒后关掉浏览器，改之前三轮都丢，改之后通过。表里「改之前」那几次松手时带着一点速度，窗口还会再滑一小段；「改之后」先停稳再松手。
+
+尚未做到：单独一次改动后不到 0.1 秒就关掉浏览器，改动仍可能丢；连续快速操作中途关掉，或带着速度甩开窗口后马上关掉，可能丢最后 0.4 秒内的改动。磁盘锁被大文件导入等操作占着时，写库还会更晚。恢复的始终是上一次提交的完整快照，不会出现半条布局。要完全不丢，需要在关闭时同步写浏览器的 localStorage；负责人 2026-12-25 决定不做，接受不到 0.1 秒就关掉时丢掉这次移动，[AC#9](stories/desktop/ADESK-US-128-browser-session-restore.md) 据此改写并关闭。
+
+代价是写库变多。每 0.15 秒一步，数写完偏好后的广播次数（每次保存布局通常发两条，连带的其他偏好写入没有剔除），各 3 轮：
+
+| 场景                   | 改之前 | 改之后     |
+| ---------------------- | ------ | ---------- |
+| 连续打开 10 个窗口     | 2      | 7–9        |
+| 连续切换 20 次         | 2      | 16         |
+| 连续关闭 10 个窗口     | 20     | 20         |
+| 带速度甩窗口 10 次     | 10     | 24         |
+| 整套操作留下的变更历史 | 63 KB  | 143–152 KB |
+
+按住 ⌘` 3 秒在两个窗口之间来回切换，改之前和改之后都只写 2 次。冷启动在不设写库上限的中间版本上量过，新旧交替各三轮，中位数是 2665、2867、2434 毫秒，改之前是 2943、2547、2871 毫秒，差别在波动范围内，没有看到变慢；最终版本没有在本机重测。
+
+- 环境：2026-12-25，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建，测量时本机还有其他任务，负载 10 到 40；关掉窗口那组负载 19 到 68。
+
+## 2026-12-24 US-128 直接关掉浏览器后恢复
+
+[PR #28 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51634673116)两次都败在 `sessionRestore.recentActiveTabWins`，查下来是产品缺陷，不是检查太急。随后的独立审查又找出两处相关缺陷，在真实 Chromium 里重现后一起修复：
+
+- 关掉浏览器后 30 秒内重开，只打开默认 Finder。标签页靠关闭时写库释放「我还活跃」的租约，页面消失时这次异步写入来不及完成，重开的页面以为原标签页还在。
+- 新开的标签页里工作，恢复的却是旧标签页的窗口。页面的焦点事件可能早于监听，新标签页就一直不被当成最近活跃。
+- 切回旧标签页但不动窗口，恢复的是另一个标签页的窗口。成为最近活跃时没有发布当前窗口。
+
+现在每个页面从创建起占着一把以会话标识命名的共享 Web Lock，页面消失由浏览器收回，「标签页还开着」只看这把锁，不再靠定时续期和 30 秒过期；用户的操作也算活跃，成为最近活跃时就发布当前窗口。
+
+第二轮审查只读代码和用替身推演，又收紧了四处，由单元测试守住，没有在真实浏览器里重现：没用过的标签页不再用当前时间登记，免得排到正在用的标签页前面；窗口只是露出来、没有焦点时不算活跃；读取会话失败的页面不再发布，免得默认 Finder 盖掉旧快照；复制出来的标签页关掉后，原页仍算开着。
+
+此前没发现，是因为冒烟替页面派发 `focus` 和 `pagehide`，关页面前再等 0.7 秒。检查组已改为等快照落库，并直接关掉浏览器。`window-layout` 与 `applications-upgrade` 两组原来假定关掉最后一个标签页再开新的就只有默认 Finder，靠的正是这个缺陷，也已改为先关光窗口。
+
+- 环境：2026-12-24，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建。
+- 命令：在 `apps/e2e` 运行 `node src/smoke.mjs --dist=<产物> --group=browser-session-restore --parallel=1 --channel=chromium`。
+- 修复后（`e27649e`）：[全组通过](evidence/2026-12-24/session-restore-after-fix.json)。
+- 修复前（`a9c36c5` 的 CI 产物，网页源码与 main 的 `649cbb6` 相同，用 `e27649e` 的检查组）：[三项不通过](evidence/2026-12-24/session-restore-before-fix.json)，为 `abruptCloseRestoresWindows`、`recentActiveTabWins` 和 `returnedTabWins`。
+
+尚未做到：AC#9 要求正常关闭时补写最后的改动。`pagehide` 的补写同样是异步写库，关掉浏览器前 0.4 秒内的改动会丢，恢复的是上一次提交的完整快照；本机试了 3 次都是如此，没有落成脚本。
+
+边界：升级期间若旧版本的标签页还开着，新旧两边可能把对方当成已关闭，可能多恢复一份同样的窗口，数据不受影响。标签页刷新时有一小段没有登记，恰好此时启动的另一个标签页也可能这样。
+
+### 焦点在内嵌应用里时切回标签页
+
+焦点留在集成应用的 iframe 里，切到别的标签页再切回来，然后关掉浏览器，恢复的是另一个标签页的窗口。桌面页在这种情况下收不到 `focus`，变为可见的那一刻也还没有焦点，iframe 里的点击和按键又传不过来，所以一直不算最近活跃。现在每秒看一次焦点有没有回到本页。
+
+更正：上面的 `returnedTabWins` 当时由脚本派发 `focus`，原因写成了无头浏览器不发焦点事件，不准确。完整的无头 Chromium 会发，是 Playwright 的焦点模拟让所有标签页一直「可见且有焦点」。这一项已改为直接走 CDP 的真实切换，并新增 `returnedToEmbeddedAppWins`。
+
+- 环境：2026-12-24，macOS 27.2.0 arm64，Chromium 160.0.8195.19，正式构建。切换标签页的两项固定用完整 Chromium，因为 Headless Shell 没有标签页切换；其余检查用 Headless Shell。
+- 命令：在 `apps/e2e` 运行 `node src/smoke.mjs --dist=<产物> --group=browser-session-restore --parallel=1`。
+- 修复前（网页源码与 main 的 `3001b92` 相同，用 `4f1da37` 的检查组）：[只有 `returnedToEmbeddedAppWins` 不通过](evidence/2026-12-24/session-restore-embedded-focus-before-fix.json)。
+- 修复后（`4f1da37`）：[全组通过](evidence/2026-12-24/session-restore-embedded-focus-after-fix.json)。
+
+边界：检查用的是桌面页上的一个内嵌页面，不是真实的集成应用。切回来不到一秒就关掉浏览器，仍可能恢复另一个标签页的窗口。
+
+## 2026-12-23 终端 Python 命令提前退出
+
+[PR #24 的 CI 冒烟](https://github.com/aiao-io/aiao-desktop/actions/runs/51435342212)中 `terminalRuntimes.black` 失败：`black --version` 退出码为 0，却没有输出。在插桩的正式产物上加压复现，消息顺序显示进程已经退出，Python 才写出结果。原因在 `@vivari/core`：只有 Pyodide 启动阶段登记为存活，之后若只剩未登记的宿主 Promise，事件循环就以 0 结束进程。任何 Python 命令都可能受影响，表现为输出被截断但显示成功。
+
+- 确定性复现：让 Python 等待一个 `Atomics.waitAsync` 的 Promise 再打印。修复前 3 次都没有输出，修复后 3 次都打印。这一场景已加入冒烟 `terminalRuntimes.pythonPending`。
+- 修复在[仓库的 SDK 补丁](../patches/@vivari__core@1.4.0.patch)里：Python 的每个入口在运行期间都登记为存活。补丁的单测见 `aiao-desktop:runtime-test`。
+- 本机 macOS、Chromium：`terminal-runtimes`、`terminal-packages`、`disk-terminal` 三组通过；8 页并行运行 `black --version` 共 368 次没有丢输出。原问题在同样压力下约几百次才出现一次，所以判断依据以确定性复现为准。
+
+## 2026-12-24 US-108 真实 VoiceOver 播报
+
+[VoiceOver 工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51586374476)在提交 `4dea3201142e517112fee664bd3cae6480dfa984` 的正式构建上走完 V01～V14，14 步全部通过，[逐次原文](evidence/2026-12-24/voiceover-ci.json)。环境是托管的 macOS runner：macOS 26.7.3 (25G342)、Google Chrome 159.0.8154.59、VoiceOver 10，英文界面；回执里的 `commit` 是 PR 的合并提交。194 次按键逐次核对焦点元素的名称与角色，其中 15 次在按键后的播报里没有取全，由 VoiceOver 复读一次后取到，没有漏报。US-108 的 AC#6 据此记为通过，故事转为 Done。
+
+边界：按键由 System Events 发出，播报取自 VoiceOver 的「最后一句」，由脚本判定；不是人工收听，也不是真实物理键盘，没有在用户自己的机器上跑。这是多轮走查里第一次 14 步全过，此前每轮有 1～2 步未过：多数是下列产品缺陷，另有几次是判定或时序问题，为此改过走查脚本（窗口可按应用名播报、忽略空短语、按回车前先等上一处的操作提示说完）。2026-11-15「VoiceOver 跳过，未来再说」的延期到此结束。
+
+走查途中发现并修复的问题，都已由冒烟的 `a11y` 组或单测守住：
+
+- 打开应用时常听不到窗口标题：焦点在装载占位阶段就进了窗口，占位换成应用时，正在念的标题被打断。现在等应用挂上再进。在 macOS 26 的真实 VoiceOver 上交错对比打开备忘录，原来 10 次念到 3 次，等应用挂上再进 10 次全念到；正式实现另在 macOS 15 上连开 40 次，念到 36 次（两组系统版本不同，不能直接相比）。没念到的 4 次里，2 次只听到操作提示，2 次在约 0.8 秒后又收到一次焦点事件，原因没有查明，所以打开窗口时仍可能偶尔听不到标题。
+- 从启动台或聚焦搜索打开应用时，焦点先回到打开浮层的图标，再被新窗口拿走，多念一句；现在直接进新窗口。
+- 焦点停在 Finder 窗口上时用「前往」菜单换目录，焦点留在原处，可能只念旧目录名；现在交给新目录的条目。
+- 从 Dock 或菜单切换、还原窗口时听不到窗口标题：焦点先进入窗口，`aria-hidden` 要到下一轮渲染才去掉。现在移焦点前同步去掉。
+- Finder 状态栏是实时区域，剩余空间算出来后会盖掉正在念的标题或条目；改为普通文字。
+- 在 Dock 图标上按 Enter 打开窗口时，同一次按键还会落到新窗口里的按钮上；Finder 路径栏的末段会打开空路径。
+- 分隔条不念宽度，GitHub 工具栏的两条分隔条不能用键盘调整。
+- 股票、字体册与语言列表的自绘条目只支持 Enter，不支持空格。
+
+## 2026-12-24 US-012 Windows 退出与迁移中断
+
+[引擎检查](https://github.com/aiao-io/aiao-desktop/actions/runs/51629570730)在提交 `a9c36c5` 上重跑两组 Windows 验收，各 13 步全部通过。新增三步：退出询问里选存储后正常退出并读回；12 个文件导入到第 1 个时请求退出，全部写完才退（[回执](evidence/2026-12-24/windows-exit-lifecycle-ci.json)）；旧库迁移中途结束进程，重开后清掉残留代际、完成迁移，旧库字节不变（[回执](evidence/2026-12-24/windows-migration-interrupted-ci.json)）。US-012 的 AC#2 与 AC#4 连同此前的 macOS 记录据此通过；AC#1 要官方更新源，AC#8 要两端真实设备与正式签名包，故事仍在进行中。逐平台的覆盖见 [US-012 记录](plans/ADESK-US-012-evidence.md)。
+
+首次运行在「写入中退出」报错，原因是脚本一次传给 Playwright 的数据超过它的上限，改为从磁盘选取后通过，不是产品缺陷。
+
+## 2026-12-24 US-011 / US-012 Windows 数据迁移与恢复
+
+[引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969258)在提交 `71f3aa2` 上打出隔离候选 `0.1.1`，由一台没有构建过的 runner（Windows Server 2025 x64，浏览器版用同机的 Edge 159.0.4402.55）运行 `windows-recovery-acceptance`，12 步全部通过，[逐项回执](evidence/2026-12-24/windows-recovery-ci.json)：浏览器备份导入、六种坏包、导入时权限被撤与进程被杀、双向隔离、数据目录不可用、schema 迁移失败与原地重试、保留后显式恢复及失败重试、确认删除。US-011 的 AC#1～#6 与 US-012 的 AC#3、#5、#6、#7 据此（连同此前的 macOS 候选证据）记为通过。
+
+首轮发现安装版把图片缩略图写进 WebView 的 OPFS，而不是工作区；收紧断言后，[修复前的候选](https://github.com/aiao-io/aiao-desktop/actions/runs/51494969764)在「数据目录不可用」这一步失败（[回执](evidence/2026-12-24/windows-recovery-before-fix.json)），修复后通过。选包走文件输入框而不是系统文件面板，旧库是降级得到的夹具，候选未签名；真实设备、正式签名包、官方更新源与 Windows 上的空间不足仍待验收。逐条结果见 [US-011](plans/ADESK-US-011-evidence.md)、[US-012](plans/ADESK-US-012-evidence.md) 的记录。
+
+## 2026-12-23 US-010 / US-011 / US-012 Windows 安装生命周期
+
+[引擎自检工作流](https://github.com/aiao-io/aiao-desktop/actions/runs/51442840332)在一台 Windows runner 上打出 `0.1.0` 与 `0.1.1` 两个隔离候选，再由独立的干净 runner（Windows Server 2025 x64、WebView2 158.0.4370.61）运行 `windows-lifecycle-acceptance`，11 步全部通过：安装中断与重试、断网首启、运行中拒绝覆盖与卸载、未保存文稿的退出确认、重开读回、升级中断与重试、保留数据卸载、重装读回。[逐项回执](evidence/2026-12-23/windows-lifecycle-ci.json)
+
+首轮运行发现升级中断会写坏已安装的主程序（[修复前回执](evidence/2026-12-23/windows-lifecycle-before-fix.json)），已改为先暂存再整体换入。断网是进程级防火墙阻断，两个候选的 schema 相同，均未签名；真实设备、跨 schema 迁移、删除数据与正式发行仍按[Windows 清单](plans/windows-native-acceptance-kit.md)验收。各 AC 的对应关系见 [US-010](plans/ADESK-US-010-evidence.md)、[US-011](plans/ADESK-US-011-evidence.md)、[US-012](plans/ADESK-US-012-evidence.md)。
+
+## 2026-12-20 网关回环与安装版引擎复验
+
+以 `874b406` 为基线，macOS 27.2.1（Apple M1 Max）、Node 26.12.0、Chromium 160.0.8195.19、Docker 29.9.3。用 `pnpm nx run aiao-desktop-web:build` 生成 `main-FJUJDUWJ.js`，拆分编码窗口下拉框样式后为 `main-I6QFOC4W.js`。网关浏览器验收使用本轮修订的脚本，网关与桌面同机。
+
+- US-213 的 [Linux CLI 开机启动](plans/gateway-cli-tasks.md)在 Debian 12 arm64 虚拟机上两次通过。另完成 [Mica 0.4.2 双架构打包和 Apple 芯片实测](plans/ADESK-US-213-evidence.md)，未发布。
+- US-210、213、214、215、219 按[局域网清单](plans/lan-acceptance-kit.md)启动回环 HTTPS 网关、模型替身和 Docker PTY，执行 `pnpm nx run aiao-desktop:gateway-lan-latency --excludeTaskDependencies`。[各 30 次全样本](evidence/2026-12-20/lan-latency-loopback.json)的 P95 分别为文本 16.44 ms、建文件确认 29.39 ms、终端按键 79.02 ms、终端输出 24.54 ms、工作区行 164.34 ms、远程文件确认 53.90 ms。全部分段执行，校时上界 5 ms。真实双机仍需单独取证。
+- US-214 另用 `aiao-vscode` 的 CI 固定版本 `4a85288` 执行 `pnpm nx run aiao-desktop:gateway-lan-echo --excludeTaskDependencies -- --measure-editor`。文件树与正文可见，超限文件拒收。并行验证期间[编辑器刷新 P95 为 3123.36 ms](evidence/2026-12-20/editor-loopback-concurrent.json)，超过 US-413 的 500 ms 门槛。
+- US-219 AC#4 新增[分块下载键盘取消与原任务重试](plans/ADESK-US-219-evidence.md)，在正式构建的 `gateway-browser-test` 中通过。[远程文件分项记录](evidence/2026-12-20/remote-files.json)列出该组四项结果。
+- US-010 AC#8 的[同一提交双平台 CI](plans/ADESK-US-010-evidence.md)各有 42 项结果，含 Windows WebView2 无激活剪贴板超时、三项未运行和 macOS WKWebView 宿主收尾。安装、整机断网和真人操作继续单独验收。
+
+## 2026-12-20 US-210 删除已保存的远程目标
+
+[US-210 AC#5](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：本机 Chromium 正式构建的 `codingEnvironment.deleteRemote` 验证在系统设置取消及确认删除、cladue 环境列表同步和刷新持久化；`a11y.remoteTargets.deleteByKeyboard` 验证仅授权文件管理的目标也能通过键盘删除，Esc 取消后焦点回到原按钮。另在 `localhost:4410` 的独立中文浏览器环境登记两个同名目标，删除其中一个，刷新后只保留另一个，原地址可重新登记。未操作实际远程文件。
+
+`pnpm nx run aiao-desktop:gateway-browser-test` 验证删除其他登记不影响已连接的 cladue，删除当前登记后断开并清除记住的配对（19 项通过，2 项 Docker 实测按配置跳过）。本机另用模拟网关让终端和远程文件共用目标，在另一标签页确认删除，观察到 `shell_close`、文件索引收起、两处不再显示该目标，未发出文件写入请求。
+
+## 2026-12-19 US-213 Mica 0.4.0
+
+[Mica 轻量版](../apps/gateway/README.md) 的 DMG 不再内置 Node.js 与 Claude Code 二进制文件，构建时限制在 10 MiB 以内。`native-publish` 已将两份镜像和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/SHA256SUMS) 发布至 `aiao-gateway-downloads/v0.4.0/`。三个对象均通过公开地址回读，大小与 SHA-256 和本机产物一致，未覆盖旧版本。下表最后一列只计算本机和缓存都没有可用组件时两份归档的下载量，不是安装后的磁盘占用。
+
+| macOS 安装包 |  字节数 | SHA-256                                                            |   额外下载 |
+| ------------ | ------: | ------------------------------------------------------------------ | ---------: |
+| Apple 芯片   | 8251039 | `77d96325428fe8dc1ab3715905611e327de70af83e79c9bbd22d5989946736d3` | 172.15 MiB |
+| Intel        | 9169297 | `f370964479c9a8f9aedc733f99ac06e7b5b8bd77d4fa6e2aef7d11bee4d3cb47` | 173.29 MiB |
+
+Intel Mac 上 `MICA_CHECK_DOWNLOADS=1 pnpm nx run aiao-desktop-gateway:native-smoke` 从空缓存下载两个官方归档，检查进度、归档与程序摘要、缓存命中以及已签名本机程序优先。另用默认离线冒烟复验构建归档。两次都只读挂载 DMG，检查签名、地址协议、无内置二进制程序，通过外置 Node 和 Claude Code 验证虚构 Console 档案、配对、模型列表及 API Key 模型替身对话。临时 HOME 提供两个兼容的本机程序后启动 Intel 版 Tauri 窗口，观察到校验及认证探测进程启动和回收，未启动下载。另以 nvm 目录提供 Node、预置已校验的 Claude Code 缓存，两次打开窗口都未触发下载。在只提供 nvm 的 Node、无缓存的原生窗口实测中，首次因下载较慢超过测试脚本 120 秒时限；延长测试等待时间后，仅下载 Claude Code 并完成认证探测，重启命中缓存，未再次下载。WKWebView 使用模拟 IPC 验证 UI SDK 进度条、失败重试、Base URL 确认和恢复。未使用真实账号或付费推理，未在 Apple 芯片真机上运行。仅 ad-hoc 签名，未经 Apple 公证。
+
+`native-test` 5 项（另有 1 项挂载测试由 `native-smoke` 单独执行）、`browser-test` 4 项、安装包及发布脚本 12 项、网关核心 183 项、Web 单测 3414 项及 e2e 工具 144 项通过。跨应用 `gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y`，其中 `a11y.codingModels.gatewayDownload` 检查两个新版链接及按需下载说明。网页密钥扫描通过（404 个文本文件）。未部署生产桌面网页。
+
+## 2026-12-19 US-213 Mica 0.3.0
+
+[Mica](../apps/gateway/README.md) 的 Tauri 界面改用 UI SDK Web Components，桌面下载与地址设置使用 UI SDK Angular。`native-ui` 在本地打包组件；`browser-test` 从离线产物验证键盘切换、未登录必填密钥、默认及恢复 `https://api.anthropic.com`、变更地址清空密钥、启动和停止。模拟 Tauri 在打开窗口时和运行中分别接收地址，核对确认、忽略及运行中禁止改址；Rust 单测另验链接格式。桌面正式构建通过 Chromium `coding-environment`、`external-content` 和 `a11y` 三组，`a11y.codingModels.gatewayBaseUrl` 验证键盘、地址校验和交接链接，不实际启动外部应用。密钥扫描通过（404 个网页文本文件）。
+
+网关核心 183 项、安装包及发布脚本 12 项、管理界面 3 项、Rust 2 项、Web 全量单测 3414 项（行覆盖 95.96%）、e2e 工具单测 144 项通过。`gateway-browser-test` 19 项通过，2 项 Docker 实测按配置跳过。`native-pack` 生成两种架构的 DMG，Intel 主机 `native-smoke` 只读挂载检查签名、`aiao-mica` 协议登记、包内运行时识别测试 Console 档案和 API Key 模型替身对话。在临时 HOME 启动 Intel 版，观察到原生窗口调用并回收探测进程。另用本机 WKWebView 加载离线 UI 产物，配合模拟 IPC 验证未登录界面、确认地址后清空密钥、恢复默认值和展开高级设置。未用真实账户、未在 Apple 芯片实机运行，未人工验证浏览器唤起 Mica。仅 ad-hoc 签名，未经 Apple 公证；不发布桌面网页。
+
+`native-publish` 已将两个 DMG 和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.3.0/SHA256SUMS) 发布到 Cloudflare R2 的 `aiao-gateway-downloads/v0.3.0/`，保留原版本。首次整包回读超时后，改为按段下载并按顺序计算整包摘要，三个对象的大小和 SHA-256 均与本机产物一致。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223882275 | `5a6ab7327df1b5153839d305669195f226d9d6987f0c802bf10e628a899c8861` |
+| Intel        | 225506624 | `264acfe121555ca406016c27b182401cb9356e1029c84a0e26e10bb3acf46cfd` |
+
+## 2026-12-19 US-213 macOS 图形网关测试版
+
+[本机网关 0.2.0](../apps/gateway/README.md) 的图形版与 CLI 共用运行时，不共用管理通道。`aiao-desktop-gateway:test`、`browser-test`、`native-test` 验证私有管道、启动失败、一次性配对、撤销、退出清理、配置和帮助键盘路径。检测用例覆盖本机 Console 登录、仅检测到普通 Claude Code 登录、未登录、检测失败与启动前登录失效。用虚构 Console 档案和本机替身验证 SDK 模型列表、授权方式和对话；不读取真实账号。管理界面用 Chromium 代替 WebView、接入真实 Node 服务。正式网页构建通过 `coding-environment`、`a11y` 两组冒烟，其中 `a11y.codingModels.gatewayDownload` 只检查链接与帮助，不访问外网。
+
+`native-pack` 构建 macOS Apple 芯片和 Intel 两种 DMG，检查内置程序的架构与签名、镜像完整性。Intel 主机的 `native-smoke` 只读挂载 DMG，以包内 Node、Claude Code 和真实 Claude Agent SDK 识别测试 Console 档案，配对并读取模型列表；停止后改选 API Key，重新配对并完成模型替身对话。在 Intel Mac 的临时用户目录下启动 0.2.0 `.app`，观察到原生窗口启动和回收内置 Node 探测进程。网关核心测试 183 项通过，`gateway-browser-test` 19 项通过、2 项 Docker 实测按配置跳过。没有调用付费模型，不代表已在 Apple 芯片上运行、通过 Gatekeeper 或完成双机验收。仅 ad-hoc 签名，未公证。本次不发布桌面网页。
+
+`native-publish` 已将两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.2.0/SHA256SUMS) 上传至 Cloudflare R2 的 `aiao-gateway-downloads/v0.2.0/`。三个对象均从公开地址完整下载，大小与 SHA-256 和本机产物一致；保留 0.1.0。网页产物密钥扫描通过（402 个文本文件）。
+
+| macOS 安装包 |    字节数 | SHA-256                                                            |
+| ------------ | --------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 223738190 | `35777c464d33566b01461b481ab9e633f2f89209272f623099d76d120873a0e2` |
+| Intel        | 225510271 | `775d1dcaf36a4a870645ba5520d735fd29a43fe32695a9f76023aac9552f508d` |
+
 ## 2026-12-14 US-219 远程文件阶段 A（本机档）
 
 在开发分支（main `2d0224ad2` 加当时未合并的 #286 与本功能改动）上，本机 macOS 27.2.1（Node 26.12.0，Playwright 1.66.0，Chromium 160.0.8195.19）对正式 Web 构建运行 `pnpm nx run aiao-desktop:gateway-files-browser-test`，连跑 **3 轮 2/2 全部通过**。用例在「设置」登记只授 Files 的回环网关目标后打开新的内置应用「远程文件」：键盘进入目录树（敏感名不出现，符号链接、FIFO 与硬链接带不可操作说明）、文本原文与二进制 / 超限占位、复制到「下载」并经 Finder「下载文件」取回核对字节、同内容再复制不经网关传字节（复用前重算 SHA-256）且本地副本删掉后改为重新拉取、远程复制的确认卡 Esc 拒绝与允许（同目录按 Finder 规则改名）、远程增删改后按游标增量更新、刷新桌面后保存的索引与失败原因仍在且等待确认的任务标为中断并可重试；第二个用例冻结网关推送，在 zh-CN 下得到 conflict / refused（文件被换成指向授权目录外的符号链接）/ missing 三种原因，以及无授权目录网关的「能力不可用」。树、详情、传输列表与确认卡同屏的 axe 扫描 0 违规。[证据](evidence/2026-12-14/remote-files-local-browser.json)
@@ -862,9 +1107,9 @@ Finder 修复已发布到生产。部署专属地址逐文件对账通过，两�
 
 [LAN 验收套件](plans/lan-acceptance-kit.md)的三个脚本在本机按生产拓扑冒烟通过：桌面以路由拦截顶替为生产来源 `https://desktop.aiao.io`（工作台握手只信任该来源，TLS 网关也只收 https 桌面来源），网关以 TLS 监听回环、证书按 SPKI 钉扎，工作台走本地构建。整条链实测：插桩网关（stdin EOF 后继续服务，`/pair` 带来源返回 200、无来源 403）→ 桌面登记配对 → 编码窗口仓库配对 → 打开 Aiao Code → 宿主页绑定 → 文件树与编辑器注入（`lan-workbench-echo visible:true`，AC#9）→ 超 512 KiB 拒收且双端提示（`lan-workbench-oversize-rejected reasonShown:true`，AC#10）。期间修掉四个会挡住跨机验收的问题：插桩网关遇 stdin EOF 即退出、Live updates 需要先加载远程仓库身份（Check repository pairing）、桌面必须用受信生产来源（TLS 回环桌面被工作台握手拒收）、Playwright 路由逆序匹配导致本地构建顶替被 catch-all 放行到线上。异机实测仍按套件在真实设备上执行。[冒烟输出](evidence/2026-12-03/lan-echo-smoke.txt)
 
-同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../gateway/browser/overlay-host/echo.spec.mjs)
+同一天 `gateway-overlay-host-test` 新增 AC#6 用例并通过：工作台本地缓冲改成「local draft」后远程端再改出「remote draft v2」，状态栏出现「远程冲突 (1)」，裁决对话框同时展示本地与远程双方内容，采纳远程版本后编辑器读出远程内容、冲突清空。AC#6 的桌面接线验收由此完成。[端到端用例](../scripts/gateway-browser/overlay-host/echo.spec.mjs)
 
-2026-12-04 延迟采样脚本（`gateway/browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
+2026-12-04 延迟采样脚本（`scripts/gateway-browser/lan-latency.mjs`）的 overlay 段按同一生产拓扑通过本机冒烟：30 次样本 P95 74.48 ms，低于 1 s 阈值。[冒烟输出](evidence/2026-12-04/lan-latency-smoke.txt) 冒烟前修掉两个会挡住异机实测的脚本缺陷：`--skip` 参数只认等号形式导致跳过失效（现同时支持空格形式）；时间戳 SSE 订阅流从不关闭导致脚本无论成败都不退出（现于 finally 销毁流）。text/permission/terminal 三段的模型替身与 Docker PTY 依赖仍留待异机按套件实测。
 
 ## 2026-12-03 Tauri 三故事自动化门禁
 
@@ -1148,7 +1393,7 @@ A07 增量通过 Orbit 的 lint、typecheck、build 与 262 项测试，包括�
 
 ## 2026-12-02 US-213：桌面窗口接通本机网关
 
-[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../gateway/README.md)。
+[Chromium 实测记录](evidence/2026-12-02/coding-browser-test.txt)：在正式 Angular 构建从启动台打开 Remote Coding，提交错误码被拒绝，重新配对后发起提问、用键盘回答，核对下一次 SDK 请求带上所选答案。窗口显示最终文本与输入/输出 token，第二轮流式输出可取消，操作者撤销令连接断开。真实浏览器、HTTP/WebSocket 与 SDK 子进程，合成模型响应，无实际账户调用。不是发布或跨机验收。复现方法见[本机网关说明](../apps/gateway/DEVELOPMENT.md)。
 
 增量复验：[网关 20 项与覆盖率](evidence/2026-12-02/gateway-channel-test.txt)、[网页 2697 项单测](evidence/2026-12-02/coding-web-unit.txt)、[操作者终端](evidence/2026-12-02/operator-terminal.txt)。浏览器还核对工具由执行中变为完成、关闭重开保留本页用量但不自动连接。先前产品全量 `verify` 的 `apps` 组关闭窗口超时；[新产物单组复跑](evidence/2026-12-02/coding-apps-smoke.txt)通过，不能代替整组门禁。
 
@@ -1518,3 +1763,7 @@ AC#6 仍缺真实VoiceOver逐条播报记录。已提供14步操作清单；2026
 ### 2026-11-15 人工验收延期
 
 用户明确要求「VoiceOver 跳过 未来再说」，本轮停止 AC#6 的真实读屏验收，V01～V14 未执行。故事保持 In Review，AC#6 保持未验收；该决定不豁免验收标准，也不构成读屏通过的证据。后续按 [VOICEOVER.md](../apps/e2e/VOICEOVER.md) 重新记录环境、初始设置与逐条实际播报，见[延期记录](evidence/2026-11-15/voiceover-deferral.json)。
+
+### 2026-12-24 VoiceOver 走查完成
+
+延期结束，V01～V14 由工具驱动真实 VoiceOver 走完并通过，见[记录](#2026-12-24-us-108-真实-voiceover-播报)。

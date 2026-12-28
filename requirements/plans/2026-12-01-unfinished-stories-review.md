@@ -66,6 +66,8 @@ AC#1～#5 ✅，AC#6 ⬜，符合「In Review 至少一条当前 AC 未 ✅」�
 
 2026-12-02 复核：操作清单已指定 English，V08 已要求越过首屏记录条目位置与总数。故事技术笔记已对齐现行焦点约定，两段过程记录已移入[验收台账](../verification-report.md#us-108-本机读屏验收记录)。108-1～108-3 已处理，AC#6 仍按 2026-11-15 决定延期。
 
+2026-12-24：AC#6 已由真实 VoiceOver 走查完成，US-108 转为 Done，见[验收台账](../verification-report.md#2026-12-24-us-108-真实-voiceover-播报)。
+
 ## 二、ADESK-EPIC-005 Tauri 安装版（US-010 / 011 / 012）
 
 仓库已有一条验收过的 Tauri 2 链路：`packages/rxdb-adapter-tauri`（rusqlite、每会话真事务、原生文件宿主）与 `apps/dev-rxdb-tauri`，平台故事 rxdb:US-210、US-505（Tauri 文件存储）、US-217（备份恢复）都已 Done，三个操作系统的发布二进制在 CI 上跑自检。但这条链路只服务演示应用，Aiao Desktop 要接入，下面这些前提都还没定。

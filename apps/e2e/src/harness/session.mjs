@@ -1,10 +1,14 @@
 import { engineOf } from '../fixtures/engines.mjs';
 import { installArtifactOrigin } from './artifact-origin.mjs';
 import { collectPageErrors } from './console-failures.mjs';
+import { resumeSaved } from './database.mjs';
 import { createHelpers } from './helpers.mjs';
 import { STANDIN_ORIGIN, installAiaoCodeStandin, installGameStandin } from './standin.mjs';
 
 export const VIEWPORT = { width: 1440, height: 900 };
+
+/** 默认的 Finder 打开个人目录，窗口名称就是它。 */
+const DEFAULT_FINDER_TITLE = 'Steve Jobs';
 
 /**
  * 引擎的临时（非持久）浏览器上下文有没有 OPFS。WebKit 的临时上下文等同于 Safari 的隐私浏览：
@@ -121,6 +125,19 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
       return { page: opened, helpers: pageHelpers };
     },
     /**
+     * 关掉桌面页，让下一个新标签页从默认的 Finder 开始。直接关页面的话，没有别的标签页开着时，下一个新标签页会恢复
+     * 这一页的窗口（ADESK-US-128）；所以先关光窗口，等空的工作区落库再关页面。先按一下 Shift 算作用户在用这一页：
+     * 没用过的标签页不改最近工作区。
+     *
+     * @param {{ page: import('playwright').Page, helpers: ReturnType<typeof createHelpers> }} desktop
+     */
+    async closeDesktopPage({ page: target, helpers: targetHelpers }) {
+      await target.keyboard.press('Shift');
+      await targetHelpers.closeAll();
+      await resumeSaved({ context, origin, distRoot }, []);
+      await target.close();
+    },
+    /**
      * 刷新桌面，回到干净的起点。刷新会把开着的窗口恢复出来（ADESK-US-104）——上一轮的窗口会盖在这一轮要点的东西上，
      * 或者把要计数的窗口算多了。这里先关光窗口（关窗立即写回布局，所以布局里没有窗口，刷新时也没有开着的 iframe 拖着页面卸载），
      * 刷新后等启动结束（等条件：有窗口、窗口数稳定、没有窗口还在「Opening…」，不是固定延时）；
@@ -135,10 +152,15 @@ async function prepareSession({ browser, context, origin, label, distRoot, engin
       await targetHelpers.closeAll();
       await target.reload({ waitUntil: 'load' });
       await targetHelpers.restored();
-      const apps = await target.evaluate(() =>
-        [...document.querySelectorAll('.win:not(.closing)')].map(node => node.getAttribute('data-app'))
+      const windows = await target.evaluate(() =>
+        [...document.querySelectorAll('.win:not(.closing)')].map(node => ({
+          app: node.getAttribute('data-app'),
+          title: node.getAttribute('aria-label')
+        }))
       );
-      const onlyDefaultFinder = apps.length === 1 && apps[0] === 'finder';
+      /* 机器忙时，刚关掉的窗口可能还没写进布局就刷新了，会恢复出来：停在别的目录的 Finder 不是默认的那个。 */
+      const onlyDefaultFinder =
+        windows.length === 1 && windows[0].app === 'finder' && windows[0].title === DEFAULT_FINDER_TITLE;
       if (finder && onlyDefaultFinder) return;
       await targetHelpers.closeAll();
       if (!finder) return;

@@ -1,0 +1,88 @@
+{
+  "format": "aiao-desktop.smoke",
+  "version": 1,
+  "measuredAt": "2026-12-24T22:31:44.593Z",
+  "source": {
+    "sha": "4f1da3760a4cf1f9698602de6ccf7781aae3feb0",
+    "changes": ""
+  },
+  "environment": {
+    "os": "darwin",
+    "release": "27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19",
+    "engine": "chromium",
+    "channel": null,
+    "headless": true,
+    "virtualAudioOutput": true
+  },
+  "artifact": {
+    "root": "dist/apps/web/browser",
+    "files": 665,
+    "indexSha256": "6bde7a181c82db784aaa22e66dc402c5fa1ac76c7f8093560fd31e7c2c1ac147",
+    "inventorySha256": "905178a4d2bfdc888deaa23cca4067835bfdb8a3dd70577e8f7c78fbb1311bb7"
+  },
+  "method": {
+    "previousBuild": null,
+    "parallel": 1,
+    "groups": [
+      "browser-session-restore"
+    ],
+    "isolatedOrigins": true,
+    "integratedArtifactTransport": "loopback-http",
+    "interceptedExternalRequests": true
+  },
+  "seconds": 81.49830295900001,
+  "outcomes": [
+    {
+      "group": "browser-session-restore",
+      "result": {
+        "sessionRestore": {
+          "browserProcessRestartRestoresWindows": true,
+          "persistentChromiumProfile": true,
+          "corruptSnapshotStartsFresh": true,
+          "abruptCloseRestoresWindows": [],
+          "recentActiveTabWins": [],
+          "returnedTabWins": [],
+          "returnedToEmbeddedAppWins": [],
+          "activeTabDoesNotDuplicateResume": [],
+          "explicitCloseNotRestored": [],
+          "failedWindowDoesNotBlock": []
+        }
+      },
+      "problems": [],
+      "failedKeys": [],
+      "missingKeys": [],
+      "extraKeys": [],
+      "crashed": null,
+      "pageErrors": [],
+      "pageErrorStacks": [],
+      "seconds": 81.25051937500001,
+      "attempts": 1,
+      "failedAttempts": []
+    }
+  ],
+  "checks": {
+    "sessionRestore": {
+      "browserProcessRestartRestoresWindows": true,
+      "persistentChromiumProfile": true,
+      "corruptSnapshotStartsFresh": true,
+      "abruptCloseRestoresWindows": [],
+      "recentActiveTabWins": [],
+      "returnedTabWins": [],
+      "returnedToEmbeddedAppWins": [],
+      "activeTabDoesNotDuplicateResume": [],
+      "explicitCloseNotRestored": [],
+      "failedWindowDoesNotBlock": []
+    }
+  },
+  "limitations": {
+    "known": [],
+    "unexpected": [],
+    "stale": []
+  },
+  "passed": true,
+  "clean": true
+}

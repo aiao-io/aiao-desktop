@@ -1,8 +1,10 @@
+import type { ScreenShare } from './screen-share.mjs';
 import type { TlsOptions } from './tls-listener.mjs';
 
 export interface Gateway {
   url: string;
   transcriptDirectory?: string;
+  pairingStatus(): { paired: boolean; expiresAt: number | null };
   issue(): string;
   revoke(): void;
   close(): Promise<void>;
@@ -14,6 +16,8 @@ export function operatorGateway(
   apiKey: string | undefined,
   options: {
     authToken?: string;
+    consoleProfile?: string;
+    claudePath?: string;
     baseUrl?: string;
     pairingCode?: string;
     historyRoot?: string;
@@ -24,6 +28,7 @@ export function operatorGateway(
     efforts?: readonly string[];
     overlayRoot?: string;
     loopbackPort: number;
+    screen?: ScreenShare;
     tls?: TlsOptions;
   }
 ): Promise<Gateway>;

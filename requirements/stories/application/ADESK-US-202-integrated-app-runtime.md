@@ -79,4 +79,4 @@ capabilities: []
 
 - [ADESK-EPIC-003](../../epics/ADESK-EPIC-003.md)
 - [D-11](../../decisions.md#d-11集成应用经-orbit-隔离运行)、[D-12](../../decisions.md#d-12集成应用的接入契约)
-- [Orbit README](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/README.md)、[来源与取舍](https://github.com/aiao-io/rxdb/blob/3e75ddd35af44a056dc4794555642fde17c15e35/packages/orbit/UPSTREAM.md)
+- [Orbit README](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/packages/orbit/README.md)、[来源与取舍](https://github.com/aiao-io/aiao/blob/595bb8c7383fca991c764b31726fa9299261c511/packages/orbit/UPSTREAM.md)

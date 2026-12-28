@@ -22,7 +22,7 @@ import { CODING_SESSION } from './coding-session';
 export class CodingModelControls {
   protected readonly i18n = useCodingI18n();
   protected readonly chat = inject(CODING_SESSION);
-  protected readonly locked = computed(() => this.disabled() || !this.chat.canSubmitToProject());
+  protected readonly locked = computed(() => this.disabled() || this.chat.projectSwitching());
   protected readonly selectPosition = computed(() => ({
     side: this.compact() ? ('top' as const) : ('bottom' as const),
     align: this.compact() ? ('end' as const) : ('start' as const),

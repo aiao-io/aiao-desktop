@@ -41,7 +41,7 @@
           [attr.tabindex]="i === stopRow() ? 0 : -1"
           [class.on]="i === selected()"
           (click)="select(i)"
-          (keydown.enter)="select(i)"
+          (keydown.enter)="$event.preventDefault(); select(i)"
           (keydown.space)="$event.preventDefault(); select(i)"
           (keydown)="rowKey($event, i)"
           role="option"

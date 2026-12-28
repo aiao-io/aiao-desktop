@@ -6,20 +6,22 @@
 pnpm nx run aiao-desktop-tauri:tauri-candidate
 ```
 
-| 构建系统 | 内嵌引擎       | 候选产物                                     | 已验证架构 |
-| -------- | -------------- | -------------------------------------------- | ---------- |
-| macOS    | 系统 WKWebView | `target/debug/bundle/macos/Aiao Desktop.app` | arm64      |
-| Windows  | 系统 WebView2  | `target/debug/bundle/nsis/` 中的安装包       | 待验收     |
+| 构建系统 | 内嵌引擎       | 候选产物                                     | 已验证架构            |
+| -------- | -------------- | -------------------------------------------- | --------------------- |
+| macOS    | 系统 WKWebView | `target/debug/bundle/macos/Aiao Desktop.app` | arm64                 |
+| Windows  | 系统 WebView2  | `target/debug/bundle/nsis/` 中的安装包       | CI 已实装，真机待验收 |
 
 本机实测可用 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --isolated`，生成使用独立应用标识和工作区的调试包。
 
 为升级验收生成两个版本时，可为 `--isolated` 或 `--windows-x64` 候选设置 `AIAO_DESKTOP_CANDIDATE_VERSION`（例如 `0.1.1`）。不设置时沿用项目版本。两个包保持同一隔离应用标识，不触碰正式工作区；普通候选和发布构建拒绝该变量。macOS 每次打包后先另存 `.app`，不要让下一次构建覆盖前一版本。
 
-macOS 上安装 `cargo-xwin`、LLVM、NSIS 和 Rust 的 `x86_64-pc-windows-msvc` target，并将 `clang-cl`、`llvm-rc` 和 `makensis` 加入 `PATH`。然后运行 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --windows-x64` 交叉构建。安装器位于 `target/x86_64-pc-windows-msvc/debug/bundle/nsis/`，使用 `io.aiao.desktop.workspace-test` 标识和独立工作区。Windows 实机验收待完成。按 [Windows 实机验收清单](../../requirements/plans/windows-native-acceptance-kit.md)领取双版本候选、核对 SHA-256 并取证；产物是否与同轮 macOS 候选一致，以两份证据记录的 Web 入口摘要为准。
+macOS 上安装 `cargo-xwin`、LLVM、NSIS 和 Rust 的 `x86_64-pc-windows-msvc` target，并将 `clang-cl`、`llvm-rc` 和 `makensis` 加入 `PATH`。然后运行 `pnpm nx run aiao-desktop-tauri:tauri-candidate -- --windows-x64` 交叉构建。安装器位于 `target/x86_64-pc-windows-msvc/debug/bundle/nsis/`，使用 `io.aiao.desktop.workspace-test` 标识和独立工作区。CI runner 上的安装生命周期已验收，真实设备待完成。按 [Windows 实机验收清单](../../requirements/plans/windows-native-acceptance-kit.md)领取双版本候选、核对 SHA-256 并取证；产物是否与同轮 macOS 候选一致，以两份证据记录的 Web 入口摘要为准。
 
 产物路径相对 `src-tauri/`。设置 `CARGO_TARGET_DIR` 后，从该目录下的 `debug/bundle/` 取产物。打包日志给出最终路径。候选目标使用调试配置。macOS 候选用 ad-hoc 签名封存整个 `.app`，构建不读取发行签名或公证凭据；可执行 `codesign --verify --deep --strict <候选.app>` 检查完整性，不代表 Gatekeeper 信任或公证。Windows 候选仍跳过签名。`tauri-package` 用于发布打包，缺少更新源、公钥缺失或公钥格式不合法时，会在调用打包器前失败。macOS 生成 `.app` 和 `.dmg`，Windows 生成 NSIS 安装程序。发布矩阵、签名、公证与交付方式待评审。见 [未完成故事评审](../../requirements/plans/2026-12-01-unfinished-stories-review.md) 和 [安装版验收表](../../requirements/stories/platform/ADESK-US-010-tauri-install-and-launch.md)。
 
 在 Windows 运行安装或卸载时，安装器检查旧版可执行文件的占用情况。请在 Aiao Desktop 保存并退出，再运行安装器。系统检查失败也会停止安装或卸载，静默执行返回安装失败状态。脚本编译记录和实机验收状态见 [US-012](../../requirements/stories/platform/ADESK-US-012-tauri-update-and-uninstall.md)。
+
+安装器先把程序完整解压到安装目录下的 `.incoming`，再用一次重命名换进正式位置，之后才写卸载登记和快捷方式。解压途中被结束时，已有版本原样可用，首次安装则不留下登记；重新运行安装器会清掉残留。换入失败（例如文件被占用）返回 1603，不改动已有版本。
 
 macOS 主窗口禁用 WKWebView 的后台节流：实机上默认策略和 `throttle` 均可能在未激活时把已经加载的登录页画成白窗。此设置不抢焦点，不影响 Windows 或网页版，也不承诺保持后台低功耗。Tauri 的平台配置会替换整个 `app.windows` 数组，修改共享窗口字段时也要同步 `tauri.macos.conf.json`；打包工具测试会检查两者只差后台策略。
 
@@ -35,6 +37,83 @@ pnpm nx run aiao-desktop-tauri:verify-embedded-web -- \
 ```
 
 核对 Windows 交叉构建时，把 Cargo 目录改为 `target/x86_64-pc-windows-msvc/debug/build/`，传入从每个 NSIS 安装包提取的 `aiao-desktop.exe`，而不是安装器本身。可一次传入两个版本的应用可执行文件。任务确认原生改写的 `index.html` 指向预期的入口和样式，再确认 JS 和 CSS 的解压字节与 Web 产物完全相同，且三个资源的打包字节实际存在于每个可执行文件。任何一个文件不符时退出非零。它不重建产物，也不代替系统签名、WebView 启动和实机验收。若变更了按需加载的功能，可在可执行文件参数之后追加 `--asset=chunk-<hash>.js`（可重复指定不同文件），核对指定模块的解压字节和链接位置。若变更了初始工作区，可追加 `--asset=initial-workspace/volume-<sha256>.bin.gz`，同时检查 gzip 解压后的卷与文件名摘要一致，再核对包内 gzip 文件的完整字节。未指定的附加资源不在检查范围内；通过只证明归档在包内，不证明原生运行时使用该归档。
+
+## Windows 安装生命周期验收
+
+`windows-lifecycle-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上静默安装两个版本，依次检查：首次安装中断与重试、首次断网启动、运行中拒绝覆盖与卸载、未保存文稿的退出确认（取消、放弃、存储）、写入进行中退出、退出重开、升级中断与重试、卸载保留工作区、重装读回。CI 的 `windows-lifecycle` job（[aiao-desktop-engine-check.yml](../../.github/workflows/aiao-desktop-engine-check.yml)）在独立的干净 runner 上跑它，产出 `evidence.json` 与各步截图。
+
+本机运行需要管理员权限、已开启的 Windows 防火墙，以及打安装器时那份 `browser` 产物。脚本发现已有同名安装或数据时拒绝运行，通过后删除自己建立的安装与数据：
+
+```powershell
+pnpm nx run aiao-desktop-tauri:windows-lifecycle-acceptance -- `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.0_x64-setup.exe" `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.1_x64-setup.exe" `
+  dist\apps\web\browser C:\candidates\evidence
+```
+
+证据的边界：断网是对应用与 WebView2 进程的出站防火墙阻断，不是拔掉整机网络；界面操作经 WebView2 调试端口合成，关窗是真实的 `WM_CLOSE`；安装走静默模式，不覆盖安装向导、SmartScreen 与签名；两个版本的 schema 相同，不覆盖 schema 迁移。US-010～012 仍要求一次真实设备的人工记录。
+
+## macOS 安装生命周期验收
+
+`macos-lifecycle-acceptance.mjs` 用两个版本的隔离候选，在临时的安装目录和 HOME 里依次检查：复制中断的包不算安装、重试完成安装、首次启动建立工作区、退出重开、升级中断后旧版照常可用、重试升级保留工作区、删除应用保留工作区、重装读回。升级按[暂存路径](../../requirements/plans/macos-native-acceptance-kit.md#升级应先暂存原地覆盖只作故障对照us-012-4-的-macos-部分)做：新包先放在旁边，签名校验通过才换上。
+
+它并在 CI 的 macOS 引擎自检任务末尾，只在手动触发时跑（要再打一个版本，而 macOS runner 紧张），可以不带 Windows：
+
+```bash
+gh workflow run aiao-desktop-engine-check.yml --ref <分支> -f platform=macos
+```
+
+本机运行会在当前桌面上反复打开、退出候选应用，不碰 `/Applications` 与正式安装版：
+
+```bash
+pnpm nx run aiao-desktop-tauri:macos-lifecycle-acceptance -- <旧版.app> <新版.app> <新建的回执目录>
+```
+
+证据的边界：WKWebView 没有远程调试口，只核对进程、应用包签名和落盘的工作区（完整性检查、首次启动的种子、全部文件行），不核对界面，也没有用户自己建的内容；退出等同从 Dock 图标菜单退出，不覆盖菜单栏「退出」的未保存确认；候选是 ad-hoc 签名，不覆盖磁盘映像、Gatekeeper、公证与断网；两个版本的 schema 相同。US-010～012 仍要求一次真实设备的人工记录。
+
+## macOS 退出时的未保存确认
+
+菜单栏的「退出」和关窗经过 Tauri 的 `ExitRequested`；Dock 图标菜单的「退出」、注销和关机走 AppKit 的 `terminate`，Tauri 与 `tao` 都不拦。宿主启动时给应用代理补上 `applicationShouldTerminate:`（[exit.rs](src-tauri/src/exit.rs)），先让系统等着，用同一个询问问完再答复；没有未保存内容时直接退出，不打断注销。
+
+- **询问要看得见**：应用可能被 `⌘H` 隐藏、最小化或压在别的应用后面。页面打开询问时（能立即答复就不会），宿主取消隐藏、还原并显示主窗口、请求焦点，再请求系统提醒：系统不让应用跳到前台时，Dock 图标会一直弹跳到用户切过来。Windows 从任务栏关闭最小化的窗口走同一条路。
+- **页面没有反应时不拖住注销**：页面一收到请求就向宿主确认，与答复分开。10 秒内没有确认，宿主就回答系统「先不退出」；请求留着，页面恢复后照常询问，批准后按普通方式退出。确认之后不限时，用户可以慢慢考虑。
+
+`macos-exit-acceptance.mjs` 在临时的 HOME 里启动隔离候选，用系统辅助功能接口新建一篇不保存的文稿，再发出与 Dock 相同的退出请求，依次检查：没有文稿时直接退出、有文稿时询问、再次请求不绕过询问、取消后文稿还在、应用被隐藏时询问会回到前台、选「不保存」后退出。CI 的 macOS 引擎自检每次都跑。询问没有收起或没有出现在前台时，`evidence.json` 的失败原因写明应用在不在前台、窗口看不看得见、键盘焦点在哪个元素上。
+
+本机运行要给终端「辅助功能」权限，运行期间不要碰键盘鼠标：
+
+```bash
+pnpm nx run aiao-desktop-tauri:macos-exit-acceptance -- <隔离候选.app> <新建的回执目录>
+```
+
+没有覆盖的：
+
+- 注销和关机走同一个回调，但要真的注销才能验，仍待真机验收。
+- 脚本只验应用被隐藏的情况；最小化的窗口，以及 Windows 上从任务栏关闭，没有实测。
+- 页面没有反应时的 10 秒时限只有宿主的单元测试，没有在安装版里实测。
+- 页面确认收到之后才卡住（例如询问开着时），宿主仍然一直等，只能强制退出。
+- 页面直接拒绝退出时（锁屏期间有未保存内容、邮件草稿没有写完等），原因只显示在桌面里，宿主不会把隐藏的窗口带出来。
+
+## Windows 数据迁移与恢复验收
+
+`windows-recovery-acceptance.mjs` 在一台没有装过隔离候选的 Windows 设备上安装一个版本，验收数据怎样进来、出错时怎样保住、最后怎样留下或删掉：
+
+- **导入**：用同机的 Microsoft Edge 打开正式网页，造一个文件、一条备忘录和深色外观，从磁盘工具导出备份，再导入安装版；取消不改数据，确认后重开读回。之后两边各改一次，互不影响。
+- **坏包**：从那份备份派生出损坏、截断、非法路径、超限与版本不兼容的包，逐个被拒绝，登记库与数据库代际不变。
+- **导入故障**：恢复途中撤销目录写权限，以及写到一半时结束进程；重开都回到原工作区，没有残留代际。
+- **schema 迁移**：把工作区副本降到旧 schema 并装上故障触发器（`migration-fixture.mjs`），升级失败时旧库逐字节不变；移除触发器后在同一个工作区重试成功。另一份旧库在新代际刚出现时结束进程，重开后清掉残留并完成迁移。
+- **目录不可用**：撤销读写权限后启动，显示故障卡片，不改用浏览器存储。
+- **去留**：保留并退出、卸载、重装后要显式打开保留的工作区，第一次写登记失败时可以重试；确认删除只删工作区，导出的备份与旁边的文件还在，重装后能用备份恢复。
+
+CI 的 `windows-recovery` job 在独立的干净 runner 上跑它。本机运行需要管理员权限、Microsoft Edge 和打安装器时那份 `browser` 产物：
+
+```powershell
+pnpm nx run aiao-desktop-tauri:windows-recovery-acceptance -- `
+  "C:\candidates\Aiao Desktop Workspace Test_0.1.1_x64-setup.exe" `
+  dist\apps\web\browser C:\candidates\recovery-evidence
+```
+
+证据的边界：备份经页面的文件输入框选中，不经过系统文件对话框；旧 schema 的工作区由当前版本的数据降级得来，不是旧版本写出的数据；故障由访问控制列表、SQLite 触发器和结束进程制造，不是磁盘写满或断电。
 
 ## 引擎矩阵自检
 
@@ -141,7 +220,7 @@ pnpm nx run aiao-desktop-tauri:verify-live-release -- \
 
 - 候选窗口从包内资源启动。天气、地图和远程应用等联网功能使用产品界面中的联网边界。
 - 打包时保留 Tauri 的脚本哈希与样式 nonce 注入。Angular 使用开机样式的同一个 nonce 加载组件样式；`style-src-attr` 只允许模板样式属性，不放开任意 `<style>` 或内联脚本。菜单、Finder 和 TextEdit 的 [正式产物与 macOS 回归](../../requirements/evidence/2026-12-02/native-csp-regression.json) 不代表所有原生应用功能已验收。
-- 安装版的「磁盘工具」显示系统应用数据目录下的 `workspace/`，例如 macOS 的 `~/Library/Application Support/io.aiao.desktop/workspace/`。原生 SQLite 数据库、文件体与活动代际分别保存在 `rxdb-data/`、`rxdb-files/` 和 `workspace-state.sqlite`。目录不可用时不会回退到浏览器存储。
+- 安装版的「磁盘工具」显示系统应用数据目录下的 `workspace/`，例如 macOS 的 `~/Library/Application Support/io.aiao.desktop/workspace/`。原生 SQLite 数据库、文件体与活动代际分别保存在 `rx-data/`、`rx-files/` 和 `workspace-state.sqlite`（0.0.29 及更早的 `rxdb-data/`、`rxdb-files/` 在升级后首次打开工作区时原地改名；新旧目录都有数据时拒绝启动，交人工核对）。目录不可用时不会回退到浏览器存储。
 - 只有包内主窗口可以使用目录、代际管理和 SQLite/文件体 IPC。没有通用文件权限，也不给远程集成应用访问；同一个安装工作区由一个应用进程独占。
 - 主窗口由宿主按 `tauri.conf.json` 里同一份窗口配置建出（配置为 `create: false`），以便处理新窗口和下载（[D-34](../../requirements/decisions.md#d-34安装版的外部链接下载与网页内嵌)）：网页或集成应用请求打开的 http(s) 链接交给系统默认浏览器，应用内不开新窗口，其他协议一律拒绝；网页发起的下载存进系统「下载」文件夹，重名时加序号、不覆盖，桌面提示存下的文件名或失败。Safari 在不支持 `credentialless` 框的引擎里不内嵌普通网站，改为提示并提供「在浏览器中打开」。
 - 测试用的独立 HOME 只隔离应用数据目录里的 `workspace/`。WebKit 的网站数据（`tauri://localhost` 的 localStorage、IndexedDB、OPFS 与缩略图缓存）由系统按应用标识放在真实用户目录的 `~/Library/WebKit/<应用标识>/` 和 `~/Library/Caches/<应用标识>/`，不随 HOME 改变；同一隔离标识的各次运行共用它。需要「全新首启」时先把这两个目录移到别处。

@@ -22,19 +22,19 @@ export interface DataSelectionStorage {
   setItem(key: string, value: string): void | Promise<void>;
 }
 
-const validGeneration = (value: unknown): value is string | null =>
+export const isDataGeneration = (value: unknown): value is string | null =>
   value === null || (typeof value === 'string' && /^[a-f0-9]{12}$/.test(value));
 
 /** 只接受本产品生成的代际名称，不能把任意路径作为恢复或清理目标。 */
 export function dataLocation(generation: string | null): DesktopDataLocation {
-  if (!validGeneration(generation)) throw new Error('The desktop data location is invalid.');
+  if (!isDataGeneration(generation)) throw new Error('The desktop data location is invalid.');
   const suffix = generation === null ? '' : `-${generation}`;
   return { generation, databaseName: `aiao-desktop${suffix}`, filesRoot: `aiao-desktop-files${suffix}` };
 }
 
 /** 恢复只写新代际，默认库（null）不是合法目标。 */
 export function requireRestoreGeneration(value: unknown): string {
-  if (typeof value !== 'string' || !validGeneration(value)) throw new Error('The desktop restore target is invalid.');
+  if (typeof value !== 'string' || !isDataGeneration(value)) throw new Error('The desktop restore target is invalid.');
   return value;
 }
 
@@ -51,10 +51,13 @@ export function readDataSelection(storage: Pick<DataSelectionStorage, 'getItem'>
   if (!value || typeof value !== 'object' || Array.isArray(value))
     throw new Error('The desktop data selection is damaged.');
   const selection = value as Record<string, unknown>;
-  if (selection['version'] !== 1 || !validGeneration(selection['active']) || !validGeneration(selection['previous']))
+  if (selection['version'] !== 1 || !isDataGeneration(selection['active']) || !isDataGeneration(selection['previous']))
     throw new Error('The desktop data selection is damaged or uses an unsupported version.');
   return { active: selection['active'], previous: selection['previous'] };
 }
+
+export const serializeDataSelection = ({ active, previous }: DesktopDataSelection): string =>
+  JSON.stringify({ version: 1, active, previous });
 
 /** 调用方已持有恢复锁且新目标完整；一次指针写入保留上一代，失败不切换。 */
 export function commitDataLocation(
@@ -67,8 +70,5 @@ export function commitDataLocation(
   if (selection.active !== expected)
     throw new Error('The desktop data changed in another tab. Reload before restoring.');
   if (generation === expected) throw new Error('The restore target is already active.');
-  return storage.setItem(
-    DATA_LOCATION_KEY,
-    JSON.stringify({ version: 1, active: generation, previous: selection.active })
-  );
+  return storage.setItem(DATA_LOCATION_KEY, serializeDataSelection({ active: generation, previous: selection.active }));
 }

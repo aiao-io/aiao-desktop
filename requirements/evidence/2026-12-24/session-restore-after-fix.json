@@ -1,0 +1,86 @@
+{
+  "format": "aiao-desktop.smoke",
+  "version": 1,
+  "measuredAt": "2026-12-24T19:15:51.858Z",
+  "source": {
+    "sha": "e27649efc9a78c1ab37cf3dc1b2d7c6b42c4c938",
+    "changes": ""
+  },
+  "environment": {
+    "os": "darwin",
+    "release": "27.2.0",
+    "arch": "arm64",
+    "cpu": "Apple M1",
+    "node": "v26.13.1",
+    "browser": "160.0.8195.19",
+    "engine": "chromium",
+    "channel": "chromium",
+    "headless": true,
+    "virtualAudioOutput": true
+  },
+  "artifact": {
+    "root": "/private/tmp/claude-501/s/715200912540/scratchpad/fixed-web",
+    "files": 665,
+    "indexSha256": "095d14a8b0eef5084ac3ba341b4e0602a82176b9690ef8537579d7902dc41727",
+    "inventorySha256": "cb1a5c86cf37f19821d998b0203af4172eea3579102324c807329166ada93f53"
+  },
+  "method": {
+    "previousBuild": null,
+    "parallel": 1,
+    "groups": [
+      "browser-session-restore"
+    ],
+    "isolatedOrigins": true,
+    "integratedArtifactTransport": "loopback-http",
+    "interceptedExternalRequests": true
+  },
+  "seconds": 99.557841625,
+  "outcomes": [
+    {
+      "group": "browser-session-restore",
+      "result": {
+        "sessionRestore": {
+          "browserProcessRestartRestoresWindows": true,
+          "persistentChromiumProfile": true,
+          "corruptSnapshotStartsFresh": true,
+          "abruptCloseRestoresWindows": [],
+          "recentActiveTabWins": [],
+          "returnedTabWins": [],
+          "activeTabDoesNotDuplicateResume": [],
+          "explicitCloseNotRestored": [],
+          "failedWindowDoesNotBlock": []
+        }
+      },
+      "problems": [],
+      "failedKeys": [],
+      "missingKeys": [],
+      "extraKeys": [],
+      "crashed": null,
+      "pageErrors": [],
+      "pageErrorStacks": [],
+      "seconds": 99.373729,
+      "attempts": 1,
+      "failedAttempts": []
+    }
+  ],
+  "checks": {
+    "sessionRestore": {
+      "browserProcessRestartRestoresWindows": true,
+      "persistentChromiumProfile": true,
+      "corruptSnapshotStartsFresh": true,
+      "abruptCloseRestoresWindows": [],
+      "recentActiveTabWins": [],
+      "returnedTabWins": [],
+      "activeTabDoesNotDuplicateResume": [],
+      "explicitCloseNotRestored": [],
+      "failedWindowDoesNotBlock": []
+    }
+  },
+  "limitations": {
+    "known": [],
+    "unexpected": [],
+    "stale": []
+  },
+  "passed": true,
+  "clean": true
+}

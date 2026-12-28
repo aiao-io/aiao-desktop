@@ -1,6 +1,6 @@
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 
-import { useI18n } from '@aiao/rxdb-i18n-angular';
+import { useI18n } from '@aiao/rx-i18n-angular';
 import { bindDrag } from '@ui-sdk/core';
 
 import { DesktopWindow } from '../services/desktop-window';
@@ -26,6 +26,7 @@ import { clamp } from './format';
         [attr.aria-valuemax]="maxWidth()"
         [attr.aria-valuemin]="minWidth()"
         [attr.aria-valuenow]="width()"
+        [attr.aria-valuetext]="i18n.t('shell.window.widthPixels', { width: width() })"
         (keydown)="resizeWithKeys($event)"
         (pointerdown)="startResize($event)"
         aria-orientation="vertical"

@@ -63,13 +63,12 @@ export interface ResumeLayout {
   readonly windows: readonly WindowRecord[];
 }
 
-/** 活跃 Aiao Desktop 标签页的短期租约。 */
+/** 活跃 Aiao Desktop 标签页的租约；页面不在了就不算数。 */
 export interface ActiveTabLease {
   readonly version: typeof ACTIVE_TAB_LEASE_VERSION;
   readonly tabId: string;
   readonly updatedAt: number;
   readonly lastActiveAt: number;
-  readonly released?: boolean;
 }
 
 /** 一个窗口此刻的状态，由窗口管理器的窗口信号收集而来。 */
@@ -229,22 +228,20 @@ export function parseResumeLayout(raw: unknown, manifests: DesktopAppManifests):
 /** 读取一个活动标签页租约；外部写入的损坏数据一律视为无租约。 */
 export function parseActiveTabLease(raw: unknown): ActiveTabLease | null {
   if (!isRecord(raw)) return null;
-  const { version, tabId, updatedAt, lastActiveAt, released } = raw;
+  const { version, tabId, updatedAt, lastActiveAt } = raw;
   if (
     version !== ACTIVE_TAB_LEASE_VERSION ||
     !isString(tabId) ||
     !TAB_ID_FORMAT.test(tabId) ||
     !isFiniteNumber(updatedAt) ||
-    !isFiniteNumber(lastActiveAt) ||
-    (released !== undefined && typeof released !== 'boolean')
+    !isFiniteNumber(lastActiveAt)
   )
     return null;
   return {
     version: ACTIVE_TAB_LEASE_VERSION,
     tabId,
     updatedAt,
-    lastActiveAt,
-    ...(released === true && { released: true })
+    lastActiveAt
   };
 }
 

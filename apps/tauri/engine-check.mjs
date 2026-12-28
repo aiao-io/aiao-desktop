@@ -35,7 +35,10 @@ export function verifyEngineReport(report, catalog = probeCatalog()) {
   const stuck = report.running ? ` (last started: ${report.running})` : '';
   assert.equal(report.status, 'completed', `The engine check did not complete: ${report.status}${stuck}`);
   assert.ok(ACTIVATIONS.includes(report.activation), 'The report must name its activation source.');
-  assert.equal(typeof report.host?.webviewVersion, 'string', 'The host must record the WebView version.');
+  const { os, webviewVersion } = report.host ?? {};
+  assert.ok(typeof webviewVersion === 'string' && webviewVersion.trim(), 'The host must record the WebView version.');
+  assert.ok(os === 'macos' || os === 'windows', 'Unknown engine check platform.');
+  assert.ok(os === 'macos' || report.activation !== 'native', 'Native activation is only implemented on macOS.');
   const seen = new Map();
   for (const probe of report.probes ?? []) {
     assert.ok(!seen.has(probe.id), `Duplicate probe ${probe.id}.`);
@@ -53,6 +56,11 @@ export function verifyEngineReport(report, catalog = probeCatalog()) {
     [],
     'The report has probes outside the catalog.'
   );
+  const page = seen.get('env.page')?.detail;
+  const origin = os === 'macos' ? 'tauri://localhost' : 'http://tauri.localhost';
+  assert.equal(page?.origin, origin, 'env.page does not match the native platform origin.');
+  assert.ok(typeof page.userAgent === 'string' && page.userAgent.trim(), 'env.page must include the user agent.');
+  assert.equal(typeof page.crossOriginIsolated, 'boolean', 'env.page must record cross-origin isolation.');
   return summarizeEngineReport(report, catalog);
 }
 
@@ -169,6 +177,9 @@ function run({ candidate, output, activation }, platform = process.platform) {
   assert.ok(existsSync(report), `The candidate exited (${result.status ?? result.signal}) without a report.`);
   const parsed = JSON.parse(readFileSync(report, 'utf8'));
   const summary = verifyEngineReport(parsed);
+  assert.equal(result.status, 0, 'The engine check process failed after writing its report.');
+  assert.equal(summary.engine.os, platform === 'darwin' ? 'macos' : 'windows', 'Unexpected engine check platform.');
+  assert.equal(summary.activation, activation, 'Unexpected engine check activation.');
   const evidence = {
     story: 'ADESK-US-010',
     acceptance: 'AC#8',

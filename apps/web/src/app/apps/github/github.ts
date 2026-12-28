@@ -1,4 +1,4 @@
-import { useI18n } from '@aiao/rxdb-i18n-angular';
+import { useI18n } from '@aiao/rx-i18n-angular';
 import {
   afterRenderEffect,
   ApplicationRef,
@@ -13,7 +13,8 @@ import {
   signal,
   untracked,
   viewChild,
-  ViewEncapsulation
+  ViewEncapsulation,
+  type WritableSignal
 } from '@angular/core';
 import {
   LucideArrowDown as ArrowDown,
@@ -45,6 +46,14 @@ import {
   LucideUserPlus as UserPlus,
   LucideUsersRound as UsersRound
 } from '@lucide/angular';
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogOpenChange,
+  AlertDialogTitle
+} from '@ui-sdk/angular/alert-dialog';
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from '@ui-sdk/angular/dialog';
 import { Menu, MenuItem } from '@ui-sdk/angular/menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@ui-sdk/angular/select';
@@ -178,8 +187,14 @@ type GithubContextMenu = GithubContextMenuTarget & {
   readonly touchAnchor?: HTMLElement;
 };
 
-const ASIDE_WIDTH_MIN = 240;
-const ASIDE_WIDTH_MAX = 560;
+/** 可拖动的三栏宽度范围；仓库一栏与左侧边栏同宽。 */
+const PANE_WIDTHS = {
+  repository: { min: 240, max: 560 },
+  worktree: { min: 160, max: 340 },
+  branch: { min: 210, max: 480 }
+} as const;
+type PaneName = keyof typeof PANE_WIDTHS;
+const PANE_KEY_STEP = 16;
 
 function bytesOf(value: string): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(value) as Uint8Array<ArrayBuffer>;
@@ -225,9 +240,16 @@ function errorCodeOf(error: unknown): string | null {
   return typeof code === 'string' ? code : null;
 }
 
+type CloseChoice = 'cancel' | 'discard' | 'save';
+
 @Component({
   selector: 'app-github',
   imports: [
+    AlertDialog,
+    AlertDialogClose,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogTitle,
     ContextMenuTrigger,
     Dialog,
     DialogBackdrop,
@@ -282,6 +304,7 @@ export class GithubApp {
   private comparisonKey: string | null = null;
   private historyProjectId: string | null = null;
   private restorePromise: Promise<void> | null = null;
+  private saving: Promise<boolean> | null = null;
   private readonly popover = inject(PopoverService);
   private readonly storageListener: (event: StorageEvent) => void;
   private readonly commitMessageInput = viewChild<ElementRef<HTMLInputElement>>('commitMessageInput');
@@ -336,7 +359,6 @@ export class GithubApp {
   });
   protected readonly selectedHistoryPath = signal<string | null>(null);
   protected readonly selectedPath = signal<string | null>(null);
-  protected readonly editorValue = signal('');
   protected readonly tab = signal<GithubTab>('changes');
   protected readonly busy = signal(false);
   protected readonly syncing = signal<GithubSyncOperation | null>(null);
@@ -366,6 +388,9 @@ export class GithubApp {
   protected readonly errorCode = signal<string | null>(null);
   protected readonly notice = signal<string | null>(null);
   protected readonly editorDirty = signal(false);
+  protected readonly closePending = this.win.closePending;
+  /** 关窗或退出前的询问：选择之后兑现，没有在询问时为 `null`。 */
+  protected readonly closeAnswer = signal<((choice: CloseChoice) => void) | null>(null);
   protected readonly repoValue = signal('');
   protected readonly branchValue = signal('');
   protected readonly searchValue = signal('');
@@ -443,6 +468,7 @@ export class GithubApp {
   protected readonly changeKindOpen = signal(false);
   protected readonly contextMenu = signal<GithubContextMenu | null>(null);
   protected readonly changeKinds: readonly GithubChangeKind[] = ['all', 'added', 'modified', 'deleted'];
+  protected readonly paneWidths = PANE_WIDTHS;
   protected readonly asideWidth = signal(250);
   protected readonly worktreeWidth = signal(230);
   protected readonly branchWidth = signal(230);
@@ -559,6 +585,21 @@ export class GithubApp {
 
   constructor() {
     this.win.setMenus(computed(() => this.menuSections()));
+    this.win.confirmClose = () => this.confirmClose();
+    effect(() => this.win.hasUnsavedChanges.set(this.editorDirty()));
+    effect(() => this.win.closeAsking.set(this.closeAnswer() !== null));
+    const beforeUnload = (event: BeforeUnloadEvent): void => {
+      if (!this.editorDirty()) return;
+      event.preventDefault();
+      event.returnValue = '';
+    };
+    window.addEventListener('beforeunload', beforeUnload);
+    this.destroyRef.onDestroy(() => {
+      window.removeEventListener('beforeunload', beforeUnload);
+      this.win.confirmClose = null;
+      this.win.hasUnsavedChanges.set(false);
+      this.answerClose('cancel');
+    });
     /** 语言草稿/偏好一变化就应用到应用运行时；窗口注入器提供的 I18N 即时重渲染界面。 */
     effect(() => setGithubAppLanguage(this.settingsLanguage()));
     const changes = this.backend.changes.subscribe(id => {
@@ -867,7 +908,7 @@ export class GithubApp {
   }
 
   protected openRepositoryMenu(kind: GithubRepositoryMenu): void {
-    if (this.settingsDraft()) return;
+    if (this.settingsDraft() || this.win.closePending()) return;
     this.localSystemFolder.set(null);
     if (kind === 'local') {
       this.localRepositoryPath.set('');
@@ -1118,15 +1159,17 @@ export class GithubApp {
     );
   }
 
-  protected startAsideResize(event: PointerEvent): void {
+  protected paneWidth(pane: PaneName): WritableSignal<number> {
+    if (pane === 'worktree') return this.worktreeWidth;
+    return pane === 'branch' ? this.branchWidth : this.asideWidth;
+  }
+
+  protected resizePane(event: PointerEvent, pane: PaneName): void {
     if (event.button !== 0) return;
     event.preventDefault();
     const startX = event.clientX;
-    const startWidth = this.asideWidth();
-    const move = (moveEvent: PointerEvent): void => {
-      const next = startWidth + moveEvent.clientX - startX;
-      this.asideWidth.set(Math.max(ASIDE_WIDTH_MIN, Math.min(ASIDE_WIDTH_MAX, next)));
-    };
+    const startWidth = this.paneWidth(pane)();
+    const move = (moveEvent: PointerEvent): void => this.setPaneWidth(pane, startWidth + moveEvent.clientX - startX);
     const stop = (): void => {
       removeEventListener('pointermove', move);
       removeEventListener('pointerup', stop);
@@ -1135,43 +1178,17 @@ export class GithubApp {
     addEventListener('pointerup', stop);
   }
 
-  protected handleAsideResizeKey(event: KeyboardEvent): void {
-    const step = 16;
-    if (event.key === 'ArrowLeft') {
-      event.preventDefault();
-      this.asideWidth.update(width => Math.max(ASIDE_WIDTH_MIN, width - step));
-    } else if (event.key === 'ArrowRight') {
-      event.preventDefault();
-      this.asideWidth.update(width => Math.min(ASIDE_WIDTH_MAX, width + step));
-    } else if (event.key === 'Home') {
-      event.preventDefault();
-      this.asideWidth.set(ASIDE_WIDTH_MIN);
-    } else if (event.key === 'End') {
-      event.preventDefault();
-      this.asideWidth.set(ASIDE_WIDTH_MAX);
-    }
-  }
-
-  protected startToolbarResize(event: PointerEvent, target: 'repository' | 'worktree' | 'branch'): void {
-    if (event.button !== 0) return;
+  protected resizePaneWithKeys(event: KeyboardEvent, pane: PaneName): void {
+    const width = this.paneWidth(pane)();
+    const next = {
+      ArrowLeft: width - PANE_KEY_STEP,
+      ArrowRight: width + PANE_KEY_STEP,
+      Home: PANE_WIDTHS[pane].min,
+      End: PANE_WIDTHS[pane].max
+    }[event.key];
+    if (next === undefined) return;
     event.preventDefault();
-    const startX = event.clientX;
-    const startWidth =
-      target === 'repository' ? this.asideWidth()
-      : target === 'worktree' ? this.worktreeWidth()
-      : this.branchWidth();
-    const move = (moveEvent: PointerEvent): void => {
-      const next = startWidth + moveEvent.clientX - startX;
-      if (target === 'repository') this.asideWidth.set(Math.max(ASIDE_WIDTH_MIN, Math.min(ASIDE_WIDTH_MAX, next)));
-      if (target === 'worktree') this.worktreeWidth.set(Math.max(160, Math.min(340, next)));
-      if (target === 'branch') this.branchWidth.set(Math.max(210, Math.min(480, next)));
-    };
-    const stop = (): void => {
-      removeEventListener('pointermove', move);
-      removeEventListener('pointerup', stop);
-    };
-    addEventListener('pointermove', move);
-    addEventListener('pointerup', stop);
+    this.setPaneWidth(pane, next);
   }
 
   protected async searchRemoteRepositories(): Promise<void> {
@@ -1224,22 +1241,17 @@ export class GithubApp {
 
   protected setEditor(event: Event): void {
     const element = event.target;
-    if (!(element instanceof HTMLTextAreaElement)) return;
+    if (!(element instanceof HTMLTextAreaElement) || this.win.closePending()) return;
     const path = this.selectedPath();
     const file = this.selectedFile();
     if (!path || !file || textOf(file.bytes) === null) return;
     const next = bytesOf(element.value);
     this.files.update(files => files.map(item => (item.path === path ? { ...item, bytes: next } : item)));
-    this.editorValue.set(element.value);
     this.editorDirty.set(true);
-    this.win.hasUnsavedChanges.set(true);
   }
 
   protected async selectFile(path: string, entry: GitStatusEntry | null): Promise<void> {
-    if (this.editorDirty() && this.selectedPath() !== path) {
-      this.fail(new Error('请先保存当前文件再切换文件'));
-      return;
-    }
+    if (!this.canSelect(path)) return;
     if (!entry) {
       this.openFile(path);
       return;
@@ -1249,13 +1261,8 @@ export class GithubApp {
   }
 
   protected openFile(path: string): void {
-    if (this.editorDirty() && this.selectedPath() !== path) {
-      this.fail(new Error('请先保存当前文件再切换文件'));
-      return;
-    }
+    if (!this.canSelect(path)) return;
     this.selectedPath.set(path);
-    const file = this.files().find(item => item.path === path);
-    this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
     this.diff.set(null);
   }
 
@@ -1428,18 +1435,14 @@ export class GithubApp {
     });
   }
 
-  protected async saveFile(): Promise<void> {
-    const record = this.activeRecord();
-    const revision = this.status() ? this.currentRevision : null;
-    if (!record || revision === null) return;
-    await this.run(async () => {
-      const snapshot = await this.backend.save(record.projectId, this.files(), revision);
-      this.applySnapshot(snapshot.files);
-      await this.refresh();
-      this.editorDirty.set(false);
-      this.win.hasUnsavedChanges.set(false);
-      this.notice.set(this.i18n.t('apps.github.noticeSavedToOpfs'));
-    });
+  protected closePrompt(event: AlertDialogOpenChange): void {
+    const choice = event.returnValue;
+    this.answerClose(choice === 'save' || choice === 'discard' ? choice : 'cancel');
+  }
+
+  /** 返回是否真的存进了仓库；已经在存就等同一次的结果。 */
+  protected saveFile(): Promise<boolean> {
+    return (this.saving ??= this.storeFiles().finally(() => (this.saving = null)));
   }
 
   protected async removeSelectedFile(): Promise<void> {
@@ -1497,7 +1500,7 @@ export class GithubApp {
 
   protected async discard(path: string): Promise<void> {
     const record = this.activeRecord();
-    if (!record) return;
+    if (!record || !this.canSelect(path)) return;
     await this.run(async () => {
       const snapshot = await this.backend.discardWorking(record.projectId, path);
       this.applySnapshot(snapshot.files);
@@ -1511,28 +1514,14 @@ export class GithubApp {
     const record = this.activeRecord();
     const entries = this.changedEntries();
     if (!record || (!entries.length && !this.editorDirty())) return;
-    await this.run(async () => {
-      const stagedPaths = entries.filter(entry => this.isStaged(entry)).map(entry => entry.path);
-      if (stagedPaths.length) await this.backend.unstage(record.projectId, stagedPaths);
-
-      const status = await this.backend.status(record.projectId);
-      const workingPaths = status.entries
-        .filter(entry => entry.worktree !== ' ' && entry.worktree !== '!')
-        .map(entry => entry.path);
-      for (const path of workingPaths) await this.backend.discardWorking(record.projectId, path);
-
-      this.applySnapshot((await this.backend.snapshot(record.projectId)).files);
-      this.diff.set(null);
-      this.showCleanFiles.set(false);
-      await this.refresh();
-      this.notice.set(this.i18n.t('apps.github.noticeDiscardedAll'));
-    });
+    await this.run(() => this.discardEntries(record, entries));
   }
 
   protected async showDiff(path: string, kind?: 'working' | 'staged'): Promise<void> {
     const record = this.activeRecord();
     if (!record) return;
     while (this.busy()) await new Promise<void>(resolve => setTimeout(resolve, 0));
+    if (!this.canSelect(path)) return;
     const entry = this.statusEntryForPath(path);
     const resolvedKind = kind ?? (entry && this.isStaged(entry) ? 'staged' : 'working');
     await this.run(async () => {
@@ -1862,6 +1851,11 @@ export class GithubApp {
     }
   }
 
+  private setPaneWidth(pane: PaneName, width: number): void {
+    const { min, max } = PANE_WIDTHS[pane];
+    this.paneWidth(pane).set(Math.max(min, Math.min(max, width)));
+  }
+
   private async changeAccount(action: () => Promise<void>, notice: string): Promise<void> {
     this.authBusy.set(true);
     this.authError.set(null);
@@ -1934,7 +1928,7 @@ export class GithubApp {
   }
 
   private openSettings(): void {
-    if (this.repositoryModalOpen()) return;
+    if (this.repositoryModalOpen() || this.win.closePending()) return;
     this.closeRepositoryMenu();
     this.closeWorktreeMenu();
     this.branchMenuOpen.set(false);
@@ -1948,7 +1942,7 @@ export class GithubApp {
 
   private async openRepositorySettings(): Promise<void> {
     const record = this.activeRecord();
-    if (!record || this.busy() || this.repositoryModalOpen()) return;
+    if (!record || this.busy() || this.repositoryModalOpen() || this.win.closePending()) return;
     this.closeRepositoryMenu();
     this.closeWorktreeMenu();
     this.branchMenuOpen.set(false);
@@ -2026,7 +2020,8 @@ export class GithubApp {
       hasRepository: () => this.activeRecord() !== null,
       hasRemote: () => Boolean(this.activeRecord()?.owner && this.activeRecord()?.repo),
       hasChanges: () => this.hasChanges(),
-      isBusy: () => this.busy() || this.repositorySettings() !== null || !!this.settingsDraft(),
+      isBusy: () =>
+        this.busy() || this.win.closePending() || this.repositorySettings() !== null || !!this.settingsDraft(),
       openSettings: () => this.openSettings(),
       openRepositoryMenu: kind => this.openRepositoryMenu(kind),
       openLocalRepository: () => this.openLocalRepository(),
@@ -2164,10 +2159,7 @@ export class GithubApp {
     const selected = this.selectedPath();
     const path = selected && files.some(file => file.path === selected) ? selected : (files[0]?.path ?? null);
     this.selectedPath.set(path);
-    const file = path ? files.find(item => item.path === path) : null;
-    this.editorValue.set(file ? (textOf(file.bytes) ?? '') : '');
     this.editorDirty.set(false);
-    this.win.hasUnsavedChanges.set(false);
   }
 
   private async run(task: () => Promise<void>, operation: GithubSyncOperation | null = null): Promise<void> {
@@ -2186,7 +2178,9 @@ export class GithubApp {
     try {
       await task();
     } catch (error) {
-      if (errorCodeOf(error) === 'project_missing' && (await this.enterMissingIfVolumeGone())) {
+      /* 缺失视图会清空编辑器：还有没存的文字时留在原处报错，让用户能把它抄走。 */
+      const missing = errorCodeOf(error) === 'project_missing' && !this.editorDirty();
+      if (missing && (await this.enterMissingIfVolumeGone())) {
         // 卷内目录被删/移走：交给缺失视图，不打普通错误横幅。
       } else {
         this.fail(error);
@@ -2225,9 +2219,7 @@ export class GithubApp {
     this.historyDiff.set(null);
     this.diff.set(null);
     this.selectedPath.set(null);
-    this.editorValue.set('');
     this.editorDirty.set(false);
-    this.win.hasUnsavedChanges.set(false);
     this.showCleanFiles.set(false);
     this.resetComparison(null);
   }
@@ -2259,6 +2251,69 @@ export class GithubApp {
   private fail(error: unknown): void {
     this.error.set(error === null ? null : messageOf(error));
     this.errorCode.set(error === null ? null : errorCodeOf(error));
+  }
+
+  private answerClose(choice: CloseChoice): void {
+    this.closeAnswer()?.(choice);
+    this.closeAnswer.set(null);
+  }
+
+  /** 存储失败（例如终端里改过同一个仓库）时不关窗：原因显示在窗口里，未保存的文字还在。 */
+  private async confirmClose(): Promise<boolean> {
+    if (this.closeAnswer()) return false;
+    await this.saving;
+    if (!this.editorDirty()) return true;
+    const choice = await new Promise<CloseChoice>(resolve => this.closeAnswer.set(resolve));
+    if (choice !== 'save' || (await this.saveFile())) return choice !== 'cancel';
+    /* 应用自己的对话框开着时，窗口里的错误横幅不显示：抛出去，让窗口管理用提示条说明原因。 */
+    if (this.repositoryModalOpen()) throw new Error(this.error() ?? '');
+    return false;
+  }
+
+  private async discardEntries(record: GithubRepositoryRecord, entries: readonly GitStatusEntry[]): Promise<void> {
+    try {
+      const stagedPaths = entries.filter(entry => this.isStaged(entry)).map(entry => entry.path);
+      if (stagedPaths.length) await this.backend.unstage(record.projectId, stagedPaths);
+
+      const status = await this.backend.status(record.projectId);
+      const workingPaths = status.entries
+        .filter(entry => entry.worktree !== ' ' && entry.worktree !== '!')
+        .map(entry => entry.path);
+      for (const path of workingPaths) await this.backend.discardWorking(record.projectId, path);
+
+      this.applySnapshot((await this.backend.snapshot(record.projectId)).files);
+      this.diff.set(null);
+      this.showCleanFiles.set(false);
+      await this.refresh();
+      this.notice.set(this.i18n.t('apps.github.noticeDiscardedAll'));
+    } catch (error) {
+      /* 用户已经同意放弃没存的文字；文件夹都不在了，就让 run() 进入缺失视图。 */
+      if (errorCodeOf(error) === 'project_missing') this.editorDirty.set(false);
+      throw error;
+    }
+  }
+
+  private async storeFiles(): Promise<boolean> {
+    const record = this.activeRecord();
+    const revision = this.status() ? this.currentRevision : null;
+    if (!record || revision === null) return false;
+    let stored = false;
+    await this.run(async () => {
+      const snapshot = await this.backend.save(record.projectId, this.files(), revision);
+      stored = true;
+      this.applySnapshot(snapshot.files);
+      await this.refresh();
+      this.editorDirty.set(false);
+      this.notice.set(this.i18n.t('apps.github.noticeSavedToOpfs'));
+    });
+    return stored;
+  }
+
+  /** 没存的文字属于当前选中的文件；换到别的文件之前先存。 */
+  private canSelect(path: string): boolean {
+    if (!this.editorDirty() || this.selectedPath() === path) return true;
+    this.fail(new Error('请先保存当前文件再切换文件'));
+    return false;
   }
 
   private ensureEditorSaved(): boolean {

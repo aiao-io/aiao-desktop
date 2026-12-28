@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -6,11 +6,13 @@ import { join } from 'node:path';
 
 import { chromium } from 'playwright';
 
+import { spawnOwned } from './owned-process.mjs';
+
 /** 临时独立 Chrome：CDP 的 noDefaults 保留真实焦点与页面可见性，不连接用户日常配置。 */
 export async function launchNativeChrome() {
   const profile = await mkdtemp(join(tmpdir(), 'aiao-desktop-native-chrome-'));
   const executable = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  const child = spawn(
+  const child = spawnOwned(
     executable,
     [
       `--user-data-dir=${profile}`,

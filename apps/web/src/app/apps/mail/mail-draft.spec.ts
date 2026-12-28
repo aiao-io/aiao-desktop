@@ -111,7 +111,7 @@ describe('MailDraftEditor', () => {
     expect(editor.dirty()).toBe(true);
     write.mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
     expect(await editor.save()).toBe(false);
-    expect(editor.error()).toContain('storage is full');
+    expect(editor.error()).toContain('Storage is full');
     expect(editor.value()?.body).toBe('Shared content');
   });
 

@@ -1,7 +1,7 @@
 fn main() {
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
-            "rxdb_desktop_request",
+            "rx_desktop_request",
             "desktop_workspace_path",
             "desktop_workspace_metadata",
             "desktop_update_workspace_metadata",
@@ -16,6 +16,8 @@ fn main() {
             "desktop_save_update",
             "desktop_request_exit",
             "desktop_exit_pending",
+            "desktop_exit_received",
+            "desktop_exit_asking",
             "desktop_resolve_exit",
             "desktop_engine_check_report",
             "desktop_engine_check_activate",

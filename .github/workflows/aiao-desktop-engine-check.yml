@@ -6,9 +6,18 @@ name: Aiao Desktop Engine Check
 # 再核对候选可执行文件内嵌的网页与本次正式构建一致（verify-embedded-web）。macOS 上另跑 WKWebView 存储探针。
 #
 # 这是唯一在 Windows / macOS 上构建 Tauri 候选的 CI。下面的 paths 覆盖会影响候选构建的全部输入：
-# 安装版宿主、正式网页（apps/web 与它的构建脚本 scripts/vivari）、依赖清单与锁文件、Rust 与 Node 版本、
-# WKWebView 探针（scripts/dev/wkwebview、它用的 desktop-server 与 artifact-server、定义 probe-macos-webview 的根 project.json）、
+# 安装版宿主、正式网页（apps/web 与它的构建脚本 scripts/vivari）、依赖清单与锁文件、Rust 工具链、
 # 本文件与它用到的 composite action。main 上每次推送也跑一遍。
+#
+# Windows 上另打一个更新版本的候选，交给 windows-lifecycle：在一台没有构建过的干净 runner 上静默安装，
+# 逐项验收首次断网启动、退出重开、未保存与写入中的退出、运行中拒绝覆盖、中断重试、升级、卸载保留数据与重装
+# （US-010～012）。
+# windows-recovery 在另一台干净 runner 上验收数据迁移与故障：从同机 Edge 里的浏览器版导出备份再导入、坏包、
+# 权限被撤、导入被终止、schema 迁移失败与原地重试、迁移中途被杀、保留后显式恢复、确认删除（US-011、US-012）。
+#
+# macOS 的生命周期验收（macos-lifecycle-acceptance.mjs：中断的复制、首次启动、重开、暂存升级、删除后重装）要再打一个
+# 版本，而 macOS runner 常常紧张，所以并在 macOS 的自检任务末尾，只在手动触发时跑：
+#   gh workflow run aiao-desktop-engine-check.yml --ref <分支> -f platform=macos
 #
 # 不代替安装包的实机安装验收，也不代替人工点击：runner 上没有用户，需要用户激活的三项
 # （指针锁定、新窗口、带激活的剪贴板读取）在 Windows 记为 not-run，在 macOS 用宿主进程内
@@ -16,6 +25,12 @@ name: Aiao Desktop Engine Check
 
 on:
   workflow_dispatch:
+    inputs:
+      platform:
+        description: 只跑哪个平台
+        type: choice
+        options: [all, macos]
+        default: all
   push:
     branches: [main]
   pull_request:
@@ -28,13 +43,13 @@ on:
       - 'scripts/dev/wkwebview/**'
       - 'apps/e2e/src/desktop-server.mjs'
       - 'apps/e2e/src/fixtures/artifact-server.mjs'
-      - 'project.json'
-      - '.nvmrc'
       - 'patches/**'
       - 'package.json'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'nx.json'
+      - 'project.json'
+      - '.nvmrc'
       - 'tsconfig.base.json'
       - 'rust-toolchain.toml'
       - '.gitattributes'
@@ -42,8 +57,10 @@ on:
 permissions:
   contents: read
 
+# 一个并发组里只留一个排队中的运行，后来的会取消先排队的。手动触发按平台另成一组：
+# 否则在 main 上手动只跑 macOS，会顶掉正在排队的推送运行，那次提交的 Windows 就没有验过。
 concurrency:
-  group: aiao-desktop-engine-check-${{ github.ref }}
+  group: aiao-desktop-engine-check-${{ github.event_name }}-${{ inputs.platform || 'all' }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -55,17 +72,16 @@ env:
   NODE_OPTIONS: '--max-old-space-size=6144'
 
 jobs:
-  engine-check:
+  engine-check-windows:
     name: engine-check (${{ matrix.os }})
+    if: ${{ inputs.platform != 'macos' }}
     runs-on: ${{ matrix.os }}
     # Windows 上 Tauri 依赖树冷编译约 20-30 分钟，再加正式网页构建；75 是下界不是余量。
     timeout-minutes: 75
     strategy:
-      # 两个引擎各自独立：一端失败不该掩盖另一端的证据。
-      fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
-    steps:
+        os: [windows-latest]
+    steps: &engine-check-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: tree:0
@@ -123,9 +139,52 @@ jobs:
         run: >-
           node apps/tauri/verify-embedded-web.mjs dist/apps/web/browser apps/tauri/src-tauri/target/debug/build "$EXECUTABLE"
 
+      # 从 Dock 退出时先询问未保存的文稿（US-012 AC#2）。界面经系统辅助功能接口操作，要先给这台一次性 runner
+      # 上的进程授权，所以只在 GitHub 托管的机器上跑，不改真机的授权；同样的写法见 aiao-desktop-voiceover.yml。
+      - name: Quit from the Dock with an unsaved document
+        id: macos-exit
+        if: ${{ !cancelled() && runner.os == 'macOS' && runner.environment == 'github-hosted' && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.locate.outputs.candidate }}
+        run: |
+          set -euo pipefail
+          now=$(date +%s)
+          columns='service,client,client_type,auth_value,auth_reason,auth_version,indirect_object_identifier_type,indirect_object_identifier,flags,last_modified'
+          for db in "$HOME/Library/Application Support/com.apple.TCC/TCC.db" '/Library/Application Support/com.apple.TCC/TCC.db'; do
+            for client in /bin/bash /usr/bin/osascript /opt/hca/hosted-compute-agent /usr/local/opt/runner/provisioner/provisioner "$(which node)"; do
+              for service in kTCCServiceAccessibility kTCCServicePostEvent kTCCServiceScreenCapture; do
+                sudo sqlite3 "$db" "INSERT OR REPLACE INTO access($columns) VALUES('$service','$client',1,2,3,1,NULL,'UNUSED',0,$now);"
+              done
+            done
+          done
+          node apps/tauri/macos-exit-acceptance.mjs "$CANDIDATE" macos-exit
+
+      # 升级验收要两个版本。放在自检之后：它会覆盖 target/debug 下的可执行文件。
+      - name: Build the newer isolated candidate
+        id: newer
+        if: ${{ !cancelled() && runner.os == 'Windows' && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          AIAO_DESKTOP_CANDIDATE_VERSION: 0.1.1
+        run: |
+          set -euo pipefail
+          pnpm exec nx run aiao-desktop-tauri:tauri-candidate --excludeTaskDependencies --output-style=stream -- --isolated
+          mkdir -p windows-candidates
+          cp apps/tauri/src-tauri/target/debug/bundle/nsis/*-setup.exe windows-candidates/
+          cp -r dist/apps/web/browser windows-candidates/web
+
+      - name: Hand the installers to the lifecycle job
+        if: ${{ !cancelled() && steps.newer.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-candidates
+          path: windows-candidates/
+          if-no-files-found: error
+          retention-days: 7
+
       # WKWebView 的存储、跨源隔离、桌面 SQLite 与备份恢复探针（scripts/dev/wkwebview/probe.mjs）：
-      # 用 xcrun swiftc 编一个最小宿主，带时限自动跑完，不需要人操作。页面脚本分段计时，到时报告卡在哪一步：开机 30 秒；
-      # desktop 之后每步 15 秒；backup 之后的操作 20 秒，确认恢复后 130 秒。外层按这些期限留余量兜底；备份恢复另带各阶段计时。
+      # 用 xcrun swiftc 编一个最小宿主，带 30 秒时限自动跑完，不需要人操作。
       - name: WKWebView probes
         if: ${{ !cancelled() && runner.os == 'macOS' && steps.web.outcome == 'success' }}
         shell: bash
@@ -135,11 +194,137 @@ jobs:
             pnpm exec nx run aiao-desktop:probe-macos-webview --output-style=stream -- $mode
           done
 
+      - name: Run the macOS lifecycle
+        id: macos-lifecycle
+        if: >-
+          ${{ !cancelled() && runner.os == 'macOS' && github.event_name == 'workflow_dispatch'
+          && steps.candidate.outcome == 'success' }}
+        shell: bash
+        env:
+          CANDIDATE: ${{ steps.locate.outputs.candidate }}
+          AIAO_DESKTOP_CANDIDATE_VERSION: 0.1.1
+        run: |
+          set -euo pipefail
+          older="$RUNNER_TEMP/older.app"
+          ditto "$CANDIDATE" "$older"
+          pnpm exec nx run aiao-desktop-tauri:tauri-candidate --excludeTaskDependencies --output-style=stream -- --isolated
+          node apps/tauri/macos-lifecycle-acceptance.mjs "$older" "$CANDIDATE" macos-lifecycle
+
+      - name: Upload the macOS lifecycle evidence
+        if: ${{ !cancelled() && steps.macos-lifecycle.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-lifecycle
+          path: macos-lifecycle/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload the quit evidence
+        if: ${{ !cancelled() && steps.macos-exit.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: macos-exit
+          path: macos-exit/
+          # 那一步可能在写证据之前就失败，失败原因看那一步，这里不再多报一个错。
+          if-no-files-found: warn
+          retention-days: 30
+
       - name: Upload the engine check evidence
         if: ${{ !cancelled() && steps.engine.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: engine-check-${{ matrix.os }}
           path: engine-check/
+          if-no-files-found: error
+          retention-days: 30
+
+  # 与 Windows 同一套步骤，拆成两个 job：一端失败或排队（macOS runner 常常紧张）不耽误另一端。
+  engine-check-macos:
+    name: engine-check (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      matrix:
+        os: [macos-latest]
+    steps: *engine-check-steps
+
+  windows-lifecycle:
+    name: windows-lifecycle
+    needs: engine-check-windows
+    # 引擎自检失败不该挡住安装验收；没打出安装器时，下面的下载会失败。
+    if: ${{ !cancelled() && inputs.platform != 'macos' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-candidates
+          path: windows-candidates
+
+      # 断网检查靠出站阻断规则，防火墙关着时规则不生效；验收脚本会再核对一次。
+      - name: Turn on Windows Firewall
+        shell: pwsh
+        run: Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Allow
+
+      - name: Run the installed lifecycle
+        id: lifecycle
+        shell: bash
+        run: |
+          set -euo pipefail
+          product='Aiao Desktop Workspace Test'
+          node apps/tauri/windows-lifecycle-acceptance.mjs \
+            "windows-candidates/${product}_0.1.0_x64-setup.exe" \
+            "windows-candidates/${product}_0.1.1_x64-setup.exe" \
+            windows-candidates/web windows-lifecycle
+
+      - name: Upload the lifecycle evidence
+        if: ${{ !cancelled() && steps.lifecycle.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-lifecycle
+          path: windows-lifecycle/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows-recovery:
+    name: windows-recovery
+    needs: engine-check-windows
+    if: ${{ !cancelled() && inputs.platform != 'macos' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          filter: tree:0
+
+      - uses: ./.github/actions/setup-workspace
+
+      - name: Download the installers
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: windows-candidates
+          path: windows-candidates
+
+      - name: Run the workspace recovery acceptance
+        id: recovery
+        shell: bash
+        run: >-
+          node apps/tauri/windows-recovery-acceptance.mjs
+          "windows-candidates/Aiao Desktop Workspace Test_0.1.1_x64-setup.exe"
+          windows-candidates/web windows-recovery
+
+      - name: Upload the recovery evidence
+        if: ${{ !cancelled() && steps.recovery.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: windows-recovery
+          path: windows-recovery/
           if-no-files-found: error
           retention-days: 30

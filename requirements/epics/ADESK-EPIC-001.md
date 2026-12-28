@@ -23,7 +23,7 @@ Aiao Desktop 作为一个多应用产品管理：Angular 桌面与浏览器冒�
 - [x] 按 D-19 只验收桌面 Chrome，覆盖窄屏与触屏核心交互，写明浏览器范围（[ADESK-US-005](../stories/platform/ADESK-US-005-cross-browser-smoke.md)）。
 - [x] web 单测接入覆盖率门槛并挡住回退（[ADESK-US-006](../stories/platform/ADESK-US-006-web-test-coverage-gate.md)）。
 
-本 Epic 的故事与硬依赖已关闭；PWA 增量按 ADESK-US-009 完成本地正式构建验收，本次没有生产发布。
+本 Epic 的故事与硬依赖已关闭；PWA 增量按 ADESK-US-009 完成本地正式构建验收，当时没有生产发布；2026-12-06 已在两个生产域名上复验断网重载（[记录](../evidence/2026-12-06/web-production-75112ae0-readback.json)）。
 
 - [x] 支持 PWA 安装、离线桌面与保留本地数据的后台更新（[ADESK-US-009](../stories/platform/ADESK-US-009-pwa.md)）。
 - [x] 固定基线对比首屏与开机连库字节，分别拒绝两种体积回退（[ADESK-US-013](../stories/platform/ADESK-US-013-first-load-byte-gate.md)）。

@@ -156,6 +156,7 @@ export interface CodingChoiceSettings {
   readonly model: string | null;
   readonly effort: string | null;
   readonly modelCatalog: (typeof MODEL_CATALOG_STATES)[number];
+  readonly modelCatalogHttpStatus?: number;
 }
 
 function codingChoices(value: unknown): CodingChoiceSettings | null {
@@ -178,7 +179,13 @@ function codingChoices(value: unknown): CodingChoiceSettings | null {
   if (model !== null && !(typeof model === 'string' && models.includes(model))) return null;
   if (effort !== null && !(typeof effort === 'string' && efforts.includes(effort))) return null;
   const modelCatalog = MODEL_CATALOG_STATES.find(status => status === value['modelCatalog']);
-  return modelCatalog ? { models, efforts, model, effort, modelCatalog } : null;
+  if (!modelCatalog) return null;
+  const choices = { models, efforts, model, effort, modelCatalog };
+  const status = value['modelCatalogHttpStatus'];
+  if (modelCatalog !== 'unavailable' || typeof status !== 'number') return choices;
+  return Number.isInteger(status) && status >= 400 && status < 600 ?
+      { ...choices, modelCatalogHttpStatus: status }
+    : choices;
 }
 
 function worktreePathOf(value: unknown): string | null {
@@ -565,14 +572,14 @@ export class CodingSession {
 
   refreshModels(): void {
     const catalog = this.settings()?.modelCatalog;
-    if (!this.ready() || !this.canSubmitToProject() || !catalog || catalog === 'loading') return;
+    if (!this.ready() || this.projectSwitching() || !catalog || catalog === 'loading') return;
     this.send({ kind: 'settings', refreshModels: true });
   }
 
   /** 选择下一个回合使用的模型；null 表示网关默认。只发白名单内网关接受的值。 */
   selectModel(model: string | null): void {
     const choices = this.settings();
-    if (!this.ready() || !this.canSubmitToProject() || !choices) return;
+    if (!this.ready() || this.projectSwitching() || !choices) return;
     if (model !== null && !choices.models.includes(model)) return;
     if (model === choices.model) return;
     this.send({ kind: 'settings', model });
@@ -581,7 +588,7 @@ export class CodingSession {
   /** 选择下一个回合的思考强度；null 表示网关默认。 */
   selectEffort(effort: string | null): void {
     const choices = this.settings();
-    if (!this.ready() || !this.canSubmitToProject() || !choices) return;
+    if (!this.ready() || this.projectSwitching() || !choices) return;
     if (effort !== null && !choices.efforts.includes(effort)) return;
     if (effort === choices.effort) return;
     this.send({ kind: 'settings', effort });
@@ -703,6 +710,12 @@ export class CodingSession {
     if (origin && isLoopbackGatewayOrigin(origin))
       void this.pairing?.clear(targetId ? { targetId, origin } : { port: this.localPort() });
     this.disconnect();
+  }
+
+  targetRemoved(id: string): void {
+    if (this.targetId() !== id) return;
+    this.disconnect();
+    this.selectTarget(null);
   }
 
   disconnect(status: Status = 'disconnected'): void {

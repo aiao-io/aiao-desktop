@@ -104,7 +104,7 @@ describe('CalendarDraftEditor', () => {
     editor.edit({ title: 'Unstored edit' });
     remove.mockRejectedValueOnce(new DOMException('full', 'QuotaExceededError'));
     expect(await editor.remove()).toBe(false);
-    expect(editor.error()).toContain('storage is full');
+    expect(editor.error()).toContain('Storage is full');
     expect(editor.value()?.title).toBe('Unstored edit');
     expect(await editor.remove()).toBe(true);
     expect(remove).toHaveBeenCalledWith(existing);

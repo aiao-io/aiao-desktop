@@ -7,7 +7,7 @@
   [class.out]="phase() === 'out'"
   [hidden]="phase() === 'hidden'"
   (click)="session.unlock()"
-  (keydown.enter)="session.unlock()"
+  (keydown.enter)="$event.preventDefault(); session.unlock()"
   aria-modal="true"
   role="dialog"
   tabindex="-1"
