@@ -313,7 +313,7 @@ it('本机设置展示两个架构的 R2 安装包、默认端口和键盘可达
   expect(links).toHaveLength(2);
   for (const [index, arch] of ['arm64', 'x64'].entries()) {
     const link = links[index];
-    expect(link.href).toBe(`https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-${arch}.dmg`);
+    expect(link.href).toBe(`https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.2/Mica-0.4.2-macos-${arch}.dmg`);
     expect(link.rel).toContain('noreferrer');
     expect(link.target).toBe('_blank');
     expect(link.tabIndex).toBe(0);

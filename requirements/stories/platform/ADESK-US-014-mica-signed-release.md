@@ -5,7 +5,7 @@ status: Backlog
 priority: Low
 epic: ADESK-EPIC-006
 created: 2026-12-28
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [platform, gateway, macos, signing, release]
 dependsOn: [ADESK-US-220]
 capabilities: []
@@ -21,7 +21,9 @@ capabilities: []
 
 现状：打包命令写死了临时签名（[package.mjs](../../../apps/gateway/native/package.mjs)），发布命令只核对摘要，不检查签名（[publish.mjs](../../../apps/gateway/native/publish.mjs)），要靠发布的人自己核对。
 
-2026-12-28 负责人决定：证书优先级低，整条故事排在远程窗口的功能之后做。[D-36](../../decisions.md#d-36远程窗口的范围与授权边界) 的约束不变：本故事完成之前，带远程窗口的 Mica 只供自己试用，不提供给其他用户。
+2026-12-28 负责人决定：证书优先级低，整条故事排在远程窗口的功能之后做。[D-36](../../decisions.md#d-36远程窗口的范围与授权边界) 当时的约束是：本故事完成之前，带远程窗口的 Mica 只供自己试用。
+
+2026-12-29 负责人改定：测试阶段不需要 Apple 开发者证书，带远程窗口的 Mica 用临时签名发布给用户。本故事推迟到正式产品 1.0 之前再议，在那以前发布命令不加签名检查。
 
 ## 范围边界
 
@@ -44,7 +46,7 @@ capabilities: []
 | A    | 发布前检查、本机包提示     | AC#1～AC#4 通过 | ADESK-US-220 阶段 B                          | ⬜   |
 | B    | 正式签名、公证与下载后验收 | AC#5～AC#9 通过 | 阶段 A；Apple Developer Program 与发布用证书 | ⬜   |
 
-阶段 A 不需要证书，但它一上线，临时签名的安装包就都发不出去了，所以两个阶段连着做，不提前单独合入。已经公开的 0.4.0 不受影响。
+阶段 A 不需要证书，但它一上线，临时签名的安装包就都发不出去了，所以两个阶段连着做，不提前单独合入。已经公开的测试版不受影响。
 
 ## 验收标准
 

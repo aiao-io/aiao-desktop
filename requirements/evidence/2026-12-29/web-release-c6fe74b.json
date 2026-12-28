@@ -1,0 +1,321 @@
+{
+  "date": "2026-12-29",
+  "story": "ADESK-US-003",
+  "source": "c6fe74b",
+  "deployment": {
+    "id": "d18b8dc9-02b9-48b0-8ea0-6b4833be315c",
+    "url": "https://d18b8dc9.aiao-desktop.pages.dev",
+    "branch": "main",
+    "uploaded": "2026-12-29 03:31–03:33（+08:00）",
+    "preview": "没有先发预览"
+  },
+  "artifact": {
+    "inventorySha256": "197d917f9729dce59b587fba9ad78dc4e44ffc4fbc38e8f7612727cf5a7d31a5",
+    "files": 669,
+    "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7"
+  },
+  "rollback": {
+    "id": "610065ff-7605-4e5d-9ade-a2d2e44f9a43",
+    "source": "ee2e008",
+    "indexSha256": "b47a2fa041ac124d8536c1c50510fe833d1ce3d3def89a91155f479a56285e59",
+    "preflight": "上传前 3 个地址都匹配"
+  },
+  "readback": {
+    "https://d18b8dc9.aiao-desktop.pages.dev": "667 个文件一致",
+    "https://aiao-desktop.pages.dev": "3 个文件一致",
+    "https://desktop.aiao.io": "3 个文件一致",
+    "headers": "均带托管响应头"
+  },
+  "launchLatency": {
+    "product": "aiao-desktop-web",
+    "date": "2026-12-28T19:31:15.076Z",
+    "browser": "160.0.8195.19",
+    "os": [
+      "darwin",
+      "27.3.0",
+      "arm64",
+      "Apple M1 Max"
+    ],
+    "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+    "artifact": {
+      "files": 669,
+      "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+      "inventorySha256": "197d917f9729dce59b587fba9ad78dc4e44ffc4fbc38e8f7612727cf5a7d31a5"
+    },
+    "contentEncoding": "br",
+    "coldNetwork": {
+      "latency": 30,
+      "downloadThroughput": 1250000,
+      "uploadThroughput": 1250000,
+      "offline": false
+    },
+    "method": "30 new contexts with cache disabled, no boot animation, navigationStart to visible Finder contents and Dock. 30 warm Calculator launches on the same desktop, from Dock pointerdown to first observation of visible display. GPU disabled.",
+    "coldMs": [
+      2791,
+      2691,
+      2685,
+      2691,
+      2681,
+      2676,
+      2697,
+      2692,
+      2654,
+      2679,
+      2724,
+      2720,
+      2712,
+      2741,
+      2818,
+      2670,
+      2692,
+      2677,
+      2687,
+      2800,
+      2699,
+      2694,
+      2687,
+      2746,
+      2752,
+      2717,
+      2659,
+      2681,
+      2693,
+      2685
+    ],
+    "warmMs": [
+      54,
+      55,
+      53,
+      68,
+      52,
+      52,
+      53,
+      55,
+      53,
+      52,
+      53,
+      55,
+      51,
+      53,
+      55,
+      54,
+      54,
+      55,
+      55,
+      53,
+      56,
+      53,
+      56,
+      55,
+      56,
+      53,
+      52,
+      54,
+      50,
+      55
+    ],
+    "p95Ms": {
+      "cold": 2800,
+      "warm": 56
+    },
+    "coldBudgetMs": 3000,
+    "coldBudgetPassed": true
+  },
+  "acceptance": [
+    {
+      "format": "aiao-desktop.verify-domains",
+      "version": 2,
+      "measuredAt": "2026-12-28T19:33:52.620Z",
+      "source": "c6fe74b+workspace",
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "node": "v26.13.1",
+        "headless": true,
+        "chromium": "160.0.8195.19"
+      },
+      "mode": "live",
+      "expectedIndexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+      "entries": [
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+          "problems": []
+        }
+      ],
+      "storage": {
+        "legacy": {
+          "fileSha256": "0c62cf47b609aab773f0ade5f3e28eb5e82e34d75bf0110d65a337829acf7a46",
+          "accent": "green",
+          "checks": {
+            "ownsFolder": true,
+            "ownsFileBody": true,
+            "ownsNote": true,
+            "ownsPreference": true,
+            "excludesOtherFolder": true,
+            "excludesOtherFile": true,
+            "excludesOtherNote": true
+          }
+        },
+        "custom": {
+          "fileSha256": "6e1711dfc3bec2c186c0374e5a674f4ddb4104bfd4c8ce1640d059bd86ae1ea9",
+          "accent": "purple",
+          "checks": {
+            "ownsFolder": true,
+            "ownsFileBody": true,
+            "ownsNote": true,
+            "ownsPreference": true,
+            "excludesOtherFolder": true,
+            "excludesOtherFile": true,
+            "excludesOtherNote": true
+          }
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-28T19:33:52.619Z",
+      "source": {
+        "sha": "c6fe74b0026fc85940f60a8e8d133cc25a6bc638",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://aiao-desktop.pages.dev",
+      "expectedIndexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 4026,
+        "terminalRunningMs": 5945,
+        "reopenReadyMs": 1643
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://aiao-desktop.pages.dev/?boot=0",
+        "requestedOrigin": "https://aiao-desktop.pages.dev",
+        "actualOrigin": "https://aiao-desktop.pages.dev",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+        "problems": []
+      },
+      "status": "passed"
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-28T19:33:52.619Z",
+      "source": {
+        "sha": "c6fe74b0026fc85940f60a8e8d133cc25a6bc638",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://desktop.aiao.io",
+      "expectedIndexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 4029,
+        "terminalRunningMs": 5968,
+        "reopenReadyMs": 1675
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://desktop.aiao.io/?boot=0",
+        "requestedOrigin": "https://desktop.aiao.io",
+        "actualOrigin": "https://desktop.aiao.io",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "b46fa72da9168fec17dec60dd30518308a745bdb15022d561d981481fa1a10b7",
+        "problems": []
+      },
+      "status": "passed"
+    }
+  ]
+}

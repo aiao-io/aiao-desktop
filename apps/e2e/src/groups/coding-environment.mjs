@@ -225,7 +225,7 @@ export async function checkCodingModelsAccessibility({ page, helpers, origin }) 
       await expect(link).toBeFocused();
       await expect(link).toHaveAttribute(
         'href',
-        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-${arch}.dmg`
+        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.2/Mica-0.4.2-macos-${arch}.dmg`
       );
       await page.keyboard.press('Tab');
     }

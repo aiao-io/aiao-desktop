@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-26
-updated: 2026-12-28
+updated: 2026-12-29
 tags: [application, remote, screen, gateway, macos]
 dependsOn: [ADESK-US-210, ADESK-US-213, ADESK-US-221]
 capabilities: []
@@ -118,9 +118,9 @@ capabilities: []
 - AC#7：正在看时真实锁屏一次，再解锁。最小化、关闭、退出应用，以及锁屏时打开窗口已实测。
 - AC#10：在负载正常的机器上重测。
 
-提供给用户之前还有两件事，都不是写代码：
+发布时要处理的两件事，都不是写代码：
 
-- **签名**：Mica 的安装包必须先用 Apple 开发者证书签名并公证（[D-36](../../decisions.md#d-36远程窗口的范围与授权边界)）。现在的打包命令只做临时签名，发布脚本不会拦，由发布的人核对。由 [ADESK-US-014](../platform/ADESK-US-014-mica-signed-release.md) 承接，按负责人 2026-12-28 的决定排在阶段 B 之后，不影响本故事的开发与验收。
+- **签名**：测试阶段不需要（负责人 2026-12-29 改定，见 [D-36](../../decisions.md#d-36远程窗口的范围与授权边界)），阶段 A 已随临时签名的 Mica 0.4.2 发布。Apple 开发者证书签名与公证等正式产品 1.0 再议，由 [ADESK-US-014](../platform/ADESK-US-014-mica-signed-release.md) 承接。
 - **网页版的发布说明**：这次升了数据版本，升级后不能退回旧版使用，旧备份也不能恢复到新版，见 [ADESK-US-106](../desktop/ADESK-US-106-database-upgrade-path.md#2026-12-26-远程窗口能力)。
 
 ## 阶段 B 开工前的原型

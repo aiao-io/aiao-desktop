@@ -13,7 +13,7 @@
 5. **[桌面小组件管理](stories/desktop/ADESK-US-216-desktop-widgets.md)**：已完成右键移除、编辑模式、换序和配置持久化；验收见故事与[台账](verification-report.md)。
 6. **[ADESK-US-133 本地模型聊天](stories/desktop/ADESK-US-133-local-chat.md)**：`main-RPPY4NCI.js` 已复验桌面 Chrome 四个真实 WebGPU 模型的加载与生成、缓存重开和缺失缓存负例。[完整取证](evidence/2026-12-06/local-chat-webgpu-maps-streamline.json)。结论只适用于该正式 Web 产物，不代替原生 WebView 或整机断网。
 7. **[ADESK-US-219 远程文件管理](stories/application/ADESK-US-219-remote-files.md)**：2026-12-14 按设计稿 Q1～Q8 拍板立项（[D-35](decisions.md#d-35远程文件管理的协议与授权边界)）。阶段 A 本机档（网关授权目录与裁决、索引游标、浏览预览、复制到本地与远程内复制）2026-12-14 已通过，阶段 B 的上传与整理同日在本机档跑通，依赖 [ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md) 阶段 A 的目标登记与连接底座；阶段 B 的上传、整理与局域网延迟与 US-213/214/215 的异机验收一起排。
-8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）代码已完成，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。往后的顺序见[远程窗口与网关](#远程窗口与网关2026-12-28)。
+8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）已随 Mica 0.4.2 测试版发布，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。往后的顺序见[远程窗口与网关](#远程窗口与网关2026-12-28)。
 
 后续 overlay 修复产物 `main-UOEFY5E5.js` 已通过[本机双域隔离、线上 Aiao Code 嵌入、字节门禁与发布 dry-run](evidence/2026-12-05/web-release-overlay-preflight.json)。同指纹的[独立 Brotli 冷启动](evidence/2026-12-05/launch-latency-overlay-candidate.json) P95 2973 ms（30 次），通过 3000 ms 门槛；[产品聚合门禁](evidence/2026-12-05/product-verify-overlay.json)在 US-214 AC#14 失败，未发布。修复 Git 提交与快照字节读取竞争后，[聚合重跑](evidence/2026-12-05/product-verify-overlay-race.json)中 US-214 AC#14 与宿主页 5/5 通过；全量仍因真实 Docker 终端用例在发送首条命令时失败而未通过。只读复验确认既有生产版在普通 HTTP 下与已发布摘要一致，但 Chromium 收到的自定义域入口仍被改写。[复验证据](evidence/2026-12-05/web-release-production-edge-recheck.json)；[发布说明](../README.md#发布)登记了只排除此域名、先验旧版再发新版的顺序。
 
@@ -29,7 +29,7 @@
 
 ## 远程窗口与网关（2026-12-28）
 
-目标是在一台 Mac 上看到并操作另一台 Mac 的应用窗口。先收好两个未合并的分支，再做跨机配对和鼠标键盘。正式签名优先级低，放在最后。
+目标是在一台 Mac 上看到并操作另一台 Mac 的应用窗口。先收好两个未合并的分支，再做跨机配对和鼠标键盘。正式签名等正式产品 1.0 再议，放在最后。
 
 | 顺序 | 工作                                                                                                                           | 依赖                                                        |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -43,7 +43,7 @@
 
 - 第 3 项的结论会决定第 5 项怎么采集画面，做不到时先改验收标准，不直接开工。
 - 第 3、4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
-- 第 7 项完成之前，带远程窗口的 Mica 只供自己试用，不提供给其他用户（[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
+- 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
 - 经 Tailscale 跨网络连接还没有决定，留在[后续方向](future-requirements.md#候选方向)，不在这个顺序里。
 
 ## 自动完成增量（2026-11-17）

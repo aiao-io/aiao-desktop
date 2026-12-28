@@ -209,7 +209,7 @@ export const CODING_EN = {
   'apps.coding.gatewayConfirm': 'Review in Mica',
   'apps.coding.gatewayBaseError': 'Use HTTPS or local HTTP without credentials, query parameters or a fragment.',
   'apps.coding.gatewaySteps':
-    'Check About This Mac for your chip. Open the DMG and drag Mica to Applications. Mica reuses compatible local versions of Node.js and Claude Code and downloads only missing components (up to 175 MiB). It then checks for a local Claude Console sign-in. If unavailable, enter an API key in Mica. Switch methods before starting the service. Claude.ai subscriptions do not cover API usage. Return here and enter the port and one-time code within 60 seconds. Keep Mica open.',
+    'Check About This Mac for your chip. Open the DMG and drag Mica to Applications. Mica reuses compatible local versions of Node.js and Claude Code and downloads only missing components (up to 185 MiB). It then checks for a local Claude Console sign-in. If unavailable, enter an API key in Mica. Switch methods before starting the service. Claude.ai subscriptions do not cover API usage. Return here and enter the port and one-time code within 60 seconds. Keep Mica open.',
   'apps.coding.code': 'Pairing code',
   'apps.coding.savedRuntimes': 'Saved runtimes',
   'apps.coding.catalogUnavailable': 'Model catalog unavailable for this gateway.',
@@ -490,7 +490,7 @@ export const CODING_ZH = {
   'apps.coding.gatewayConfirm': '在 Mica 中确认',
   'apps.coding.gatewayBaseError': '请使用 HTTPS 或本机 HTTP 地址，不要包含账号、密码、查询参数或片段。',
   'apps.coding.gatewaySteps':
-    '在「关于本机」查看芯片类型。打开 DMG，将 Mica 拖入「应用程序」。首次启动会复用兼容的本机 Node.js 和 Claude Code，只下载缺少的组件（最多约 175 MiB）。随后检测本机 Claude Console 登录，未检测到时请在 Mica 填写 API Key。启动前可切换认证方式。Claude.ai 订阅不含 API 用量。回到这里，填写 Mica 显示的端口和一次性配对码，在 60 秒内连接。使用时请保持 Mica 开启。',
+    '在「关于本机」查看芯片类型。打开 DMG，将 Mica 拖入「应用程序」。首次启动会复用兼容的本机 Node.js 和 Claude Code，只下载缺少的组件（最多约 185 MiB）。随后检测本机 Claude Console 登录，未检测到时请在 Mica 填写 API Key。启动前可切换认证方式。Claude.ai 订阅不含 API 用量。回到这里，填写 Mica 显示的端口和一次性配对码，在 60 秒内连接。使用时请保持 Mica 开启。',
   'apps.coding.code': '配对码',
   'apps.coding.savedRuntimes': '已保存的运行时',
   'apps.coding.catalogUnavailable': '此网关未提供接口模型目录。',

@@ -5,7 +5,7 @@ import { Input } from '@ui-sdk/angular/input';
 import { useCodingI18n } from '../../i18n/coding-catalog';
 import { isLoopbackGatewayOrigin } from '../../services/remote-targets';
 
-const release = 'https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.0/Mica-0.4.0-macos-';
+const release = 'https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.2/Mica-0.4.2-macos-';
 
 function configurationLink(value: string): string | null {
   const url = URL.parse(value);

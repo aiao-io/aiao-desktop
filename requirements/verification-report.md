@@ -1,5 +1,24 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-29 US-213 / US-220 Mica 0.4.2 发布
+
+从 `c6fe74b` 打包，`native-publish` 已把两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.4.2/SHA256SUMS) 发布到 `aiao-gateway-downloads/v0.4.2/`，从公开地址回读一致，保留 0.4.0。这是第一个带远程窗口（本机，只看）、模型检查和下载换源的公开版本。只有 ad-hoc 签名，未经 Apple 公证：负责人当天决定测试阶段不需要开发者证书（[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
+
+| macOS 安装包 |   字节数 | SHA-256                                                            |   额外下载 |
+| ------------ | -------: | ------------------------------------------------------------------ | ---------: |
+| Apple 芯片   | 10240661 | `e7066a9f608746e54eb71d2ee57a3735cc6a1b5bef7a393efc44160149584446` | 182.36 MiB |
+| Intel        |  9678381 | `759fc75b78f164b51c88ea78baa9a3a7abba751da2bbcc9688e9aa78c8a3e8fe` | 183.48 MiB |
+
+- **通过**：`native-test` 8 项。Apple 芯片上 `MICA_CHECK_DOWNLOADS=1` 的 `native-smoke` 从空缓存实测官方源、npmmirror 和华为云，并完成签名、配对和模型替身对话。桌面新链接的单测与 Chromium `a11y`、`coding-environment`、`external-content` 三组。
+- **失败过一次**：发布命令里的 `native-smoke` 与网页构建同时跑时超过 120 秒时限，没有上传；单独重跑通过。
+- **没有验**：Intel 包只在 Rosetta 下启动过采集程序、Node 与 Claude Code，没有在 Intel Mac 上安装。没有在打包后的 Mica 里真实授予屏幕录制权限。不走代理的国内网络没有测速。
+
+[证据](evidence/2026-12-29/mica-0.4.2.json)
+
+## 2026-12-29 网页版发布 `c6fe74b`
+
+03:31 直接发到生产，没有先发预览。部署 `d18b8dc9-02b9-48b0-8ea0-6b4833be315c`，完整产物摘要 `197d917f…`，入口摘要 `b46fa72d…`。上传前预检、上传后对账、双域名数据隔离和两个域名的线上 Aiao Code 都通过，冷启动 P95 2800 ms。回滚点 `610065ff`（`ee2e008`）。[发布记录](plans/2026-12-29-web-release.md) · [证据](evidence/2026-12-29/web-release-c6fe74b.json)
+
 ## 2026-12-28 US-213 Mica 下载换源
 
 Mica 首次启动下载 Node.js 和 Claude Code 时，系统时区在中国大陆先用 npmmirror 和华为云，其他地区先用官方源；太慢或中断就换源，接着已下载的部分继续。代码已完成，还没有打包发布，已公开的 0.4.0 仍只用官方源。

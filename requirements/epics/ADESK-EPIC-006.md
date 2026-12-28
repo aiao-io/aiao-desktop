@@ -25,7 +25,7 @@ Aiao Desktop 作为本地控制面和仿真显示面，让用户在当前桌面�
 - [ ] 在桌面浏览、预览、复制与整理授权远程目录里的文件（[ADESK-US-219](../stories/application/ADESK-US-219-remote-files.md)）。
 - [ ] 经被控端本人限时开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)），画面异常时能查看并复制诊断信息（[ADESK-US-222](../stories/application/ADESK-US-222-remote-window-diagnostics.md)）。
 - [ ] 两台电脑之间能手动输入短配对码完成配对，桌面来源默认受限（[ADESK-US-221](../stories/application/ADESK-US-221-gateway-pairing-code.md)）。
-- [ ] 提供给用户的 Mica 安装包都经过正式签名与公证，不合格的包发不出来（[ADESK-US-014](../stories/platform/ADESK-US-014-mica-signed-release.md)）。
+- [ ] 正式产品 1.0 起，提供给用户的 Mica 安装包都经过正式签名与公证，不合格的包发不出来（[ADESK-US-014](../stories/platform/ADESK-US-014-mica-signed-release.md)）。
 
 ## 故事
 
