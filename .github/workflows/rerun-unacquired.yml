@@ -1,0 +1,63 @@
+name: Rerun unacquired jobs
+
+# GitHub 的 macOS arm64 runner 紧张时，Engine Check 的 macOS 任务会排队十几分钟到一个多小时后被 GitHub 放弃：
+# 一步都没跑，任务记为 cancelled、整次运行标红，注解是「The job was not acquired by Runner of type hosted …」。
+# 这不是提交的问题，重新排队即可，由本文件代劳。
+#
+# 只认这一种情况：没有成功的任务必须全部是「没分配到 runner」；只要有一个真的跑失败、超时或被人取消，就保持标红，
+# 不重试（与 ci.yml 的「冒烟与各检查组一律不重试」一致）。main 上已有更新的提交时也不补跑：那次推送会自己验，
+# 而并发组里只留一个排队中的运行，补跑旧提交可能把它顶掉。
+#
+# 每次只补一个任务，最多三次；补跑结束会再触发本文件。workflow_run 只用默认分支上的版本，改动合入 main 后才生效。
+
+on:
+  workflow_run:
+    workflows: [Aiao Desktop Engine Check]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  checks: read
+  contents: read
+
+jobs:
+  rerun:
+    if: >-
+      ${{ github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion != 'success'
+      && github.event.workflow_run.run_attempt <= 3 }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Queue the job again if no runner picked it up
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$REPO/commits/main" --jq .sha)
+          if [ "$latest" != "$HEAD_SHA" ]; then
+            echo "main has moved on to $latest; leaving $HEAD_SHA alone."
+            exit 0
+          fi
+          unsuccessful=$(gh api "repos/$REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+          if [ -z "$unsuccessful" ]; then
+            echo 'No unsuccessful job.'
+            exit 0
+          fi
+          for job in $unsuccessful; do
+            unacquired=$(gh api "repos/$REPO/check-runs/$job/annotations" \
+              --jq 'any(.[]; .message | startswith("The job was not acquired by Runner"))')
+            if [ "$unacquired" != true ]; then
+              echo "Job $job did not fail for lack of a runner; leaving the run as it is."
+              exit 0
+            fi
+          done
+          job=${unsuccessful%%$'\n'*}
+          gh api --method POST "repos/$REPO/actions/jobs/$job/rerun" --silent
+          echo "Queued job $job again after attempt $ATTEMPT." | tee -a "$GITHUB_STEP_SUMMARY"
