@@ -209,14 +209,18 @@ async function backupProbe(run, temp) {
 const temp = await mkdtemp(join(tmpdir(), 'adesk-webview-'));
 const binary = join(temp, 'probe');
 const id = randomUUID();
+// 外层兜底不能抢在页面报告超时前杀进程。恢复前后各有一次开机和界面操作，中间只恢复一次。
+const RUN_BACKSTOP_MS = 2 * (30_000 + 45_000) + 10_000;
+const RESTORE_BACKSTOP_MS = 2 * (30_000 + 20_000) + 130_000 + 10_000;
 /** 每次运行的耗时（毫秒），随结果输出，和 runner 的整体速度（同一 run 里 cargo 等步骤的耗时）对照。 */
 const durations = [];
 const run = async (url, ...scripts) => {
+  const timeout = scripts.at(-1) === 'restore' ? RESTORE_BACKSTOP_MS : RUN_BACKSTOP_MS;
   const started = Date.now();
-  // 进程开始时刻随 URL 传给页面脚本：恢复后的重载页据此在外层 30 秒时限之前报告（URL 在重载时保留）。
+  // 进程开始时刻随 URL 传给页面脚本，作恢复计时的零点（URL 在重载时保留）。
   const probed = `${url}${url.includes('?') ? '&' : '?'}probeStart=${started}`;
   try {
-    const { stdout } = await execute(binary, [probed, id, html, ...scripts], { timeout: 30000 });
+    const { stdout } = await execute(binary, [probed, id, html, ...scripts], { timeout });
     return JSON.parse(stdout);
   } finally {
     durations.push({ url: url.replace(/^[a-z]+:\/\/[^/]+/, ''), ms: Date.now() - started });
@@ -239,6 +243,9 @@ try {
         durations
       })
     );
+  } catch (error) {
+    console.error(JSON.stringify({ durations }));
+    throw error;
   } finally {
     await execute(binary, ['cleanup', id], { timeout: 30000 });
   }

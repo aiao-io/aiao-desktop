@@ -5,13 +5,15 @@
       language: document.documentElement.lang,
       ...details
     });
-  const params = new URL(location.href).searchParams;
-  // 期限与 360cc87 相同：每次页面加载 20 秒（含开机）。另外不越过进程级的 28 秒（probe.mjs 外层 30 秒时限之前），
-  // 恢复后的重载页在这之前也能自己报告，而不是被外层一声不响地杀掉。
-  const probeStart = Number(params.get('probeStart')) || Date.now();
-  const deadline = Math.min(performance.now() + 20000, performance.now() + (probeStart + 28000 - Date.now()));
+  const BOOT_MS = 30_000;
+  const ACTION_MS = 20_000;
+  // 确认后单独计时：恢复 Worker 自身有 120 秒，另留 10 秒给校验、切换和重载。
+  const RESTORE_MS = 130_000;
+  let startedAt = null;
   const zh = navigator.language.startsWith('zh');
-  // 恢复计时：各事件距进程开始的毫秒数，存进 sessionStorage，恢复后的重载页接着记，报告时一并带上。
+  const params = new URL(location.href).searchParams;
+  // 恢复计时：各事件距进程开始的毫秒数，存进 sessionStorage，恢复后的重载页接着记，报告时一并带上。只作诊断，不参与期限。
+  const probeStart = Number(params.get('probeStart')) || Date.now();
   const TIMELINE = `aiao-probe-timeline:${probeStart}`;
   const timeline = JSON.parse(sessionStorage.getItem(TIMELINE) ?? '[]');
   const mark = (event, detail) => {
@@ -55,7 +57,8 @@
       const confirm = confirmation();
       const button = confirm?.querySelector('.pri');
       if (!confirm?.textContent.includes(restoreFrom) || !button || button.disabled) return;
-      step = 'wait';
+      step = 'restoring';
+      startedAt = performance.now();
       mark('confirm');
       button.click();
     }
@@ -70,12 +73,28 @@
   }
 
   globalThis.__aiaoNativeDesktopProbe = () => {
+    const now = performance.now();
     if (finderReady()) mark('finder');
-    if (performance.now() >= deadline) {
+    if (startedAt === null && finderReady()) startedAt = now;
+    if (startedAt === null) {
+      if (now >= BOOT_MS)
+        report({
+          completed: false,
+          step,
+          booting: true,
+          reload,
+          title: document.title,
+          timeline: timelineReport()
+        });
+      return;
+    }
+    const timeoutMs = step === 'restoring' ? RESTORE_MS : ACTION_MS;
+    if (now - startedAt >= timeoutMs) {
       report({
         completed: false,
         step,
-        booting: !finderReady(),
+        elapsedMs: Math.round(now - startedAt),
+        timeoutMs,
         status: document.querySelector(`${panel} [role="status"]`)?.textContent,
         timeline: timelineReport()
       });
@@ -111,6 +130,12 @@
     if (restoreFrom) restore();
     const error = document.querySelector(`${panel} [role="alert"]`);
     if (error?.textContent)
-      report({ completed: false, step, confirmationVisible: Boolean(confirmation()), error: error.textContent.trim() });
+      report({
+        completed: false,
+        step,
+        confirmationVisible: Boolean(confirmation()),
+        error: error.textContent.trim(),
+        timeline: timelineReport()
+      });
   };
 })();
