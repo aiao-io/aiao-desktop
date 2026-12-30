@@ -609,7 +609,7 @@ test('中文界面只用键盘打开、保存、处理冲突和提交；终端�
 
   /* 暂存并提交。 */
   const message = ide.frame.getByRole('textbox', { name: '提交说明' });
-  /* 从命令面板打开：Linux 和 Windows 上焦点在编辑器里时，Ctrl+Shift+G 会被编辑器当成「查找上一个」。 */
+  /* 从命令面板打开：焦点在编辑器里时，⌘ / Ctrl + Shift + G 会被编辑器当成「查找上一个」。 */
   const openChanges = async () => {
     /* 保存以后编辑器在后台生成预览，这时不接受别的命令。 */
     await expect(ide.frame.locator('[data-action="refresh-tree"]').first()).toBeEnabled();

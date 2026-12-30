@@ -1,0 +1,70 @@
+{
+  "date": "2026-12-30",
+  "stories": [
+    "ADESK-US-210",
+    "ADESK-US-220",
+    "ADESK-US-223",
+    "ADESK-US-226",
+    "ADESK-US-227",
+    "ADESK-US-228"
+  ],
+  "version": "0.7.0",
+  "source": "61911a3",
+  "signature": "adhoc，未经 Apple 公证",
+  "installers": {
+    "arm64": {
+      "url": "https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-arm64.dmg",
+      "bytes": 10520122,
+      "sha256": "02e8236c648dbe1f3d2ba815a17cb20f41574d462b1938130d2ffdb3cd5372d1",
+      "components": {
+        "node": {
+          "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-arm64.tar.xz",
+          "member": "node-v26.13.0-darwin-arm64/bin/node",
+          "version": "26.13.0",
+          "size": 30647096,
+          "sha256": "6f5b3187d9df9fc007e881167905bc7d69ad26450ddc377c83d63256a2495b6e",
+          "executable": "533bd644c5ae0e0ea3a80e433aad16b817447ccba1e1eea701875eac80cb75d4"
+        },
+        "claude": {
+          "url": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-arm64/-/claude-agent-sdk-darwin-arm64-0.3.358.tgz",
+          "member": "package/claude",
+          "version": "2.1.358",
+          "size": 160566731,
+          "sha256": "06375a25979831f5f7e7c55174856a2370bbc6d8a830302b94e0e3cc64f3c511",
+          "executable": "82c0947e258f28cc8531d6d37fb367f06f2731c9bc06368a54038250c34b8d89"
+        }
+      }
+    },
+    "x64": {
+      "url": "https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-x64.dmg",
+      "bytes": 9195011,
+      "sha256": "080804b891e739f8bc475e79805280f507a61ecf5fff9b79c6ace170d9973303",
+      "components": {
+        "node": {
+          "url": "https://nodejs.org/dist/v26.13.0/node-v26.13.0-darwin-x64.tar.xz",
+          "member": "node-v26.13.0-darwin-x64/bin/node",
+          "version": "26.13.0",
+          "size": 32721776,
+          "sha256": "8bd636bc981a92e1ab930c02340eece2076eb1aaf94d14e421cdeeddc1292298",
+          "executable": "d5891b4336441138426c7cb3920d3b140f4dde1c3dfb3d7152873941e65a3b05"
+        },
+        "claude": {
+          "url": "https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk-darwin-x64/-/claude-agent-sdk-darwin-x64-0.3.358.tgz",
+          "member": "package/claude",
+          "version": "2.1.358",
+          "size": 159668842,
+          "sha256": "7d99909cc047bda9e62109744a2c26793bc30a35a70a49d6766901db96235719",
+          "executable": "eecc86ad5372e942031159798bd6a37d2652a57fc750fabde95469ee72310870"
+        }
+      }
+    }
+  },
+  "checks": {
+    "native-test": "8 项通过，1 项忽略（mounted_runtime，由 native-smoke 运行）",
+    "native-smoke（MICA_CHECK_DOWNLOADS=1，Apple 芯片）": "通过：空缓存从各下载源实测，169 秒",
+    "native-smoke（发布命令内，单独运行）": "通过",
+    "CI": "PR #57 的 9 项检查全部通过，合并后的代码与它一致",
+    "Intel 包": "没有在 Intel Mac 上安装",
+    "R2 回读": "3 个对象大小与 SHA-256 一致"
+  }
+}

@@ -42,7 +42,7 @@ AIAO_VSCODE_DIST=<aiao-vscode>/apps/aiao-vscode/dist/browser \
 - Aiao Code 的状态栏写着「已保存在此浏览器」，对远程文件夹不准确；内容其实已经写到远程。
 - 项目里没有网页入口时，Aiao Code 每次保存后会在问题面板报「不支持的项目路径」。这是它的预览报的，不影响保存。
 - Aiao Code 的「导出文件」最大 512 KiB，更大的编辑内容不能另存到别处。
-- Windows 和 Linux 上，焦点在编辑器里时按 `Ctrl+Shift+G` 打不开源代码管理，会打开编辑器的查找框。可以按 `Ctrl+Shift+P`，在命令面板里选「查看: 源代码管理」。macOS 上按 `Control+Shift+G` 正常。
+- 焦点在编辑器里时，按 `⌘ / Ctrl + Shift + G` 打不开源代码管理，会打开编辑器的查找框；`⌘ / Ctrl + Shift + M` 也打不开问题面板。可以按 `⌘ / Ctrl + Shift + P`，在命令面板里选「查看: 源代码管理」；macOS 上按 `Control + Shift + G` 也行。修复在 [aiao-vscode #29](https://github.com/aiao-io/aiao-vscode/pull/29)，等合并和发布。
 
 ### 接近上限的项目
 

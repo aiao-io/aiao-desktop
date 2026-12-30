@@ -13,7 +13,7 @@
 5. **[桌面小组件管理](stories/desktop/ADESK-US-216-desktop-widgets.md)**：已完成右键移除、编辑模式、换序和配置持久化；验收见故事与[台账](verification-report.md)。
 6. **[ADESK-US-133 本地模型聊天](stories/desktop/ADESK-US-133-local-chat.md)**：`main-RPPY4NCI.js` 已复验桌面 Chrome 四个真实 WebGPU 模型的加载与生成、缓存重开和缺失缓存负例。[完整取证](evidence/2026-12-06/local-chat-webgpu-maps-streamline.json)。结论只适用于该正式 Web 产物，不代替原生 WebView 或整机断网。
 7. **[ADESK-US-219 远程文件夹](stories/application/ADESK-US-219-remote-files.md)**：2026-12-30 重新设计，本机档已完成并取代原来的「远程文件」应用，结果见[验收记录](plans/ADESK-US-219-evidence.md)。后续顺序见[远程文件夹](#远程文件夹2026-12-30)。
-8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）已随 Mica 0.4.2 测试版发布，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。阶段 B（本机，可操作）代码已完成，随 Mica 0.6.0 提供。往后的顺序见[远程窗口与网关](#远程窗口与网关2026-12-28)。
+8. **[ADESK-US-220 远程窗口](stories/application/ADESK-US-220-remote-window.md)**：2026-12-26 立项，范围与授权边界见 [D-36](decisions.md#d-36远程窗口的范围与授权边界)。阶段 A（本机，只看）已随 Mica 0.4.2 测试版发布，还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。阶段 B（本机，可操作）代码已完成，已随 Mica 0.7.0 测试版发布。往后的顺序见[远程窗口与网关](#远程窗口与网关2026-12-28)。
 
 后续 overlay 修复产物 `main-UOEFY5E5.js` 已通过[本机双域隔离、线上 Aiao Code 嵌入、字节门禁与发布 dry-run](evidence/2026-12-05/web-release-overlay-preflight.json)。同指纹的[独立 Brotli 冷启动](evidence/2026-12-05/launch-latency-overlay-candidate.json) P95 2973 ms（30 次），通过 3000 ms 门槛；[产品聚合门禁](evidence/2026-12-05/product-verify-overlay.json)在 US-214 AC#14 失败，未发布。修复 Git 提交与快照字节读取竞争后，[聚合重跑](evidence/2026-12-05/product-verify-overlay-race.json)中 US-214 AC#14 与宿主页 5/5 通过；全量仍因真实 Docker 终端用例在发送首条命令时失败而未通过。只读复验确认既有生产版在普通 HTTP 下与已发布摘要一致，但 Chromium 收到的自定义域入口仍被改写。[复验证据](evidence/2026-12-05/web-release-production-edge-recheck.json)；[发布说明](../README.md#发布)登记了只排除此域名、先验旧版再发新版的顺序。
 
@@ -58,7 +58,7 @@
 | 6    | [ADESK-US-222 画面信息与诊断复制](stories/application/ADESK-US-222-remote-window-diagnostics.md)                                                                                        | 第 1、5 项                                            |
 | 7    | [ADESK-US-014 Mica 安装包的正式签名与发布检查](stories/platform/ADESK-US-014-mica-signed-release.md)                                                                                    | 第 5 项；Apple Developer Program 与证书               |
 
-- [ADESK-US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md)（2026-12-30 负责人试用后要求）插在第 4 项之前，代码已完成：配对一次以后自动连接，按图标打开应用，重做 Mica 的界面。随 Mica 0.7.0 提供，待发布。
+- [ADESK-US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md)（2026-12-30 负责人试用后要求）插在第 4 项之前，代码已完成：配对一次以后自动连接，按图标打开应用，重做 Mica 的界面。已随 Mica 0.7.0 测试版发布。
 - 第 4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
 - 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
 - 经 Tailscale 跨网络连接还没有决定，留在[后续方向](future-requirements.md#候选方向)，不在这个顺序里。
