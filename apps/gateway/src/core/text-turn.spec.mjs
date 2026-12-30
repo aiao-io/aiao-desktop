@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import {
   modelFixture,
   questionReply,
@@ -362,6 +363,8 @@ test('从中断处续聊后，SDK 补进转录的占位回复不出现在回放�
   for await (const event of runTextTurn({ ...config, prompt: 'Hold', conversation: { sessionId }, controller })) {
     if (event.kind === 'text') controller.abort();
   }
+  /* 中断后 Claude 进程还在收尾，转录可能没落盘；这时续聊会因找不到会话而失败。先等到能读出第一轮。 */
+  while (!(await readHistory(config, { kind: 'messages', id: sessionId })).length) await delay(50);
   finish = true;
   await Array.fromAsync(
     runTextTurn({
