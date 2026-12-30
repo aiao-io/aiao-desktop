@@ -4,6 +4,7 @@ import { deflateSync } from 'node:zlib';
 import { expect as playwrightExpect } from 'playwright/test';
 
 import { surgery } from '../harness/database.mjs';
+import { dragBy } from '../harness/drag.mjs';
 import { diskText, traced } from '../harness/host-calls.mjs';
 import { dropFiles } from '../harness/user-file.mjs';
 
@@ -11,6 +12,7 @@ const expect = playwrightExpect.configure({ timeout: 15_000 });
 const text = '文件往返 🌏\nsecond line';
 const binary = Buffer.from([0, 255, 128, 1, 0, 42]);
 const payload = (name, buffer) => ({ name, mimeType: 'application/octet-stream', buffer });
+const centerOf = box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
 /** 一份压缩内容流的真实 PDF 1.4（种子里的文本 PDF 之外，验证 pdf.js 的通用解析）。 */
 const realPdf = () => {
@@ -815,26 +817,14 @@ export const fileManagement = {
     const sourceBoxBeforeMove = await sourceFinder.boundingBox();
     const sourceTitleBox = await sourceFinder.locator('[data-title]').boundingBox();
     if (!sourceBoxBeforeMove || !sourceTitleBox) throw new Error('Source Finder window is not measurable');
-    await page.mouse.move(sourceTitleBox.x + sourceTitleBox.width / 2, sourceTitleBox.y + sourceTitleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(
-      sourceTitleBox.x + sourceTitleBox.width / 2 - 220,
-      sourceTitleBox.y + sourceTitleBox.height / 2,
-      { steps: 8 }
-    );
-    await page.mouse.up();
+    await dragBy(page, centerOf(sourceTitleBox), -220, 0);
     await openTrash();
     const trashFinder = finder();
     const trashFinderId = await trashFinder.getAttribute('id');
     const trashTitleBox = await trashFinder.locator('[data-title]').boundingBox();
     if (!trashFinderId || !trashTitleBox) throw new Error('Trash Finder is not measurable');
     const trashFinderWindow = page.locator(`#${trashFinderId}`);
-    await page.mouse.move(trashTitleBox.x + trashTitleBox.width / 2, trashTitleBox.y + trashTitleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(trashTitleBox.x + trashTitleBox.width / 2 + 200, trashTitleBox.y + trashTitleBox.height / 2, {
-      steps: 8
-    });
-    await page.mouse.up();
+    await dragBy(page, centerOf(trashTitleBox), 200, 0);
     const sourceBoxAfterMove = await sourceFinder.boundingBox();
     if (!sourceBoxAfterMove) throw new Error('Moved Source Finder window is not measurable');
     /* 废纸篓窗刚开过、盖在源窗上面：位置点击会命中错误窗口。直接给源窗派发捕获阶段指针按下置前

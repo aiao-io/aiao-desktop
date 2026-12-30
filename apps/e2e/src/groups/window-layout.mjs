@@ -1,6 +1,7 @@
 import { openPages } from '../fixtures/multi-page.mjs';
 import { componentScripts, scriptNameOf, scriptsDeclaring } from '../harness/chunks.mjs';
 import { PREFERENCES, surgery } from '../harness/database.mjs';
+import { dragBy } from '../harness/drag.mjs';
 import { createHelpers } from '../harness/helpers.mjs';
 
 /*
@@ -16,20 +17,6 @@ const DAY = 24 * 60 * 60 * 1000;
 /** 近似相等：像素取整与动画收尾会差一两个像素。 */
 const near = (a, b, tolerance = 3) => Math.abs(a - b) <= tolerance;
 const pause = milliseconds => new Promise(done => setTimeout(done, milliseconds));
-
-/**
- * 按住 `from` 拖到 (dx, dy) 之外再松手。窗口拖动松手带惯性滑行，最后一步放慢（先停一下再挪一个像素），
- * 松手时指针速度为零，窗口才停在指针到的地方。
- */
-async function dragBy(page, from, dx, dy) {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + dx, from.y + dy, { steps: 10 });
-  await page.waitForTimeout(150);
-  await page.mouse.move(from.x + dx - Math.sign(dx), from.y + dy - Math.sign(dy));
-  await page.mouse.up();
-  await page.waitForTimeout(250);
-}
 
 /** 窗口里任意 [data-drag] 元素都能拖动窗口：取第一个，抓它的右上角附近（避开左边的红黄绿按钮）。 */
 async function grabPoint(windowLocator) {
