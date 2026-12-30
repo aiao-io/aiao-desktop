@@ -119,9 +119,13 @@ export const fileManagement = {
       if (!sourceBox || !targetBox) throw new Error('Cannot measure drag source or target');
       await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2);
       await page.mouse.down();
-      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 });
       try {
-        await inspectPreview?.();
+        if (inspectPreview) {
+          /* 刚拖离原位就检查预览，不停在目标上检查：在文件夹上停满 700ms 会把它弹开，选择清空，预览只剩一个条目。 */
+          await page.mouse.move(sourceBox.x + sourceBox.width / 2 + 12, sourceBox.y + sourceBox.height / 2 + 12);
+          await inspectPreview();
+        }
+        await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 });
       } finally {
         await page.mouse.up();
       }
@@ -1060,6 +1064,8 @@ export const fileManagement = {
     result.columnActionsUseExactPath = (await downloaded('column-child.txt')).equals(Buffer.from(text));
     await place('Desktop');
     await finder().getByRole('button', { name: 'Gallery', exact: true }).click();
+    /* 分栏里也有同名条目：等画廊出现再聚焦，否则焦点落在即将销毁的旧条目上，⌘D 按空。 */
+    await expect(finder().locator('.fv-gal')).toBeVisible();
     await item('renamed.txt').focus();
     await page.keyboard.press('Meta+d');
     await expect(item('renamed copy 2.txt')).toBeVisible();
