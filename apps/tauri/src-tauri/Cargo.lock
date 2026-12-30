@@ -42,7 +42,7 @@ dependencies = [
 [[package]]
 name = "aiao-rx-tauri"
 version = "0.0.25"
-source = "git+https://github.com/aiao-io/aiao?tag=v0.0.31#595bb8c7383fca991c764b31726fa9299261c511"
+source = "git+https://github.com/aiao-io/aiao?tag=v0.0.33#fcdf6ee033cdcac0062c91829dc30669dbb0e14c"
 dependencies = [
  "libc",
  "rusqlite",
