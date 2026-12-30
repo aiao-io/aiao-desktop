@@ -96,6 +96,7 @@ async function editor(page, code) {
     item,
     select,
     problems: frame.locator('[data-log="problems"]'),
+    output: frame.locator('[data-log="output"]'),
     async type(path, text) {
       await select(path);
       await source.press('ControlOrMeta+a');
@@ -343,6 +344,8 @@ test('只读的文件夹能看不能存，编辑内容可以存到别处；超�
   await panel.locator('[data-fp-name]').fill('kept.md');
   await panel.locator('[data-fp-confirm]').click();
   await expect(panel).toHaveCount(0);
+  /* 面板先关、文件后写，写入之前关掉窗口就不写了：等编辑器说复制好了再关。 */
+  await expect(ide.output).toContainText('已复制到桌面：kept.md');
   await ide.close();
   await finder.locator(`[data-place="${place}"]`).click();
   await item('kept.md').dblclick();
