@@ -1,0 +1,141 @@
+{
+  "date": "2026-12-31",
+  "stories": [
+    "ADESK-US-203",
+    "ADESK-US-224"
+  ],
+  "source": {
+    "repository": "aiao-io/aiao-vscode",
+    "sha": "67c02aa5c3a9e33603faa56b933fd385a0cf95c1"
+  },
+  "deployment": {
+    "id": "bcd833ca-1957-4255-adac-6058ab132cc5",
+    "url": "https://bcd833ca.aiao-vscode.pages.dev",
+    "domain": "https://vscode.aiao.io",
+    "indexSha256": "9ec9bd9c0aabc8216b22abe1779984541d2d9836a2f616819efeffcdad374a42",
+    "previous": {
+      "id": "7bd49bfc-91bb-4f24-b341-3158c8f2c9ef",
+      "source": "1baa542"
+    }
+  },
+  "runtimeHost": "没有变，仍是 79431d8e",
+  "upgrade": {
+    "method": "发布前在线上的 1baa542 建项目，再用候选打开同一个浏览器资料",
+    "python": "原来是只读的字节，新版是可编辑文本，CRLF 不变",
+    "unchanged": [
+      "二进制文件",
+      "没保存的草稿",
+      "提交历史"
+    ],
+    "backTo1baa542": "正常打开，内容相同",
+    "serviceWorker": "发布后旧缓存先打开 1baa542，后台约 10 秒换好，重新载入后是新版，项目还在"
+  },
+  "remoteWorkspaceTests": {
+    "aiaoCode": "https://vscode.aiao.io",
+    "desktop": "本机的 a497b59 正式构建",
+    "passed": 7,
+    "failed": 0
+  },
+  "acceptance": [
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-30T17:39:16.987Z",
+      "source": {
+        "sha": "953788d73ea1626814205f7d3f11743a283f047c",
+        "changes": "M  scripts/gateway-browser/overlay-host/remote-workspace.spec.mjs\n?? scripts/gateway-browser/overlay-host/zz-live.spec.mjs"
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://aiao-desktop.pages.dev",
+      "expectedIndexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 2368,
+        "terminalRunningMs": 4856,
+        "reopenReadyMs": 1457
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://aiao-desktop.pages.dev/?boot=0",
+        "requestedOrigin": "https://aiao-desktop.pages.dev",
+        "actualOrigin": "https://aiao-desktop.pages.dev",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+        "problems": []
+      },
+      "status": "passed"
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-30T17:39:36.866Z",
+      "source": {
+        "sha": "953788d73ea1626814205f7d3f11743a283f047c",
+        "changes": "M  scripts/gateway-browser/overlay-host/remote-workspace.spec.mjs\n?? scripts/gateway-browser/overlay-host/zz-live.spec.mjs"
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://desktop.aiao.io",
+      "expectedIndexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 2393,
+        "terminalRunningMs": 3362,
+        "reopenReadyMs": 1482
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://desktop.aiao.io/?boot=0",
+        "requestedOrigin": "https://desktop.aiao.io",
+        "actualOrigin": "https://desktop.aiao.io",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+        "problems": []
+      },
+      "status": "passed"
+    }
+  ]
+}

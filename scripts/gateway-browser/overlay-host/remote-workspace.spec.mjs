@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
-import { access, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { access, chmod, mkdir, mkdtemp, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -383,6 +383,38 @@ test('只读的文件夹能看不能存，编辑内容可以存到别处；超�
   assert.deepEqual(await inner.files(), ['icon.bin', 'main.ts']);
   assert.equal(await finder.count(), 1);
   assert.equal(folders.list().length, 1);
+});
+
+test('Python、Go、Shell、没有扩展名的脚本和 Makefile 都能编辑，只改动的那一行变；其他编码的文件字节不变', async t => {
+  const texts = {
+    'app/main.py': 'def main():\n    return "你好"\n',
+    'server.go': 'package main\n\nfunc main() {\n\trun()\n}\n',
+    'deploy.sh': '#!/bin/sh\necho done\n',
+    'bin/run': '#!/usr/bin/env node\n',
+    Makefile: 'build:\n\tgo build\n',
+    'setup.bat': '\uFEFF@echo off\r\necho done\r\n'
+  };
+  const gbk = Buffer.from([0xc4, 0xe3, 0xba, 0xc3, 0x0a]);
+  const { page, root, read, conflict, finder, menu, code, ...fixture } = await start(t, {
+    files: { ...texts, 'legacy.txt': gbk }
+  });
+  await chmod(join(root, 'deploy.sh'), 0o755);
+  await fixture.openShare('Site');
+  await openFolder({ finder, menu });
+  const ide = await editor(page, code);
+  for (const [path, text] of Object.entries(texts)) {
+    await ide.append(path, '# end');
+    await ide.save();
+    await expect.poll(() => read(path)).toBe(`${text}# end`);
+    await expect.poll(() => ide.modified(path)).toBe(false);
+  }
+  assert.equal((await stat(join(root, 'deploy.sh'))).mode & 0o777, 0o755);
+  assert.equal(
+    await ide.frame.evaluate(() => window.workbench.session.state.files['legacy.txt'] instanceof Uint8Array),
+    true
+  );
+  assert.deepEqual(await readFile(join(root, 'legacy.txt')), gbk);
+  await expect(conflict).toHaveCount(0);
 });
 
 test('源代码管理与在那台电脑上运行 Git 一致；打开的是子文件夹时不提交外面的改动', async t => {

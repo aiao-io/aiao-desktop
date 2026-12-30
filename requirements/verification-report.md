@@ -1,14 +1,23 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-31 Aiao Code 发布 `67c02aa`
+
+同一天的第二次发布，部署 `bcd833ca`。任意 UTF-8 文本都能编辑，包括 Python、Go、Shell、Makefile 和没有扩展名的脚本（[US-224 AC#16](plans/ADESK-US-224-evidence.md#更多文本类型ac16)）。终端宿主和网页桌面没有变，不用重发。CI 固定的 Aiao Code 换成这个提交。
+
+- **线上通过**：`verify-aiao-code` 在两个桌面域名都通过；远程文件夹 7 个用例全部通过，用的是线上 Aiao Code、本机的桌面候选和网关。
+- **升级**：在 `1baa542` 里建的 Python 文件原来只能看，新版打开后可以编辑，CRLF 换行不变；二进制文件、草稿和提交都在。退回 `1baa542` 也能正常打开。
+- **回滚点**：`7bd49bfc`（`1baa542`）。不要退到更早的版本，原因见下一节。
+
+[证据](evidence/2026-12-31/aiao-code-67c02aa.json)
+
 ## 2026-12-31 Aiao Code 发布 `1baa542`
 
-aiao-vscode 的 `main` 发布到 `vscode.aiao.io`（部署 `7bd49bfc`），终端运行时宿主先发布到 `vscode-vivari.aiao.io`（部署 `79431d8e`）。网页桌面不用重发，仍是 `a497b59`。CI 固定的 Aiao Code 换成同一个提交。
+aiao-vscode 的 `main` 发布到 `vscode.aiao.io`（部署 `7bd49bfc`），终端运行时宿主先发布到 `vscode-vivari.aiao.io`（部署 `79431d8e`）。网页桌面不用重发，仍是 `a497b59`。
 
 - **修好了**：焦点在编辑器里时，`⌘ / Ctrl + Shift + G` 能打开源代码管理；远程文件保存冲突时选「保留两份」，另一份会出现在编辑器里。
 - **线上通过**：`verify-aiao-code` 在两个桌面域名都通过；远程文件夹 6 个用例全部通过，用的是线上 Aiao Code、本机的桌面候选和网关；终端 9 项通过（vivari，vanilla 模板）。
 - **老项目升级后都在**：用发布前的线上版本建项目，包括已保存的内容、没保存的草稿和一次提交，发布后在同一个浏览器资料里打开，全部保留。用过旧版的浏览器先打开旧版，后台下载约 10 秒，下次打开换成新版。
 - **升级是单向的**：打开过新版的浏览器退回旧版，会看到空的工作区。数据没有丢，换回新版又会出现。所以出问题时发修复版，不要回滚。上一版部署是 `0af9a046`（`68a1b7f`），宿主是 `69732215`。
-- **这次没有包括**：编辑 Python、Go、Shell 等文件（[US-224 AC#16](plans/ADESK-US-224-evidence.md#更多文本类型ac16)），那份代码还没有合并。
 
 [证据](evidence/2026-12-31/aiao-code-1baa542.json)
 
