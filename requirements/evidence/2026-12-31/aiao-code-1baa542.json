@@ -1,0 +1,185 @@
+{
+  "date": "2026-12-31",
+  "stories": [
+    "ADESK-US-203",
+    "ADESK-US-224"
+  ],
+  "source": {
+    "repository": "aiao-io/aiao-vscode",
+    "sha": "1baa542198fbda75d4280aa427acbc0e09ea38a9"
+  },
+  "deployment": {
+    "id": "7bd49bfc-91bb-4f24-b341-3158c8f2c9ef",
+    "url": "https://7bd49bfc.aiao-vscode.pages.dev",
+    "domain": "https://vscode.aiao.io",
+    "indexSha256": "2dd15e4be9554144efd9cf5960340d86aa858ab552782277064c82b4e264e7f4",
+    "previous": {
+      "id": "0af9a046-e2af-46cc-8fa7-9b8e95bfead4",
+      "source": "68a1b7f"
+    }
+  },
+  "runtimeHost": {
+    "url": "https://79431d8e.aiao-vscode-vivari.pages.dev",
+    "domain": "https://vscode-vivari.aiao.io",
+    "readback": "部署地址 19 个文件一致",
+    "previous": {
+      "id": "69732215-e18f-4477-be0c-5c4a931fe51e",
+      "source": "bd2d4ef"
+    }
+  },
+  "upgrade": {
+    "seededOn": {
+      "main": "main-BYRPA2TY.js",
+      "project": "Upgrade check",
+      "savedByOldBuild": [
+        "index.html"
+      ],
+      "unsavedDraft": [
+        "src/label.ts"
+      ],
+      "history": [
+        "commit from old build"
+      ]
+    },
+    "afterRelease": {
+      "main": "main-6QY3IA6U.js",
+      "project": "Upgrade check",
+      "savedByOldBuild": [
+        "index.html"
+      ],
+      "unsavedDraft": [
+        "src/label.ts"
+      ],
+      "history": [
+        "commit from old build"
+      ],
+      "note": "同一个浏览器资料，Service Worker 在后台约 10 秒换好，重新打开后生效"
+    },
+    "olderBuildAfterUpgrade": "发布前用候选验证：旧版拒绝打开（系统表版本 10，旧版支持 9），显示空的工作区；换回新版后内容完整"
+  },
+  "remoteWorkspaceTests": {
+    "aiaoCode": "https://vscode.aiao.io",
+    "desktop": "本机的 a497b59 正式构建",
+    "passed": 6,
+    "failed": 0
+  },
+  "terminal": {
+    "url": "https://vscode.aiao.io/?runtime=vivari",
+    "runtime": "vivari",
+    "status": "passed",
+    "checks": [
+      "node-shell-and-package-managers",
+      "bidirectional-files-and-terminal-deletion",
+      "npm-and-pnpm-installation-output",
+      "server-preview-and-control-c",
+      "top-run-vanilla-install-start-preview-control-c",
+      "top-run-restart-after-control-c",
+      "runtime-host-isolation",
+      "project-switch-process-and-filesystem-isolation",
+      "process-and-preview-cleanup"
+    ],
+    "errors": []
+  },
+  "acceptance": [
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-30T16:40:15.203Z",
+      "source": {
+        "sha": "21b6d64821e2d934cf081714eddd8e3a8a05b0a4",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://aiao-desktop.pages.dev",
+      "expectedIndexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 4415,
+        "terminalRunningMs": 7413,
+        "reopenReadyMs": 1444
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://aiao-desktop.pages.dev/?boot=0",
+        "requestedOrigin": "https://aiao-desktop.pages.dev",
+        "actualOrigin": "https://aiao-desktop.pages.dev",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+        "problems": []
+      },
+      "status": "passed"
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-30T16:40:15.203Z",
+      "source": {
+        "sha": "21b6d64821e2d934cf081714eddd8e3a8a05b0a4",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "27.3.0",
+        "arch": "arm64",
+        "cpu": "Apple M1 Max",
+        "node": "v26.13.1",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://desktop.aiao.io",
+      "expectedIndexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 3847,
+        "terminalRunningMs": 5925,
+        "reopenReadyMs": 1452
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://desktop.aiao.io/?boot=0",
+        "requestedOrigin": "https://desktop.aiao.io",
+        "actualOrigin": "https://desktop.aiao.io",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+        "problems": []
+      },
+      "status": "passed"
+    }
+  ]
+}
