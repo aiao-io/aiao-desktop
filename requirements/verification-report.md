@@ -1,5 +1,15 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-31 US-015 打 tag 发布的本机验证
+
+在 `c571e8f` 加本次改动上执行，macOS arm64，Node 26.13.1。没有推送 tag，也没有发布。
+
+- **关卡**：把 [release.yml](../.github/workflows/release.yml) 的关卡脚本在本机对真实仓库运行，只读。`c571e8f` 和 `61911a3` 在 main 上且 CI 通过，放行；`21b6d64`（CI 失败）、`53d5836`（没有单独跑过 CI）、一个没合并进 main 的 PR 提交和一个不存在的提交，都拒绝。
+- **对账时限**：`aiao-desktop:deploy-test` 通过。新增的两条用例在修复前失败，修复后连续三轮通过。
+- **Linux 环境**：在只有 IPv4 的 `node:26-slim` 容器里，按 IPv6 优先的顺序也能连上 `desktop.aiao.io`。发布脚本固定用这个顺序。
+- **发布演练**：按 workflow 的两步在本机运行，第二步加 `--dry-run`。密钥扫描和产物检查通过，677 个文件，完整产物摘要 `933baaae…`，与线上的 `a497b59` 相同。构建结果取自本机的 Nx 缓存，没有重新编译。
+- **尚未证明**：在 GitHub 上由 tag 触发、凭据与人工批准、wrangler 用 API Token 上传。
+
 ## 2026-12-31 Aiao Code 发布 `67c02aa`
 
 同一天的第二次发布，部署 `bcd833ca`。任意 UTF-8 文本都能编辑，包括 Python、Go、Shell、Makefile 和没有扩展名的脚本（[US-224 AC#16](plans/ADESK-US-224-evidence.md#更多文本类型ac16)）。终端宿主和网页桌面没有变，不用重发。CI 固定的 Aiao Code 换成这个提交。

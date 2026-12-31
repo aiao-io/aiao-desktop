@@ -5,7 +5,7 @@ status: Done
 priority: High
 epic: ADESK-EPIC-001
 created: 2026-11-13
-updated: 2026-12-23
+updated: 2026-12-31
 tags: [tooling, deploy, cloudflare, nx]
 dependsOn: [ADESK-US-001]
 capabilities: []
@@ -33,7 +33,7 @@ capabilities: []
 
 ### Out of Scope
 
-- CI 自动发布：CI 里没有 Cloudflare 凭据；发布者用本机的 wrangler 登录。要上 CI 时另立故事（wrangler 认 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`，脚本本身不用改）。
+- CI 自动发布：本故事只管本机发布，用 wrangler 登录。打 tag 自动发布见 [ADESK-US-015](ADESK-US-015-tag-release.md)。
 - 绑定自定义域名：Pages 没有对应的 CLI，由用户在面板的 Custom domains 里操作；绑定后下一次发布自动核对它。
 - 自动回滚：只打印回滚点，回滚在 Pages 面板的部署页操作。
 - 发布前重跑浏览器冒烟：完整门禁是 `aiao-desktop:verify`，命令只守住托管相关的失败（[D-16](../../decisions.md#d-16发布到-cloudflare-pages一键发布命令) 第 5 条）。
