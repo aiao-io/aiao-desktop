@@ -1,0 +1,101 @@
+name: Release
+
+# 推送 v* tag（如 v1.0.0）就把网页版发布到 Cloudflare Pages 的生产环境（D-16、ADESK-US-015）。
+# 只发网页版：Mica 与 Tauri 安装包仍在本机手动发布，它们以后的 tag 要用别的前缀。
+# v1.0.0-rc.1 这类预发布写法也匹配 v*，同样会发到生产；要先看预览，在本机用 `aiao-desktop:deploy --preview`。
+#
+# 顺序：
+#   gate  tag 指向的提交必须已在 main 上，且 ci.yml 在 main 的这次推送上已通过；这一步拿不到 Cloudflare 凭据
+#   web   在 production 环境里构建、扫描密钥、上传，并把线上文件逐个与上传的产物对账
+# CI 还没跑完就打 tag 会被 gate 拒绝：等它通过后，在这次运行里点 Re-run failed jobs，不用重新打 tag。
+#
+# 凭据放在 GitHub 的 production 环境，不放仓库级 secrets，否则任何分支上的 workflow 都能读到：
+#   CLOUDFLARE_API_TOKEN   只给 Account → Cloudflare Pages → Edit
+#   CLOUDFLARE_ACCOUNT_ID  项目所在的账号编号
+# tag 触发时用的是 tag 那个提交里的本文件，gate 可以被改掉；真正的防线是 production 环境自己的规则：
+# 只允许 v* tag，并设人工批准。
+#
+# web 失败不等于没有上线：日志里有「已上传」就是新版本已经在线，只是线上核对没过。先看原因，不要直接重跑：
+# 重跑会再发一次，日志里的回滚点也会变成刚发布的这一版。
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CI: true
+  NX_NO_CLOUD: true
+  NX_DAEMON: false
+  NX_TUI: false
+
+jobs:
+  gate:
+    name: tag is on main and CI passed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check the tagged commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # main...SHA：identical 是 main 的最新提交，behind 是 main 上较早的提交，其余都不在 main 上。
+          position=$(gh api "repos/$REPO/compare/main...$SHA" --jq .status)
+          case "$position" in
+            identical | behind) ;;
+            *)
+              echo "::error::$SHA is not on main ($position). Merge it first, then tag the commit on main."
+              exit 1
+              ;;
+          esac
+          # 只认 main 上的推送：PR 的运行验的是合并预览，不是这个提交。
+          ci=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&branch=main&event=push&per_page=1" \
+            --jq '.workflow_runs[0] | if . then "\(.conclusion // .status) \(.html_url)" else "missing" end')
+          if [ "${ci%% *}" != success ]; then
+            echo "::error::CI on main for $SHA is not green: $ci. Re-run this job once it passes."
+            exit 1
+          fi
+          echo "$SHA is on main and passed CI: ${ci#* }" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  web:
+    name: deploy the web app to production
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: https://desktop.aiao.io
+    steps:
+      - name: Require the Cloudflare credentials
+        shell: bash
+        env:
+          CONFIGURED: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && secrets.CLOUDFLARE_ACCOUNT_ID != '' }}
+        run: |
+          if [ "$CONFIGURED" != true ]; then
+            echo '::error::Set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the production environment.'
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-workspace
+      - uses: ./.github/actions/nx-cache-restore
+      # 构建与发布分两步：构建会跑第三方工具，不让它们拿到 Cloudflare 凭据。
+      - name: Build the production web app and scan it for secrets
+        run: pnpm nx run aiao-desktop:audit-secrets --output-style=static
+      - name: Upload to Cloudflare Pages and verify the live files
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm nx run aiao-desktop:deploy --excludeTaskDependencies --output-style=static

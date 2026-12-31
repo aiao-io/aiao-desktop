@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -256,6 +257,51 @@ test('一直失败时用尽重试次数后报错，带上最后一次的原因',
   assert.equal(result.failures.length, 1);
   assert.match(result.failures[0].reason, /fetch failed/);
   assert.equal(calls.filter(call => call.pathname === '/main.js').length, 3);
+});
+
+/** 真实的本机服务器：每隔 `intervalMs` 发一块，发到第 `stopAfter` 块就停住不再发，也不结束响应。 */
+async function slowServer(t, { chunks, intervalMs, stopAfter = Infinity }) {
+  let requests = 0;
+  const server = createServer(async (request, response) => {
+    requests += 1;
+    response.writeHead(200, ISOLATED);
+    for (const [index, chunk] of chunks.entries()) {
+      if (index >= stopAfter) return;
+      response.write(chunk);
+      await new Promise(resolve => setTimeout(resolve, intervalMs));
+    }
+    response.end();
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  return { baseUrl: `http://127.0.0.1:${server.address().port}`, requests: () => requests };
+}
+
+test('慢网络上的大文件：总时长超过时限，但一直有数据进来就不算超时', async t => {
+  const chunks = Array.from({ length: 20 }, (_, index) => `chunk-${index};`);
+  const distDir = await fixture(t, { 'vendor/tool.bin': chunks.join('') });
+  const { baseUrl, requests } = await slowServer(t, { chunks, intervalMs: 50 });
+  const files = await listDistFiles(distDir);
+  const startedAt = Date.now();
+  const result = await checkLive({ files, baseUrl, requiredHeaders: REQUIRED, retries: 0, timeoutMs: 500 });
+  assert.deepEqual(result, { checked: 1, failures: [] });
+  assert.equal(requests(), 1);
+  assert.ok(Date.now() - startedAt > 500, '用例要覆盖「总时长超过时限」');
+});
+
+test('下载到一半没有新数据：到时限就放弃并重试，用尽后报出原因', async t => {
+  const chunks = ['first;', 'second;', 'never sent'];
+  const distDir = await fixture(t, { 'vendor/tool.bin': chunks.join('') });
+  const { baseUrl, requests } = await slowServer(t, { chunks, intervalMs: 1, stopAfter: 2 });
+  const files = await listDistFiles(distDir);
+  const options = { files, baseUrl, requiredHeaders: REQUIRED, retries: 1, retryDelayMs: 0, timeoutMs: 1000 };
+  const { failures } = await checkLive(options);
+  assert.equal(failures.length, 1);
+  assert.match(failures[0].reason, /请求失败：1 秒没有收到新数据/);
+  assert.equal(requests(), 2);
 });
 
 test('4xx 不重试', async t => {

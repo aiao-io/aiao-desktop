@@ -71,18 +71,39 @@ export async function waitUntilReachable({
 }
 
 /**
+ * 请求一次并读完响应体。时限管的是「多久没有收到新数据」，不是整个下载：慢网络上十几 MB 的文件要下好几分钟，
+ * 只要还在收就不算失败；停住不动才放弃。
+ */
+async function fetchBody(url, { fetchImpl, timeoutMs }, headers) {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(new Error(`${Math.round(timeoutMs / 1000)} 秒没有收到新数据`)),
+    timeoutMs
+  );
+  try {
+    const init = { redirect: 'manual', cache: 'no-store', headers, signal: controller.signal };
+    const response = await fetchImpl(url, init);
+    const chunks = [];
+    for await (const chunk of response.body ?? []) {
+      timer.refresh();
+      chunks.push(chunk);
+    }
+    return { response, body: Buffer.concat(chunks) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * 请求一次，网络错误与 5xx 重试；4xx 与重定向是确定的结果，不重试。
  * 用尽重试后，5xx 照实返回响应，网络错误返回 `error`。
  */
-async function fetchWithRetry(url, { fetchImpl, retries, retryDelayMs, timeoutMs }, headers) {
+async function fetchWithRetry(url, options, headers) {
+  const { retries, retryDelayMs } = options;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      const init = { redirect: 'manual', cache: 'no-store', headers, signal: AbortSignal.timeout(timeoutMs) };
-      const response = await fetchImpl(url, init);
-      if (response.status < 500 || attempt >= retries) {
-        return { response, body: Buffer.from(await response.arrayBuffer()) };
-      }
-      await response.body?.cancel();
+      const fetched = await fetchBody(url, options, headers);
+      if (fetched.response.status < 500 || attempt >= retries) return fetched;
     } catch (error) {
       if (attempt >= retries) return { error };
     }
@@ -167,7 +188,7 @@ async function verifyPublishedFiles(targets, concurrency, options, propagation, 
  * @param options.retries 网络错误与 5xx 的重试次数
  * @param options.retryDelayMs 重试间隔的基数（第 n 次重试等 n 倍）
  * @param options.concurrency 并行请求数
- * @param options.timeoutMs 单次请求（含读完响应体）的时限
+ * @param options.timeoutMs 单次请求多久没有收到新数据就放弃（不限制整个下载的时长）
  * @param options.propagation 别名与自定义域名用：`{ timeoutMs, intervalMs }`。线上返回的响应头或内容不是本次部署时（200，
  *   多半是传播窗口里还指向上一版），在 `timeoutMs` 窗口内间隔 `intervalMs` 重查整组文件，请求另有超时。
  *   本次部署独有的地址不传，要求立即一致

@@ -165,7 +165,7 @@ pnpm nx run aiao-desktop:deploy --dry-run   # 只构建并检查产物，打印�
 pnpm nx run aiao-desktop:deploy --preview   # 发布到 Preview 分支（https://preview.aiao-desktop.pages.dev），不动生产
 ```
 
-首次使用要在本机登录 Cloudflare：`pnpm exec wrangler login`（账号需要 Pages 权限）。凭据只在本机，不进仓库，也不进构建产物；项目还不存在时命令会自动新建。
+在本机发布，首次使用要登录 Cloudflare：`pnpm exec wrangler login`（账号需要 Pages 权限）。登录信息只在本机，不进仓库，也不进构建产物；项目还不存在时命令会自动新建。
 
 登录了多个 Cloudflare 账号时，要先指定项目所在的账号，否则命令会停下。先列出账号编号，再逐个查，列得出 `aiao-desktop` 的就是：
 
@@ -175,6 +175,30 @@ CLOUDFLARE_ACCOUNT_ID=<账号编号> pnpm exec wrangler pages project list
 ```
 
 然后在同一个终端里 `export CLOUDFLARE_ACCOUNT_ID=<账号编号>`，再跑发布命令。账号编号和账号名不要写进仓库。
+
+### 打 tag 发布
+
+main 上的提交通过 CI 后，打一个 `v*` tag 并推送，[release.yml](.github/workflows/release.yml) 就把网页版发布到生产：
+
+```bash
+git fetch origin
+git tag -a v1.0.0 origin/main -m "v1.0.0"
+git push origin v1.0.0
+```
+
+- 提交不在 main 上，或 CI 没有通过，都会拒绝发布。CI 还没跑完就打了 tag，等它通过后在那次运行里点 Re-run failed jobs，不用重新打 tag。
+- `v1.0.0-rc.1` 这类写法同样会发到生产。要先看预览，在本机用 `--preview`。
+- 给较早的提交打 tag 会把线上换回旧版本，先看下面的「回滚」。
+- 发布任务失败时先看日志：出现「已上传」说明新版本已经在线，只是线上核对没过。查明原因前不要重跑，重跑会再发布一次。
+- Mica 和 Tauri 安装包不随 tag 发布。
+
+第一次使用前，仓库管理员在 GitHub 的 Settings → Environments 里新建 `production`：
+
+1. Deployment branches and tags 选 Selected branches and tags，只加一条 tag 规则 `v*`。
+2. 勾选 Required reviewers，填批准发布的人。批准之前不会构建和上传。
+3. 在 Environment secrets 里加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。Token 在 Cloudflare 面板新建，权限只给 Account → Cloudflare Pages → Edit，并限定到项目所在的账号；账号编号的查法见上文。
+
+### 发布命令做了什么
 
 命令按顺序做这些事，任何一步失败就停下并以非零退出：
 
@@ -192,7 +216,7 @@ pnpm nx run aiao-desktop:deploy --excludeTaskDependencies -- --dry-run "--expect
 2. 检查产物：有 `index.html`、`ngsw.json`、`ngsw-worker.js` 与 `_headers`。PWA 版本清单必须覆盖入口，每个缓存分组列出的相对站点路径都须存在于产物，缓存摘要与其实际字节一致。此检查不改写清单或时间戳。`_headers` 的 `/*` 规则里 COOP / COEP / X-Frame-Options 各恰好一次。完整产物 SHA-256 以相对路径排序的 `[{path,size,sha256}, …]` 的紧凑 JSON（UTF-8）计算；指定 `--expected-artifact-sha256` 时先比对，不符就不复制、不访问 Pages。实际发布还会把清单内文件复制到私有临时目录，核对全部字节数与 SHA-256，并重新扫描副本的密钥。逐文件指纹保存在内存中，用于上传后的线上对账。dry-run 到产物及摘要检查为止。
 3. 首次生产发布可新建 Pages 项目。已有生产部署时，核对其编号、独立地址、所属项目、生产分支和自定义域名绑定，并记录回滚点。提供旧版入口摘要时，普通及 Chromium 请求头下的旧版入口都必须匹配该摘要，依此核对独立地址、生产别名和所有绑定域。Preview 独立发布。
 4. `wrangler pages deploy` 只上传上述副本，结束后清理；结构化输出的部署 UUID 必须与独立地址对应，不能指回上一版回滚点。返回身份不符时先查 Pages 面板，不核对错误地址或直接重试。验证后日志打印本次上传的入口 SHA-256。分支显式给 `main`，在功能分支上执行也不会误发到 Preview。wrangler 子进程有时限（查询 5 分钟，上传 10 分钟），网络停滞时终止整个进程组并失败，信息提醒到 Pages 面板核对是否已产生部署。
-5. 线上对账：部署地址的每个文件与实际上传副本的字节数、SHA-256 一致且都带上述响应头，要求立即一致；生产 Pages 别名、已绑定的自定义域名与 Preview 别名（仅在对应环境检查）核对入口 `index.html`、PWA 清单 `ngsw.json` 和 Service Worker `ngsw-worker.js`。三个文件必须在同一轮匹配上传指纹和响应头，入口用普通及 Chromium 导航请求头各核对一次；这不代替真实浏览器验收。别名返回 200 但内容或响应头不符时，在 2 分钟的传播窗口内间隔 5 秒重查整组文件，请求另有超时；404、重定向及请求重试后仍失败不再等传播。新项目的子域名证书要几分钟才签发，命令会等它就绪。
+5. 线上对账：部署地址的每个文件与实际上传副本的字节数、SHA-256 一致且都带上述响应头，要求立即一致；生产 Pages 别名、已绑定的自定义域名与 Preview 别名（仅在对应环境检查）核对入口 `index.html`、PWA 清单 `ngsw.json` 和 Service Worker `ngsw-worker.js`。三个文件必须在同一轮匹配上传指纹和响应头，入口用普通及 Chromium 导航请求头各核对一次；这不代替真实浏览器验收。单次请求超过 2 分钟没有收到新数据才放弃，下载慢不算失败。别名返回 200 但内容或响应头不符时，在 2 分钟的传播窗口内间隔 5 秒重查整组文件，请求另有超时；404、重定向及请求重试后仍失败不再等传播。新项目的子域名证书要几分钟才签发，命令会等它就绪。
 
 `_headers`（全站 COOP / COEP / X-Frame-Options）与 `_redirects`（`/saltline.html` 与 `/github-oauth-return.html` 的 200 改写）放在 [apps/web/public](apps/web/public)，随构建发布。改了响应头要同步 [config.mjs](scripts/deploy/config.mjs) 的 `requiredHeaders`、[serve-static](apps/web/tools/serve-static.mjs) 与冒烟的桌面静态服务器；web 的 `serve` 开发配置只同步跨源隔离那两项。`deploy-test` 会校验它们一致。全站规则里不放 `Content-Security-Policy`：Pages 会把同名响应头拼起来，oauth 返回页自带的 CSP 会变成两条策略的拼接值。时限、传播等待与自定义域名都登记在 `config.mjs`。
 

@@ -1,6 +1,6 @@
 # Aiao Desktop 状态总览
 
-2026-12-30 更新。当前 59 条 Done、12 条 In Progress、0 条 In Review、3 条 Backlog、2 条 Blocked。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
+2026-12-31 更新。当前 59 条 Done、13 条 In Progress、0 条 In Review、3 条 Backlog、2 条 Blocked。故事 YAML 记录状态，验收台账记录验证结果。浏览器范围沿用桌面 Chrome，安装版按对应平台故事验收。[浏览器范围](decisions.md#d-19只验收桌面-chrome) · [验收台账](verification-report.md)
 
 2026-11-16 新增 PWA 安装、离线桌面与版本更新的本地正式构建验收已完成（US-009），[证据](evidence/2026-11-16/pwa.md)与既有线上发布分开记录；当时没有生产发布，2026-12-06 已在两个生产域名上[复验断网重载](evidence/2026-12-06/web-production-75112ae0-readback.json)。
 
@@ -9,11 +9,11 @@
 | 状态           | 数量 |
 | -------------- | ---- |
 | ✅ Done        | 59   |
-| 🚧 In Progress | 12   |
+| 🚧 In Progress | 13   |
 | 👀 In Review   | 0    |
 | 📝 Backlog     | 3    |
 | 🚫 Blocked     | 2    |
-| **合计**       | 76   |
+| **合计**       | 77   |
 
 ## 自动完成计划
 
@@ -25,8 +25,9 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 2026-12-05 在 macOS arm64 上复验当前隔离候选：只读磁盘映像复制安装、宿主进程禁网下首次初始化、首启中断后重试与重开均通过；本机 Chromium 网关回归 10/10（含真实 Docker PTY）。不替代整机断网、正式签名包、Windows 或双机验收。见[本机复验](evidence/2026-12-05/README.md)。
 
-## 进行中（12 条）
+## 进行中（13 条）
 
+- [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)：代码已完成，关卡在本机验证过。还差在 GitHub 上配好 `production` 环境，再用第一次发布验收。
 - [ADESK-US-219 远程文件夹：在 Finder「网络」里使用另一台电脑的文件夹](stories/application/ADESK-US-219-remote-files.md)：本机档已完成，可以浏览、编辑、整理和离线保存，原来的「远程文件」应用已移除。还差两台电脑之间的验收。[记录](plans/ADESK-US-219-evidence.md)
 - [ADESK-US-223 远程文件夹的共享、接口与增量同步](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)：本机档的代码已完成：在 Mica 里共享，Finder 里浏览、编辑和同步，1 GiB 的文件也能上传和下载。还差本人在真实的 Mac 上确认系统面板和授权询问，以及两台电脑之间的验收。[记录](plans/ADESK-US-223-evidence.md)
 - [ADESK-US-228 用 WebDAV 挂载共享文件夹](stories/application/ADESK-US-228-webdav-mount.md)：不开网页桌面，也能在访达里打开 Mica 共享的文件夹。本机档的代码已完成，系统能登录并挂载。还差本人在真实的访达和应用程序里确认，以及两台电脑之间的验收。[记录](plans/ADESK-US-228-evidence.md)
@@ -81,6 +82,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 - ✅ [ADESK-US-009 PWA 安装与离线桌面](stories/platform/ADESK-US-009-pwa.md)
 - ✅ [ADESK-US-013 首屏与开机连库字节门禁](stories/platform/ADESK-US-013-first-load-byte-gate.md)
+- 🚧 [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)
 
 ### ADESK-EPIC-002 macOS 风格桌面
 
