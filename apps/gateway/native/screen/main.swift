@@ -1,6 +1,6 @@
 // Mica 随附的采集程序（ADESK-US-220）。由网关进程启动，只经标准输入输出往来，不开网络端口。
 //   check    退出码 0 表示已有屏幕录制授权
-//   request  弹出系统授权框，并打开系统设置里的对应页面
+//   request  弹出系统授权框，并打开系统设置里的对应页面；还没有授权时先清掉旧版 Mica 留下的记录
 //   check-input、request-input  同上，换成操作鼠标和键盘要用的「辅助功能」授权
 //   serve    逐行读 JSON 命令，直到标准输入关闭
 import AppKit
@@ -22,6 +22,18 @@ func real(_ request: [String: Any], _ key: String) -> Double { (request[key] as?
 
 func openPrivacy(_ page: String) {
   URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)").map { _ = NSWorkspace.shared.open($0) }
+}
+
+/// 系统按签名记授权。Mica 更新后，旧版的记录还在，设置里的开关也开着，却对不上新版，关掉再打开也不会改。
+/// 清掉 Mica 自己的这一条，系统才会按现在的版本重新登记。不在应用包里运行时没有标识，什么也不清。
+func forget(_ service: String) {
+  guard let app = Bundle.main.bundleIdentifier else { return }
+  let reset = Process()
+  reset.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+  reset.arguments = ["reset", service, app]
+  reset.standardOutput = FileHandle.nullDevice
+  reset.standardError = FileHandle.nullDevice
+  if (try? reset.run()) != nil { reset.waitUntilExit() }
 }
 
 func handle(_ request: [String: Any]) {
@@ -65,12 +77,18 @@ func handle(_ request: [String: Any]) {
 switch CommandLine.arguments.dropFirst().first {
 case "check": exit(CGPreflightScreenCaptureAccess() ? 0 : 1)
 case "request":
-  if !CGRequestScreenCaptureAccess() { openPrivacy("Privacy_ScreenCapture") }
+  if !CGPreflightScreenCaptureAccess() {
+    forget("ScreenCapture")
+    if !CGRequestScreenCaptureAccess() { openPrivacy("Privacy_ScreenCapture") }
+  }
   exit(0)
 case "check-input": exit(Input.permitted ? 0 : 1)
 case "request-input":
-  if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) {
-    openPrivacy("Privacy_Accessibility")
+  if !Input.permitted {
+    forget("Accessibility")
+    if !AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) {
+      openPrivacy("Privacy_Accessibility")
+    }
   }
   exit(0)
 case "serve":

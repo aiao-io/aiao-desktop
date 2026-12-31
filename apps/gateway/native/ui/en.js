@@ -145,13 +145,13 @@ export const en = {
   '对方能看到所选应用的全部窗口，包括消息、文件和密码；选「查看和操作」时，对方能像坐在这台 Mac 前一样使用它们。':
     'Paired desktops see every window of the apps you choose, including messages, files and passwords. With View and Control, they can use those apps as if sitting at this Mac.',
   '缺少 macOS「屏幕录制」授权': 'macOS screen recording access is missing',
-  '请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里允许 Mica。':
-    'Allow Mica in System Settings → Privacy & Security → Screen & System Audio Recording.',
+  '请在「系统设置 → 隐私与安全性 → 屏幕与系统音频录制」里允许 Mica。如果开关已经开着，那是旧版 Mica 的授权，已经无效：点下面的按钮，再打开一次。':
+    'Allow Mica in System Settings → Privacy & Security → Screen & System Audio Recording. If it’s already on, that access belongs to an earlier version of Mica and no longer works. Use the button below, then turn it on again.',
   打开屏幕录制设置: 'Open Screen Recording Settings',
   '缺少 macOS「辅助功能」授权，不能操作鼠标和键盘':
     'macOS accessibility access is missing, so the mouse and keyboard can’t be controlled',
-  '请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 Mica，或改成「只看」。':
-    'Allow Mica in System Settings → Privacy & Security → Accessibility, or choose View Only.',
+  '请在「系统设置 → 隐私与安全性 → 辅助功能」里允许 Mica，或改成「只看」。如果开关已经开着，那是旧版 Mica 的授权，已经无效：点下面的按钮，再打开一次。':
+    'Allow Mica in System Settings → Privacy & Security → Accessibility, or choose View Only. If it’s already on, that access belongs to an earlier version of Mica and no longer works. Use the button below, then turn it on again.',
   打开辅助功能设置: 'Open Accessibility Settings',
   可以打开的应用: 'Apps desktops can open',
   '{0} 个': '{0}',

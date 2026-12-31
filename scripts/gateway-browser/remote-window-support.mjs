@@ -115,6 +115,13 @@ export function testWindow(path) {
   };
 }
 
+/** 在网关面板的下拉框里选登记过的目标，用地址认。 */
+export async function chooseTarget(panel, label, address) {
+  await panel.getByRole('combobox', { name: label }).click();
+  await panel.getByRole('option').filter({ hasText: address }).click();
+  await panel.getByRole('listbox').waitFor({ state: 'hidden' });
+}
+
 /**
  * 在桌面登记被控端，从「远程窗口」工具栏的网关按钮配对（ADESK-US-227）。
  * 返回应用列表、测试应用的图标，和点开图标后显示它的窗口。
@@ -136,7 +143,7 @@ export async function connectDesktop(page, { win, launch }, gateway, capabilitie
   const launcher = win('remote-window').filter({ has: page.locator('app-remote-launcher') });
   await launcher.locator('[data-remote-window-gateway]').press('Enter');
   const panel = page.getByRole('dialog', { name: '远程网关', exact: true });
-  await panel.getByLabel('远程目标').selectOption({ label: `Studio Mac · ${gateway.url}` });
+  await chooseTarget(panel, '远程目标', gateway.url);
   await panel.getByLabel('配对码').fill(gateway.issue());
   await panel.getByRole('button', { name: '连接', exact: true }).click();
   await panel.locator('[data-gateway-latency]').waitFor();

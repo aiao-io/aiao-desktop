@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-26
-updated: 2026-12-31
+updated: 2027-01-01
 tags: [application, remote, screen, gateway, macos]
 dependsOn: [ADESK-US-210, ADESK-US-221]
 capabilities: []
@@ -171,7 +171,7 @@ AC#2、AC#3 按负责人 2026-12-31 的要求改定：取消 1、4、8 小时的
 - **中文输入**：在桌面用本机输入法组好字，再把文字发给被控端上屏，不依赖被控端的候选框。快捷键仍按键位发送。
 - **密码框**：macOS 会对密码输入启用安全输入。只送给目标应用的按键在系统密码框里有效（原型实测）；别的应用自己画的密码框没有测。
 - **查看期间不熄屏**：[采集程序](../../../apps/gateway/native/screen/Capture.swift)只在有人查看时阻止空闲熄屏，结束就释放，用系统的电源断言核对过。屏幕保护程序和自动锁屏是否一并停住还没有实测。
-- **签名**：Mica 现在使用临时签名（[package.mjs](../../../apps/gateway/native/package.mjs)）。macOS 按签名记住屏幕录制和辅助功能授权，临时签名每次构建都变，更新后要重新授权。阶段 B 用临时签名开发和验收：每次换新构建都要重新授予这两项权限，验收记录要写明用的是哪个构建。更新后保留授权由 ADESK-US-014 验收。
+- **签名**：Mica 现在使用临时签名（[package.mjs](../../../apps/gateway/native/package.mjs)）。macOS 按签名记住屏幕录制和辅助功能授权，临时签名每次构建都变，更新后要重新授权。系统设置里的开关这时还开着，但记录绑的是旧版：Mica 在请求授权前先清掉自己的旧记录（[证据](../../plans/ADESK-US-220-evidence.md#更新后授权失效2027-01-01)）。阶段 B 用临时签名开发和验收：每次换新构建都要重新授予这两项权限，验收记录要写明用的是哪个构建。更新后保留授权由 ADESK-US-014 验收。
 - **局域网监听**：图形版 Mica 可以开启局域网 HTTPS（[网关说明](../../../apps/gateway/README.md#如何从另一台电脑连接)），由 [US-210](ADESK-US-210-remote-app-simulation-and-scheduling.md) 阶段 B 提供。本故事阶段 C 的画面和延迟还没有在两台电脑之间测过。
 - **浏览器授权**：Chrome 会对公网网页访问局域网地址弹出授权提示，用户拒绝时按 AC#13 说明原因。
 - **参考 TailRemote**（AGPL-3.0，读的是提交 `aeb64bb`，未运行）：上面的按键、鼠标与熄屏处理借鉴它的做法。许可证与本仓库的 MIT 不兼容，不摘代码，也不逐行改写；要摘代码只用 OpenUU。它采集整个屏幕，所以没有菜单看不到的问题，这一点不能照搬。它的局域网明文 HTTP、长期免密、远程解锁和整屏控制不采用。

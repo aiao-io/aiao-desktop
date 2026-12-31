@@ -1,0 +1,133 @@
+<h2>{{ i18n.t('shell.gateway.name') }}</h2>
+@for (item of connected(); track item.target.id) {
+  <section class="card" [attr.aria-label]="item.target.name">
+    <div class="head">
+      <span class="dot online" aria-hidden="true"></span>
+      <strong>{{ item.target.name }}</strong>
+      <span
+        class="latency"
+        [attr.data-gateway-latency]="item.status.latency"
+        [class.slow]="(item.status.latency ?? 0) >= 150"
+      >
+        @if (item.status.latency === null) {
+          {{ i18n.t('shell.gateway.noLatency') }}
+        } @else if (item.status.latency !== undefined) {
+          {{ i18n.t('shell.gateway.latency', { ms: item.status.latency }) }}
+        } @else {
+          {{ i18n.t('shell.gateway.connected') }}
+        }
+      </span>
+    </div>
+    @if (apps() && item.target.capabilities.includes('screen')) {
+      <div>
+        @for (app of item.status.apps; track app.id) {
+          <button class="row app" (click)="openApp(item.target, app)" tabindex="0" type="button">
+            @if (app.icon) {
+              <img [src]="app.icon" alt="" />
+            }
+            <span class="nm">{{ app.name }}</span>
+          </button>
+        } @empty {
+          <p class="sub">{{ i18n.t('shell.gateway.shareHint') }}</p>
+        }
+      </div>
+    }
+    <div class="actions">
+      <button class="btn" (click)="pairings.disconnect(item.target.address)" tabindex="0" type="button" uiButton>
+        {{ i18n.t('shell.gateway.disconnect') }}
+      </button>
+      @if (pairings.remembers(item.target.address)) {
+        <button class="btn" (click)="forget(item.target)" tabindex="0" type="button" uiButton>
+          {{ i18n.t('shell.gateway.forget') }}
+        </button>
+      }
+    </div>
+  </section>
+}
+@for (item of remembered(); track item.target.id) {
+  <section class="card" [attr.aria-label]="item.target.name">
+    <div class="head">
+      <span class="dot" aria-hidden="true"></span>
+      <strong>{{ item.target.name }}</strong>
+    </div>
+    <p class="sub" role="status">{{ i18n.t('shell.gateway.state.' + item.presence) }}</p>
+    <div class="actions">
+      @if (item.resume; as label) {
+        <button class="btn pri" (click)="pairings.connect(item.target.address)" tabindex="0" type="button" uiButton>
+          {{ i18n.t(label) }}
+        </button>
+      }
+      <button class="btn" (click)="forget(item.target)" tabindex="0" type="button" uiButton>
+        {{ i18n.t('shell.gateway.forget') }}
+      </button>
+    </div>
+  </section>
+}
+@if (available().length) {
+  <form (submit)="$event.preventDefault(); connect(code)">
+    <div
+      class="field"
+      [items]="options()"
+      [placeholder]="i18n.t('shell.gateway.select')"
+      [value]="choice() || null"
+      (valueChange)="selected.set($event ?? '')"
+      required
+      uiSelect
+    >
+      <span class="label" uiSelectLabel>{{ i18n.t('shell.gateway.target') }}</span>
+      <button class="control trigger" tabindex="0" type="button" uiSelectTrigger>
+        <span class="value" uiSelectValue></span>
+        <svg appIcon="g-chev-ud"></svg>
+      </button>
+      <div class="menu" *uiSelectContent="{ side: 'bottom', align: 'start', sideOffset: 4, collisionPadding: 8 }">
+        @for (item of available(); track item.id) {
+          <div class="option" [value]="item.id" uiSelectItem>
+            <span class="check" aria-hidden="true"><svg *uiSelectItemIndicator appIcon="g-check"></svg></span>
+            <span class="target">
+              <span>{{ item.name }}</span>
+              <small>{{ item.address }}</small>
+            </span>
+          </div>
+        }
+      </div>
+    </div>
+    <div class="field" [invalid]="state() === 'rejected' || undefined" uiField>
+      <label class="label" for="gateway-code" uiFieldLabel>{{ i18n.t('shell.gateway.code') }}</label>
+      <input class="control" id="gateway-code" #code autocomplete="off" required tabindex="0" type="password" uiInput />
+      <span class="sub" uiFieldDescription>{{ i18n.t('shell.gateway.codeHint') }}</span>
+    </div>
+    @if (state(); as current) {
+      <p class="state" [class.bad]="current !== 'connecting'" role="status">
+        {{ i18n.t('shell.gateway.state.' + current) }}
+      </p>
+    }
+    <button class="btn pri" [disabled]="state() === 'connecting'" tabindex="0" type="submit" uiButton>
+      {{ i18n.t('shell.gateway.connect') }}
+    </button>
+  </form>
+} @else if (!connected().length && !remembered().length) {
+  <p class="sub">{{ i18n.t('shell.gateway.empty') }}</p>
+}
+<div class="sep"></div>
+<div class="download">
+  <strong>{{ i18n.t('shell.gateway.download') }}</strong>
+  @for (item of installers; track item.arch) {
+    <a
+      class="btn"
+      #link
+      [attr.aria-label]="i18n.t('shell.gateway.download') + ' · ' + i18n.t(item.label)"
+      [href]="item.href"
+      (keydown.space)="$event.preventDefault(); link.click()"
+      rel="noopener noreferrer"
+      tabindex="0"
+      target="_blank"
+    >
+      {{ i18n.t(item.label) }}
+    </a>
+  }
+</div>
+<p class="sub">{{ i18n.t('shell.gateway.downloadHint') }}</p>
+<div class="sep"></div>
+<button class="row" (click)="openSettings('remote-targets')" tabindex="0" type="button">
+  {{ i18n.t('shell.gateway.settings') }}
+</button>

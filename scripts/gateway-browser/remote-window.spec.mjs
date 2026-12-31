@@ -8,6 +8,7 @@ import { createHelpers } from '../../apps/e2e/src/harness/helpers.mjs';
 import { startLoopback } from '../../apps/gateway/src/core/loopback.mjs';
 import { createScreenShare } from '../../apps/gateway/src/core/screen-share.mjs';
 import { fakeScreenHost } from '../../apps/gateway/test/support/screen-host.mjs';
+import { chooseTarget } from './remote-window-support.mjs';
 
 const TITLE = 'AIAO-WINDOW-TITLE-7f3a.txt';
 const TEXTEDIT = 'com.apple.TextEdit';
@@ -199,7 +200,7 @@ async function desktopFixture(
     /** 从窗口工具栏右侧的网关按钮配对，内容里没有连接表单。 */
     async connect(code = gateway.issue()) {
       await entry.locator('.rw-toolbar').locator('[data-remote-window-gateway]').press('Enter');
-      await panel.getByLabel(text.target).selectOption({ label: `Studio Mac · ${gateway.url}` });
+      await chooseTarget(panel, text.target, gateway.url);
       await panel.getByLabel(text.code).fill(code);
       await panel.getByRole('button', { name: text.connect, exact: true }).click();
       await expect(panel.locator('[data-gateway-latency]')).toBeVisible();
@@ -954,11 +955,30 @@ test('顶栏可配对，显示延迟与多个获准应用，并缓存原生图�
 
   const toolbar = page.locator('#mb-status');
   await toolbar.getByRole('button', { name: 'Remote Gateway', exact: true }).press('Enter');
-  await panel.getByLabel('Remote target').selectOption({ label: `Studio Mac · ${gateway.url}` });
+  /* 只用键盘选目标；列表开着时 Esc 只收起列表，不关面板。 */
+  const target = panel.getByRole('combobox', { name: 'Remote target' });
+  await expect(target).toBeFocused();
+  await expect(target).toHaveText('Choose a target');
+  await page.keyboard.press('Enter');
+  await expect(panel.getByRole('option', { name: /^Studio Mac/u })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel.getByRole('listbox')).toBeHidden();
+  await expect(target).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(target).toHaveText(`Studio Mac · ${gateway.url}`);
+  await page.keyboard.press('Tab');
+  await expect(panel.getByLabel('Pairing code')).toBeFocused();
   await panel.getByLabel('Pairing code').fill(gateway.issue());
   await panel.getByRole('button', { name: 'Connect', exact: true }).press('Enter');
   await expect(toolbar.getByRole('button', { name: 'Remote Gateway, connected' })).toBeVisible();
   await expect(panel.locator('[data-gateway-latency]')).toHaveAttribute('data-gateway-latency', /^\d+$/u);
+  /* 连上的那台不再是可选的目标，剩下的一台直接选好。 */
+  await expect(target).toHaveText('Terminal box · https://10.0.0.8:4500');
+  assert.deepEqual(
+    (await new AxeBuilder({ page }).include('app-gateway-panel').analyze()).violations.map(({ id }) => id),
+    []
+  );
   await expect(panel.getByRole('button', { name: 'TextEdit', exact: true })).toBeVisible();
   const wechat = panel.getByRole('button', { name: 'WeChat', exact: true });
   await expect(wechat.locator('img')).toHaveAttribute('src', `data:image/png;base64,${icon}`);
@@ -1040,7 +1060,7 @@ test('配对一次以后一直能连：重新打开桌面、Mica 重启都自动
   restarted.replaceCode(`${CODE}-new`);
   await launcher.locator('[data-remote-window-gateway]').click();
   await expect(panel).toContainText('The pairing code is wrong, or it was changed in Mica.');
-  await expect(panel.getByLabel('Remote target').locator('option:checked')).toContainText('Studio Mac');
+  await expect(panel.getByRole('combobox', { name: 'Remote target' })).toContainText('Studio Mac');
   await panel.getByLabel('Pairing code').fill(`${CODE}-new`);
   await panel.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Forget Pairing Code', exact: true })).toBeVisible();
