@@ -43,7 +43,7 @@ export class RemoteLauncher {
           share,
           allowed: target.capabilities.includes('screen'),
           unsupported: screen === 'unsupported',
-          until: share?.enabled ? this.until(share.expiresAt) : ''
+          until: share?.enabled && share.expiresAt ? this.until(share.expiresAt) : ''
         }
       ];
     });

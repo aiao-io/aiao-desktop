@@ -1,5 +1,14 @@
 # Aiao Desktop 验收台账
 
+## 2026-12-31 远程窗口取消时限，Mica 切换语言与显示版本号
+
+在 `c571e8f` 之上的工作区，Apple 芯片，Node 26.13.0。Mica 版本号改为 0.8.0，还没有打包和发布。
+
+- **取消时限**（[US-220](stories/application/ADESK-US-220-remote-window.md) AC#2、AC#3）：开启时只选「只看」或「查看和操作」。单测把时钟拨过 30 天，授权仍在；停止、撤销配对和停止服务照常在一秒内断开。旧版 Mica 发来的到期时间，桌面照常显示。
+- **语言与版本号**（[US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md) AC#14、AC#15）：界面当场换语言，重新打开后保持；「设置」页显示版本号。
+- **命令**：`aiao-desktop-gateway:test`、`browser-test`、`native-test`，`aiao-desktop:gateway-window-browser-test`。
+- **没有验**：安装好的 Mica 里切换语言时的菜单栏提示。`shared-git.spec.mjs` 在这台机器上跑不了：系统自带的 Git 2.39.5 低于要求的版本。
+
 ## 2026-12-31 Aiao Code 发布 `67c02aa`
 
 同一天的第二次发布，部署 `bcd833ca`。任意 UTF-8 文本都能编辑，包括 Python、Go、Shell、Makefile 和没有扩展名的脚本（[US-224 AC#16](plans/ADESK-US-224-evidence.md#更多文本类型ac16)）。终端宿主和网页桌面没有变，不用重发。CI 固定的 Aiao Code 换成这个提交。

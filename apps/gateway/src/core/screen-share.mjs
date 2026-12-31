@@ -1,11 +1,5 @@
 import { shareable } from './screen-policy.mjs';
 
-/** 本人可选的开启时长（小时，D-36）。 */
-export const SCREEN_HOURS = [1, 4, 8];
-const HOUR_MS = 3_600_000;
-const EXPIRY_CHECK_MS = 500;
-/** 两个时钟的正常误差；超过它就当作有人把电脑的时间往回拨了。 */
-const CLOCK_DRIFT_MS = 1000;
 const MAX_APPS = 64;
 /** 随应用清单一起给的小图标，和单独取的大图标（像素）。 */
 const CATALOG_ICON = 48;
@@ -23,37 +17,21 @@ export class ScreenError extends Error {
 }
 
 /**
- * 被控端的远程窗口授权（ADESK-US-220，D-36）。只有本机操作者能开启、选应用和关闭；授权只在内存里，
+ * 被控端的远程窗口授权（ADESK-US-220，D-36）。只有本机操作者能开启、选应用和关闭。开启后没有时限；授权只在内存里，
  * 撤销配对、网关停止或电脑重启后都回到关闭。`host` 是采集端，它给出的应用和窗口在这里再按授权过滤一遍。
- * `uptime` 是不会倒退的时钟（毫秒），只用来发现墙上时钟被往回拨。
  */
-export function createScreenShare(host, now = Date.now, uptime = () => performance.now()) {
+export function createScreenShare(host) {
   const watchers = new Set();
   let grant;
   let reason = 'off';
   /** 正在看的窗口；都属于同一个桌面。 */
   const views = new Set();
   let closed = false;
-  /** 被停止过几次；开启途中它变了，这次开启就作废。到期不算：那是上一次开启自己结束。 */
+  /** 被停止过几次；开启途中它变了，这次开启就作废。 */
   let stops = 0;
 
-  /**
-   * 到期按墙上时钟判断：电脑睡眠期间计时器会停，醒来后不能多给时间。
-   * 墙上时钟被往回拨时，按另一个时钟算出的剩余时间提前到期时刻，同样不能多给。
-   */
-  function current() {
-    if (!grant) return undefined;
-    const latest = Math.round(now() + grant.until - uptime());
-    if (latest < grant.expiresAt - CLOCK_DRIFT_MS) grant.expiresAt = latest;
-    if (now() >= grant.expiresAt) disable('expired');
-    return grant;
-  }
-
-  function state() {
-    const active = current();
-    if (!active) return { enabled: false, reason };
-    return { enabled: true, mode: active.control ? 'control' : 'view', expiresAt: active.expiresAt };
-  }
+  const state = () =>
+    grant ? { enabled: true, mode: grant.control ? 'control' : 'view' } : { enabled: false, reason };
 
   function notify() {
     const next = state();
@@ -62,16 +40,15 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
 
   function revoke(cause) {
     if (!grant) return false;
-    const { lifetime, timer } = grant;
+    const { lifetime } = grant;
     grant = undefined;
     reason = cause;
-    clearInterval(timer);
     lifetime.abort(cause);
     return true;
   }
 
   function disable(cause = 'stopped') {
-    if (cause !== 'expired') stops += 1;
+    stops += 1;
     if (revoke(cause)) notify();
   }
 
@@ -85,8 +62,8 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
   const iconsOf = ids => host.icons(ids, CATALOG_ICON).catch(() => ({}));
 
   /** `control` 为真才允许鼠标和键盘，要另有 macOS「辅助功能」授权；缺了就不开启，不悄悄降成只看。 */
-  async function enable({ hours, apps: ids, control = false } = {}) {
-    if (!SCREEN_HOURS.includes(hours) || !chosen(ids) || typeof control !== 'boolean') return { error: 'invalid' };
+  async function enable({ apps: ids, control = false } = {}) {
+    if (!chosen(ids) || typeof control !== 'boolean') return { error: 'invalid' };
     const before = stops;
     let known;
     let permitted;
@@ -113,24 +90,20 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
       apps: new Map(ids.map(id => [id, names.get(id)])),
       icons,
       control,
-      ...lasting(hours),
-      lifetime: new AbortController(),
-      timer: setInterval(current, EXPIRY_CHECK_MS).unref()
+      lifetime: new AbortController()
     };
     notify();
     return {};
   }
 
-  const lasting = hours => ({ expiresAt: now() + hours * HOUR_MS, until: uptime() + hours * HOUR_MS });
-
   /**
-   * 开启期间本人增减应用或重选时长：立即生效，正在看的窗口不断开；拿掉的应用的窗口当场结束。
+   * 开启期间本人增减应用：立即生效，正在看的窗口不断开；拿掉的应用的窗口当场结束。
    * 只看和可操作之间不能这样改，要重新开启。
    */
-  async function adjust({ hours, apps: ids } = {}) {
-    const active = current();
+  async function adjust({ apps: ids } = {}) {
+    const active = grant;
     if (!active) return { error: 'stopped' };
-    if ((hours !== undefined && !SCREEN_HOURS.includes(hours)) || !chosen(ids)) return { error: 'invalid' };
+    if (!chosen(ids)) return { error: 'invalid' };
     /* 只核对新加的：拿掉一个应用不能因为名单里另一个已经卸载而失败。 */
     const added = ids.filter(id => !active.apps.has(id));
     const names = new Map(active.apps);
@@ -141,8 +114,8 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
     }
     if (!ids.every(id => names.has(id))) return { error: 'invalid' };
     const icons = added.length ? { ...active.icons, ...(await iconsOf(added)) } : active.icons;
-    if (current() !== active) return { error: 'stopped' };
-    Object.assign(active, { apps: new Map(ids.map(id => [id, names.get(id)])), icons, ...(hours && lasting(hours)) });
+    if (grant !== active) return { error: 'stopped' };
+    Object.assign(active, { apps: new Map(ids.map(id => [id, names.get(id)])), icons });
     for (const view of [...views]) if (!active.apps.has(view.bundleId)) view.end('refused');
     notify();
     return {};
@@ -150,7 +123,7 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
 
   /** 桌面点了一个没有窗口的应用：启动它，或请它打开窗口。这算操作，只看时不行。 */
   async function launch(id) {
-    const active = current();
+    const active = grant;
     if (!active) throw new ScreenError('off');
     if (!active.control || !active.apps.has(id) || !shareable(id)) throw new ScreenError('refused');
     try {
@@ -162,7 +135,7 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
 
   /** 桌面显示大图标用；一次只给一个，不把连接堵住。 */
   async function icon(id) {
-    const active = current();
+    const active = grant;
     if (!active) throw new ScreenError('off');
     if (!active.apps.has(id)) throw new ScreenError('refused');
     const icons = await host.icons([id], LARGE_ICON).catch(() => ({}));
@@ -180,7 +153,7 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
   }
 
   async function windows() {
-    const active = current();
+    const active = grant;
     if (!active) throw new ScreenError('off');
     let rows;
     try {
@@ -188,7 +161,7 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
     } catch {
       throw await failed();
     }
-    if (current() !== active) throw new ScreenError('off');
+    if (grant !== active) throw new ScreenError('off');
     return rows.filter(row => active.apps.has(row.app) && shareable(row.app));
   }
 
@@ -250,10 +223,10 @@ export function createScreenShare(host, now = Date.now, uptime = () => performan
     launch,
     icon,
     /** 换票据之后本人可能刚把这个应用拿掉，接入时再核对一次。 */
-    permits: app => !!current()?.apps.has(app),
+    permits: app => !!grant?.apps.has(app),
     windows,
     catalog: () => {
-      const active = current();
+      const active = grant;
       return active ? [...active.apps].map(([id, name]) => ({ id, name, icon: active.icons[id] })) : [];
     },
     find,

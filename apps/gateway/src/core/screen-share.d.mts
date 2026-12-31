@@ -7,8 +7,8 @@ export interface ScreenHost {
   close(): Promise<void>;
 }
 export type ScreenState =
-  | { enabled: true; mode: 'view' | 'control'; expiresAt: number }
-  | { enabled: false; reason: 'off' | 'stopped' | 'expired' | 'permission' | 'shutdown' };
+  | { enabled: true; mode: 'view' | 'control' }
+  | { enabled: false; reason: 'off' | 'stopped' | 'permission' | 'shutdown' };
 export type ScreenRefusal = 'invalid' | 'permission' | 'accessibility' | 'stopped' | 'unavailable';
 export interface ScreenShare {
   state(): ScreenState;
@@ -22,11 +22,10 @@ export interface ScreenShare {
   checkInput(): Promise<boolean>;
   request(): Promise<void>;
   requestInput(): Promise<void>;
-  enable(request: { hours?: unknown; apps?: unknown; control?: unknown }): Promise<{ error?: ScreenRefusal }>;
-  adjust(request: { hours?: unknown; apps?: unknown }): Promise<{ error?: ScreenRefusal }>;
+  enable(request: { apps?: unknown; control?: unknown }): Promise<{ error?: ScreenRefusal }>;
+  adjust(request: { apps?: unknown }): Promise<{ error?: ScreenRefusal }>;
   disable(): void;
   close(): Promise<void>;
 }
 
-export const SCREEN_HOURS: readonly number[];
-export function createScreenShare(host: ScreenHost, now?: () => number, uptime?: () => number): ScreenShare;
+export function createScreenShare(host: ScreenHost): ScreenShare;

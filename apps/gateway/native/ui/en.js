@@ -133,23 +133,15 @@ export const en = {
   停止共享: 'Stop Sharing',
   未开启: 'Off',
   已停止: 'Stopped',
-  '已到时间，自动停止': 'Time’s up, stopped automatically',
   '屏幕录制授权已撤销，已停止': 'Stopped because screen recording access was removed',
   '已开启 · 可操作': 'On · View and Control',
   '已开启 · 只看': 'On · View Only',
-  '还剩 {0}': '{0} left',
-  '{0} 小时 {1} 分': '{0} hr {1} min',
-  '{0} 分': '{0} min',
   '{0} 正在查看「{1}」': '{0} is viewing “{1}”',
   '{0} 正在查看并可操作「{1}」': '{0} is viewing and can control “{1}”',
   '现在没有人在查看。': 'No one is viewing now.',
   对方可以: 'Desktops can',
   只看: 'View Only',
   查看和操作: 'View and Control',
-  开启多久: 'Turn off after',
-  '1 小时': '1 hour',
-  '4 小时': '4 hours',
-  '8 小时': '8 hours',
   '对方能看到所选应用的全部窗口，包括消息、文件和密码；选「查看和操作」时，对方能像坐在这台 Mac 前一样使用它们。':
     'Paired desktops see every window of the apps you choose, including messages, files and passwords. With View and Control, they can use those apps as if sitting at this Mac.',
   '缺少 macOS「屏幕录制」授权': 'macOS screen recording access is missing',
@@ -167,8 +159,8 @@ export const en = {
   '共享时要注意什么？': 'What should I know before sharing?',
   '应用名单用来减少误选，不是隔离：编辑器自带的终端也会被看到，可操作时对方能在里面执行命令。系统设置、Mica 和已知的终端、密码管理软件不能添加；名单不可能齐全，看到其他终端或密码管理软件也不要加。':
     'The app list helps you avoid mistakes. It isn’t a sandbox. A terminal inside an editor is visible too, and with View and Control desktops can run commands in it. System Settings, Mica, and known terminals and password managers can’t be added. That list can’t be complete, so don’t add other terminals or password managers either.',
-  '有人查看期间，这台 Mac 的屏幕会保持点亮。到时间、停止共享、更换配对码、停止服务或退出 Mica 后，远程窗口都会关闭；应用名单会记住，下次由你重新开启。':
-    'While someone is viewing, this Mac’s screen stays on. Remote Window turns off when time runs out, when you stop sharing, change the pairing code, stop the service or quit Mica. Mica remembers the app list, and you turn Remote Window on again yourself.',
+  '有人查看期间，这台 Mac 的屏幕会保持点亮。远程窗口开启后没有时间限制，直到你停止共享、更换配对码、停止服务或退出 Mica；应用名单会记住，下次由你重新开启。':
+    'While someone is viewing, this Mac’s screen stays on. Remote Window has no time limit. It stays on until you stop sharing, change the pairing code, stop the service or quit Mica. Mica remembers the app list, and you turn Remote Window on again yourself.',
   '移除 {0}': 'Remove {0}',
   '已移除 {0}。': 'Removed {0}.',
   添加应用: 'Add App',
@@ -190,8 +182,7 @@ export const en = {
   松开即可添加: 'Drop to add',
   松开即可共享文件夹: 'Drop to share folders',
   '请先启动服务，再开启远程窗口。': 'Start the service before turning on Remote Window.',
-  '名单里的应用都找不到了，或时长无效。请重新添加应用。':
-    'None of the listed apps can be found, or the duration isn’t valid. Add the apps again.',
+  '名单里的应用都找不到了，请重新添加应用。': 'None of the listed apps can be found. Add the apps again.',
   'Mica 还没有「屏幕录制」授权，远程窗口没有开启。请在系统设置里允许 Mica，再试一次。':
     'Mica doesn’t have screen recording access, so Remote Window is still off. Allow Mica in System Settings and try again.',
   'Mica 还没有「辅助功能」授权，不能操作鼠标和键盘，远程窗口没有开启。请在系统设置里允许 Mica，或改成「只看」。':
@@ -257,6 +248,9 @@ export const en = {
   /* 设置 */
   '关闭窗口后 Mica 继续运行；按 ⌘Q 退出时停止服务。':
     'Mica keeps running after you close this window. Press ⌘Q to quit and stop the service.',
+  语言: 'Language',
+  跟随系统: 'Same as System',
+  版本: 'Version',
   设置没有保存: 'Settings weren’t saved',
   '这次可以照常使用，但下次打开时配对码会变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
     'Everything works for now, but the pairing code will be different next time. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',

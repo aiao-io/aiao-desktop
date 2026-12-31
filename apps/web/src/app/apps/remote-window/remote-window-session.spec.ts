@@ -64,7 +64,7 @@ function fixture() {
     async share() {
       await session.connect(target, 'code');
       listener.receive({ kind: 'ready', screen: true });
-      listener.receive({ kind: 'screen_state', enabled: true, mode: 'view', expiresAt: 5000 });
+      listener.receive({ kind: 'screen_state', enabled: true, mode: 'view' });
       answer({ kind: 'screen_windows', windows: [row] });
       await settle();
     }
@@ -173,7 +173,7 @@ describe('RemoteWindowSession', () => {
   it('同一条连接上又开了一个远程窗口，原样再来一遍的状态不重取列表', async () => {
     await use.share();
     const before = use.sent.length;
-    use.receive({ kind: 'screen_state', enabled: true, mode: 'view', expiresAt: 5000 });
+    use.receive({ kind: 'screen_state', enabled: true, mode: 'view' });
     expect(use.sent).toHaveLength(before);
     expect(use.session.windows()).toEqual([row]);
     use.receive({ kind: 'screen_state', enabled: true, mode: 'view', expiresAt: 6000 });

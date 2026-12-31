@@ -53,7 +53,7 @@ async function fixture(t, { enabled = true, control = false, config = { cwd: '.'
   let closing;
   const stop = () => (closing ??= gateway.close());
   t.after(stop);
-  if (enabled) await share.enable({ hours: 1, apps: ['com.apple.TextEdit'], control });
+  if (enabled) await share.enable({ apps: ['com.apple.TextEdit'], control });
   const chat = await open(t, gateway, '/chat');
   chat.send({ kind: 'auth', token: await pair(gateway) });
   const ready = await chat.read();
@@ -85,9 +85,9 @@ test('支持远程窗口的网关只声明能力；没开启时说明原因，�
     requestId: 'r1',
     error: 'off'
   });
-  assert.equal((await ask({ kind: 'screen_enable', hours: 1, apps: ['com.apple.TextEdit'] })).error, 'invalid');
+  assert.equal((await ask({ kind: 'screen_enable', apps: ['com.apple.TextEdit'] })).error, 'invalid');
   assert.equal(share.state().enabled, false);
-  await share.enable({ hours: 1, apps: ['com.apple.TextEdit'] });
+  await share.enable({ apps: ['com.apple.TextEdit'] });
   const state = await chat.read();
   assert.equal(state.kind, 'screen_state');
   assert.equal(state.enabled, true);
@@ -197,7 +197,6 @@ test('票据只能用一次；没有票据、来源不对、授权已关闭都�
 test('手动关闭、撤销配对、停止网关立即断开并给出原因，此后不再有画面，授权也不留', async t => {
   for (const [cause, reason] of [
     [({ share }) => share.disable(), 'stopped'],
-    [({ share }) => share.disable('expired'), 'expired'],
     [({ gateway }) => gateway.revoke(), 'revoked'],
     [({ stop }) => void stop(), 'shutdown']
   ]) {
@@ -257,7 +256,7 @@ test('配对到期时，画面连接用「配对已到期」结束', async t => 
     return timer(run, ms, ...rest);
   });
   const { view, share } = await fixture(t, { enabled: false });
-  await share.enable({ hours: 4, apps: ['com.apple.TextEdit'] });
+  await share.enable({ apps: ['com.apple.TextEdit'] });
   const { screen } = await view();
   ahead = 3_600_000;
   expire();

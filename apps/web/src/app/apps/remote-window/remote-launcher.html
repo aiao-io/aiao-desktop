@@ -12,8 +12,10 @@
         <h2>{{ name }}</h2>
         @if (item.share?.enabled) {
           <span class="rw-note" data-remote-window-share>
-            {{ i18n.t(item.share?.control ? 'apps.remoteWindow.control' : 'apps.remoteWindow.viewOnly') }} ·
-            {{ item.until }}
+            {{ i18n.t(item.share?.control ? 'apps.remoteWindow.control' : 'apps.remoteWindow.viewOnly') }}
+            @if (item.until) {
+              · {{ item.until }}
+            }
           </span>
         }
       </div>

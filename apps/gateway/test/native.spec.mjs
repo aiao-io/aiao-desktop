@@ -119,8 +119,8 @@ test('配对码长期有效：可以反复配对，重新打开也不变；本�
     baseUrl: '',
     folders: [],
     apps: [],
-    hours: 4,
-    control: false
+    control: false,
+    language: 'system'
   });
   const started = await first.send({ action: 'start', port: 0 });
   assert.match(started.endpoint, /^http:\/\/127\.0\.0\.1:\d+$/u);
@@ -160,6 +160,20 @@ test('配对码长期有效：可以反复配对，重新打开也不变；本�
   await assert.rejects(request(again, '/session', token));
 });
 
+test('界面语言记得住：没有启动服务时也能换，重新打开还是它；认不出的语言不收', { timeout: 15000 }, async t => {
+  const { launch, file } = await mica(t);
+  const first = await launch();
+  assert.equal((await first.send({ action: 'language', language: 'en' })).settings.language, 'en');
+  assert.match((await first.send({ action: 'language', language: 'fr' })).error, /无效/u);
+  /* 宿主自己从文件里读这一项。 */
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).language, 'en');
+  await first.close();
+  const { send, close } = await launch();
+  assert.equal((await send({ action: 'settings' })).settings.language, 'en');
+  assert.equal((await send({ action: 'language', language: 'system' })).settings.language, 'system');
+  await close();
+});
+
 test('设置坏了一项只影响那一项；API Key 不落盘；写不下来时说明', { timeout: 15000 }, async t => {
   const { launch, file } = await mica(t, { coding: true });
   const code = 'fixture-stored-code';
@@ -173,8 +187,9 @@ test('设置坏了一项只影响那一项；API Key 不落盘；写不下来时
       auth: 'other',
       folders: [{ path: 'relative', name: 'a' }, { path: '/nonexistent', name: 'a/b' }, null],
       apps: [TextEdit, { id: 1 }, null, TextEdit],
-      hours: 3,
-      control: true
+      hours: 4,
+      control: true,
+      language: 'fr'
     })
   );
   const first = await launch();
@@ -188,8 +203,8 @@ test('设置坏了一项只影响那一项；API Key 不落盘；写不下来时
     baseUrl: '',
     folders: [],
     apps: [TextEdit],
-    hours: 4,
-    control: true
+    control: true,
+    language: 'system'
   });
   const { auth, settings: started } = await first.send({ ...settings, baseUrl: 'http://localhost:3000' });
   assert.equal(auth, 'api');
@@ -240,26 +255,24 @@ test(
     assert.deepEqual([dropped.added, dropped.ignored], [['WeChat'], 2]);
     assert.deepEqual(dropped.settings.apps, [WeChat]);
     assert.deepEqual((await first.send({ action: 'app_add', ids: [WeChat.id] })).added, []);
-    assert.match((await first.send({ action: 'screen_on', hours: 1, control: true })).error, /先启动服务/u);
+    assert.match((await first.send({ action: 'screen_on', control: true })).error, /先启动服务/u);
     await first.close();
 
     const { send, close } = await launch();
     const started = await send({ action: 'start', port: 0 });
     assert.deepEqual(started.settings.apps, [WeChat]);
     assert.equal(started.screen.enabled, false, '记住的只是选择，重新打开后仍要本人开启');
-    const on = await send({ action: 'screen_on', hours: 1, control: true });
+    const on = await send({ action: 'screen_on', control: true });
     assert.equal(on.screen.mode, 'control');
-    assert.equal(on.settings.hours, 1);
+    assert.equal(on.settings.control, true);
     const added = await send({ action: 'app_add', ids: [TextEdit.id] });
     assert.deepEqual(added.settings.apps, [WeChat, TextEdit]);
-    assert.equal(added.screen.expiresAt, on.screen.expiresAt);
-    const longer = await send({ action: 'screen_on', hours: 8, control: true });
-    assert.ok(longer.screen.expiresAt > on.screen.expiresAt + 6 * 3_600_000);
+    assert.deepEqual(added.screen, { enabled: true, mode: 'control', viewer: null });
     assert.equal((await send({ action: 'app_remove', id: WeChat.id })).screen.enabled, true);
     const emptied = await send({ action: 'app_remove', id: TextEdit.id });
     assert.deepEqual(emptied.settings.apps, []);
     assert.deepEqual(emptied.screen, { enabled: false, reason: 'stopped', viewer: null });
-    assert.match((await send({ action: 'screen_on', hours: 1, control: true })).error, /重新添加应用/u);
+    assert.match((await send({ action: 'screen_on', control: true })).error, /重新添加应用/u);
     await close();
   }
 );
@@ -562,7 +575,7 @@ test('远程窗口只能经父子管道开启；缺授权时说明，关闭和�
   assert.deepEqual((await denied.send(settings)).screen, off);
   await denied.send({ action: 'app_add', ids: [TextEdit.id] });
   assert.equal((await denied.send({ action: 'screen_check' })).permitted, false);
-  assert.match((await denied.send({ action: 'screen_on', hours: 1, control: false })).error, /屏幕录制/u);
+  assert.match((await denied.send({ action: 'screen_on', control: false })).error, /屏幕录制/u);
   assert.deepEqual(await denied.send({ action: 'screen_permission' }), {});
   assert.deepEqual((await denied.send({ action: 'status' })).screen, off);
   await denied.close();
@@ -570,14 +583,12 @@ test('远程窗口只能经父子管道开启；缺授权时说明，关闭和�
   const { send, close } = await launch();
   await send(settings);
   assert.deepEqual(await send({ action: 'screen_check' }), { permitted: true, controllable: true });
-  assert.ok((await send({ action: 'screen_on', hours: 3, control: false })).error);
-  assert.ok((await send({ action: 'screen_on', hours: 1, control: 'yes' })).error);
-  const { screen } = await send({ action: 'screen_on', hours: 8, control: false });
-  assert.equal(screen.mode, 'view');
-  assert.ok(Math.abs(screen.expiresAt - Date.now() - 8 * 3_600_000) < 5000);
+  assert.ok((await send({ action: 'screen_on', control: 'yes' })).error);
+  const { screen } = await send({ action: 'screen_on', control: false });
+  assert.deepEqual(screen, { enabled: true, mode: 'view', viewer: null });
   const stopped = { enabled: false, reason: 'stopped', viewer: null };
   assert.deepEqual((await send({ action: 'screen_off' })).screen, stopped);
-  await send({ action: 'screen_on', hours: 1, control: false });
+  await send({ action: 'screen_on', control: false });
   assert.deepEqual((await send({ action: 'replace_code' })).screen, stopped);
   await close();
 });
@@ -588,10 +599,10 @@ test('可操作要有辅助功能授权；缺授权时说明，不悄悄降成�
   await send(settings);
   await send({ action: 'app_add', ids: [TextEdit.id] });
   assert.deepEqual(await send({ action: 'screen_check' }), { permitted: true, controllable: false });
-  assert.match((await send({ action: 'screen_on', hours: 1, control: true })).error, /辅助功能/u);
+  assert.match((await send({ action: 'screen_on', control: true })).error, /辅助功能/u);
   assert.equal((await send({ action: 'status' })).screen.enabled, false);
   assert.deepEqual(await send({ action: 'screen_permission', input: true }), {});
-  assert.equal((await send({ action: 'screen_on', hours: 1, control: false })).screen.mode, 'view');
+  assert.equal((await send({ action: 'screen_on', control: false })).screen.mode, 'view');
   await close();
 });
 
@@ -603,7 +614,7 @@ test('先看过应用清单、后给授权时，不用重启 Mica 就能开启�
   const { origin } = settings;
   assert.equal((await send({ action: 'app_add', ids: [TextEdit.id] })).settings.apps.length, 1);
   assert.equal((await send({ action: 'screen_check' })).permitted, false);
-  const request = { action: 'screen_on', hours: 1, control: false };
+  const request = { action: 'screen_on', control: false };
   assert.match((await send(request)).error, /屏幕录制/u);
   await writeFile(granted, '');
   assert.equal((await send(request)).screen.enabled, true);

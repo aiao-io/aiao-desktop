@@ -68,6 +68,7 @@ field('lan-form').onsubmit = event => {
   turning = turnOn().finally(() => (turning = undefined));
 };
 field('lan-form').addEventListener('input', () => setText('lan-error', ''));
+field('language').addEventListener('change', () => setText('lan-error', ''));
 onAction('lan-off', async () => {
   if (!(await restart({ lan: { enabled: false } }))) return;
   showNotice(t('已关闭局域网服务，现在只有这台 Mac 能连接。'));

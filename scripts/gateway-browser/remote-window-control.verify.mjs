@@ -116,7 +116,7 @@ async function main() {
   };
 
   const open = async control => {
-    const { error } = await share.enable({ hours: 1, apps: [TEST_APP], control });
+    const { error } = await share.enable({ apps: [TEST_APP], control });
     if (error) throw new Error(`开启失败：${error}`);
     /* 第一次从应用图标打开；之后窗口还在，重新开启就自己接上。 */
     if (!(await windows.count())) await tile.press('Enter');

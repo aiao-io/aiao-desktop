@@ -157,7 +157,7 @@ async function main() {
   await item('Studio Mac').dblclick();
   await item(basename(folder)).dblclick();
   await expect(finder.locator(`[data-place="Volumes/${basename(folder)}"]`)).toHaveAttribute('aria-current', 'true');
-  const enabled = await share.enable({ hours: 1, apps: [TEST_APP] });
+  const enabled = await share.enable({ apps: [TEST_APP] });
   if (enabled.error) throw new Error(`开启失败：${enabled.error}`);
   const phase = window.locator('[data-remote-window-phase]');
   const picture = window.locator('[data-remote-window-picture]');
@@ -317,7 +317,7 @@ async function main() {
   result.framesAfterStop = (await log()).received - received;
 
   /* 从列表里挑的窗口，重新开启后回到列表。 */
-  await share.enable({ hours: 1, apps: [TEST_APP] });
+  await share.enable({ apps: [TEST_APP] });
   await pick();
   await live();
   await source.send('quit');

@@ -190,7 +190,7 @@ async function desktopFixture(
     phase: window.locator('[data-remote-window-phase]'),
     picture: window.getByRole('img', { name: text.picture }),
     row: window.getByRole('button', { name: `${TITLE} 600 × 400`, exact: true }),
-    allow: control => share.enable({ hours: 1, apps: [TEXTEDIT], control }),
+    allow: control => share.enable({ apps: [TEXTEDIT], control }),
     /** 等桌面打开画面连接，返回采集端收到的这一次采集。 */
     async capture(index = host.captures.length - 1) {
       await expect.poll(() => host.captures.length).toBeGreaterThan(index);
@@ -258,7 +258,7 @@ test('网关按钮在工具栏；没开启时说明到被控端开启，开启�
   await expect(tile).toHaveCount(1);
   await expect(tile).toHaveText('TextEdit');
   await expect(tile.locator('img')).toHaveAttribute('src', `data:image/png;base64,${icon}`);
-  await expect(launcher.locator('[data-remote-window-share]')).toContainText('View only');
+  await expect(launcher.locator('[data-remote-window-share]')).toHaveText('View only');
   assert.ok(!(await launcher.textContent()).includes('Private page'));
   assert.deepEqual(await violations(page), []);
 
@@ -602,7 +602,8 @@ test('远程微信连上就直接打开微信的窗口，不经过列表；停�
   /* 微信还没有开放：说明没有它的窗口，别的应用的窗口不列出来。 */
   await expect(window.locator('[data-remote-window-none]')).toContainText('Remote WeChat has no open windows');
   await expect(window.locator('[data-remote-window-row]')).toHaveCount(0);
-  assert.deepEqual(await share.enable({ hours: 1, apps: [TEXTEDIT, WECHAT] }), {});
+  share.disable();
+  assert.deepEqual(await share.enable({ apps: [TEXTEDIT, WECHAT] }), {});
 
   const row = window.getByRole('button', { name: 'WeChat 600 × 400', exact: true });
   await expect(window.getByRole('button', { name: 'Stop Viewing' })).toBeFocused();
@@ -686,7 +687,7 @@ async function wechatFixture(t) {
   };
   await fixture.connect();
   await expect(window.locator('[data-remote-window-off]')).toBeVisible();
-  assert.deepEqual(await share.enable({ hours: 1, apps: [WECHAT], control: true }), {});
+  assert.deepEqual(await share.enable({ apps: [WECHAT], control: true }), {});
   const capture = await fixture.capture(0);
   const remote = await act(capture);
   const picture = window.locator('[data-remote-window-picture]');
@@ -949,7 +950,7 @@ test('顶栏可配对，显示延迟与多个获准应用，并缓存原生图�
   host.list.push({ id: 31, app: WECHAT, appName: 'WeChat', title: 'WeChat login', width: 600, height: 400 });
   const icon = await page.evaluate(() => document.createElement('canvas').toDataURL().split(',')[1]);
   host.icons = async () => ({ [WECHAT]: icon });
-  assert.deepEqual(await share.enable({ hours: 1, apps: [TEXTEDIT, WECHAT] }), {});
+  assert.deepEqual(await share.enable({ apps: [TEXTEDIT, WECHAT] }), {});
 
   const toolbar = page.locator('#mb-status');
   await toolbar.getByRole('button', { name: 'Remote Gateway', exact: true }).press('Enter');
@@ -1032,7 +1033,7 @@ test('配对一次以后一直能连：重新打开桌面、Mica 重启都自动
     timeout: 20_000
   });
   assert.equal(share.state().enabled, false);
-  assert.deepEqual(await again.enable({ hours: 1, apps: [TEXTEDIT], control: true }), {});
+  assert.deepEqual(await again.enable({ apps: [TEXTEDIT], control: true }), {});
   await expect(tile).toBeVisible();
 
   /* 换了配对码：旧码立即失效，也不再记着；用新码配对一次就好。 */
@@ -1063,7 +1064,7 @@ test('点没有运行的应用就请那边打开；只看时说明不能打开�
   });
   const { page, host, share, window } = fixture;
   await fixture.connect();
-  assert.deepEqual(await share.enable({ hours: 1, apps: [WECHAT, TEXTEDIT] }), {});
+  assert.deepEqual(await share.enable({ apps: [WECHAT, TEXTEDIT] }), {});
   await fixture.openApp('WeChat');
   const none = window.locator('[data-remote-window-none]');
   await expect(none).toContainText('This share is view only');
@@ -1071,7 +1072,7 @@ test('点没有运行的应用就请那边打开；只看时说明不能打开�
   assert.deepEqual(await violations(page), []);
 
   /* 改成可以操作：不用再点，直接请那边打开，窗口出来就显示。 */
-  assert.deepEqual(await share.enable({ hours: 1, apps: [WECHAT, TEXTEDIT], control: true }), {});
+  assert.deepEqual(await share.enable({ apps: [WECHAT, TEXTEDIT], control: true }), {});
   await expect(window.locator('[data-remote-window-launching]')).toContainText('Opening WeChat on Studio Mac');
   await expect.poll(() => host.opened).toEqual([WECHAT]);
   assert.deepEqual(await violations(page), []);

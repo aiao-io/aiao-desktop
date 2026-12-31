@@ -198,10 +198,10 @@ node apps/gateway/operator-cli.mjs
 [ADESK-US-220](../../requirements/stories/application/ADESK-US-220-remote-window.md) 阶段 A、B 的网关侧（[D-36](../../requirements/decisions.md)）。只有图形版 Mica 提供，命令行版不开这项能力。
 
 - **采集程序**：`native/screen/*.swift` 编成 `Mica.app/Contents/MacOS/mica-screen`，由 `MICA_SCREEN_PATH` 告诉网关。没有这个变量时，网关不声明能力。它用 ScreenCaptureKit 采单个窗口，窗口弹出菜单时另起一路把两者一起采下来；同时看几个窗口时每个窗口一路。VideoToolbox 编 H.264，经标准输入输出与 `src/core/screen-host.mjs` 往来。
-- **配对码与设置**：Mica 用固定配对码（[D-38](../../requirements/decisions.md#d-38mica-的配对码长期有效桌面记住本机配对)），和应用名单、时长等一起由 `src/settings.mts` 存在 `~/.aiao-gateway/mica.json`。测试直接运行 `native.mjs` 时可用 `AIAO_GATEWAY_STATE_DIR` 换目录，安装版不读这个变量。`/pair` 的响应带 `reusable: true` 时桌面才记住配对码；桌面每 8 秒的 `GET /session` 顺带续期。
+- **配对码与设置**：Mica 用固定配对码（[D-38](../../requirements/decisions.md#d-38mica-的配对码长期有效桌面记住本机配对)），和应用名单、界面语言等一起由 `src/settings.mts` 存在 `~/.aiao-gateway/mica.json`。测试直接运行 `native.mjs` 时可用 `AIAO_GATEWAY_STATE_DIR` 换目录，安装版不读这个变量。`/pair` 的响应带 `reusable: true` 时桌面才记住配对码；桌面每 8 秒的 `GET /session` 顺带续期。
 - **应用列表**：`native/screen/Apps.swift` 找已安装的应用、取图标、启动应用。配对连接上只有 `screen_icon` 和 `screen_launch` 两个请求，都只认名单里的应用；启动还要求开启为可操作。
 - **不出现在程序坞**：采集程序在 Mica.app 里，系统会把它当成 Mica 的第二个进程。`main.swift` 一启动就把激活方式设为 `.prohibited`，不能去掉。
-- **授权**：`src/core/screen-share.mjs` 是唯一的授权点，开启状态只在内存里。开启、选应用和关闭只走 Mica 与网关之间的管道，配对连接上没有对应的命令。到期、撤销配对或停止服务都会关闭；电脑的时钟被往回拨时，不会多给时间。
+- **授权**：`src/core/screen-share.mjs` 是唯一的授权点，开启状态只在内存里。开启、选应用和关闭只走 Mica 与网关之间的管道，配对连接上没有对应的命令。开启后没有时限（2026-12-31 起），撤销配对或停止服务会关闭。0.7.0 及更早的 Mica 有时限，状态里带 `expiresAt`；桌面两种都认得。旧版桌面收到不带 `expiresAt` 的状态会断开，所以不要先于网页桌面发布没有时限的 Mica。
 - **屏幕录制授权**：采集进程一直沿用启动那一刻的授权结果，所以每次检查都另起一个进程，授权变化后下一次请求会换一个采集进程。检查只有退出码 1 算没有授权，其他失败都报「不可用」。
 - **协议**：`src/core/screen-socket.mjs`。配对连接 `/chat` 上只能看状态、列窗口、换一次性票据；画面走独立的 `/screen`，除「已画完」「需要关键帧」和可操作时的输入和改窗口大小、最小化、还原、关闭外，任何消息都会断开。只看时发来操作同样断开。窗口的样子、取景、输入光标和新开的窗口，只发给接入时带 `shapes: true` 的桌面，旧版桌面收到不认识的消息会断开。
 - **输入**：`src/core/screen-input.mjs` 核对每一条，并把浏览器的键位和鼠标键换成 macOS 的编号；`native/screen/Input.swift` 用 `CGEvent.postToPid` 只投递给目标应用，不移动指针，不切换前台应用。应用在后台时会丢掉第一次点击，也不认菜单快捷键，所以动手前先发「应用已激活」事件，停止后还原。点击带着画面的帧号，按那一帧的取景换算位置。改这一段要重跑下面的 `gateway-window-control-verify`，替身测不出来。
@@ -243,6 +243,10 @@ node scripts/gateway-browser/shared-folders.verify.mjs browser  # 浏览器上�
 ```
 
 后两项先构建 web。
+
+### Mica 的语言与版本号
+
+界面文字的中文原文写在 `native/ui/` 里，英文在 `en.js`，`test/text.spec.mjs` 核对有没有漏。本人选的语言是 `mica.json` 里的 `language`（`system`、`zh`、`en`），由服务写入。界面在运行环境备好之前就要用它，那时服务还没起来，所以宿主的 `about` 动作自己读这一项，连同 `Cargo.toml` 里的版本号一起给界面。菜单栏的语言跟着界面：界面在 `prepare` 和 `language` 请求里带上 `english`。
 
 ### Mica 的局域网服务
 

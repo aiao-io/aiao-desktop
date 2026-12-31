@@ -11,12 +11,11 @@ import {
   showNotice,
   watch
 } from './bridge.js';
-import { t } from './text.js';
+import { english, t } from './text.js';
 
 const closings = {
   off: '未开启',
   stopped: '已停止',
-  expired: '已到时间，自动停止',
   permission: '屏幕录制授权已撤销，已停止'
 };
 /** 图标取过一次就留着；空串是没有图标的应用。 */
@@ -61,6 +60,7 @@ function tile({ id, name }) {
   return element('li', {}, picture(id, true), element('span', { textContent: name, title: name }), remove);
 }
 
+const addLabel = element('span');
 const add = element(
   'li',
   { className: 'add' },
@@ -68,16 +68,17 @@ const add = element(
     'button',
     { id: 'add', type: 'button', tabIndex: 0, onclick: () => void openPicker() },
     element('b', { textContent: '+', ariaHidden: 'true' }),
-    element('span', { textContent: t('添加应用') })
+    addLabel
   )
 );
 
 let drawn;
-/** 名单没变就不重画，正在用键盘操作的按钮不会丢焦点。 */
+/** 名单和语言没变就不重画，正在用键盘操作的按钮不会丢焦点。 */
 function drawApps(apps) {
-  const key = JSON.stringify(apps);
+  const key = JSON.stringify([english, apps]);
   if (key === drawn) return;
   drawn = key;
+  addLabel.textContent = t('添加应用');
   field('apps').replaceChildren(...apps.map(tile), add);
   field('apps').classList.toggle('empty', !apps.length);
   setText('apps-count', apps.length ? t`${apps.length} 个` : '');
@@ -85,11 +86,6 @@ function drawApps(apps) {
     apps.map(app => app.id),
     true
   );
-}
-
-function timeLeft(expiresAt) {
-  const minutes = Math.max(0, Math.ceil((expiresAt - Date.now()) / 60_000));
-  return minutes >= 60 ? t`${Math.floor(minutes / 60)} 小时 ${minutes % 60} 分` : t`${minutes} 分`;
 }
 
 function showMissing() {
@@ -102,10 +98,9 @@ watch(({ endpoint, screen, settings }) => {
   if (!chosen) {
     chosen = true;
     field('screen-mode').value = settings.control ? 'control' : 'view';
-    field('screen-hours').value = String(settings.hours);
   }
   drawApps(settings.apps);
-  const { enabled = false, mode: active, reason = 'off', expiresAt, viewer } = screen ?? {};
+  const { enabled = false, mode: active, reason = 'off', viewer } = screen ?? {};
   const control = active === 'control';
   field('sharing').classList.toggle('on', enabled);
   field('screen-state').classList.toggle('online', enabled);
@@ -117,7 +112,6 @@ watch(({ endpoint, screen, settings }) => {
       : '已开启 · 只看'
     )
   );
-  setText('screen-remaining', enabled ? t`还剩 ${timeLeft(expiresAt)}` : '');
   setText(
     'screen-viewer',
     !enabled ? ''
@@ -145,7 +139,7 @@ setInterval(() => {
 }, 3000);
 window.addEventListener('focus', () => current().settings && void check());
 
-const turnOn = () => change('screen_on', { hours: Number(field('screen-hours').value), control: mode() });
+const turnOn = () => change('screen_on', { control: mode() });
 
 onAction('screen-on', async () => {
   const result = await turnOn();
@@ -157,18 +151,17 @@ onAction('screen-off', async () => {
   const result = await change('screen_off');
   if (!result.error) focusButton('screen-on');
 });
-/** 开启期间改时长或方式立即生效；没成功就退回正在用的方式。 */
-for (const id of ['screen-mode', 'screen-hours'])
-  field(id).addEventListener('valuechange', () =>
-    queueMicrotask(async () => {
-      showMissing();
-      if (!current().screen?.enabled) return;
-      const result = await turnOn();
-      if (!result.error) return;
-      field('screen-mode').value = current().screen.mode ?? field('screen-mode').value;
-      await check();
-    })
-  );
+/** 开启期间改方式立即生效；没成功就退回正在用的方式。 */
+field('screen-mode').addEventListener('valuechange', () =>
+  queueMicrotask(async () => {
+    showMissing();
+    if (!current().screen?.enabled) return;
+    const result = await turnOn();
+    if (!result.error) return;
+    field('screen-mode').value = current().screen.mode ?? field('screen-mode').value;
+    await check();
+  })
+);
 onAction('screen-permission', () => change('screen_permission'));
 onAction('control-permission', () => change('screen_permission', { input: true }));
 

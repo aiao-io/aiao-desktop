@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import WebSocket from 'ws';
+import { version } from '../native/release.mjs';
 import { fixture, start } from './artifact.mjs';
 import { loopbackCertificate } from './support/loopback-certificate.mjs';
 import { micaPage } from './support/mica-page.mjs';
@@ -215,7 +216,7 @@ test('应用名单：从列表搜索添加、从访达拖进来或选择，不�
 });
 
 test(
-  '开启远程窗口：缺授权时指出去哪里打开，显示正在被谁查看；开启期间可改时长和方式，停止即断开',
+  '开启远程窗口：缺授权时指出去哪里打开，显示正在被谁查看；没有时限，开启期间可改方式，停止即断开',
   { timeout: 40000 },
   async t => {
     let permitted = false;
@@ -244,19 +245,15 @@ test(
     permitted = true;
     await recording.waitFor({ state: 'hidden' });
 
-    await page.getByRole('radio', { name: '1 小时' }).click();
+    assert.deepEqual(await page.locator('#sharing').getByRole('radio').allTextContents(), ['只看', '查看和操作']);
     await button('开启远程窗口').press('Enter');
     await page.getByText('已开启 · 只看', { exact: true }).waitFor();
     assert.ok(await button('停止共享').evaluate(node => node === document.activeElement));
     await page.getByText('现在没有人在查看。', { exact: true }).waitFor();
-    await page.getByText(/^还剩 (?:1 小时 0 分|60 分|59 分)$/u).waitFor();
     const origin = 'https://desktop.aiao.io';
     const viewer = await watchWindow(t, { ...(await ask({ action: 'status' })), origin });
     await page.getByText(`${origin} 正在查看「com.apple.TextEdit」`, { exact: true }).waitFor();
     await accessible();
-    await page.getByRole('radio', { name: '8 小时' }).click();
-    await page.getByText(/^还剩 (?:8 小时 0 分|7 小时 59 分)$/u).waitFor();
-    await page.getByText(`${origin} 正在查看「com.apple.TextEdit」`, { exact: true }).waitFor();
 
     /* 改成可操作：缺授权时保持只看，不假装改成了。 */
     const control = page.getByRole('radio', { name: '查看和操作' });
@@ -451,10 +448,19 @@ test('先准备运行环境：显示下载进度，失败时可用键盘重试�
   assert.ok(!actions().includes('start'));
   fail();
   await page.getByRole('alert').filter({ hasText: '下载失败' }).waitFor();
+  assert.equal(await page.locator('#version').textContent(), version, '没准备好也看得到版本号');
   await button('重试').press('Enter');
   await page.getByText('服务运行中', { exact: true }).waitFor();
   assert.ok(await progress.isHidden());
-  assert.deepEqual(actions().slice(0, 5), ['prepare', 'prepare', 'status', 'settings', 'screen_check']);
+  assert.deepEqual(actions().slice(0, 7), [
+    'about',
+    'prepare',
+    'about',
+    'prepare',
+    'status',
+    'settings',
+    'screen_check'
+  ]);
   assert.deepEqual(errors, []);
 });
 
@@ -745,6 +751,66 @@ test('远程文件夹不能用时说明原因，恢复后提示自己消失；�
   assert.deepEqual(errors, []);
 });
 
+/** 页面里还剩的中文。藏着的提示和对话框也算：它们都已经在页面里。语言名称总是用它自己的语言写，不算。 */
+const leftovers = page =>
+  page.evaluate(() => {
+    const found = [];
+    const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const { data, attributes = [], parentElement } = nodes.currentNode;
+      if (parentElement.lang !== 'zh-CN') found.push(data ?? '', ...[...attributes].map(({ value }) => value));
+    }
+    return found.filter(text => /\p{Script=Han}/u.test(text));
+  });
+
+test(
+  '设置里看得到版本号，可以切换中英文：当场全部换掉，菜单栏也跟着换，重新打开还是所选的语言',
+  { timeout: 30000 },
+  async t => {
+    const { page, tab, ask, requests, state, accessible, errors } = await micaPage(t);
+    await page.getByText('服务运行中', { exact: true }).waitFor();
+    const site = join(await realpath(state), 'Site');
+    await mkdir(site);
+    await ask({ action: 'folder_add', paths: [site] });
+    await ask({ action: 'app_add', ids: ['com.apple.TextEdit'] });
+    await page.waitForFunction(() => document.querySelectorAll('#apps li').length === 2);
+    await tab('设置').click();
+    assert.equal(await page.locator('#version').textContent(), version);
+    const language = page.locator('#language');
+    assert.equal(await language.inputValue(), 'system');
+    assert.deepEqual(await language.locator('option').allTextContents(), ['跟随系统', '中文', 'English']);
+    assert.match(await page.locator('#sources').textContent(), /本机/u);
+    const chinese = await page.locator('body').innerText();
+
+    await page.getByLabel('语言').selectOption('en');
+    await page.getByText('Service running', { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('#sources').textContent === 'Node.js: on this Mac');
+    assert.deepEqual(await leftovers(page), []);
+    assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
+    assert.deepEqual(await language.locator('option').allTextContents(), ['Same as System', '中文', 'English']);
+    assert.equal(requests.find(({ action }) => action === 'language').english, true, '菜单栏的语言由界面告诉宿主');
+    await accessible();
+    await tab('Remote Folders').click();
+    await page.getByRole('radiogroup', { name: 'Access to “Site”' }).waitFor();
+    assert.equal(await page.getByRole('list', { name: 'Shared folders' }).getByRole('listitem').count(), 1);
+
+    /* 重新打开：准备运行环境之前就已经是英文。 */
+    requests.length = 0;
+    await page.reload();
+    await page.getByText('Service running', { exact: true }).waitFor();
+    assert.equal(requests.find(({ action }) => action === 'prepare').english, true);
+    assert.deepEqual(await leftovers(page), []);
+
+    await tab('Settings').click();
+    assert.equal(await language.inputValue(), 'en');
+    await page.getByLabel('Language').selectOption('system');
+    await page.getByText('服务运行中', { exact: true }).waitFor();
+    await page.waitForFunction(() => document.querySelector('#sources').textContent.includes('本机'));
+    assert.equal(await page.locator('body').innerText(), chinese, '换回来和原来一字不差');
+    assert.deepEqual(errors, []);
+  }
+);
+
 test('不是中文的系统上全部显示英文，窄窗口也放得下', { timeout: 40000 }, async t => {
   let permitted = false;
   const picked = [];
@@ -756,20 +822,9 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
       : action === 'screen_check' ? { permitted, controllable: false }
       : undefined
   });
-  /* 藏着的提示和对话框也要换：它们都已经在页面里。 */
-  const leftovers = () =>
-    page.evaluate(() => {
-      const found = [];
-      const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
-      while (nodes.nextNode()) {
-        const { data, attributes = [] } = nodes.currentNode;
-        found.push(data ?? '', ...[...attributes].map(({ value }) => value));
-      }
-      return found.filter(text => /\p{Script=Han}/u.test(text));
-    });
   await page.getByText('Service running', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
-  assert.deepEqual(await leftovers(), []);
+  assert.deepEqual(await leftovers(page), []);
   const names = ['Remote Folders', 'Remote Window', 'Pairing', 'Settings', 'Help'];
   assert.deepEqual(await page.getByRole('tab').allTextContents(), names);
   for (const name of names) {
@@ -803,7 +858,7 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await naming.getByLabel('Name on the desktop').fill('a/b');
   await naming.getByLabel('Name on the desktop').press('Enter');
   await naming.getByRole('alert').filter({ hasText: 'up to 100 characters' }).waitFor();
-  assert.deepEqual(await leftovers(), []);
+  assert.deepEqual(await leftovers(page), []);
   await accessible();
   await page.keyboard.press('Escape');
 
@@ -813,11 +868,10 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   permitted = true;
   await button('Turn On Remote Window').press('Enter');
   await page.getByText('On · View Only', { exact: true }).waitFor();
-  await page.getByText(/^(?:4 hr 0 min|3 hr 59 min) left$/u).waitFor();
   await page.getByText('No one is viewing now.', { exact: true }).waitFor();
   await button('Add App').press('Enter');
   await page.getByRole('dialog', { name: 'Add App' }).getByRole('heading', { name: 'Running now' }).waitFor();
-  assert.deepEqual(await leftovers(), []);
+  assert.deepEqual(await leftovers(page), []);
   await accessible();
   /* 菜单栏和系统的选择面板由宿主显示，语言由界面告诉它。 */
   assert.equal(requests.find(({ action }) => action === 'prepare').english, true);

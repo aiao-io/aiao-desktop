@@ -7,6 +7,7 @@ import '@ui-sdk/web/progress';
 import '@ui-sdk/web/segmented-control';
 import '@ui-sdk/web/tabs';
 import {
+  ask,
   change,
   current,
   field,
@@ -25,11 +26,12 @@ import { available, connect, readOffer } from './coding.js';
 import './drop.js';
 import { connectLan } from './lan.js';
 import './pairing.js';
-import { english, t, translatePage } from './text.js';
+import { english, setLanguage, t } from './text.js';
 import './webdav.js';
 import { check } from './windows.js';
 
-translatePage();
+/* 保存过的选择要问宿主，先按系统语言显示。 */
+setLanguage('system');
 
 const pages = field('pages');
 const wide = matchMedia('(min-width: 720px)');
@@ -39,7 +41,7 @@ turn();
 /* 结果只跟刚才那一页有关，换页就收起来；错误要留着。 */
 pages.addEventListener('valuechange', () => showNotice());
 
-const sources = { local: t('本机'), cache: t('缓存'), download: t('已下载') };
+const sources = { local: '本机', cache: '缓存', download: '已下载' };
 const using = {};
 let ready = false;
 /** 正在启动或重启；期间不显示「已停止」，也不能再点一次。 */
@@ -60,6 +62,9 @@ watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
   field('start').hidden = online || busy;
   field('stop').hidden = !online;
   field('unsaved').hidden = !unsaved;
+  field('language').disabled = false;
+  const claude = using.claude ? ` · Claude Code：${t(sources[using.claude])}` : '';
+  setText('sources', t`Node.js：${t(sources[using.node])}${claude}`);
   if (field('settings-form').dataset.saved !== `${settings.origin} ${settings.port}`) fillSettings(settings);
 });
 
@@ -109,6 +114,12 @@ field('settings-form').onsubmit = async event => {
   field('save').disabled = saved;
   if (saved && auth === 'api') showError('服务已重启。Claude 编码的 API Key 不保存，请到「Claude 编码」重新输入。');
 };
+/** 当场换掉，再保存；没存下来时说明原因，这次仍用选的语言。 */
+field('language').addEventListener('change', () => {
+  const language = field('language').value;
+  setLanguage(language);
+  void change('language', { language, english });
+});
 onAction('stop', async () => {
   await change('stop');
   await refresh();
@@ -134,8 +145,6 @@ async function prepare(coding) {
   try {
     Object.assign(using, await invoke('gateway', { request: { action: 'prepare', coding, english } }));
     ready = true;
-    const claude = using.claude ? ` · Claude Code：${sources[using.claude]}` : '';
-    setText('sources', t`Node.js：${sources[using.node]}${claude}`);
     return true;
   } catch (error) {
     showError(t(String(error)), !coding);
@@ -155,7 +164,17 @@ async function resume() {
   showError(other || `Claude 编码没有启用：${reason}`);
 }
 
+/** 版本号和保存的语言由宿主给：运行环境没备好、服务起不来时也要看得到。 */
+async function introduce() {
+  const { version, language, error } = await ask('about');
+  if (error) return;
+  setText('version', version);
+  field('language').value = language;
+  setLanguage(language);
+}
+
 async function boot() {
+  await introduce();
   if (!(await prepare(false))) return;
   busy = true;
   await refresh();

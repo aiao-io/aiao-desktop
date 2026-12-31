@@ -235,7 +235,7 @@ describe('同一网关共用一条连接', () => {
     gateways.disconnectDesktop(origin);
   });
 
-  it('远程窗口的状态和大图标跟着连接走：小图标先用着，大的逐个取；旧版 Mica 不认识就不再要', async () => {
+  it('远程窗口的状态和大图标跟着连接走：旧版 Mica 带到期时间，新版没有时限；小图标先用着，大的逐个取；旧版 Mica 不认识就不再要', async () => {
     const [small, large] = ['iVBORw0KGgoSMALL=', 'iVBORw0KGgoLARGE='];
     vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
     gateways.connectDesktop(origin, 'one');
@@ -248,6 +248,8 @@ describe('同一网关共用一条连接', () => {
     const apps = ['a', 'b'].map(id => ({ id, name: id, icon: small }));
     socket.frame(state);
     expect(gateways.status()[0].screen).toEqual({ enabled: true, control: true, expiresAt: 5000 });
+    socket.frame({ ...state, expiresAt: undefined });
+    expect(gateways.status()[0].screen).toEqual({ enabled: true, control: true });
     socket.frame({ ...last(), apps });
     expect(last()).toEqual({ kind: 'screen_icon', requestId: expect.any(String), bundleId: 'a' });
     expect(icons()).toEqual([small, small]);

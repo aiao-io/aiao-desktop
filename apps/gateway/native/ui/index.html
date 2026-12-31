@@ -146,7 +146,6 @@
           <div class="card" id="sharing">
             <div class="line">
               <strong id="screen-state" role="status">未开启</strong>
-              <span id="screen-remaining"></span>
             </div>
             <p id="screen-viewer" role="status"></p>
             <div class="choices">
@@ -155,14 +154,6 @@
                 <ui-segmented-control id="screen-mode" aria-labelledby="mode-label" default-value="view">
                   <ui-segmented-control-item tabindex="0" value="view">只看</ui-segmented-control-item>
                   <ui-segmented-control-item value="control">查看和操作</ui-segmented-control-item>
-                </ui-segmented-control>
-              </div>
-              <div>
-                <span id="hours-label">开启多久</span>
-                <ui-segmented-control id="screen-hours" aria-labelledby="hours-label" default-value="4">
-                  <ui-segmented-control-item tabindex="0" value="1">1 小时</ui-segmented-control-item>
-                  <ui-segmented-control-item value="4">4 小时</ui-segmented-control-item>
-                  <ui-segmented-control-item value="8">8 小时</ui-segmented-control-item>
                 </ui-segmented-control>
               </div>
             </div>
@@ -203,8 +194,9 @@
                 和已知的终端、密码管理软件不能添加；名单不可能齐全，看到其他终端或密码管理软件也不要加。
               </p>
               <p>
-                有人查看期间，这台 Mac 的屏幕会保持点亮。到时间、停止共享、更换配对码、停止服务或退出 Mica
-                后，远程窗口都会关闭；应用名单会记住，下次由你重新开启。
+                有人查看期间，这台 Mac
+                的屏幕会保持点亮。远程窗口开启后没有时间限制，直到你停止共享、更换配对码、停止服务或退出
+                Mica；应用名单会记住，下次由你重新开启。
               </p>
             </ui-collapsible-panel>
           </ui-collapsible>
@@ -405,6 +397,20 @@
               <strong>设置没有保存</strong>
               这次可以照常使用，但下次打开时配对码会变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。
             </p>
+          </div>
+          <div class="card">
+            <label for="language">语言</label>
+            <select id="language" disabled tabindex="0">
+              <option value="system">跟随系统</option>
+              <option lang="zh-CN" value="zh">中文</option>
+              <option lang="en" value="en">English</option>
+            </select>
+            <dl>
+              <div>
+                <dt>版本</dt>
+                <dd id="version"></dd>
+              </div>
+            </dl>
           </div>
           <form class="card" id="settings-form" autocomplete="off">
             <label for="origin">允许配对的桌面</label>

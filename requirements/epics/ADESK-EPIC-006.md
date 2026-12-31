@@ -30,7 +30,7 @@ owner: jimmy
 
 远程应用：
 
-- [ ] 经被控端本人限时开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)），画面异常时能查看并复制诊断信息（[ADESK-US-222](../stories/application/ADESK-US-222-remote-window-diagnostics.md)）。
+- [ ] 经被控端本人开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)），画面异常时能查看并复制诊断信息（[ADESK-US-222](../stories/application/ADESK-US-222-remote-window-diagnostics.md)）。
 - [ ] 配对一次以后自动连接，打开「远程窗口」就看到能用的应用；在 Mica 里能添加和拖入应用（[ADESK-US-227](../stories/application/ADESK-US-227-pair-once-app-launcher.md)）。
 
 共同基础：

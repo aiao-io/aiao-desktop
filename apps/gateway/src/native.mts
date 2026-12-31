@@ -14,7 +14,15 @@ import { DAV_ROOT, DAV_USER } from './core/shared-dav.mjs';
 import { CODING } from './features.mjs';
 import { folderDesk } from './folders.mjs';
 import { lanAddresses, lanProblem, type Lan } from './lan.mjs';
-import { loadSettings, MAX_APPS, parseSettings, readLan, saveSettings, type Settings } from './settings.mjs';
+import {
+  isLanguage,
+  loadSettings,
+  MAX_APPS,
+  parseSettings,
+  readLan,
+  saveSettings,
+  type Settings
+} from './settings.mjs';
 
 type Request = Record<string, unknown>;
 
@@ -227,7 +235,7 @@ async function diagnostic(request: Request) {
 }
 
 const refusals = {
-  invalid: '名单里的应用都找不到了，或时长无效。请重新添加应用。',
+  invalid: '名单里的应用都找不到了，请重新添加应用。',
   permission: 'Mica 还没有「屏幕录制」授权，远程窗口没有开启。请在系统设置里允许 Mica，再试一次。',
   accessibility:
     'Mica 还没有「辅助功能」授权，不能操作鼠标和键盘，远程窗口没有开启。请在系统设置里允许 Mica，或改成「只看」。',
@@ -240,16 +248,16 @@ const UNSAVED = '无法保存设置，请检查主目录下 .aiao-gateway 文件
 const ids = (value: unknown) => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
 
 /**
- * 开启、续时长都用记住的名单。已经在用同一种方式共享时只改时长，不断开正在看的桌面。
+ * 开启用记住的名单。已经在用同一种方式共享时不重新开启，不断开正在看的桌面。
  * 卸载了的应用跳过，不拦着其余的。
  */
-async function turnOn(share: ScreenShare, { hours, control }: Request): Promise<Failure | undefined> {
+async function turnOn(share: ScreenShare, { control }: Request): Promise<Failure | undefined> {
   const state = share.state();
   const apps = (await share.describe({ apps: settings.apps.map(app => app.id) })).map(app => app.id);
   const same = state.enabled && (state.mode === 'control') === control;
-  const { error } = await (same ? share.adjust({ hours, apps }) : share.enable({ hours, apps, control }));
+  const { error } = await (same ? share.adjust({ apps }) : share.enable({ apps, control }));
   if (error) return { error: refusals[error] };
-  await remember({ hours: Number(hours), control: control === true });
+  await remember({ control: control === true });
 }
 
 /** 改名单：先保存再生效；正在共享时当场生效，拿掉最后一个就关闭。 */
@@ -356,6 +364,11 @@ async function replaceCode({ code = randomFixedCode() }: Request): Promise<Failu
   gateway?.replaceCode(code);
 }
 
+async function changeLanguage({ language }: Request): Promise<Failure | undefined> {
+  if (!isLanguage(language)) return { error: '无效操作。' };
+  await remember({ language });
+}
+
 /** 设置和服务状态一起给：界面只认这一份，不自己另存。 */
 function status() {
   const { code, lan, webdav, webdavPassword, ...saved } = settings;
@@ -405,6 +418,7 @@ async function handle(request: Request): Promise<object> {
     return error ? { error } : {};
   }
   if (action === 'replace_code') return (await replaceCode(request)) ?? status();
+  if (action === 'language') return (await changeLanguage(request)) ?? status();
   if (Object.hasOwn(folderActions, action)) return (await folderActions[action](request)) ?? status();
   if (!screen || !Object.hasOwn(screenActions, action)) return { error: '当前状态不支持此操作。' };
   return (await screenActions[action](screen, request)) ?? status();

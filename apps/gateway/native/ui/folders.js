@@ -13,7 +13,7 @@ import {
   value,
   watch
 } from './bridge.js';
-import { t } from './text.js';
+import { english, t } from './text.js';
 
 const problems = {
   checking: '正在检查能不能访问。如果 macOS 弹出询问，请在那里选择。',
@@ -27,6 +27,8 @@ const problems = {
 };
 /** 每个文件夹一行，按路径留着：内容变了只改这一行，正在用键盘操作的按钮不会丢焦点。 */
 const rows = new Map();
+/** 这些行是用哪种语言写的。 */
+let written;
 /** 正在改名、正在确认能不能修改的是哪一个。 */
 let renaming;
 let allowing;
@@ -95,8 +97,10 @@ function createRow(path) {
 }
 
 function draw(folders) {
+  const same = written === english;
+  written = english;
   for (const path of rows.keys()) {
-    if (folders.some(folder => folder.path === path)) continue;
+    if (same && folders.some(folder => folder.path === path)) continue;
     rows.get(path).node.remove();
     rows.delete(path);
   }

@@ -29,7 +29,7 @@ struct Prepared {
     runtime: Mutex<Option<Runtime>>,
     /// 下载可能要几分钟，只挡住另一次准备，不挡住查状态和停止共享。
     busy: Mutex<()>,
-    /// 界面用的是英文还是中文，菜单栏跟它一致；远程窗口开启之前界面一定已经说过。
+    /// 界面用的是英文还是中文，菜单栏跟它一致；准备运行环境和换语言时由界面告诉。
     english: AtomicBool,
 }
 type Service = Mutex<Option<Server>>;
@@ -65,6 +65,19 @@ fn screen_notice(status: &Value, english: bool) -> Option<(&'static str, String)
         (None, _, false) => ("远程窗口已开启", "现在没有人在查看".into()),
         (None, _, true) => ("Remote Window on", "No one is viewing now".into()),
     })
+}
+
+/// 本人在设置里选的界面语言，由服务写在 `mica.json` 里（`settings.mts`）；没选过或读不到就跟随系统。
+/// 界面在运行环境备好之前就要用，那时还问不到服务。
+fn saved_language(home: &Path) -> &'static str {
+    let saved = std::fs::read(home.join(".aiao-gateway/mica.json"))
+        .ok()
+        .and_then(|text| serde_json::from_slice::<Value>(&text).ok());
+    match saved.as_ref().and_then(|all| all["language"].as_str()) {
+        Some("zh") => "zh",
+        Some("en") => "en",
+        _ => "system",
+    }
 }
 
 fn provider_base(url: &Url) -> Option<String> {
@@ -185,12 +198,13 @@ async fn dispatch(
         return response.unwrap_or(Err(LOST));
     }
     let mut slot = service.lock().await;
-    // 看设置、换配对码、管理共享的文件夹和应用都不需要先启动服务：没有启动时同样临时起一个进程。
+    // 看设置、换配对码、换语言、管理共享的文件夹和应用都不需要先启动服务：没有启动时同样临时起一个进程。
     let temporary = slot.is_none()
         && matches!(
             action,
             "settings"
                 | "replace_code"
+                | "language"
                 | "folder_add"
                 | "folder_change"
                 | "folder_remove"
@@ -216,7 +230,7 @@ async fn dispatch(
         "status" if slot.is_none() => return Ok(json!({})),
         _ if temporary || action == "start" => *slot = Some(Server::launch(runtime, tools)?),
         "status" | "settings" | "models" | "test_model" | "model_result" | "replace_code"
-        | "folder_add" | "folder_change" | "folder_remove" | "folder_check"
+        | "language" | "folder_add" | "folder_change" | "folder_remove" | "folder_check"
         | "folder_permission" | "webdav_change" | "lan_check" | "app_add" | "app_remove"
         | "app_choices" | "app_icons" | "screen_check" | "screen_permission" | "screen_on"
         | "screen_off" => (),
@@ -246,6 +260,16 @@ async fn gateway(
     prepared: State<'_, Prepared>,
     request: Value,
 ) -> Result<Value, &'static str> {
+    if let Some(english) = request["english"].as_bool() {
+        prepared.english.store(english, Relaxed);
+    }
+    if request["action"] == "about" {
+        let home = app.path().home_dir().map_err(|_| "找不到用户目录。")?;
+        return Ok(json!({
+            "version": env!("CARGO_PKG_VERSION"),
+            "language": saved_language(&home),
+        }));
+    }
     if request["action"] == "provider" {
         let offer = app.state::<ProviderOffer>();
         let base = offer.lock().map_err(|_| LOST)?.take();
@@ -254,7 +278,6 @@ async fn gateway(
     let resources = app.path().resource_dir().map_err(|_| "找不到内置服务。")?;
     let root = resources.join("runtime");
     if request["action"] == "prepare" {
-        prepared.english.store(request["english"] == true, Relaxed);
         let _busy = prepared.busy.lock().await;
         let home = app.path().home_dir().map_err(|_| "找不到用户目录。")?;
         let cache = app
@@ -479,7 +502,7 @@ mod tests {
 
     #[test]
     fn menu_bar_names_the_viewer_only_while_sharing() {
-        let off = json!({"screen":{"enabled":false,"reason":"expired","viewer":null}});
+        let off = json!({"screen":{"enabled":false,"reason":"stopped","viewer":null}});
         for english in [false, true] {
             assert_eq!(screen_notice(&json!({}), english), None);
             assert_eq!(screen_notice(&off, english), None);
@@ -521,6 +544,25 @@ mod tests {
     }
 
     #[test]
+    fn language_follows_the_system_until_chosen() {
+        let home = std::env::temp_dir().join(format!("gateway-language-{}", std::process::id()));
+        assert_eq!(saved_language(&home), "system");
+        fs::create_dir_all(home.join(".aiao-gateway")).unwrap();
+        for (saved, language) in [
+            (r#"{"language":"en"}"#, "en"),
+            (r#"{"language":"zh"}"#, "zh"),
+            (r#"{"language":"system"}"#, "system"),
+            (r#"{"language":"fr"}"#, "system"),
+            (r#"{"code":"fixture"}"#, "system"),
+            ("broken", "system"),
+        ] {
+            fs::write(home.join(".aiao-gateway/mica.json"), saved).unwrap();
+            assert_eq!(saved_language(&home), language, "{saved}");
+        }
+        fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
     fn service_lifetime_and_protocol_errors() {
         let path = std::env::temp_dir().join(format!("gateway-bridge-{}", std::process::id()));
         fs::create_dir(&path).unwrap();
@@ -549,6 +591,7 @@ mod tests {
         for action in [
             "settings",
             "replace_code",
+            "language",
             "folder_add",
             "folder_change",
             "folder_remove",

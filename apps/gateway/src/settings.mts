@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { randomFixedCode, strongFixedCode } from './core/pairing.mjs';
-import { SCREEN_HOURS, type ScreenApp } from './core/screen-share.mjs';
+import type { ScreenApp } from './core/screen-share.mjs';
 import { folderName, MAX_FOLDERS, type SharedFolder } from './folders.mjs';
 import type { Lan } from './lan.mjs';
 
@@ -24,11 +24,15 @@ export interface Settings {
   /** 能不能用 WebDAV 挂载这些文件夹（ADESK-US-228），以及它单独的密码；第一次开启时才生成。 */
   webdav: boolean;
   webdavPassword: string;
-  /** 远程窗口的应用名单、时长和能不能操作。只是记住选择，开启仍要本人点。 */
+  /** 远程窗口的应用名单和能不能操作。只是记住选择，开启仍要本人点。 */
   apps: ScreenApp[];
-  hours: number;
   control: boolean;
+  /** 界面语言。宿主在运行环境备好之前就要用，自己读这一项（`main.rs` 的 `saved_language`）。 */
+  language: Language;
 }
+
+export type Language = 'system' | 'zh' | 'en';
+export const isLanguage = (value: unknown): value is Language => value === 'system' || value === 'zh' || value === 'en';
 
 export const MAX_APPS = 64;
 const FILE = 'mica.json';
@@ -75,7 +79,7 @@ export function readLan(value: unknown): Lan {
 export function parseSettings(value: unknown): Settings {
   const stored = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
   const { code, origin, projectsRoot, auth, baseUrl, folders, webdav, webdavPassword } = stored;
-  const { apps, hours, control } = stored;
+  const { apps, control, language } = stored;
   const mountable = strongFixedCode(webdavPassword);
   return {
     code: strongFixedCode(code) ? code : randomFixedCode(),
@@ -89,8 +93,8 @@ export function parseSettings(value: unknown): Settings {
     webdav: mountable && webdav === true,
     webdavPassword: mountable ? webdavPassword : '',
     apps: readApps(apps),
-    hours: SCREEN_HOURS.find(allowed => allowed === hours) ?? 4,
-    control: control === true
+    control: control === true,
+    language: isLanguage(language) ? language : 'system'
   };
 }
 

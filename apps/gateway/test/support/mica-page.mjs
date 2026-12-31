@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { chromium } from 'playwright';
+import { version } from '../../native/release.mjs';
 import { fixture } from '../artifact.mjs';
 import { sidecar } from '../sidecar.mjs';
 import { screenHelper } from './screen-helper.mjs';
@@ -63,6 +64,10 @@ export async function micaPage(
     const run = async () => {
       const given = await answer(command === 'gateway' ? request : { action: command });
       if (given !== undefined) return given;
+      if (request.action === 'about') {
+        const saved = await readFile(join(state, 'mica.json'), 'utf8').catch(() => '{}');
+        return { version, language: JSON.parse(saved).language ?? 'system' };
+      }
       if (request.action === 'prepare')
         return { node: 'local', screenAvailable: true, ...(request.coding && { claude: 'download' }) };
       return request.action === 'provider' ? null : dispatch(request);
