@@ -1,5 +1,16 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-01 网页版发布 `v0.0.2`
+
+推送 tag `v0.0.2`（`7174bc6`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，01:34 上线。用户能看到的变化是桌面改为下载 Mica 0.8.0，数据版本不变。部署 `90aeebc9-e65d-464a-98ae-157516822a82`，完整产物摘要 `11df9e39…`，入口摘要 `902ef6ca…`。回滚点 `4799799a`（`8b5a11b`）。
+
+- **线上对账**：部署地址 675 个文件一致，两个生产域名的入口和 PWA 文件一致，没有下载超时。
+- **线上验收**：[巡检](https://github.com/aiao-io/aiao-desktop/actions/runs/53009603387)在 GitHub 的 Linux runner 上运行，命中的正是这一版。双域名数据隔离通过；`desktop.aiao.io` 里的 Aiao Code 通过，没有控制台错误。
+- **打 tag 发布**（[US-015](stories/platform/ADESK-US-015-tag-release.md) AC#1）：这是第二次。第一次是 2026-12-31 的 `v0.0.1`（`7173489`，部署 `a154c9eb`），功能与 `a497b59` 相同。两次都在批准之后才开始构建。
+- **没有验**：冷启动耗时，线上 PWA 断网重开，`aiao-desktop.pages.dev` 里的 Aiao Code，用安装好的 Mica 0.8.0 连接线上桌面。关卡拒绝、缺凭据和拒绝批准也没有在 GitHub 上实测。
+
+[证据](evidence/2027-01-01/web-release-7174bc6.json)
+
 ## 2026-12-31 Mica 0.8.0 发布
 
 从 `8b5a11b` 打包，`native-publish` 已把两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/SHA256SUMS) 发布到 `aiao-gateway-downloads/v0.8.0/`，从公开地址回读一致，保留 0.7.0。远程窗口不再有时限，可以切换中英文，「设置」页显示版本号。只有 ad-hoc 签名，未经 Apple 公证。

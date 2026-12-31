@@ -1,0 +1,199 @@
+{
+  "date": "2027-01-01",
+  "stories": [
+    "ADESK-US-003",
+    "ADESK-US-015"
+  ],
+  "source": "7174bc6",
+  "deployment": {
+    "id": "90aeebc9-e65d-464a-98ae-157516822a82",
+    "url": "https://90aeebc9.aiao-desktop.pages.dev",
+    "branch": "main",
+    "uploaded": "2027-01-01 01:34（+08:00）",
+    "preview": "没有先发预览",
+    "how": "推送 tag v0.0.2，由 release.yml 发布，Jimmysh 批准",
+    "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/53007356884"
+  },
+  "artifact": {
+    "inventorySha256": "11df9e39ef8619853ba5eddf334c2c230d6fb6d229d95d1e5194d216a14e5221",
+    "files": 677,
+    "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e"
+  },
+  "rollback": {
+    "id": "4799799a-21e8-4885-aac7-c94c156b6bf9",
+    "source": "8b5a11b",
+    "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd"
+  },
+  "readback": {
+    "https://90aeebc9.aiao-desktop.pages.dev": "675 个文件一致",
+    "https://aiao-desktop.pages.dev": "3 个文件一致",
+    "https://desktop.aiao.io": "3 个文件一致",
+    "headers": "均带托管响应头"
+  },
+  "ci": {
+    "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/52991587747",
+    "result": "main 上 7174bc6 的 5 个任务全部通过"
+  },
+  "firstTagRelease": {
+    "tag": "v0.0.1",
+    "source": "7173489",
+    "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/52961443150",
+    "uploaded": "2026-12-31 20:26（+08:00）",
+    "deployment": "a154c9eb-aca7-4219-9e72-2fa99b1b7b77",
+    "inventorySha256": "fc29e044b339dafbe6d25b61d57065c0ec6ad4654a465c82b14a93642a70c959",
+    "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+    "rollback": "4810b226-da39-47d2-8f8a-91eb13515c71",
+    "readback": "部署地址 675 个文件一致，两个生产域名各 3 个文件一致",
+    "comparedWithA497b59": "除 ngsw.json 外只有 5 个 vendor/*-pack.bin 不同，解压后内容一致"
+  },
+  "acceptance": {
+    "run": "https://github.com/aiao-io/aiao-desktop/actions/runs/53009603387",
+    "reports": [
+      {
+        "format": "aiao-desktop.verify-domains",
+        "version": 2,
+        "measuredAt": "2026-12-31T17:37:06.740Z",
+        "source": "7174bc6+workspace",
+        "environment": {
+          "os": "linux",
+          "release": "7.0.0-1024-azure",
+          "node": "v26.15.1",
+          "headless": true,
+          "chromium": "160.0.8195.19"
+        },
+        "mode": "live",
+        "expectedIndexSha256": null,
+        "entries": [
+          {
+            "requestedOrigin": "https://aiao-desktop.pages.dev",
+            "actualOrigin": "https://aiao-desktop.pages.dev",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          },
+          {
+            "requestedOrigin": "https://aiao-desktop.pages.dev",
+            "actualOrigin": "https://aiao-desktop.pages.dev",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          },
+          {
+            "requestedOrigin": "https://desktop.aiao.io",
+            "actualOrigin": "https://desktop.aiao.io",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          },
+          {
+            "requestedOrigin": "https://desktop.aiao.io",
+            "actualOrigin": "https://desktop.aiao.io",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          },
+          {
+            "requestedOrigin": "https://aiao-desktop.pages.dev",
+            "actualOrigin": "https://aiao-desktop.pages.dev",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          },
+          {
+            "requestedOrigin": "https://desktop.aiao.io",
+            "actualOrigin": "https://desktop.aiao.io",
+            "redirected": false,
+            "status": 200,
+            "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+            "problems": []
+          }
+        ],
+        "storage": {
+          "legacy": {
+            "fileSha256": "0c62cf47b609aab773f0ade5f3e28eb5e82e34d75bf0110d65a337829acf7a46",
+            "accent": "green",
+            "checks": {
+              "ownsFolder": true,
+              "ownsFileBody": true,
+              "ownsNote": true,
+              "ownsPreference": true,
+              "excludesOtherFolder": true,
+              "excludesOtherFile": true,
+              "excludesOtherNote": true
+            }
+          },
+          "custom": {
+            "fileSha256": "6e1711dfc3bec2c186c0374e5a674f4ddb4104bfd4c8ce1640d059bd86ae1ea9",
+            "accent": "purple",
+            "checks": {
+              "ownsFolder": true,
+              "ownsFileBody": true,
+              "ownsNote": true,
+              "ownsPreference": true,
+              "excludesOtherFolder": true,
+              "excludesOtherFile": true,
+              "excludesOtherNote": true
+            }
+          }
+        },
+        "pageErrors": [],
+        "passed": true
+      },
+      {
+        "format": "aiao-desktop.verify-aiao-code",
+        "version": 1,
+        "measuredAt": "2026-12-31T17:36:43.788Z",
+        "source": {
+          "sha": "7174bc6756f657b8efad8ccb1079fb0f01e5c530",
+          "changes": ""
+        },
+        "environment": {
+          "os": "linux",
+          "release": "7.0.0-1024-azure",
+          "arch": "x64",
+          "cpu": "AMD EPYC 9V74 80-Core Processor",
+          "node": "v26.15.1",
+          "headless": true,
+          "browser": "160.0.8195.19"
+        },
+        "target": "https://vscode.aiao.io",
+        "desktop": "https://desktop.aiao.io",
+        "expectedIndexSha256": null,
+        "checks": {
+          "workbenchReady": true,
+          "crossOriginIsolated": true,
+          "terminalRuns": true,
+          "ownTitleBar": true,
+          "titleBarDragsWindow": true,
+          "maximizeButtonZooms": true,
+          "restoreKeepsWorkbench": true,
+          "reopenKeepsProject": true,
+          "noDesktopErrors": true
+        },
+        "timings": {
+          "firstReadyMs": 1465,
+          "terminalRunningMs": 1387,
+          "reopenReadyMs": 2113
+        },
+        "desktopErrors": [],
+        "appConsoleErrors": [],
+        "appPageErrors": [],
+        "artifact": {
+          "entryUrl": "https://desktop.aiao.io/?boot=0",
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "902ef6ca7e1d351af5aaafd866ac207fa7b87a830059d33eb5207b6d2ef3f74e",
+          "problems": []
+        },
+        "status": "passed"
+      }
+    ]
+  }
+}

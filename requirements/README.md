@@ -52,7 +52,7 @@ Aiao Desktop 当前是在浏览器里运行的 macOS 风格桌面，把本地文
 - **PWA**：本地正式构建支持安装为独立窗口、缓存完成后的离线重开、内置应用与 SQLite 数据、用户刷新后切换已缓存新版；终端大资源按需缓存，远程内容仍需联网。US-009 验收时没有生产发布；2026-12-06 已在两个生产域名上复验当时部署的断网重载与本地数据（[生产复验](evidence/2026-12-06/web-production-75112ae0-readback.json)、[ADESK-US-009](stories/platform/ADESK-US-009-pwa.md)、[验收证据](evidence/2026-11-16/pwa.md)）。
 - **界面语言**：界面跟随系统语言（中文系统显示中文，其余回退英文），「系统设置 → 语言与地区」即时切换并持久保存、跨标签页跟随；日期与数字按当前语言格式显示（[ADESK-US-132](stories/desktop/ADESK-US-132-desktop-i18n.md)、[D-29](decisions.md#d-29界面多语言中英双语与切换方式)）。
 - **文件简介与打开方式**：右键与 ⌘I 的「显示简介」面板，按扩展名设置默认打开应用（Change All 与 Always Open With）；html 默认交给内置 Safari 在沙盒框里渲染，Preview 按页渲染 PDF（[ADESK-US-212](stories/desktop/ADESK-US-212-file-info-and-open-with.md)、[D-28](decisions.md#d-28文件类型关联与打开方式)）。
-- **发布**：Cloudflare Pages 上的静态站点，一键发布并线上对账（[ADESK-US-003](stories/platform/ADESK-US-003-cloudflare-pages-deploy.md)、[D-16](decisions.md#d-16发布到-cloudflare-pages一键发布命令)）；也可以打 `v*` tag 由 CI 发布，还没有真实发布过（[ADESK-US-015](stories/platform/ADESK-US-015-tag-release.md)）。
+- **发布**：Cloudflare Pages 上的静态站点，一键发布并线上对账（[ADESK-US-003](stories/platform/ADESK-US-003-cloudflare-pages-deploy.md)、[D-16](decisions.md#d-16发布到-cloudflare-pages一键发布命令)）；也可以打 `v*` tag 由 CI 发布（[ADESK-US-015](stories/platform/ADESK-US-015-tag-release.md)）。
 
 ### 本轮收尾与验收保留
 
