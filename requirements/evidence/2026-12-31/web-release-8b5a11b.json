@@ -1,0 +1,378 @@
+{
+  "date": "2026-12-31",
+  "story": "ADESK-US-003",
+  "source": "8b5a11b",
+  "deployment": {
+    "id": "4799799a-21e8-4885-aac7-c94c156b6bf9",
+    "url": "https://4799799a.aiao-desktop.pages.dev",
+    "branch": "main",
+    "uploaded": "2026-12-31 21:05（+08:00）",
+    "preview": "没有先发预览",
+    "how": "在本机运行 aiao-desktop:deploy，没有打 tag"
+  },
+  "artifact": {
+    "inventorySha256": "4864eab0b0e1eb9b3b643115dfdb63a6dfab7f568212676b74bf38c3951903ef",
+    "files": 677,
+    "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd"
+  },
+  "rollback": {
+    "id": "a154c9eb-aca7-4219-9e72-2fa99b1b7b77",
+    "source": "7173489",
+    "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+    "note": "同一天由 tag v0.0.1 发布，入口与 a497b59 相同"
+  },
+  "readback": {
+    "https://4799799a.aiao-desktop.pages.dev": "675 个文件一致",
+    "https://aiao-desktop.pages.dev": "3 个文件一致",
+    "https://desktop.aiao.io": "3 个文件一致",
+    "headers": "均带托管响应头"
+  },
+  "launchLatency": {
+    "note": "三轮在同一台 Intel 机器上先后测，当时本机还有其他任务。对照是同一台机器上从 a497b59 重新构建的，入口与当时线上一致",
+    "candidate1": {
+      "date": "2026-12-31T12:01:53.093Z",
+      "browser": "160.0.8195.19",
+      "os": [
+        "darwin",
+        "24.6.0",
+        "x64",
+        "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz"
+      ],
+      "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+      "coldMs": [
+        3562,
+        3847,
+        3693,
+        3422,
+        3470,
+        3581,
+        3640,
+        3494,
+        3468,
+        3815,
+        3425,
+        3381,
+        3317,
+        3281,
+        3314,
+        3352,
+        3385,
+        3511,
+        3425,
+        3414,
+        3426,
+        3713,
+        3523,
+        3507,
+        3448,
+        3496,
+        3377,
+        3357,
+        3426,
+        3275
+      ],
+      "p95Ms": {
+        "cold": 3815,
+        "warm": 83
+      },
+      "coldBudgetMs": 3000,
+      "coldBudgetPassed": false
+    },
+    "baselineA497b59": {
+      "date": "2026-12-31T12:06:52.594Z",
+      "browser": "160.0.8195.19",
+      "os": [
+        "darwin",
+        "24.6.0",
+        "x64",
+        "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz"
+      ],
+      "indexSha256": "9daa56e22f54fc9e89d17f03006135e6fc2f08c09b2d5db584fb135395152605",
+      "coldMs": [
+        3344,
+        3277,
+        3325,
+        3375,
+        3302,
+        3178,
+        3149,
+        3185,
+        3160,
+        3273,
+        3445,
+        3418,
+        3141,
+        3184,
+        3129,
+        3128,
+        3149,
+        3926,
+        3468,
+        3317,
+        3329,
+        3374,
+        3327,
+        3400,
+        3330,
+        3470,
+        3414,
+        3337,
+        3335,
+        3184
+      ],
+      "p95Ms": {
+        "cold": 3470,
+        "warm": 81
+      },
+      "coldBudgetMs": 3000,
+      "coldBudgetPassed": false
+    },
+    "candidate2": {
+      "date": "2026-12-31T12:09:17.255Z",
+      "browser": "160.0.8195.19",
+      "os": [
+        "darwin",
+        "24.6.0",
+        "x64",
+        "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz"
+      ],
+      "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+      "coldMs": [
+        3935,
+        3973,
+        3595,
+        3345,
+        3382,
+        3357,
+        3443,
+        3214,
+        3511,
+        3587,
+        3160,
+        3074,
+        3104,
+        3169,
+        3222,
+        3215,
+        3091,
+        3012,
+        3031,
+        3165,
+        3076,
+        3615,
+        3346,
+        3148,
+        3098,
+        3158,
+        3339,
+        3360,
+        3675,
+        3637
+      ],
+      "p95Ms": {
+        "cold": 3935,
+        "warm": 99
+      },
+      "coldBudgetMs": 3000,
+      "coldBudgetPassed": false
+    }
+  },
+  "ci": "PR #62 的 9 项检查全部通过，合并后的代码与它一致",
+  "acceptance": [
+    {
+      "format": "aiao-desktop.verify-domains",
+      "version": 2,
+      "measuredAt": "2026-12-31T13:06:20.128Z",
+      "source": "8b5a11b+workspace",
+      "environment": {
+        "os": "darwin",
+        "release": "24.6.0",
+        "node": "v26.13.0",
+        "headless": true,
+        "chromium": "160.0.8195.19"
+      },
+      "mode": "live",
+      "expectedIndexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+      "entries": [
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://aiao-desktop.pages.dev",
+          "actualOrigin": "https://aiao-desktop.pages.dev",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        },
+        {
+          "requestedOrigin": "https://desktop.aiao.io",
+          "actualOrigin": "https://desktop.aiao.io",
+          "redirected": false,
+          "status": 200,
+          "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+          "problems": []
+        }
+      ],
+      "storage": {
+        "legacy": {
+          "fileSha256": "0c62cf47b609aab773f0ade5f3e28eb5e82e34d75bf0110d65a337829acf7a46",
+          "accent": "green",
+          "checks": {
+            "ownsFolder": true,
+            "ownsFileBody": true,
+            "ownsNote": true,
+            "ownsPreference": true,
+            "excludesOtherFolder": true,
+            "excludesOtherFile": true,
+            "excludesOtherNote": true
+          }
+        },
+        "custom": {
+          "fileSha256": "6e1711dfc3bec2c186c0374e5a674f4ddb4104bfd4c8ce1640d059bd86ae1ea9",
+          "accent": "purple",
+          "checks": {
+            "ownsFolder": true,
+            "ownsFileBody": true,
+            "ownsNote": true,
+            "ownsPreference": true,
+            "excludesOtherFolder": true,
+            "excludesOtherFile": true,
+            "excludesOtherNote": true
+          }
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-31T13:06:20.128Z",
+      "source": {
+        "sha": "8b5a11b4f2e2e6b70c71416882d7bdab4c00e58a",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "24.6.0",
+        "arch": "x64",
+        "cpu": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+        "node": "v26.13.0",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://aiao-desktop.pages.dev",
+      "expectedIndexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 3124,
+        "terminalRunningMs": 5967,
+        "reopenReadyMs": 1767
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://aiao-desktop.pages.dev/?boot=0",
+        "requestedOrigin": "https://aiao-desktop.pages.dev",
+        "actualOrigin": "https://aiao-desktop.pages.dev",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+        "problems": []
+      },
+      "status": "passed"
+    },
+    {
+      "format": "aiao-desktop.verify-aiao-code",
+      "version": 1,
+      "measuredAt": "2026-12-31T13:06:20.128Z",
+      "source": {
+        "sha": "8b5a11b4f2e2e6b70c71416882d7bdab4c00e58a",
+        "changes": ""
+      },
+      "environment": {
+        "os": "darwin",
+        "release": "24.6.0",
+        "arch": "x64",
+        "cpu": "Intel(R) Core(TM) i9-9900K CPU @ 3.60GHz",
+        "node": "v26.13.0",
+        "headless": true,
+        "browser": "160.0.8195.19"
+      },
+      "target": "https://vscode.aiao.io",
+      "desktop": "https://desktop.aiao.io",
+      "expectedIndexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+      "checks": {
+        "workbenchReady": true,
+        "crossOriginIsolated": true,
+        "terminalRuns": true,
+        "ownTitleBar": true,
+        "titleBarDragsWindow": true,
+        "maximizeButtonZooms": true,
+        "restoreKeepsWorkbench": true,
+        "reopenKeepsProject": true,
+        "noDesktopErrors": true
+      },
+      "timings": {
+        "firstReadyMs": 3418,
+        "terminalRunningMs": 5965,
+        "reopenReadyMs": 1767
+      },
+      "desktopErrors": [],
+      "appConsoleErrors": [],
+      "appPageErrors": [],
+      "artifact": {
+        "entryUrl": "https://desktop.aiao.io/?boot=0",
+        "requestedOrigin": "https://desktop.aiao.io",
+        "actualOrigin": "https://desktop.aiao.io",
+        "redirected": false,
+        "status": 200,
+        "indexSha256": "ea530da651c7c8b54913112e395f569b88344118c7780e15fe3ff0ca346fd7cd",
+        "problems": []
+      },
+      "status": "passed"
+    }
+  ]
+}

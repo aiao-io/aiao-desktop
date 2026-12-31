@@ -225,7 +225,7 @@ async function checkCodingModels({ page, helpers, origin }) {
       await expect(link).toBeFocused();
       await expect(link).toHaveAttribute(
         'href',
-        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-${arch}.dmg`
+        `https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/Mica-0.8.0-macos-${arch}.dmg`
       );
       await page.keyboard.press('Tab');
     }

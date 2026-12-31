@@ -2,9 +2,9 @@
 
 ## 在 Mac 上安装图形版
 
-在 Aiao Desktop 顶栏的 **网关** 里下载，也可直接下载 0.7.0 轻量测试版：[Apple 芯片](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-arm64.dmg) · [Intel](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-x64.dmg) · [SHA-256 校验表](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/SHA256SUMS)。需要 macOS 13.5 或更高版本。测试版只有 ad-hoc 签名，未经 Apple 公证。系统阻止打开时，先核对校验表，再到「系统设置 → 隐私与安全性」点「仍要打开」。Developer ID 签名与公证等正式产品 1.0 再定（[D-36](../../requirements/decisions.md#d-36远程窗口的范围与授权边界)）。
+在 Aiao Desktop 顶栏的 **网关** 里下载，也可直接下载 0.8.0 轻量测试版：[Apple 芯片](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/Mica-0.8.0-macos-arm64.dmg) · [Intel](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/Mica-0.8.0-macos-x64.dmg) · [SHA-256 校验表](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/SHA256SUMS)。需要 macOS 13.5 或更高版本。测试版只有 ad-hoc 签名，未经 Apple 公证。系统阻止打开时，先核对校验表，再到「系统设置 → 隐私与安全性」点「仍要打开」。Developer ID 签名与公证等正式产品 1.0 再定（[D-36](../../requirements/decisions.md#d-36远程窗口的范围与授权边界)）。
 
-> 从 0.4.2 更新时，先在 Mica 里按 ⌘Q 退出，再把新版拖进「应用程序」替换。0.4.2 不能共享文件夹，每次启动都会换配对码。
+> 更新时，先在旧版 Mica 里按 ⌘Q 退出，再把新版拖进「应用程序」替换。0.4.2 不能共享文件夹，每次启动都会换配对码。
 
 1. 在「关于本机」确认芯片类型。打开对应 DMG，将 **Mica** 拖入「应用程序」，再从那里启动。无需手动安装 CLI。首次启动时，等待「准备运行环境」完成，服务会自动启动。
 2. 在这台 Mac 的浏览器里打开 Aiao Desktop，到「设置 → 远程目标」添加目标：填 Mica「配对」页显示的连接地址（默认 `http://127.0.0.1:4414`），勾选「文件管理」和「远程窗口」。

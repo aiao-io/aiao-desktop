@@ -1,4 +1,4 @@
-const release = 'https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.7.0/Mica-0.7.0-macos-';
+const release = 'https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.8.0/Mica-0.8.0-macos-';
 
 /** 开发服务器下载开发导航提供的本机安装包，正式构建下载已发布的版本。地址由 scripts/dev/services.spec.mjs 校验。 */
 const installerLink = (arch: 'arm64' | 'x64') =>

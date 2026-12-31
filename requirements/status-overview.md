@@ -34,7 +34,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 - [ADESK-US-224 用 Aiao Code 打开远程文件夹开发](stories/application/ADESK-US-224-remote-folder-in-aiao-code.md)：本机档已完成，从 Finder 打开后可以编辑、处理冲突和提交。Python、Go、Shell 等任意文本文件都能编辑。还装不下超过 2,000 个文件的项目，要改 Aiao Code 和桌面。[记录](plans/ADESK-US-224-evidence.md)
 - [ADESK-US-225 远程文件夹的 Git：初始化、提交、推送与拉取](stories/application/ADESK-US-225-remote-folder-git.md)：本机档已完成，在 Finder 里就能初始化、查看改动、提交、切换分支、推送和拉取。还差两台电脑之间的验收。[记录](plans/ADESK-US-225-evidence.md)
 - [ADESK-US-210 远程目标登记、能力声明与连接会话](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)：支持登记和删除授权目标，能力声明与连接会话供远程应用共用。图形版 Mica 可以开启局域网 HTTPS，让另一台电脑连接；还差两台真实电脑之间的验收。[记录](plans/ADESK-US-210-evidence.md)
-- [ADESK-US-213 远程编码客户端](stories/application/ADESK-US-213-remote-coding-client.md)已通过本机阶段 A。[Linux 网关开机启动](plans/gateway-cli-tasks.md)和 [Mica 0.4.2 的 Apple 芯片挂载测试](plans/ADESK-US-213-evidence.md)已通过。公开下载为 [Mica 0.7.0](../apps/gateway/README.md)。跨机连接和断线追赶继续验收。[阶段 A 回归](evidence/2026-12-02/coding-stage-a.txt)
+- [ADESK-US-213 远程编码客户端](stories/application/ADESK-US-213-remote-coding-client.md)已通过本机阶段 A。[Linux 网关开机启动](plans/gateway-cli-tasks.md)和 [Mica 0.4.2 的 Apple 芯片挂载测试](plans/ADESK-US-213-evidence.md)已通过。公开下载为 [Mica 0.8.0](../apps/gateway/README.md)。跨机连接和断线追赶继续验收。[阶段 A 回归](evidence/2026-12-02/coding-stage-a.txt)
 
 - [ADESK-US-214 工作区未提交变更回显与提交清理](stories/application/ADESK-US-214-working-tree-overlay-sync.md)已验证工作树配对、实时增量刷新、本地 RxDB 持久化、内容校验和备份隔离。已用真实 Git 裸库验证双向提交清理，并验证未推送提交会更新登记基线、保留待交接变更。历史本机 30 次 P95 上界为 130 ms。真实网关宿主页端到端验收已通过（AC#9 回显进 Aiao Code 文件树与编辑器、watch 增量、AC#10 超 512 KiB 拒收并提示、AC#6 两端各改的冲突裁决界面保留双方），局域网采样与跨机回显待按 [LAN 验收套件](plans/lan-acceptance-kit.md) 执行（本机生产拓扑冒烟已通过，含延迟采样 overlay 段 P95 74.48 ms）。[配对实测](evidence/2026-12-02/overlay-pairing.txt) · [宿主页端到端](../scripts/gateway-browser/overlay-host/coding/echo.spec.mjs) · [手动 Pull 后清理、克隆与未推送范围（AC#14、AC#17）](evidence/2026-12-05/overlay-commit-cleanup-dual-build.json)
 
@@ -48,7 +48,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 - [ADESK-US-220 远程窗口：查看与操作远程 Mac 上的应用窗口](stories/application/ADESK-US-220-remote-window.md)：阶段 A（本机，只看）代码已完成，在本机真实窗口上测过画面、尺寸变化、清晰度和断开；还差 Mica 内的首次授权、真实锁屏和空闲机器上的延迟复测。阶段 B（本机，可操作）代码已完成，在测试窗口上测过鼠标、键盘、菜单、同步大小、输入法位置、新窗口和断开；还差打包后的授权、真实键盘与输入法、微信和 Electron 应用。阶段 C（局域网）未开工。[记录](plans/ADESK-US-220-evidence.md)
 
-- [ADESK-US-227 一次配对、远程应用列表与 Mica 新界面](stories/application/ADESK-US-227-pair-once-app-launcher.md)：代码已完成，自动化回归通过；还差由本人在安装好的 Mica 里从「访达」拖入应用、关窗与退出，以及看一眼程序坞图标。已随 Mica 0.7.0 测试版发布；切换中英文和显示版本号已完成，随下一版发布。
+- [ADESK-US-227 一次配对、远程应用列表与 Mica 新界面](stories/application/ADESK-US-227-pair-once-app-launcher.md)：代码已完成，自动化回归通过；还差由本人在安装好的 Mica 里从「访达」拖入应用、关窗与退出，以及看一眼程序坞图标。已随 Mica 0.7.0 测试版发布；切换中英文和显示版本号已随 0.8.0 发布。
 
 ## 待评审（0 条）
 
