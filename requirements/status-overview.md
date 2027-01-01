@@ -27,7 +27,7 @@ A07 已完成三框架、消费者回归与堆测量。首次工作区通过跨�
 
 ## 进行中（13 条）
 
-- [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)：已用 `v0.0.1` 和 `v0.0.2` 真实发布。还差在 GitHub 上实测几种拒绝的情况：提交不在 main 上、CI 没通过、缺凭据、拒绝批准。
+- [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)：已用 `v0.0.1`、`v0.0.2` 和 `v0.0.3` 真实发布。还差在 GitHub 上实测几种拒绝的情况：提交不在 main 上、CI 没通过、缺凭据、拒绝批准。
 - [ADESK-US-219 远程文件夹：在 Finder「网络」里使用另一台电脑的文件夹](stories/application/ADESK-US-219-remote-files.md)：本机档已完成，可以浏览、编辑、整理和离线保存，原来的「远程文件」应用已移除。还差两台电脑之间的验收。[记录](plans/ADESK-US-219-evidence.md)
 - [ADESK-US-223 远程文件夹的共享、接口与增量同步](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)：本机档的代码已完成：在 Mica 里共享，Finder 里浏览、编辑和同步，1 GiB 的文件也能上传和下载。还差本人在真实的 Mac 上确认系统面板和授权询问，以及两台电脑之间的验收。[记录](plans/ADESK-US-223-evidence.md)
 - [ADESK-US-228 用 WebDAV 挂载共享文件夹](stories/application/ADESK-US-228-webdav-mount.md)：不开网页桌面，也能在访达里打开 Mica 共享的文件夹。本机档的代码已完成，系统能登录并挂载。还差本人在真实的访达和应用程序里确认，以及两台电脑之间的验收。[记录](plans/ADESK-US-228-evidence.md)
