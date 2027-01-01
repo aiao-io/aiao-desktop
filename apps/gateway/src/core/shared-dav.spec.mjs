@@ -292,6 +292,30 @@ test('密钥文件、.git、指向外面的链接和越界路径读不到，其�
   assert.equal(await readFile(join(site, '.env'), 'utf8'), 'secret');
 });
 
+test('凭据文件按磁盘认名字的规则核对，WebDAV 也一样', async t => {
+  const { call, names, site } = await start(t);
+  const odd = 'credential\u017f.json';
+  await writeFile(join(site, odd), 'secret');
+  await writeFile(join(site, 'credentials.json'), 'secret');
+  const refused = async (method, path, options) =>
+    assert.equal((await call(method, path, options)).status, 403, `${method} ${path}`);
+  for (const path of [encodeURIComponent(odd), 'credentials.json']) {
+    for (const method of ['GET', 'PUT', 'DELETE']) await refused(method, path);
+    await refused('LOCK', path, { body: lockBody });
+  }
+  const fresh = encodeURIComponent('.\u017f\u017fh');
+  for (const method of ['PUT', 'MKCOL']) await refused(method, fresh);
+  await refused('LOCK', fresh, { body: lockBody });
+  for (const path of [fresh, encodeURIComponent(odd), 'credentials.json'])
+    for (const method of ['MOVE', 'COPY']) {
+      const { status } = await call(method, 'README.md', { headers: { destination: `/Mica/Site/${path}` } });
+      assert.ok([403, 412, 428].includes(status), `${method} ${path} ${status}`);
+    }
+  assert.ok((await names('/Mica/Site/')).some(name => name.includes('credential')));
+  assert.equal(await readFile(join(site, odd), 'utf8'), 'secret');
+  assert.ok((await readdir(site)).includes('README.md'));
+});
+
 test('里层只读的共享经外层也不能上锁、保存、新建、改名、复制或删除，里层可读写的照常', async t => {
   const { call, lock, disk, site, shares, folders, gateway } = await start(t);
   for (const path of ['fixed/open', 'box/inner']) await mkdir(join(site, path), { recursive: true });

@@ -123,3 +123,19 @@ AC#12 的预算是 2 秒，不需要调整。
 | 安装版的服务进程     | [native.spec.mjs](../../apps/gateway/test/native.spec.mjs)：权限由 Mica 的清单传到网关；里层的文件夹不在原处时，原来的位置也改不了                                                                       |
 
 没有验证的：真实 Finder 挂载后的操作，两台电脑之间。不在承诺里的：本人给里层只读的文件夹或它的上级换名字、换位置后，要重新添加才继续受保护，[说明书](../../apps/gateway/README.md#如何共享文件夹)里已写明。
+
+## 2027-01-01 凭据文件按磁盘认名字的规则核对（AC#6）
+
+提交 `1c42c48`，之后补全了外接磁盘的规则。环境：Apple M1 Max，macOS 27.2.1，Node 26.13.1，Git 2.54.0（Apple Git-157）。命令：`pnpm nx run aiao-desktop:gateway-test`。
+
+| 范围     | 证据                                                                                                                                                             |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 名字     | [shared-files.spec.mjs](../../apps/gateway/src/core/shared-files.spec.mjs)「名字只是相近的照常」：名单里的每个名字都按磁盘的规则认出；相近的名字照常             |
+| 文件接口 | 同上「已经在磁盘上的也一样」：新建、改名、移动、复制、上传、列表和读取都按锁定处理；已经在磁盘上的，写入和替换以后仍然锁定                                       |
+| 普通文件 | 同上「普通文件照常列出、打开、保存和改名」：不是凭据的名字不会误锁                                                                                               |
+| 外接磁盘 | 在 APFS、HFS+、exFAT 和 FAT 的临时映像上核对过：磁盘当成同一个名字的都认得出                                                                                     |
+| WebDAV   | [shared-dav.spec.mjs](../../apps/gateway/src/core/shared-dav.spec.mjs)「WebDAV 也一样」                                                                          |
+| Git      | [shared-git.spec.mjs](../../apps/gateway/src/core/shared-git.spec.mjs)「Git 里也只有名字」：状态里只有名字，不能看差异、暂存或放弃改动，也不进给编辑器的文件清单 |
+| 远程终端 | 规则没有变，`sandboxArguments()` 改动前后的输出逐字相同，由 [shell-sandbox.spec.mjs](../../apps/gateway/src/core/shell-sandbox.spec.mjs) 覆盖                    |
+
+尚未证明：用例只在内置 APFS 磁盘上跑，其他格式的核对没有落成仓库里的脚本；真实的外接磁盘和网络磁盘没有试。
