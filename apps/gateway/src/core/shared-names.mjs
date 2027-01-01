@@ -50,9 +50,9 @@ export const TEMPORARY = '.aiao-part-';
 /** 是不是这种临时名字。清理残件时另外核对完整的写法，只删自己留下的。 */
 export const temporaryName = name => folded(name).startsWith(folded(TEMPORARY));
 
-/** 同一个名字在不同磁盘上读出来可能不一样，每一种都要核对。 */
+/** 同一个名字在不同磁盘上读出来可能不一样，每一种都要核对。磁盘上的名字不超过 255 个字符，再长的不用看。 */
 const readings = name =>
-  [name.length, ...[...name.matchAll(/[\uf000\uf02a]/gu)].map(({ index }) => index)].map(end =>
+  [name.length, ...[...name.slice(0, 256).matchAll(/[\uf000\uf02a]/gu)].map(({ index }) => index)].map(end =>
     plain(name.slice(0, end))
   );
 
