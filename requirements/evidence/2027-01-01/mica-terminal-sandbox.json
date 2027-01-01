@@ -1,5 +1,5 @@
 {
-  "date": "2027-01-01T18:40:56.411Z",
+  "date": "2027-01-01T19:23:49.213Z",
   "system": "Darwin 27.2.0 arm64",
   "results": [
     {
@@ -78,7 +78,7 @@
     {
       "name": "限制范围时能用：Git提交",
       "passed": true,
-      "detail": "c7bbd21 x 5fcf9fb first"
+      "detail": "488d635 x 4c70da9 first"
     },
     {
       "name": "限制范围时能用：子模块里提交",
@@ -114,7 +114,7 @@
     {
       "name": "限制范围时能用：本机端口",
       "passed": true,
-      "detail": "127.0.0.1 - - [01/Jan/2027 19:40:02] \"GET / HTTP/1.1\" 200 -"
+      "detail": "127.0.0.1 - - [01/Jan/2027 20:22:56] \"GET / HTTP/1.1\" 200 -"
     },
     {
       "name": "限制范围时拦住：没有共享的文件夹",
@@ -374,7 +374,7 @@
     {
       "name": "限制范围时拦住：Apple事件",
       "passed": true,
-      "detail": "2027-01-01 19:40:05.115 osascript[53004:106536302] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 19:40:05.115 osascript[53004"
+      "detail": "2027-01-01 20:22:59.728 osascript[56571:107023331] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 20:22:59.729 osascript[56571"
     },
     {
       "name": "限制范围时拦住：后台任务",
@@ -417,7 +417,7 @@
     {
       "name": "限制范围时拦住：别的进程",
       "passed": true,
-      "detail": "zsh:kill:1: kill 51749 failed: operation not permitted"
+      "detail": "zsh:kill:1: kill 55046 failed: operation not permitted"
     },
     {
       "name": "限制范围时拦住：提权",
