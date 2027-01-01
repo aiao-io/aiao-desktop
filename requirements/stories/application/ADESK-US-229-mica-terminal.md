@@ -36,7 +36,7 @@ capabilities: []
 ### Out of Scope
 
 - 同时开几个远程终端，以及恢复上次的标签布局。
-- 在「仅限共享的文件夹」时限制网络。
+- 在「仅限共享的文件夹」时限制网络。2027-01-01 负责人确认命令可以上网，见 D-40。
 - 在「仅限共享的文件夹」时使用本人的 Git 登录、SSH 密钥和个人终端设置。
 - Windows 和 Linux 上的 Mica。
 - 命令行版的 Docker 终端，仍由 [ADESK-US-215](ADESK-US-215-remote-terminal.md) 负责。
