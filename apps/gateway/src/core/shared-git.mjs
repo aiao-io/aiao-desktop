@@ -449,6 +449,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
 
   /**
    * Git 会改到磁盘上的哪一处：已有的文件夹按磁盘上的写法；遇到链接就停下，Git 会换掉它，不跟过去。
+   * `made` 是会新建或换掉的每一层，上级文件夹不在时 Git 会一起建出来。
    * 一次核对可能有上万个文件，同一个文件夹只查一次。
    */
   function placesIn(root) {
@@ -457,8 +458,10 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
       const cut = path.lastIndexOf('/');
       const parent = cut < 0 ? { place: root, directory: true } : await locate(path.slice(0, cut));
       const place = join(parent.place, path.slice(cut + 1));
-      const info = parent.directory && (await lstat(place).catch(() => null));
-      return info?.isDirectory() ? { place: await realpath(place), directory: true } : { place };
+      if (!parent.directory) return { place, made: [...parent.made, place] };
+      const directory = Boolean((await lstat(place).catch(() => null))?.isDirectory());
+      const real = directory ? await realpath(place) : place;
+      return { place: real, directory, made: [real] };
     }
     function locate(path) {
       if (!known.has(path)) known.set(path, resolve(path));
@@ -483,9 +486,9 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     if (whole) throw failure('read_only');
     const locate = placesIn(root);
     for (const { path, deleted } of rows) {
-      const { place } = await locate(path);
-      const touched = deleted ? foldersAbove(place, root) : [dirname(place)];
-      if (holds(place) || !touched.every(writable)) throw failure('read_only');
+      const { place, made } = await locate(path);
+      const touched = deleted ? foldersAbove(place, root) : made.map(at => dirname(at));
+      if (made.some(holds) || !touched.every(writable)) throw failure('read_only');
     }
   }
 

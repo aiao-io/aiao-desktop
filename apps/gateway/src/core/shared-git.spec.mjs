@@ -821,6 +821,51 @@ test('分支里的文件夹换了大小写写法，或只检出一部分文件�
   assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'open']);
 });
 
+test('里层的文件夹不在原处时，切换分支和放弃改动也不会在那里建出东西', async t => {
+  const { root, git, share, inner, ok, fails, write, version } = await nested(t);
+  await mkdir(join(root, 'caf\u00e9'));
+  await mkdir(join(root, 'gone/inner'), { recursive: true });
+  for (const path of ['caf\u00e9', 'gone/inner'])
+    inner.push({ ...(await inspectFolder(join(root, path))), writable: false });
+  share(true, ...inner);
+  await write('blob', 'theirs\n');
+  const blob = git('hash-object', '-w', 'blob').trim();
+  await rm(join(root, 'blob'));
+  const places = [
+    'empty/a',
+    'EMPTY/a',
+    'EMPTY/deep/a',
+    'CAFE\u0301/a',
+    'box/INNER',
+    'gone/a',
+    'GONE/a',
+    'fixed/open/new'
+  ];
+  /* 直接写出提交，不经过工作区：那里现在放不下这些名字。 */
+  const branch = (name, path) => {
+    git('update-index', '--add', '--cacheinfo', `100644,${blob},${path}`);
+    git('branch', name, git('commit-tree', '-p', 'trunk', '-m', name, git('write-tree').trim()).trim());
+    git('read-tree', 'trunk');
+  };
+  for (const [index, path] of places.entries()) branch(`b${index}`, path);
+  branch('beside', 'emptied/a');
+  for (const path of ['empty', 'caf\u00e9', 'gone', 'box/inner', 'fixed/open'])
+    await rm(join(root, path), { recursive: true });
+  const before = [(await readdir(root)).sort(), await readdir(join(root, 'box')), await readdir(join(root, 'fixed'))];
+  for (const [index, path] of places.entries()) {
+    await fails('switch', { branch: `b${index}` }, 'read_only');
+    assert.equal(git('branch', '--show-current').trim(), 'trunk', path);
+  }
+  /* 里层可读写的文件夹不见了，放弃改动会把它建回只读的文件夹里。 */
+  const lost = { path: 'fixed/open/b.txt', version: await version('fixed/open/b.txt') };
+  await fails('discard', { files: [lost] }, 'read_only');
+  assert.deepEqual(
+    [(await readdir(root)).sort(), await readdir(join(root, 'box')), await readdir(join(root, 'fixed'))],
+    before
+  );
+  assert.equal((await ok('switch', { branch: 'beside' })).branch, 'beside');
+});
+
 test('拉取会改到里层只读的共享时停下，说明原因，文件不变', async t => {
   const { outside, machine, git, ok, fails, text } = await nested(t);
   const remote = await gitRemote(t, outside, machine);
