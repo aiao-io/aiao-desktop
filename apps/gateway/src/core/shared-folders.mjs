@@ -26,6 +26,37 @@ export async function realOf(path) {
   }
 }
 
+/** 不分大小写的磁盘把哪些写法当成同一个名字，这里就得到同一个结果。先转小写再转大写，单转一次会漏掉 `ſ`、`ß` 这类字母。 */
+const folded = name => name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
+
+const namesIn = path => path.split(sep).filter(Boolean);
+
+/**
+ * 只读的位置拆成两段：`at` 在磁盘上，按磁盘上的写法；`rest` 现在不存在，或要经过链接才到，没有可以对照的写法，
+ * 所以比较时不分大小写和 Unicode 写法。区分大小写的磁盘上会多拦一点，不会少拦。
+ */
+async function placeOf(path) {
+  const real = await realpath(path).catch(() => null);
+  const parent = dirname(path);
+  if (parent === path || (real && folded(real) === folded(path))) return { at: real ?? path, rest: [] };
+  const { at, rest } = await placeOf(parent);
+  return { at, rest: [...rest, folded(basename(path))] };
+}
+
+/** `path` 是不是这个只读的位置，或在它里面。 */
+const within = (path, { at, rest }) => {
+  if (!inside(path, at)) return false;
+  const names = namesIn(path.slice(at.length));
+  return rest.every((name, index) => index < names.length && folded(names[index]) === name);
+};
+
+/** `path` 是不是这个只读的位置，或它的上级。 */
+const above = (path, { at, rest }) => {
+  if (inside(at, path)) return true;
+  const names = inside(path, at) ? namesIn(path.slice(at.length)) : [];
+  return names.length > 0 && names.every((name, index) => folded(name) === rest[index]);
+};
+
 /** 不能共享的位置：磁盘根目录、主目录本身和它的上级、资源库、系统目录，以及放凭据的文件夹。 */
 export function forbiddenFolder(path, home = homedir()) {
   if (path === parse(path).root || path === '/Volumes') return 'root';
@@ -86,11 +117,14 @@ export function sharedFolders() {
       const open = all.filter(({ writable }) => writable).map(({ path }) => path);
       const fixed = all.filter(({ writable }) => !writable).map(({ path }) => path);
       /* 本人给只读的文件夹改了大小写，或把上级换成链接以后，现在的位置和原来的都算；可读写的只认原来的位置。 */
-      const closed = [...fixed, ...(await Promise.all(fixed.map(realOf)))];
-      const innermost = (path, list) => Math.max(-1, ...list.filter(at => inside(path, at)).map(at => at.length));
+      const closed = await Promise.all([...fixed, ...(await Promise.all(fixed.map(realOf)))].map(placeOf));
+      const deepest = depths => Math.max(-1, ...depths);
+      const opened = path => deepest(open.filter(at => inside(path, at)).map(at => namesIn(at).length));
+      const shut = path =>
+        deepest(closed.filter(place => within(path, place)).map(({ at, rest }) => namesIn(at).length + rest.length));
       return {
-        writable: path => innermost(path, open) > innermost(path, closed),
-        holds: path => closed.some(at => inside(at, path))
+        writable: path => opened(path) > shut(path),
+        holds: path => closed.some(place => above(path, place))
       };
     },
     /**
