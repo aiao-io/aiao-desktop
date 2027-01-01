@@ -471,6 +471,12 @@ test('里层只读的文件夹不在原处时，原来的名字不论怎么写�
   /* 名字只是相近，或在别的文件夹里的，照常。 */
   for (const path of ['box/vendors', 'box/VENDO', 'src/VENDOR', 'GONER']) await files.makeDirectory(share, path);
   await files.makeDirectory(share, 'box/vendors/vendor');
+  const { writable } = await folders.permissions();
+  const asked = ['box', 'box/VENDOR', 'box/VENDOR/a', 'box/vendors/vendor'];
+  assert.deepEqual(
+    asked.map(path => writable(join(root, path))),
+    [true, false, false, true]
+  );
 
   /* 上级换成了链接：链接指向的地方也留着这个名字，链接自己不能移走。 */
   await rename(join(root, 'box'), join(root, 'elsewhere'));
