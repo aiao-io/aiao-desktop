@@ -150,7 +150,9 @@ test('启动时只清自己上次留下的临时主目录，名字相近的都�
   const before = process.env.TMPDIR;
   process.env.TMPDIR = root;
   t.after(async () => {
-    process.env.TMPDIR = before;
+    /* Linux 上通常没有这个变量，赋成 undefined 会变成一个叫 undefined 的路径。 */
+    if (before === undefined) delete process.env.TMPDIR;
+    else process.env.TMPDIR = before;
     await rm(root, { recursive: true, force: true });
   });
   const { pid } = spawnSync(process.execPath, ['-e', '']);
