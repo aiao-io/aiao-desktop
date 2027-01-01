@@ -1,5 +1,16 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-02 网页版发布 `v0.0.4`
+
+推送 tag `v0.0.4`（`123093e`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后北京时间 00:15 上线。数据版本不变。部署 `fabc6009-ba62-4d14-88d6-8da2c9fcb458`，完整产物摘要 `6395e2e7…`，入口摘要 `d0c781c8…`。回滚点 `6bd22ee1`（`15d7228`）。
+
+- **用户能看到的变化**：远程终端写明能用到什么范围，没有开启或被关闭时说明原因（[US-229](stories/application/ADESK-US-229-mica-terminal.md)）；Finder 的 Git 提示提醒，不是自己开始的变基不要继续。
+- **线上对账**：部署地址 675 个文件一致，两个生产域名的入口和 PWA 文件一致，没有下载超时。
+- **线上验收**：[巡检](https://github.com/aiao-io/aiao-desktop/actions/runs/53164559436)在 GitHub 的 Linux runner 上运行，命中的正是这一版。双域名数据隔离通过；`desktop.aiao.io` 里的 Aiao Code 通过，没有控制台错误。
+- **没有验**：在线上桌面里连真实的 Mica，冷启动耗时，线上 PWA 断网重开，`aiao-desktop.pages.dev` 里的 Aiao Code。能提供远程终端的 Mica 还没有发布，现在连旧版 Mica 会提示更新。
+
+[证据](evidence/2027-01-02/web-release-123093e.json)
+
 ## 2027-01-01 网页版发布 `v0.0.3`
 
 推送 tag `v0.0.3`（`15d7228`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后 11:23 上线。数据版本不变。部署 `6bd22ee1-89f5-4ffd-9518-f1f61c3c4fd1`，完整产物摘要 `6f1609df…`，入口摘要 `77911361…`。回滚点 `90aeebc9`（`7174bc6`）。
