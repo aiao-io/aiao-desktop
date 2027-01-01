@@ -17,7 +17,7 @@ import {
 } from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
 import { failure, inside } from './shared-folders.mjs';
-import { lockedName, maybeKeyFile, newName, plainSegment, TEMPORARY } from './shared-names.mjs';
+import { lockedName, maybeKeyFile, newName, plainSegment, TEMPORARY, temporaryName } from './shared-names.mjs';
 
 const BIG = { bigint: true };
 const MAX_PATH = 4096;
@@ -224,7 +224,7 @@ export function sharedFiles(folders) {
   async function namesIn(folder, absolute) {
     const names = [];
     for await (const { name } of await opendir(absolute)) {
-      if (!name.startsWith(TEMPORARY)) names.push(name);
+      if (!temporaryName(name)) names.push(name);
       else if (folder.writable && LEFTOVER.test(name)) await clearLeftover(join(absolute, name)).catch(() => undefined);
     }
     return names.sort((a, b) => (a < b ? -1 : 1));
@@ -408,7 +408,7 @@ export function sharedFiles(folders) {
     });
     if (!directory) return;
     for await (const item of directory) {
-      if (item.name.startsWith(TEMPORARY)) continue;
+      if (temporaryName(item.name)) continue;
       const path = joinPath(relative, item.name);
       const locked =
         lockedName(item.name) ||
