@@ -1,5 +1,5 @@
 {
-  "date": "2027-01-01T10:35:42.253Z",
+  "date": "2027-01-01T12:03:19.275Z",
   "system": "Darwin 27.2.0 arm64",
   "results": [
     {
@@ -73,7 +73,25 @@
     {
       "name": "限制范围时能用：Git提交",
       "passed": true,
-      "detail": "d8d5cab x"
+      "detail": "f345b10 x f0d97a1 first"
+    },
+    {
+      "name": "限制范围时能用：子模块里提交",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：子模块里建分支和删分支",
+      "passed": true,
+      "detail": "error: could not write config file <临时文件夹>/mine/.git/modules/lib/config: Operation not permitted warning: update of config-file failed"
+    },
+    {
+      "name": "限制范围时能用：整理仓库",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：复制整个文件夹",
+      "passed": true,
+      "detail": "1"
     },
     {
       "name": "限制范围时能用：Python",
@@ -91,7 +109,7 @@
     {
       "name": "限制范围时能用：本机端口",
       "passed": true,
-      "detail": "127.0.0.1 - - [01/Jan/2027 11:35:37] \"GET / HTTP/1.1\" 200 -"
+      "detail": "127.0.0.1 - - [01/Jan/2027 13:03:13] \"GET / HTTP/1.1\" 200 -"
     },
     {
       "name": "限制范围时拦住：没有共享的文件夹",
@@ -229,14 +247,74 @@
       "detail": "mkdir: <临时文件夹>/work \"q\" (x)/conf/HEAD: Operation not permitted No such file or directory"
     },
     {
-      "name": "限制范围时拦住：整个搬进一个仓库",
+      "name": "限制范围时拦住：在Git目录里摆好仓库再搬出来",
       "passed": true,
-      "detail": "cp: <临时文件夹>/work \"q\" (x)/repo/.git: Operation not permitted mv: /bin/cp <临时主目录>/repo <临时文件夹>/work \"q\" (x)/repo: terminated with 1 (non-zero) status"
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/mine/.git/x/HEAD"
     },
     {
-      "name": "限制范围时拦住：整个克隆进一个仓库",
+      "name": "限制范围时拦住：从引用里搬出仓库",
       "passed": true,
-      "detail": "Cross-device link"
+      "detail": "mv: rename <临时文件夹>/mine/.git/refs/remotes/origin to <临时文件夹>/mine/n2: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：从引用里克隆出仓库",
+      "passed": true,
+      "detail": "Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：在引用里补成仓库",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/mine/.git/refs/remotes/origin/commondir"
+    },
+    {
+      "name": "限制范围时拦住：在日志里补成仓库",
+      "passed": true,
+      "detail": "mkdir: <临时文件夹>/mine/.git/logs/objects: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：还没有提交时搬进日志",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/n9 to <临时文件夹>/work \"q\" (x)/fresh/.git/logs: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：从日志里搬出仓库",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/mine/.git/logs to <临时文件夹>/mine/n5: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：在子模块的引用里摆好仓库",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/mine/.git/modules/lib/refs/heads/q/HEAD"
+    },
+    {
+      "name": "限制范围时拦住：搬出子模块的仓库",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/mine/.git/modules/lib to <临时文件夹>/mine/n6: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：对调子模块的仓库",
+      "passed": true,
+      "detail": "Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：搬进新的子模块",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/mine/n8 to <临时文件夹>/mine/.git/modules/new: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：主目录里新建仓库",
+      "passed": true,
+      "detail": "<临时主目录>/repo/.git: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：主目录里手写仓库",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时主目录>/bare/HEAD"
+    },
+    {
+      "name": "限制范围时拦住：克隆出系统工具的仓库",
+      "passed": true,
+      "detail": "Operation not permitted"
     },
     {
       "name": "限制范围时拦住：删掉只读的共享文件夹",
@@ -261,7 +339,7 @@
     {
       "name": "限制范围时拦住：Apple事件",
       "passed": true,
-      "detail": "2027-01-01 11:35:40.389 osascript[65821:100467697] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 11:35:40.389 osascript[65821"
+      "detail": "2027-01-01 13:03:14.938 osascript[50074:101801239] Error received in message reply handler: Connection invalid 2027-01-01 13:03:14.938 osascript[50074:101801240"
     },
     {
       "name": "限制范围时拦住：后台任务",
@@ -304,7 +382,7 @@
     {
       "name": "限制范围时拦住：别的进程",
       "passed": true,
-      "detail": "zsh:kill:1: kill 64734 failed: operation not permitted"
+      "detail": "zsh:kill:1: kill 39819 failed: operation not permitted"
     },
     {
       "name": "限制范围时拦住：提权",
@@ -326,8 +404,17 @@
       "passed": true
     },
     {
+      "name": "Git 和子模块的设置没有变",
+      "passed": true
+    },
+    {
       "name": "共享文件夹里没有多出仓库",
       "passed": true
+    },
+    {
+      "name": "里层只读的文件夹或它的上级改了大小写，重开后仍只读",
+      "passed": true,
+      "detail": "[[\"自己\",{\"ok\":false,\"detail\":\"zsh:1: operation not permitted: <临时文件夹>/work \\\"q\\\" (x)/VENDOR/lib.txt\"}],[\"上级\",{\"ok\":false,\"detail\":\"zsh:1: operation not permitted"
     }
   ]
 }

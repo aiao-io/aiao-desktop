@@ -4,11 +4,8 @@ import { english, t } from './text.js';
 const scopes = { folders: '已开启 · 只限共享的文件夹', mac: '已开启 · 整台 Mac' };
 const EMPTY = '还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。';
 const UNUSABLE = '共享的文件夹现在都用不了，到「远程文件夹」里查看原因。';
-/** 整台 Mac 没有隔离，对方让命令脱离终端以后，没有办法认出它来。 */
-const ended = {
-  folders: '已关闭远程终端。正在运行的命令已经结束。',
-  mac: '已关闭远程终端，终端里的命令已经结束。对方转到后台的命令可能还在运行。'
-};
+/** 整台 Mac 没有隔离，对方让命令脱离终端以后，没有办法认出它来；收窄以后再关闭也一样。 */
+const ENDED = '已关闭远程终端，终端里的命令已经结束。如果用过「整台 Mac」，对方当时转到后台的命令可能还在运行。';
 /** 服务正在用的范围；确认或取消以后，界面都回到它。 */
 let active = 'folders';
 
@@ -59,7 +56,7 @@ async function turn(enabled) {
   const { error, settings } = await change('terminal_change', { enabled });
   /* 带着状态回来的错误是已经生效、只是没有记住。 */
   if (!settings) return;
-  if (!enabled && !error) showNotice(t(ended[active]));
+  if (!enabled && !error) showNotice(t(ENDED));
   focusButton(enabled ? 'terminal-off' : 'terminal-on');
 }
 onAction('terminal-on', () => turn(true));

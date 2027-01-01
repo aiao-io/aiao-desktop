@@ -223,7 +223,8 @@ impl Server {
 
     async fn stop(mut self) {
         self.child.stdin.take();
-        if timeout(Duration::from_secs(4), self.child.wait())
+        // 正在用的终端要先结束命令、卸掉临时主目录的卷，电脑忙时要几秒；强行结束会把它留到下次启动。
+        if timeout(Duration::from_secs(10), self.child.wait())
             .await
             .is_err()
         {

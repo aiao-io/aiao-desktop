@@ -57,10 +57,10 @@ const openMount = () => folders.shared.dav.setPassword(settings.webdav ? setting
 openMount();
 
 const terminal = shellHelper ? createShellShare(shellHelper) : undefined;
-/** 按现在的设置和能用的文件夹放行；收窄时正在用的终端当场结束。 */
+/** 按现在的设置和共享的文件夹放行；收窄时正在用的终端当场结束。 */
 function openTerminal() {
   const { terminal: enabled, terminalScope: scope } = settings;
-  const grant = scope === 'mac' ? { scope } : { scope, folders: folders.usable() };
+  const grant = scope === 'mac' ? { scope } : { scope, folders: folders.listed() };
   terminal?.set(enabled ? grant : undefined);
 }
 openTerminal();
@@ -207,9 +207,14 @@ class NotKept extends Error {}
 
 /**
  * 收回权限的改动先生效再保存：设置写不下来时，已经收回的不能照旧能用。
- * 没写下来的留在内存里，下一次保存时一起写。
+ * 没写下来的留在内存里，下一次保存时一起写。服务没有启动时没有什么要收回，写不下来就是没有改。
  */
 async function revoke(change: Partial<Settings>, apply: () => unknown): Promise<undefined> {
+  if (!gateway) {
+    await remember(change);
+    await apply();
+    return undefined;
+  }
   settings = { ...settings, ...change };
   unsaved = true;
   await apply();
@@ -277,7 +282,7 @@ const refusals = {
 type Failure = { error: string };
 const UNSAVED = '无法保存设置，请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。';
 const REVERTS =
-  '已经生效，但没能保存：重新打开 Mica 会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。';
+  '已经生效，但没能保存：重新启动服务或重新打开 Mica，会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。';
 const ids = (value: unknown) => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
 
 /**

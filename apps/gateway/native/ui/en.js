@@ -151,8 +151,8 @@ export const en = {
   '开启后要注意什么？': 'What should I know before turning this on?',
   '开关会记住：重新打开 Mica 后，配对过的桌面可以直接使用，不会每次都来问你。关闭、换成更小的范围、移除或改成只读正在用的文件夹，都会立即结束终端里的命令。整台 Mac 时，对方用 screen 一类的办法转到后台的命令不会跟着结束；要停下它们，可以重新启动这台 Mac。':
     'Mica remembers this setting. After you reopen Mica, paired desktops can use the terminal without asking you each time. Commands in the terminal end right away if you turn this off, choose a smaller scope, or remove a folder in use or make it read-only. With Whole Mac, commands they moved to the background, for example with screen, keep running. To stop them, you can restart this Mac.',
-  '只限共享的文件夹时，命令用的是临时的个人文件夹，关闭终端就清空；你的 Git 登录、SSH 密钥和命令行设置不在里面。共享文件夹里的 Git 设置和钩子不能改，也不能在里面新建仓库。':
-    'With shared folders only, commands use a temporary home folder that is erased when the terminal closes. Your Git sign-in, SSH keys and shell settings aren’t in it. Git settings and hooks in shared folders can’t be changed, and new repositories can’t be created there.',
+  '只限共享的文件夹时，命令用的是临时的个人文件夹，关闭终端就清空；你的 Git 登录、SSH 密钥和命令行设置不在里面。共享文件夹里的 Git 设置和钩子不能改；共享文件夹和临时的个人文件夹里都不能新建或克隆仓库。':
+    'With shared folders only, commands use a temporary home folder that is erased when the terminal closes. Your Git sign-in, SSH keys and shell settings aren’t in it. Git settings and hooks in shared folders can’t be changed. Repositories can’t be created or cloned in shared folders or in the temporary home folder.',
   '共享文件夹里的密钥文件打不开。但 Git 仓库里的内容都能读到，包括以前提交过的密钥和写在远程地址里的令牌。':
     'Key files in shared folders don’t open. Everything in a Git repository can be read, including keys committed in the past and tokens in remote addresses.',
   '对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。':
@@ -161,9 +161,8 @@ export const en = {
   '已配对的桌面能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，包括密码和密钥，不会每次都来问你。只在配对的都是你自己的桌面时允许。':
     'Paired desktops can run any command as if you opened a terminal yourself. They can read, change and delete all your files, including passwords and keys. Mica doesn’t ask you each time. Allow this only if all paired desktops are yours.',
   '允许使用整台 Mac': 'Allow Whole Mac',
-  '已关闭远程终端。正在运行的命令已经结束。': 'Remote Terminal is off. Running commands have ended.',
-  '已关闭远程终端，终端里的命令已经结束。对方转到后台的命令可能还在运行。':
-    'Remote Terminal is off and its commands have ended. Commands they moved to the background may still be running.',
+  '已关闭远程终端，终端里的命令已经结束。如果用过「整台 Mac」，对方当时转到后台的命令可能还在运行。':
+    'Remote Terminal is off and its commands have ended. If you used Whole Mac, commands they moved to the background then may still be running.',
 
   /* 远程窗口 */
   '在网页桌面里打开这台 Mac 上的应用。': 'Open apps on this Mac in the web desktop.',
@@ -299,8 +298,8 @@ export const en = {
     'If you change the port, change it for the target in the desktop’s Settings → Remote targets too.',
   '开启局域网服务期间不用这个端口。': 'This port isn’t used while LAN access is on.',
   保存并重启服务: 'Save and Restart Service',
-  '已经生效，但没能保存：重新打开 Mica 会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
-    'This is in effect but wasn’t saved, so Mica goes back to the earlier setting when you reopen it. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
+  '已经生效，但没能保存：重新启动服务或重新打开 Mica，会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
+    'This is in effect but wasn’t saved, so Mica goes back to the earlier setting when you restart the service or reopen Mica. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '无法保存设置，请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
     'Couldn’t save the settings. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '请检查桌面来源。': 'Check the desktop address.',

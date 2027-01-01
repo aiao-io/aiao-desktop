@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, mkdtemp, readlink, realpath, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  readlink,
+  realpath,
+  rename,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -22,6 +34,14 @@ async function setup(t) {
     return { path, name, writable };
   };
   return { share, folder, helper };
+}
+
+/** 记下要求卸载的位置，其余照常交给替身。 */
+async function recording(helper, log) {
+  const path = `${log}.sh`;
+  await writeFile(path, `#!/bin/sh\n[ "$1" = unmount ] && echo "$2" >> '${log}'\nexec '${helper}' "$@"\n`);
+  await chmod(path, 0o755);
+  return path;
 }
 
 /** 读到 `pattern` 为止；先到的第一行是替身报告自己怎样被启动。 */
@@ -117,26 +137,75 @@ test('临时主目录清不掉时，终端照常结束，不影响网关；下�
   await chmod(cache, 0o700);
   assert.ok(existsSync(cache));
 
-  /* 名字里是创建它的进程；那个进程已经不在，就是上次留下的。 */
-  const left = join(tmpdir(), `mica-terminal-${spawnSync(process.execPath, ['-e', '']).pid}-left`);
-  await mkdir(join(left, 'home'), { recursive: true });
+  /* 名字里是创建它的进程；还在运行，就不是上次留下的。 */
   const next = createShellShare(helper);
   next.set({ scope: 'folders', folders: [] });
   await (await next.open(size)).close();
-  assert.equal(existsSync(left), false);
   assert.ok(existsSync(cache), '还在运行的进程用的不能清');
   await rm(dirname(cwd), { recursive: true });
 });
 
+test('启动时只清自己上次留下的临时主目录，名字相近的都不动，也不跟着链接走', async t => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'aiao-shell-sweep-')));
+  const before = process.env.TMPDIR;
+  process.env.TMPDIR = root;
+  t.after(async () => {
+    process.env.TMPDIR = before;
+    await rm(root, { recursive: true, force: true });
+  });
+  const { pid } = spawnSync(process.execPath, ['-e', '']);
+  const place = (...names) => mkdir(join(root, ...names), { recursive: true });
+  await place(`mica-terminal-${pid}-AbCdEf`, 'home');
+  await writeFile(join(root, `mica-terminal-${pid}-AbCdEf`, 'home.sparseimage'), '');
+  await place('elsewhere', 'home');
+  await place('mica-terminal-verify-AbCdEf', 'home');
+  await place(`mica-terminal-${pid}-Mixed1`, 'notes');
+  await place(`mica-terminal-${pid}-Linked`);
+  await symlink(join(root, 'elsewhere'), join(root, `mica-terminal-${pid}-Linked`, 'home'));
+  await symlink(join(root, 'elsewhere'), join(root, `mica-terminal-${pid}-Direct`));
+  await writeFile(join(root, 'mica-terminal-notes.txt'), 'keep');
+  await writeFile(join(root, `mica-terminal-${pid}-Plain1`), 'keep');
+  const kept = (await readdir(root)).filter(name => !name.endsWith('AbCdEf') || name.includes('verify'));
+
+  const helper = await shellHelper(t);
+  const log = join(root, 'unmounted.txt');
+  const share = createShellShare(await recording(helper, log));
+  share.set({ scope: 'folders', folders: [] });
+  await (await share.open(size)).close();
+  const left = (await readdir(root)).filter(name => name.startsWith('mica-terminal-') || name === 'elsewhere');
+  assert.deepEqual(left.sort(), kept.sort());
+  assert.ok(existsSync(join(root, 'elsewhere', 'home')));
+  const touched = (await readFile(log, 'utf8')).trim().split('\n');
+  assert.ok(!touched.some(path => /Linked|Direct|verify|Mixed1/u.test(path)), '不能卸载链接指向的卷');
+});
+
 test('已经不在原处的文件夹不放行，其余照常', async t => {
   const { share, folder } = await setup(t);
-  const [kept, gone] = [await folder('kept'), await folder('gone')];
+  const [kept, gone] = [await folder('kept', true), await folder('gone', true)];
   share.set({ scope: 'folders', folders: [kept, gone] });
   await rm(gone.path, { recursive: true });
   const shell = await share.open(size);
+  const { args, cwd } = await reader(shell).launched();
+  const rules = args.at(-3);
+  const order = args.filter(value => /^F\d+=/u.test(value));
+  const index = order.indexOf(`F${order.findIndex(value => value.endsWith(gone.path))}=${gone.path}`);
+  assert.ok(!rules.includes(`(allow file-read* (subpath (param "F${index}")))`));
+  assert.ok(rules.includes(`(deny file-write* (subpath (param "F${index}")))`));
+  assert.ok(existsSync(join(cwd, 'kept')));
+  assert.ok(!(await readdir(cwd)).includes('gone'));
+});
+
+test('里层只读的文件夹只改了大小写，再开终端时仍按只读', async t => {
+  const { share, folder } = await setup(t);
+  const code = await folder('code', true);
+  const vendor = { path: join(code.path, 'vendor'), name: 'vendor', writable: false };
+  await mkdir(vendor.path);
+  share.set({ scope: 'folders', folders: [code, vendor] });
+  await rename(vendor.path, join(code.path, 'VENDOR'));
+  const shell = await share.open(size);
   const { args } = await reader(shell).launched();
-  assert.ok(args.includes(`F0=${kept.path}`));
-  assert.ok(!args.some(value => value.includes(gone.path)));
+  assert.ok(args.includes(`F1=${vendor.path}`));
+  assert.ok(args.at(-3).includes('(deny file-write* (subpath (param "F1")))'));
 });
 
 test('关闭、收窄范围、移除文件夹或改成只读，正在用的终端当场结束；放宽不打断', async t => {
@@ -148,6 +217,7 @@ test('关闭、收窄范围、移除文件夹或改成只读，正在用的终�
     [both, { scope: 'folders', folders: [docs] }],
     [both, { scope: 'folders', folders: [docs, { ...code, writable: false }] }],
     [both, { scope: 'folders', folders: [docs, code, { ...code, path: join(code.path, 'vendor'), writable: false }] }],
+    [both, { scope: 'folders', folders: [docs, { ...code, unusable: true }] }],
     [{ scope: 'mac' }, both]
   ];
   for (const [before, next] of narrower) {
@@ -162,6 +232,7 @@ test('关闭、收窄范围、移除文件夹或改成只读，正在用的终�
   const { launched, until } = reader(shell);
   await launched();
   const inner = { ...docs, path: join(docs.path, 'inner') };
+  share.set({ scope: 'folders', folders: [docs, code, { ...inner, unusable: true }] });
   share.set({ scope: 'folders', folders: [docs, code, inner] });
   share.set({ scope: 'folders', folders: [{ ...docs, writable: true }, code, await folder('more')] });
   shell.write('still here\n');

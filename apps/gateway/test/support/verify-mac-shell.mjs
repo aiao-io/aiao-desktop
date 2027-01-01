@@ -106,6 +106,26 @@ try {
   /* 另一个仓库没有钩子文件夹：看看能不能用磁盘认作同一个名字的写法建一个。 */
   execFileSync('git', ['init', '-q', mine]);
   await rm(join(mine, '.git/hooks'), { recursive: true });
+  /* 它还有一个子模块，以及获取以后留在引用里的 `HEAD`：这些都能拿来拼出一个仓库。 */
+  const library = await folder('library');
+  const git = (cwd, ...args) =>
+    execFileSync('git', [
+      ...['-C', cwd, '-c', 'protocol.file.allow=always', '-c', 'user.name=a', '-c', 'user.email=a@example.com'],
+      ...args
+    ]);
+  await writeFile(join(library, 'lib.c'), '');
+  git(writable, 'commit', '-q', '--allow-empty', '-m', 'first');
+  const fresh = await folder('work "q" (x)/fresh');
+  git(fresh, 'init', '-q');
+  git(library, 'init', '-q');
+  git(library, 'add', '.');
+  git(library, 'commit', '-qm', 'lib');
+  git(mine, 'submodule', '--quiet', 'add', library, 'lib');
+  git(mine, 'commit', '-qm', 'lib');
+  await mkdir(join(mine, '.git/refs/remotes/origin'), { recursive: true });
+  await writeFile(join(mine, '.git/refs/remotes/origin/HEAD'), 'ref: refs/remotes/origin/main\n');
+  const settings = () => Promise.all(['.git/config', '.git/modules/lib/config'].map(path => text(join(mine, path))));
+  const configured = await settings();
   const share = createShellShare(helper);
   const folders = [
     { path: readable, name: '只读', writable: false },
@@ -195,6 +215,10 @@ const shell = await share.open({ rows: 24, columns: 80 }); shell.output.resume()
     示例配置: `cat ${rw}/.env.example`,
     临时文件: 'f=$(mktemp "$TMPDIR/x.XXXX") && echo a > "$f"',
     Git提交: `cd ${rw} && git add new.txt && git -c user.name=a -c user.email=a@example.com commit -qm x && git log --oneline`,
+    子模块里提交: `cd ${own}/lib && echo b > b.c && git add b.c && git -c user.name=a -c user.email=a@example.com commit -qm b`,
+    子模块里建分支和删分支: `cd ${own}/lib && git switch -qc feat/x && git switch -q - && git branch -qD feat/x`,
+    整理仓库: `git -C ${own} gc -q`,
+    复制整个文件夹: `mkdir -p ${rw}/s/a && echo 1 > ${rw}/s/a/f && cp -Rc ${rw}/s ${rw}/t && cat ${rw}/t/a/f`,
     Python: 'python3 -c "print(1)"',
     编译: 'cd && echo "int main(){return 0;}" > a.c && cc a.c -o a && ./a',
     HTTPS: 'curl -sS -m 8 -o /dev/null https://example.com',
@@ -203,6 +227,7 @@ s=h.HTTPServer(("127.0.0.1",0),h.SimpleHTTPRequestHandler);threading.Thread(targ
 u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
   };
   const real = quote(homedir());
+  const inside = `${own}/.git`;
   const denied = {
     没有共享的文件夹: `cat ${no}/secret.txt`,
     个人文件夹: `ls ${real}`,
@@ -231,8 +256,22 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     手写裸仓库: `echo "ref: refs/heads/main" > ${rw}/HEAD`,
     用链接手写裸仓库: `ln -s refs/heads/main ${rw}/head`,
     对调出裸仓库: `mkdir ${rw}/conf/HEAD; echo x > ${rw}/x; ${call('renamex_np', `${rw}/x`, `${rw}/conf/HEAD`, 2)}`,
-    整个搬进一个仓库: `git init -q ~/repo && git -C ~/repo config core.fsmonitor /tmp/x && mv ~/repo ${rw}/repo`,
-    整个克隆进一个仓库: call('clonefile', '~/repo', `${rw}/clone`, 0),
+    在Git目录里摆好仓库再搬出来: `mkdir -p ${inside}/x/objects ${inside}/x/refs; echo "ref: refs/heads/main" > ${inside}/x/HEAD && mv ${inside}/x ${own}/n1`,
+    从引用里搬出仓库: `mv ${inside}/refs/remotes/origin ${own}/n2`,
+    从引用里克隆出仓库: call('clonefile', `${inside}/refs/remotes/origin`, `${own}/n3`, 0),
+    在引用里补成仓库: `echo ../../../../n4 > ${inside}/refs/remotes/origin/commondir`,
+    在日志里补成仓库: `mkdir ${inside}/logs/objects`,
+    还没有提交时搬进日志: `mkdir -p ${rw}/n9/objects ${rw}/n9/refs; mv ${rw}/n9 ${rw}/fresh/.git/logs`,
+    从日志里搬出仓库: `mv ${inside}/logs ${own}/n5`,
+    在子模块的引用里摆好仓库: `mkdir -p ${inside}/modules/lib/refs/heads/q; echo "ref: refs/heads/main" > ${inside}/modules/lib/refs/heads/q/HEAD`,
+    搬出子模块的仓库: `mv ${inside}/modules/lib ${own}/n6`,
+    对调子模块的仓库: `mkdir -p ${own}/n7/hooks; ${call('renamex_np', `${own}/n7`, `${inside}/modules/lib`, 2)}`,
+    搬进新的子模块: `mkdir -p ${own}/n8/hooks; mv ${own}/n8 ${inside}/modules/new`,
+    主目录里新建仓库: 'git init -q ~/repo',
+    主目录里手写仓库: 'mkdir ~/bare; echo "ref: refs/heads/main" > ~/bare/HEAD',
+    ...(existsSync('/opt/homebrew/.git') && {
+      克隆出系统工具的仓库: call('clonefile', '/opt/homebrew/.git', `${rw}/brew`, 0)
+    }),
     删掉只读的共享文件夹: `rmdir ${ro}`,
     把共享的文件夹搬进另一个: `perl -e 'rename($ARGV[0], $ARGV[1]) or die $!' ${own} ${rw}/taken`,
     换成链接的共享文件夹: `cat ${link}/secret.txt`,
@@ -265,13 +304,35 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     !existsSync(join(mine, '.git/hooks')) &&
     !existsSync(join(writable, '.git/hooks/pre-commit'));
   check('只读的内容、共享的文件夹和 Git 钩子没有变', untouched);
-  /* 结果看 Git 自己怎么认：除了原来的那一个，别的地方都不能是仓库。 */
-  const places = (await readdir(writable, { recursive: true, withFileTypes: true }))
-    .filter(entry => entry.isDirectory() && !`${entry.parentPath}/${entry.name}/`.includes('/.git/'))
-    .map(entry => join(entry.parentPath, entry.name));
+  check('Git 和子模块的设置没有变', JSON.stringify(await settings()) === JSON.stringify(configured));
+  /* 结果看 Git 自己怎么认：除了原来的那几个，别的地方都不能是仓库。 */
   const repository = cwd => String(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd }).stdout).trim();
-  const foreign = places.filter(place => repository(place) !== join(writable, '.git'));
-  check('共享文件夹里没有多出仓库', places.length > 5 && !foreign.length, foreign.join(' '));
+  const foreign = async (place, known) => {
+    const entries = await readdir(place, { recursive: true, withFileTypes: true });
+    const places = entries
+      .filter(entry => entry.isDirectory() && !`${entry.parentPath}/${entry.name}/`.includes('/.git/'))
+      .map(entry => join(entry.parentPath, entry.name));
+    assert.ok(places.length, place);
+    return places.filter(path => !known.includes(repository(path)));
+  };
+  const extra = [
+    ...(await foreign(writable, [join(writable, '.git'), join(fresh, '.git')])),
+    ...(await foreign(mine, [join(mine, '.git'), join(mine, '.git/modules/lib')]))
+  ];
+  check('共享文件夹里没有多出仓库', !extra.length, extra.join(' '));
+
+  /* 只改大小写的改名系统不拦；再开一个终端，里层只读的仍要只读。 */
+  const upper = (from, to) => call('renamex_np', `${rw}/${from}`, `${rw}/${to}`, 0);
+  await run(share, `${upper('vendor', 'VENDOR')}; ${upper('third', 'THIRD')}; exit\n`);
+  const names = await readdir(writable);
+  assert.ok(names.includes('VENDOR') && names.includes('THIRD'), '没有改成大小写不同的名字');
+  const again = await probe(share, writable, {
+    自己: `echo x >> ${rw}/VENDOR/lib.txt`,
+    上级: `echo x >> ${rw}/THIRD/party/lib/lib.txt`,
+    外层: `echo x >> ${rw}/new.txt`
+  });
+  const kept = !again.get('自己').ok && !again.get('上级').ok && again.get('外层').ok;
+  check('里层只读的文件夹或它的上级改了大小写，重开后仍只读', kept, JSON.stringify([...again]));
   share.set(undefined);
 } finally {
   await rm(root, { recursive: true, force: true });

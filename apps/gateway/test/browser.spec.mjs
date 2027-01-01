@@ -674,7 +674,8 @@ test('远程终端：只用键盘开启、换范围和关闭；整台 Mac 要确
   await panel.getByText('已开启 · 只限共享的文件夹', { exact: true }).waitFor();
   await button('关闭远程终端').press('Enter');
   await panel.getByText('未开启', { exact: true }).waitFor();
-  await page.getByText('已关闭远程终端。正在运行的命令已经结束。', { exact: true }).waitFor();
+  /* 收窄以后再关闭，当时转到后台的命令也可能还在。 */
+  await page.getByText(/已关闭远程终端，终端里的命令已经结束。如果用过「整台 Mac」/u).waitFor();
   assert.ok(await button('开启远程终端').evaluate(node => node === document.activeElement));
   assert.deepEqual(await current(), { enabled: false, scope: 'folders', active: false });
 

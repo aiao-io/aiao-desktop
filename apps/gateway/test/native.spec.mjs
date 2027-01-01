@@ -512,6 +512,48 @@ test('设置写不下来时，收回权限照样当场生效，并说明没有�
   await close();
 });
 
+test('服务没有启动时设置写不下来，就是没有改，不说已经生效', { timeout: 30000 }, async t => {
+  const { env, cli, state } = await fixture(t);
+  await mkdir(env.HOME);
+  const path = await shellHelper(t);
+  const { send, close } = await sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SHELL_PATH: path });
+  await send({ action: 'terminal_change', enabled: true });
+  const file = join(state, 'mica.json');
+  await rm(file);
+  await mkdir(file);
+  const reply = await send({ action: 'terminal_change', enabled: false });
+  assert.match(reply.error, /无法保存设置/u);
+  assert.equal(reply.settings, undefined);
+  assert.equal((await send({ action: 'settings' })).terminal.enabled, true);
+  await close();
+});
+
+test('里层只读的文件夹现在用不了，终端里也不会变成外层的可读写', { timeout: 30000 }, async t => {
+  const { env, cli, state } = await fixture(t);
+  const { request } = await mica(t);
+  const code = join(await realpath(state), 'code');
+  const vendor = join(code, 'vendor');
+  await mkdir(vendor, { recursive: true });
+  await mkdir(env.HOME);
+  const path = await shellHelper(t);
+  const { send, close } = await sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SHELL_PATH: path });
+  await send({ action: 'folder_add', paths: [code, vendor] });
+  await send({ action: 'folder_change', path: code, writable: true });
+  await send({ action: 'terminal_change', enabled: true });
+  const service = await send({ action: 'start', port: 0 });
+  await rename(vendor, join(code, 'VENDOR'));
+  const { settings } = await send({ action: 'folder_check' });
+  assert.deepEqual(
+    settings.folders.map(({ state }) => state),
+    ['ready', 'missing']
+  );
+  const desk = await terminal(t, request, service);
+  const { args } = (await desk.open()).launched;
+  assert.ok(args.includes(`F1=${vendor}`), '仍然在规则里');
+  assert.ok(args.some(value => value.includes('(deny file-write* (subpath (param "F1")))')));
+  await close();
+});
+
 test('没有随附终端程序的版本不提供远程终端', { timeout: 15000 }, async t => {
   const { launch, request } = await mica(t);
   const { send, close } = await launch();

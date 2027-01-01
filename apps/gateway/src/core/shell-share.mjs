@@ -1,15 +1,18 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { sandboxArguments } from './shell-sandbox.mjs';
 
 const execute = promisify(execFile);
-/** 临时主目录的名字里有创建它的进程，好认出哪些是上次没来得及清的。 */
+/** 临时主目录的名字里有创建它的进程，好认出哪些是上次没来得及清的；后六位由 `mkdtemp` 生成。 */
 const TEMPORARY = 'mica-terminal-';
+const LEFTOVER = /^mica-terminal-(\d+)-[A-Za-z0-9]{6}$/u;
+const VOLUME = 'home';
+const IMAGE = 'home.sparseimage';
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 
 /** 只给终端该有的环境变量：Mica 自己的路径和设置不传给命令。 */
@@ -51,16 +54,17 @@ function wholeMac() {
 }
 
 /** 共享时核对过的位置，打开终端前再核对一次：期间换成了通往别处的链接，或已经没有了，就不放行。 */
-async function present(folders) {
-  const checked = await Promise.all(
-    folders.map(async folder => (await realpath(folder.path).catch(() => undefined)) === folder.path && folder)
+const recheck = folders =>
+  Promise.all(
+    folders.map(async folder => {
+      const found = await realpath(folder.path).catch(() => undefined);
+      return found === folder.path ? folder : { ...folder, unusable: true };
+    })
   );
-  return checked.filter(Boolean);
-}
 
 /** 整卷丢掉，不逐个删：里面有只读的文件夹或锁住的文件也清得掉。没有挂上的不用卸。 */
 async function discard(helper, base) {
-  await execute(helper, ['unmount', join(base, 'home')]).catch(() => undefined);
+  await execute(helper, ['unmount', join(base, VOLUME)]).catch(() => undefined);
   await rm(base, { recursive: true, force: true });
 }
 
@@ -72,29 +76,42 @@ function running(pid) {
   }
 }
 
+/**
+ * 上次留下的临时主目录：创建它的进程已经不在，是本人的真实文件夹，里面只有自己放的两样。
+ * 系统临时目录里谁都能放东西，只看名字会删错，跟着链接走会卸载别的卷。
+ */
+async function abandoned(name) {
+  const [, pid] = LEFTOVER.exec(name) ?? [];
+  if (!pid || running(Number(pid))) return false;
+  const base = join(tmpdir(), name);
+  const { uid } = userInfo();
+  const info = await lstat(base);
+  if (!info.isDirectory() || info.uid !== uid) return false;
+  const entries = await readdir(base, { withFileTypes: true });
+  return entries.every(entry => (entry.name === VOLUME ? entry.isDirectory() : entry.name === IMAGE && entry.isFile()));
+}
+
 /** 网关上次被强行结束时，临时主目录会留下来；这次也清不掉的不影响使用，下次再清。 */
 async function sweep(helper) {
   const names = await readdir(tmpdir()).catch(() => []);
-  const left = names.filter(
-    name => name.startsWith(TEMPORARY) && !running(Number.parseInt(name.slice(TEMPORARY.length), 10))
-  );
-  await Promise.allSettled(left.map(name => discard(helper, join(tmpdir(), name))));
+  const clear = async name => (await abandoned(name)) && discard(helper, join(tmpdir(), name));
+  await Promise.allSettled(names.map(clear));
 }
 
 /** 临时主目录单独占一个卷，里面有各个文件夹的入口；终端关掉就丢掉，不碰文件夹里的内容。 */
 async function sharedOnly(helper, folders) {
   const base = await realpath(await mkdtemp(join(tmpdir(), `${TEMPORARY}${process.pid}-`)));
-  const home = join(base, 'home');
+  const home = join(base, VOLUME);
   const dispose = () => discard(helper, base);
   try {
     await mkdir(home);
-    await execute(helper, ['mount', join(base, 'home.sparseimage'), home]);
+    await execute(helper, ['mount', join(base, IMAGE), home]);
     const temporary = join(home, '.tmp');
     await mkdir(temporary);
     /* 没有这个文件，zsh 会先问新用户一串问题。 */
     await writeFile(join(home, '.zshrc'), '');
-    const usable = await present(folders);
-    for (const { name, path } of usable) await symlink(path, join(home, name));
+    const checked = await recheck(folders);
+    for (const { name, path } of checked.filter(({ unusable }) => !unusable)) await symlink(path, join(home, name));
     const tools = await developerTools();
     const env = environment(home, '/bin/zsh', {
       PATH: ['/opt/homebrew/bin', '/usr/local/bin', ...tools.path, SYSTEM_PATH].join(':'),
@@ -104,7 +121,7 @@ async function sharedOnly(helper, folders) {
     });
     return {
       home,
-      command: ['/usr/bin/sandbox-exec', ...sandboxArguments(home, usable), '/bin/zsh', '-i'],
+      command: ['/usr/bin/sandbox-exec', ...sandboxArguments(home, checked), '/bin/zsh', '-i'],
       env,
       dispose
     };
@@ -114,14 +131,15 @@ async function sharedOnly(helper, folders) {
   }
 }
 
-/** 授权在某个位置给到什么程度：0 用不了，1 只读，2 可读写。里层文件夹以它自己的为准。 */
+/** 授权在某个位置给到什么程度：0 用不了，1 只读，2 可读写。里层文件夹以它自己的为准，用不了的最多跟着外层只读。 */
 function reach({ scope, folders }, path) {
   if (scope === 'mac') return 2;
-  const [nearest] = folders
+  const around = folders
     .filter(folder => path === folder.path || path.startsWith(`${folder.path}/`))
     .sort((left, right) => right.path.length - left.path.length);
+  const nearest = around.find(({ unusable }) => !unusable);
   if (!nearest) return 0;
-  return nearest.writable ? 2 : 1;
+  return nearest.writable && nearest === around[0] ? 2 : 1;
 }
 
 /** 正在用的终端拿到的每一样，新的授权是不是都还给。沙盒开始后改不了，所以收窄时只能结束它。 */
@@ -221,7 +239,7 @@ export function createShellShare(helper) {
   return {
     available: () => grant !== undefined,
     state: () => ({ enabled: grant !== undefined, ...(grant && { scope: grant.scope }), active: active !== undefined }),
-    /** 换成新的授权，空的表示关闭。`folders` 要先经 `inspectFolder` 核对。 */
+    /** 换成新的授权，空的表示关闭。`folders` 是整份名单，经 `inspectFolder` 核对后用不了的带上 `unusable`。 */
     set(next) {
       grant = next;
       if (active && !covers(next, active.grant)) stop(active, { exitCode: null, stopped: true });

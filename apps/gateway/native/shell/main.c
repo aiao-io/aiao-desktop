@@ -176,7 +176,7 @@ static int run(char *const command[]) {
   return WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_SYSTEM;
 }
 
-/** 映像按实际写入的内容变大，64 GB 只是上限。 */
+/** 映像按实际写入的内容变大，删掉文件也不会缩小，关闭终端时整个丢掉；64 GB 只是上限。 */
 static int mount_volume(char *image, char *folder) {
   int failed = run((char *[]){DISK_IMAGES, "create", "-quiet", "-size", "64g", "-type", "SPARSE", "-fs", "APFS",
                               "-layout", "NONE", "-volname", "mica-terminal", image, NULL});

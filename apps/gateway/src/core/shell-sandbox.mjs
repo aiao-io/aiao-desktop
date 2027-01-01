@@ -48,14 +48,43 @@ const CREDENTIALS = [
   `(require-all ${regex('[.](pem|p12|pfx|kdbx|jks|keystore|ppk|key)$')} (require-not ${regex('/cacert[.]pem$')}))`,
   `(require-all ${regex('/[.]env([.][^/]+)?$')} (require-not ${regex('/[.]env[.](example|sample|template|dist)$')}))`
 ];
+const all = (...filters) => `(require-all ${filters.join(' ')})`;
+const any = (...filters) => `(require-any ${filters.join(' ')})`;
+const not = filter => `(require-not ${filter})`;
+const directory = filter => all('(vnode-type DIRECTORY)', filter);
+
 /**
- * 写进这些地方的命令会在本人下次用 Git 时、在沙盒外面执行；子模块和工作树在 `.git` 里各有一份，`名称.git` 是裸仓库。
- * 任何文件夹里有了 `HEAD`，再配上别的几样，Git 也当它是仓库，所以 `.git` 以外不能有这个名字。
+ * 写进这些地方的命令会在本人下次用 Git 时、在沙盒外面执行。临时主目录也一样：共享文件夹里的链接能把本人带过去。
+ * 子模块和工作树在 `.git` 里各有一份，`名称.git` 是裸仓库。
+ *
+ * Git 把有 `HEAD`、`objects` 和 `refs` 的文件夹都当作仓库，所以 `HEAD` 只能在仓库、子模块和工作树自己的位置，
+ * 引用和日志里本来就有 `HEAD`，不能再补上另外几样。
  */
-const GIT_HOOKS = [
+const GIT_FILES = [
   regex('/[.]git$'),
   regex('[.]git/((modules|worktrees)/.+/)?(hooks|config|config[.]worktree|commondir|info/attributes)(/|$)'),
-  `(require-all ${regex('/head$')} (require-not ${regex('/[.]git/')}))`
+  all(regex('/head$'), not(regex('/[.]git/((modules/.+|worktrees/[^/]+)/)?(logs/)?head$'))),
+  regex('[.]git/(.+/)?(objects|refs|rebase-merge|rebase-apply|sequencer)/(.+/)?head$'),
+  regex('[.]git/(.+/)?(logs|refs/remotes/.+)/(objects|commondir)(/|$)')
+];
+/** Git 在子模块和工作树里自己要建和删的文件夹，里面不会有 `HEAD`。路径里有两层 `.git` 的是搬进来的，不算。 */
+const GIT_WORKING = all(
+  regex(
+    '/[.]git/(modules|worktrees)/.+/(objects/([^/][^/]|pack|info|tmp_objdir[^/]*)|(logs/)?refs/(heads|tags|remotes|bisect|worktree|rewritten)|rebase-merge|rebase-apply|sequencer)(/|$)'
+  ),
+  not(regex('[.]git/(.*/)?[^/]*[.]git(/|$)'))
+);
+/** 搬动整个文件夹时，沙盒只看它自己的名字，看不到里面有什么：这些位置不能有文件夹搬进来。 */
+const GIT_ENTRANCES = [
+  directory(regex('[.]git/logs$')),
+  directory(all(regex('[.]git/(modules|worktrees)(/.+)?$'), not(GIT_WORKING)))
+];
+/** 这些文件夹里有 `HEAD`，搬到别处就成了设置可以随便改的仓库。 */
+const GIT_FIXED = [
+  ...GIT_ENTRANCES,
+  directory(regex('[.]git$')),
+  directory(regex('[.]git/(.+/)?logs$')),
+  directory(regex('[.]git/(.+/)?refs(/remotes(/.+)?)?$'))
 ];
 
 /** 一个路径的所有上级，只放行查看它们自己的属性，不能列出里面有什么。 */
@@ -69,7 +98,10 @@ function ancestors(path) {
  * 路径都走参数，不拼进规则，文件夹叫什么名字都不会改变规则的意思。返回 `sandbox-exec` 的参数，
  * 其中 `TTY` 和 `MARK` 由终端程序补上：伪终端的路径，以及用来认出沙盒里每个进程的标记。
  *
- * 移动或克隆整个文件夹时，沙盒只看最上面一层的名字。`home` 要在单独的卷上，共享文件夹里的内容才不能整个搬进搬出。
+ * 移动整个文件夹时，沙盒只看最上面一层的名字。`home` 要在单独的卷上，共享文件夹里的内容才不能整个搬进搬出。
+ *
+ * `unusable` 的文件夹现在不在原处或没有授权：不放行，但原来的位置仍然不能写。只改大小写也会对不上，
+ * 漏掉它，里层只读的就只剩外层的可读写。
  */
 export function sandboxArguments(home, folders) {
   /* 后面的规则盖过前面的：里层文件夹的权限以它自己的为准。 */
@@ -80,7 +112,8 @@ export function sandboxArguments(home, folders) {
   const subpath = name => `(subpath (param ${quote(name)}))`;
   /* 上级改了名，里层文件夹就换了位置，只剩外层的规则管它。 */
   const fixed = [...ordered.map((_, index) => `F${index}`), ...parents.map((_, index) => `P${index}`)];
-  const shared = ordered.map((_, index) => subpath(`F${index}`)).join(' ');
+  const shared = any(...ordered.map((_, index) => subpath(`F${index}`)));
+  const reachable = any(subpath('HOME'), ...ordered.map((_, index) => subpath(`F${index}`)));
   const rules = [
     '(version 1)',
     '(deny default)',
@@ -99,15 +132,19 @@ export function sandboxArguments(home, folders) {
     '(allow file-read* file-write-data file-ioctl (literal "/dev/tty") (literal (param "TTY")))',
     `(allow file-read* file-write* ${subpath('HOME')})`,
     `(allow network-outbound network-bind ${subpath('HOME')})`,
-    ...ordered.flatMap(({ writable }, index) => [
-      `(allow file-read* ${subpath(`F${index}`)})`,
-      `(${writable ? 'allow' : 'deny'} file-write* ${subpath(`F${index}`)})`
+    ...ordered.flatMap(({ writable, unusable }, index) => [
+      ...(unusable ? [] : [`(allow file-read* ${subpath(`F${index}`)})`]),
+      `(${writable && !unusable ? 'allow' : 'deny'} file-write* ${subpath(`F${index}`)})`
     ]),
-    ...(shared ?
+    /* 系统工具里也有仓库，所以不只管共享的文件夹。命令会改为逐个文件复制。 */
+    '(deny file-clone (vnode-type DIRECTORY))',
+    `(deny file-write* ${all(reachable, any(...GIT_FILES))})`,
+    `(deny file-write-create ${all(reachable, any(...GIT_ENTRANCES))})`,
+    `(deny file-write-unlink ${all(reachable, any(...GIT_FIXED))})`,
+    ...(ordered.length ?
       [
         `(deny file-write-unlink ${fixed.map(name => `(literal (param "${name}"))`).join(' ')})`,
-        `(deny file-write* (require-all (require-any ${shared}) (require-any ${GIT_HOOKS.join(' ')})))`,
-        `(deny file-read-data file-write* (require-all (require-any ${shared}) (require-any ${CREDENTIALS.join(' ')})))`
+        `(deny file-read-data file-write* ${all(shared, any(...CREDENTIALS))})`
       ]
     : [])
   ];

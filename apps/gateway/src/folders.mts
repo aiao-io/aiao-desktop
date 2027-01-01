@@ -70,6 +70,10 @@ export function folderDesk(
       return state === 'ready' && id ? [{ ...folder, id }] : [];
     });
 
+  /** 整份名单，给终端划范围：现在用不了的也要在里面，否则里层只读的会落到外层的可读写。 */
+  const listed = () =>
+    list().map(folder => ({ ...folder, ...(found.get(folder.path)?.state !== 'ready' && { unusable: true }) }));
+
   function apply() {
     shared.set(usable());
     changed();
@@ -167,7 +171,7 @@ export function folderDesk(
 
   return {
     shared,
-    usable,
+    listed,
     add,
     change,
     check: checkAll,
