@@ -157,6 +157,8 @@ export const en = {
     'Key files in shared folders don’t open. Everything in a Git repository can be read, including keys committed in the past and tokens in remote addresses.',
   '对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。':
     'In folders they can change, code and scripts that run later could also be altered. Turn this on only if you trust your paired desktops.',
+  '如果 Git 提示有变基没做完，而你没有开始过，不要继续，继续会运行里面的命令。请运行 git rebase --quit，再用 git switch 切回你的分支。':
+    'If Git says a rebase is in progress and you didn’t start it, don’t continue it. Continuing runs the commands in it. Run git rebase --quit, then use git switch to go back to your branch.',
   '允许使用整台 Mac？': 'Allow use of the whole Mac?',
   '已配对的桌面能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，包括密码和密钥，不会每次都来问你。只在配对的都是你自己的桌面时允许。':
     'Paired desktops can run any command as if you opened a terminal yourself. They can read, change and delete all your files, including passwords and keys. Mica doesn’t ask you each time. Allow this only if all paired desktops are yours.',
@@ -289,8 +291,8 @@ export const en = {
   跟随系统: 'Same as System',
   版本: 'Version',
   设置没有保存: 'Settings weren’t saved',
-  '现在的设置这次有效，但下次打开 Mica 会回到原来的，配对码也可能变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
-    'These settings work for now, but Mica goes back to the earlier ones next time it opens, and the pairing code may change. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
+  '现在的设置这次有效，但重新启动服务或重新打开 Mica 后会回到原来的，配对码也可能变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
+    'These settings work for now, but Mica goes back to the earlier ones when you restart the service or reopen Mica, and the pairing code may change. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或 http://localhost:4410。留空时不限来源，只凭配对码连接。':
     'Enter the scheme, domain and port from the browser’s address bar, such as https://desktop.aiao.io or http://localhost:4410. Leave it blank to accept any desktop that has the pairing code.',
   本机端口: 'Port on this Mac',

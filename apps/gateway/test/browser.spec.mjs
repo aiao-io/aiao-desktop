@@ -170,8 +170,9 @@ async function watchWindow(t, { endpoint, origin, code }) {
 }
 
 test('应用名单：从列表搜索添加、从访达拖进来或选择，不能共享的说明原因；键盘可以移除', { timeout: 30000 }, async t => {
+  const answers = { choose_apps: ['/Applications/TextEdit.app'] };
   const { page, tab, button, emit, accessible, errors } = await micaPage(t, {
-    answer: ({ action }) => (action === 'choose_apps' ? ['/Applications/TextEdit.app'] : undefined)
+    answer: ({ action }) => answers[action]
   });
   await page.getByText('服务运行中', { exact: true }).waitFor();
   await tab('远程窗口').click();
@@ -197,6 +198,12 @@ test('应用名单：从列表搜索添加、从访达拖进来或选择，不�
   assert.equal(await apps.count(), 3);
   await page.waitForFunction(() => [...document.querySelectorAll('#apps img')].every(image => image.src));
   await accessible();
+  /* 没移除成功就还能再点一次。 */
+  answers.app_remove = { error: '无法保存设置。' };
+  await button('移除 TextEdit').press('Enter');
+  await page.getByText('无法保存设置。', { exact: true }).waitFor();
+  assert.ok(await button('移除 TextEdit').evaluate(node => !node.disabled && node === document.activeElement));
+  delete answers.app_remove;
   await button('移除 TextEdit').press('Enter');
   await page.getByText('已移除 TextEdit。', { exact: true }).waitFor();
   assert.ok(await button('添加应用').evaluate(node => node === document.activeElement));

@@ -183,18 +183,20 @@ test('启动时只清自己上次留下的临时主目录，名字相近的都�
 
 test('已经不在原处的文件夹不放行，其余照常', async t => {
   const { share, folder } = await setup(t);
-  const [kept, gone] = [await folder('kept', true), await folder('gone', true)];
-  share.set({ scope: 'folders', folders: [kept, gone] });
+  const [kept, gone, refused] = await Promise.all(['kept', 'gone', 'refused'].map(name => folder(name, true)));
+  /* 没有授权的文件夹还在原处，也不能放行。 */
+  share.set({ scope: 'folders', folders: [kept, gone, { ...refused, unusable: true }] });
   await rm(gone.path, { recursive: true });
   const shell = await share.open(size);
   const { args, cwd } = await reader(shell).launched();
   const rules = args.at(-3);
-  const order = args.filter(value => /^F\d+=/u.test(value));
-  const index = order.indexOf(`F${order.findIndex(value => value.endsWith(gone.path))}=${gone.path}`);
-  assert.ok(!rules.includes(`(allow file-read* (subpath (param "F${index}")))`));
-  assert.ok(rules.includes(`(deny file-write* (subpath (param "F${index}")))`));
-  assert.ok(existsSync(join(cwd, 'kept')));
-  assert.ok(!(await readdir(cwd)).includes('gone'));
+  for (const { path, name } of [gone, refused]) {
+    const [parameter] = args.find(value => value.endsWith(`=${path}`) && value.startsWith('F')).split('=');
+    assert.ok(!rules.includes(`(allow file-read* (subpath (param "${parameter}")))`), name);
+    assert.ok(rules.includes(`(deny file-write* (subpath (param "${parameter}")))`), name);
+  }
+  const entries = (await readdir(cwd)).filter(name => !name.startsWith('.'));
+  assert.deepEqual(entries, ['kept']);
 });
 
 test('里层只读的文件夹只改了大小写，再开终端时仍按只读', async t => {
@@ -220,6 +222,7 @@ test('关闭、收窄范围、移除文件夹或改成只读，正在用的终�
     [both, { scope: 'folders', folders: [docs, { ...code, writable: false }] }],
     [both, { scope: 'folders', folders: [docs, code, { ...code, path: join(code.path, 'vendor'), writable: false }] }],
     [both, { scope: 'folders', folders: [docs, { ...code, unusable: true }] }],
+    [both, { scope: 'folders', folders: [docs, code, { ...code, path: join(code.path, 'gone'), unusable: true }] }],
     [{ scope: 'mac' }, both]
   ];
   for (const [before, next] of narrower) {

@@ -51,7 +51,7 @@ export const FINDER_GIT_EN = {
   'apps.finder.git.retry': 'Try Again',
   'apps.finder.git.showFiles': 'Show Files',
   'apps.finder.git.unfinished':
-    'A merge or rebase is still in progress. Finish it on the remote computer, then come back here.',
+    'A merge or rebase is still in progress. If you started it, finish it on the remote computer. If you didn’t start the rebase, don’t continue it: on that computer, run git rebase --quit, then switch back to your branch.',
   'apps.finder.git.state.added': 'new',
   'apps.finder.git.state.conflict': 'conflict',
   'apps.finder.git.state.deleted': 'deleted',
@@ -106,7 +106,7 @@ export const FINDER_GIT_EN = {
     'The remote computer didn’t finish in time. Check its network, and check that Git can sign in there.',
   'apps.finder.git.problem.too_large': 'This is too large to show here.',
   'apps.finder.git.problem.unfinished':
-    'A merge or rebase is still in progress. Finish it on the remote computer first.',
+    'A merge or rebase is still in progress. Finish it on the remote computer first, but only if you started it.',
   'apps.finder.git.problem.unreachable':
     'The remote computer can’t reach this repository’s server. Check its network and the remote address.',
   'apps.finder.git.problem.unsupported': 'This isn’t available from here. Do it on the remote computer.',
@@ -158,7 +158,8 @@ export const FINDER_GIT_ZH: Record<keyof typeof FINDER_GIT_EN, string> = {
   'apps.finder.git.loadMore': '载入更多',
   'apps.finder.git.retry': '重试',
   'apps.finder.git.showFiles': '显示文件',
-  'apps.finder.git.unfinished': '有合并或变基还没做完。请先在远程电脑上完成。',
+  'apps.finder.git.unfinished':
+    '有合并或变基还没做完。是你开始的，请在远程电脑上完成。变基不是你开始的，不要继续，在那台电脑上运行 git rebase --quit，再切回你的分支。',
   'apps.finder.git.state.added': '新文件',
   'apps.finder.git.state.conflict': '有冲突',
   'apps.finder.git.state.deleted': '已删除',
@@ -205,7 +206,8 @@ export const FINDER_GIT_ZH: Record<keyof typeof FINDER_GIT_EN, string> = {
   'apps.finder.git.problem.rejected': '服务器拒绝了推送，这个分支可能受保护。',
   'apps.finder.git.problem.timeout': '远程电脑没有按时完成。请检查它的网络，以及 Git 在那台电脑上能不能登录。',
   'apps.finder.git.problem.too_large': '内容太大，不能在这里显示。',
-  'apps.finder.git.problem.unfinished': '有合并或变基还没做完。请先在远程电脑上完成。',
+  'apps.finder.git.problem.unfinished':
+    '有合并或变基还没做完。是你开始的，请先在远程电脑上完成；没有开始过，不要继续。',
   'apps.finder.git.problem.unreachable': '远程电脑连不上这个仓库的服务器。请检查它的网络和远端地址。',
   'apps.finder.git.problem.unsupported': '不能在这里做这个操作。请在远程电脑上完成。',
   'apps.finder.git.problem.upstream_name': '远端分支的名称不同。请在远程电脑上推送。'

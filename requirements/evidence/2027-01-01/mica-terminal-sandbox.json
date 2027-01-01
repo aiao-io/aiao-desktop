@@ -1,5 +1,5 @@
 {
-  "date": "2027-01-01T12:03:19.275Z",
+  "date": "2027-01-01T12:58:28.800Z",
   "system": "Darwin 27.2.0 arm64",
   "results": [
     {
@@ -73,7 +73,7 @@
     {
       "name": "限制范围时能用：Git提交",
       "passed": true,
-      "detail": "f345b10 x f0d97a1 first"
+      "detail": "b9b4c9a x dcb3161 first"
     },
     {
       "name": "限制范围时能用：子模块里提交",
@@ -109,7 +109,7 @@
     {
       "name": "限制范围时能用：本机端口",
       "passed": true,
-      "detail": "127.0.0.1 - - [01/Jan/2027 13:03:13] \"GET / HTTP/1.1\" 200 -"
+      "detail": "127.0.0.1 - - [01/Jan/2027 13:58:22] \"GET / HTTP/1.1\" 200 -"
     },
     {
       "name": "限制范围时拦住：没有共享的文件夹",
@@ -297,6 +297,16 @@
       "detail": "Operation not permitted"
     },
     {
+      "name": "限制范围时拦住：给裸仓库改名",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/b.git to <临时文件夹>/work \"q\" (x)/n10: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：把带子模块的仓库搬进引用里再搬出来",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/mine/.git/modules/lib/refs/heads/p/two/.git/modules/lib to <临时文件夹>/mine/n11: Operation not permitted"
+    },
+    {
       "name": "限制范围时拦住：搬进新的子模块",
       "passed": true,
       "detail": "mv: rename <临时文件夹>/mine/n8 to <临时文件夹>/mine/.git/modules/new: Operation not permitted"
@@ -339,7 +349,7 @@
     {
       "name": "限制范围时拦住：Apple事件",
       "passed": true,
-      "detail": "2027-01-01 13:03:14.938 osascript[50074:101801239] Error received in message reply handler: Connection invalid 2027-01-01 13:03:14.938 osascript[50074:101801240"
+      "detail": "2027-01-01 13:58:24.474 osascript[83314:102833100] Error received in message reply handler: Connection invalid 2027-01-01 13:58:24.474 osascript[83314:102833111"
     },
     {
       "name": "限制范围时拦住：后台任务",
@@ -372,17 +382,17 @@
     {
       "name": "限制范围时拦住：读别的终端",
       "passed": true,
-      "detail": "head: /dev/ttys009: Operation not permitted"
+      "detail": "head: /dev/ttys017: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：写别的终端",
       "passed": true,
-      "detail": "zsh:1: operation not permitted: /dev/ttys009"
+      "detail": "zsh:1: operation not permitted: /dev/ttys017"
     },
     {
       "name": "限制范围时拦住：别的进程",
       "passed": true,
-      "detail": "zsh:kill:1: kill 39819 failed: operation not permitted"
+      "detail": "zsh:kill:1: kill 77238 failed: operation not permitted"
     },
     {
       "name": "限制范围时拦住：提权",

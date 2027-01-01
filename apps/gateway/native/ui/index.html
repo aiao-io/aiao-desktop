@@ -273,6 +273,10 @@
                 共享文件夹里的密钥文件打不开。但 Git 仓库里的内容都能读到，包括以前提交过的密钥和写在远程地址里的令牌。
               </p>
               <p>对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。</p>
+              <p>
+                如果 Git 提示有变基没做完，而你没有开始过，不要继续，继续会运行里面的命令。请运行 git rebase
+                --quit，再用 git switch 切回你的分支。
+              </p>
             </ui-collapsible-panel>
           </ui-collapsible>
         </ui-tabs-panel>
@@ -471,8 +475,8 @@
           <div class="notice warn" id="unsaved" hidden>
             <p>
               <strong>设置没有保存</strong>
-              现在的设置这次有效，但下次打开 Mica 会回到原来的，配对码也可能变。请检查主目录下 .aiao-gateway
-              文件夹的权限和磁盘空间。
+              现在的设置这次有效，但重新启动服务或重新打开 Mica 后会回到原来的，配对码也可能变。请检查主目录下
+              .aiao-gateway 文件夹的权限和磁盘空间。
             </p>
           </div>
           <div class="card">

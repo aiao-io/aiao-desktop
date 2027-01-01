@@ -126,6 +126,9 @@ test('临时主目录里也不能有仓库：共享文件夹里放一个链接�
 
 test('不能先在 .git 里摆好一个仓库再搬出来，也不能在原地补成仓库', () => {
   const allowed = repository();
+  /* 克隆整个文件夹时也只看最上面一层的名字。要直接看规则：这里默认就是拒绝，试不出来。 */
+  const { rules } = parse(sandboxArguments('/h', []));
+  assert.ok(rules.includes('(deny file-clone (vnode-type DIRECTORY))'));
   /* `.git` 里只有仓库自己和它的子模块、工作树能有 HEAD。 */
   const heads =
     '.git/x/HEAD .git/refs/heads/x/HEAD .git/refs/remotes/o/HEAD .git/logs/refs/heads/x/HEAD .git/objects/ab/HEAD .git/rebase-merge/HEAD .git/modules/HEAD .git/modules/a/refs/heads/x/HEAD .git/modules/a/rebase-merge/HEAD';
@@ -140,7 +143,6 @@ test('不能先在 .git 里摆好一个仓库再搬出来，也不能在原地�
   const entered =
     '.git/logs .git/modules .git/modules/new .git/modules/a/new .git/worktrees .git/worktrees/new .git/modules/a/refs/heads/p/.git/modules/b';
   for (const path of entered.split(' ')) assert.ok(!allowed('file-write-create', `/work/${path}`, 'DIRECTORY'), path);
-  assert.ok(!allowed('file-clone', '/opt/homebrew/.git', 'DIRECTORY'), '整个克隆时只看最上面一层的名字');
 });
 
 test('Git 自己要建和删的文件夹照常，包括子模块和工作树里的', () => {

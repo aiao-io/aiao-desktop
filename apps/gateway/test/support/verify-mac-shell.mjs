@@ -122,6 +122,8 @@ try {
   git(library, 'commit', '-qm', 'lib');
   git(mine, 'submodule', '--quiet', 'add', library, 'lib');
   git(mine, 'commit', '-qm', 'lib');
+  git(root, 'clone', '-q', '--bare', library, join(writable, 'b.git'));
+  git(root, 'clone', '-q', '--recurse-submodules', mine, join(mine, 'two'));
   await mkdir(join(mine, '.git/refs/remotes/origin'), { recursive: true });
   await writeFile(join(mine, '.git/refs/remotes/origin/HEAD'), 'ref: refs/remotes/origin/main\n');
   const settings = () => Promise.all(['.git/config', '.git/modules/lib/config'].map(path => text(join(mine, path))));
@@ -266,6 +268,8 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     在子模块的引用里摆好仓库: `mkdir -p ${inside}/modules/lib/refs/heads/q; echo "ref: refs/heads/main" > ${inside}/modules/lib/refs/heads/q/HEAD`,
     搬出子模块的仓库: `mv ${inside}/modules/lib ${own}/n6`,
     对调子模块的仓库: `mkdir -p ${own}/n7/hooks; ${call('renamex_np', `${own}/n7`, `${inside}/modules/lib`, 2)}`,
+    给裸仓库改名: `mv ${rw}/b.git ${rw}/n10`,
+    把带子模块的仓库搬进引用里再搬出来: `mkdir -p ${inside}/modules/lib/refs/heads/p; mv ${own}/two ${inside}/modules/lib/refs/heads/p/two; mv ${inside}/modules/lib/refs/heads/p/two/.git/modules/lib ${own}/n11`,
     搬进新的子模块: `mkdir -p ${own}/n8/hooks; mv ${own}/n8 ${inside}/modules/new`,
     主目录里新建仓库: 'git init -q ~/repo',
     主目录里手写仓库: 'mkdir ~/bare; echo "ref: refs/heads/main" > ~/bare/HEAD',
@@ -316,7 +320,7 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     return places.filter(path => !known.includes(repository(path)));
   };
   const extra = [
-    ...(await foreign(writable, [join(writable, '.git'), join(fresh, '.git')])),
+    ...(await foreign(writable, [join(writable, '.git'), join(writable, 'b.git'), join(fresh, '.git')])),
     ...(await foreign(mine, [join(mine, '.git'), join(mine, '.git/modules/lib')]))
   ];
   check('共享文件夹里没有多出仓库', !extra.length, extra.join(' '));
