@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, isAbsolute, join, parse, sep } from 'node:path';
+import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path';
 import { lockedName } from './shared-names.mjs';
 
 const SYSTEM = {
@@ -15,6 +15,16 @@ export const failure = (code, message = `Shared folder request failed: ${code}`)
 /** `path` 是不是 `directory` 本身或在它里面。两个都要是真实路径。 */
 export const inside = (path, directory) =>
   path === directory || path.startsWith(directory.endsWith(sep) ? directory : directory + sep);
+
+/** 真实位置；路径后半段还不存在时，按已有的部分算。大小写和 Unicode 写法也换成磁盘上的。 */
+export async function realOf(path) {
+  try {
+    return await realpath(path);
+  } catch {
+    const parent = dirname(path);
+    return parent === path ? path : join(await realOf(parent), path.slice(parent.length));
+  }
+}
 
 /** 不能共享的位置：磁盘根目录、主目录本身和它的上级、资源库、系统目录，以及放凭据的文件夹。 */
 export function forbiddenFolder(path, home = homedir()) {
@@ -55,6 +65,7 @@ export async function inspectFolder(path, home = homedir()) {
  */
 export function sharedFolders() {
   let folders = new Map();
+  let idle = [];
   const listeners = new Set();
   const view = ({ id, name, writable }) => ({ id, name, writable });
 
@@ -66,8 +77,28 @@ export function sharedFolders() {
   return {
     list: () => [...folders.values()].map(view),
     get: id => folders.get(id),
-    /** 整份换掉清单。`entries` 来自 {@link inspectFolder}，另加名称与权限；没变的文件夹不受影响。 */
-    set(entries) {
+    /**
+     * 各个位置现在能不能改。给的都要是真实路径，最后一段可以还不存在。
+     * `writable` 以最里面的共享为准；`holds` 看它自己或它里面有没有只读的共享，搬走、删掉它就会动到那里。
+     */
+    async permissions() {
+      const all = [...folders.values(), ...idle];
+      const open = all.filter(({ writable }) => writable).map(({ path }) => path);
+      const fixed = all.filter(({ writable }) => !writable).map(({ path }) => path);
+      /* 本人给只读的文件夹改了大小写，或把上级换成链接以后，现在的位置和原来的都算；可读写的只认原来的位置。 */
+      const closed = [...fixed, ...(await Promise.all(fixed.map(realOf)))];
+      const innermost = (path, list) => Math.max(-1, ...list.filter(at => inside(path, at)).map(at => at.length));
+      return {
+        writable: path => innermost(path, open) > innermost(path, closed),
+        holds: path => closed.some(at => inside(at, path))
+      };
+    },
+    /**
+     * 整份换掉清单。`entries` 来自 {@link inspectFolder}，另加名称与权限；没变的文件夹不受影响。
+     * `unusable` 是本人也选了、但现在用不了的：不给桌面看，原来的位置仍按它自己的权限。
+     */
+    set(entries, unusable = []) {
+      idle = unusable.map(({ path, writable }) => ({ path, writable: Boolean(writable) }));
       const next = new Map();
       const names = new Set();
       for (const { id, path, name, writable = false } of entries) {

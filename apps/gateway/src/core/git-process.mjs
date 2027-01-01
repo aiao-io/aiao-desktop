@@ -3,7 +3,7 @@ import { constants } from 'node:fs';
 import { access, realpath } from 'node:fs/promises';
 import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { failure, inside } from './shared-folders.mjs';
+import { failure, inside, realOf } from './shared-folders.mjs';
 
 const run = promisify(execFile);
 const windows = process.platform === 'win32';
@@ -51,16 +51,6 @@ const usable = path =>
     () => true,
     () => false
   );
-
-/** 真实位置；路径后半段还不存在时，按已有的部分算。 */
-export async function realOf(path) {
-  try {
-    return await realpath(path);
-  } catch {
-    const parent = dirname(path);
-    return parent === path ? path : join(await realOf(parent), path.slice(parent.length));
-  }
-}
 
 /** 查找程序的位置。共享文件夹里的一概去掉：桌面能往那里放同名的程序。 */
 async function searchPath(env, shared, programs) {

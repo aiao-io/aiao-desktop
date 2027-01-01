@@ -122,13 +122,26 @@ export function sharedFiles(folders) {
     return real;
   }
 
-  /** 找到一个已有条目。`follow` 为假时停在链接本身，用于改名、移动和删除。 */
+  /** 找到一个已有条目。`follow` 为假时停在链接本身，用于改名、移动和删除；名字按磁盘上的写法核对。 */
   async function locate(folder, path, { follow = true } = {}) {
     const parts = partsOf(path);
     if (!parts.length) return folder.path;
     if (follow) return contained(folder, await realpath(join(folder.path, ...parts)));
     const parent = contained(folder, await realpath(join(folder.path, ...parts.slice(0, -1))));
-    return join(parent, parts.at(-1));
+    const place = join(parent, parts.at(-1));
+    return (await lstat(place)).isSymbolicLink() ? place : contained(folder, await realpath(place));
+  }
+
+  /** 新建、改写、搬走或删掉这一处之前核对：它所在的文件夹要能改，它自己和它里面也没有只读的共享。 */
+  async function assertChange(place) {
+    const { writable, holds } = await folders.permissions();
+    if (!writable(dirname(place)) || holds(place)) throw failure('read_only');
+  }
+
+  /** 已有的内容现在能不能改，链接看它指向的地方。给上锁这类不写磁盘的操作用。 */
+  async function assertWritable(shareId, path) {
+    const real = await locate(share(shareId, { write: true }), path);
+    if (!(await folders.permissions()).writable(real)) throw failure('read_only');
   }
 
   async function directoryAt(folder, path) {
@@ -201,6 +214,7 @@ export function sharedFiles(folders) {
   }
 
   async function clearLeftover(path) {
+    await assertChange(path);
     const info = await lstat(path);
     const limit = info.isDirectory() ? ABANDONED_FOLDER_MS : ABANDONED_FILE_MS;
     if (Date.now() - info.mtimeMs > limit) await rm(path, { recursive: info.isDirectory(), force: true });
@@ -296,6 +310,7 @@ export function sharedFiles(folders) {
       target = found.absolute;
       mode = Number(found.info.mode) & 0o777;
     }
+    await assertChange(target);
     const temporary = join(dirname(target), `${TEMPORARY}${randomUUID()}`);
     const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL, 0o600);
     let open_ = true;
@@ -313,6 +328,7 @@ export function sharedFiles(folders) {
         await close();
         /* 内容传输可能很久，换上去之前重新核对权限和版本。 */
         if (folder.locked.signal.aborted) throw failure('read_only');
+        await assertChange(target);
         if (version === null) await placeNew(temporary, target);
         else {
           const current = await absent(target);
@@ -353,13 +369,16 @@ export function sharedFiles(folders) {
     if (!partsOf(path).length) throw failure('invalid');
     const { parent, name } = splitPath(path);
     if (!newName(name)) throw failure(lockedName(name) ? 'locked' : 'invalid');
-    return join(await directoryAt(folder, parent), name);
+    const target = join(await directoryAt(folder, parent), name);
+    await assertChange(target);
+    return target;
   }
 
   /** `replace` 是目标上那个文件的版本，给了才能替换它；替换后权限位不变。 */
   async function move(shareId, path, version, to, { replace } = {}) {
     const folder = share(shareId, { write: true });
     const from = await source(folder, path, version);
+    await assertChange(from.absolute);
     const target = await destination(folder, to);
     if (from.directory && inside(target, from.absolute) && target !== from.absolute) throw failure('invalid');
     const there = await absent(target);
@@ -434,10 +453,14 @@ export function sharedFiles(folders) {
     }
   }
 
-  /** 在同一个共享里复制，内容不经过桌面。先做成临时条目，完整了才出现在目标名字上。 */
+  /**
+   * 在同一个共享里复制，内容不经过桌面。先做成临时条目，完整了才出现在目标名字上。
+   * 来源在里层只读的共享里时也拒绝，和直接打开那个共享时一样。
+   */
   async function copy(shareId, path, version, to, signal) {
     const folder = share(shareId, { write: true });
     const from = await source(folder, path, version);
+    if (!(await folders.permissions()).writable(from.absolute)) throw failure('read_only');
     const target = await destination(folder, to);
     if (from.directory && inside(target, from.absolute)) throw failure('invalid');
     if (await absent(target)) throw failure('exists');
@@ -448,6 +471,7 @@ export function sharedFiles(folders) {
       else if (from.link) await symlink(await readlink(from.absolute), temporary);
       else await copyBytes(from.absolute, temporary, stop);
       if (stop.aborted) throw failure('cancelled');
+      await assertChange(target);
       await placeNew(temporary, target, { directory: from.directory || from.link });
     } finally {
       await rm(temporary, { recursive: true, force: true });
@@ -478,6 +502,7 @@ export function sharedFiles(folders) {
     const from = await source(folder, path, version);
     if (from.directory) for await (const { locked } of walk(from.absolute)) if (locked) throw failure('locked');
     if (folder.locked.signal.aborted) throw failure('read_only');
+    await assertChange(from.absolute);
     await rm(from.absolute, { recursive: from.directory });
   }
 
@@ -537,6 +562,7 @@ export function sharedFiles(folders) {
   }
 
   return {
+    assertWritable,
     entry,
     list,
     inventory,

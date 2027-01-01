@@ -261,6 +261,194 @@ test('只读的共享能看能读，任何改动都拒绝', async t => {
   assert.deepEqual((await readdir(root)).sort(), ['README.md', 'src']);
 });
 
+/** 一个文件夹里的全部内容：名字、权限位和文件内容。用来证明「什么都没变」。 */
+async function snapshot(root) {
+  const rows = await readdir(root, { recursive: true, withFileTypes: true });
+  const described = rows.map(async row => {
+    const path = join(row.parentPath, row.name);
+    const { mode } = await lstat(path);
+    return [path, mode, row.isFile() ? await readFile(path, 'utf8') : ''];
+  });
+  return (await Promise.all(described)).sort(([a], [b]) => (a < b ? -1 : 1));
+}
+
+/** 可读写的共享里有只读的 `fixed` 和 `box/inner`，`fixed` 里又有可读写的 `open`。 */
+async function nested(t) {
+  const base = await shared(t);
+  const { root, folders, folder } = base;
+  for (const path of ['fixed/deep', 'fixed/open', 'box/inner']) await mkdir(join(root, path), { recursive: true });
+  for (const path of ['fixed/a.txt', 'fixed/deep/b.txt', 'fixed/open/c.txt', 'box/inner/d.txt', 'box/e.txt'])
+    await writeFile(join(root, path), path);
+  await symlink('fixed', join(root, 'folder-link'));
+  await symlink('fixed/a.txt', join(root, 'file-link'));
+  await symlink('../src', join(root, 'fixed/out'));
+  const inspected = async (path, writable) => ({ ...(await inspectFolder(join(root, path))), writable });
+  const inner = [
+    await inspected('fixed', false),
+    await inspected('box/inner', false),
+    await inspected('fixed/open', true)
+  ];
+  folders.set([{ ...folder, writable: true }, ...inner]);
+  const version = async path => (await base.files.entry(base.share, path)).version;
+  return { ...base, inner, version };
+}
+
+test('里层只读的共享经外层也改不了，外层的其余部分照常', async t => {
+  const { root, files, share, version, inner } = await nested(t);
+  const before = await snapshot(root);
+  const note = await version('README.md');
+  for (const path of ['fixed/a.txt', 'fixed/deep/b.txt', 'folder-link/a.txt', 'box/inner/d.txt']) {
+    await fails(files.writeFile(share, path, await version(path)), 'read_only');
+    await fails(files.move(share, path, await version(path), 'src/taken'), 'read_only');
+    await fails(files.move(share, path, await version(path), `${path}.bak`), 'read_only');
+    await fails(files.move(share, 'README.md', note, path, { replace: await version(path) }), 'read_only');
+    await fails(files.copy(share, path, await version(path), 'src/copied'), 'read_only');
+    await fails(files.remove(share, path, await version(path)), 'read_only');
+    await fails(files.assertWritable(share, path), 'read_only');
+  }
+  await fails(files.writeFile(share, 'file-link', await version('file-link')), 'read_only');
+  await fails(files.assertWritable(share, 'file-link'), 'read_only');
+  for (const path of ['fixed/new', 'fixed/deep/new', 'folder-link/new', 'box/inner/new']) {
+    await fails(files.writeFile(share, path, null), 'read_only');
+    await fails(files.makeDirectory(share, path), 'read_only');
+    await fails(files.move(share, 'README.md', note, path), 'read_only');
+    await fails(files.move(share, 'src', undefined, path), 'read_only');
+    await fails(files.copy(share, 'README.md', note, path), 'read_only');
+  }
+  /* 里层文件夹本身，以及装着它的上级，也不能搬走或删掉。 */
+  for (const path of ['fixed', 'fixed/deep', 'fixed/open', 'box', 'box/inner']) {
+    await fails(files.move(share, path, undefined, 'src/taken'), 'read_only');
+    await fails(files.move(share, path, undefined, `${path}-renamed`), 'read_only');
+    await fails(files.remove(share, path, undefined), 'read_only');
+  }
+  await fails(files.copy(share, 'fixed', undefined, 'src/copied'), 'read_only');
+  await fails(files.remove(share, 'fixed/out', await version('fixed/out')), 'read_only');
+  assert.deepEqual(await snapshot(root), before);
+
+  /* 里层可以读，外层别处照常能改；指向里层的链接只是外层的一个条目。 */
+  const { handle } = await files.openFile(share, 'fixed/a.txt');
+  await handle.close();
+  await files.assertWritable(share, 'box/e.txt');
+  await save(files, share, 'box/e.txt', await version('box/e.txt'), 'changed');
+  await save(files, share, 'fixed-not', null, 'similar name');
+  await files.makeDirectory(share, 'box/beside');
+  await files.move(share, 'box/beside', undefined, 'beside');
+  await files.move(share, 'file-link', await version('file-link'), 'renamed-link');
+  await files.remove(share, 'renamed-link', await version('renamed-link'));
+  await files.remove(share, 'folder-link', await version('folder-link'));
+  assert.equal(await readFile(join(root, 'fixed/a.txt'), 'utf8'), 'fixed/a.txt');
+  await fails(files.writeFile(inner[0].id, 'a.txt', await version('fixed/a.txt')), 'read_only');
+});
+
+test('权限以最里面的共享为准；外层只读时，里层可读写也不放宽外层', async t => {
+  const { root, files, folders, folder, share, version, inner } = await nested(t);
+  const open = inner[2].id;
+  await save(files, share, 'fixed/open/c.txt', await version('fixed/open/c.txt'), 'from outside');
+  await save(files, open, 'new.txt', null, 'from inside');
+  await files.move(share, 'fixed/open/new.txt', await version('fixed/open/new.txt'), 'src/new.txt');
+  await files.remove(share, 'src/new.txt', await version('src/new.txt'));
+  await fails(files.move(share, 'fixed/open/c.txt', await version('fixed/open/c.txt'), 'fixed/c.txt'), 'read_only');
+
+  folders.set([{ ...folder, writable: false }, ...inner]);
+  const before = await snapshot(root);
+  const { version: seen } = await files.entry(share, 'fixed/open/c.txt');
+  await fails(files.writeFile(share, 'fixed/open/c.txt', seen), 'read_only');
+  await fails(files.writeFile(share, 'fixed/open/new.txt', null), 'read_only');
+  await fails(files.makeDirectory(share, 'fixed/open/new'), 'read_only');
+  await fails(files.remove(share, 'fixed/open/c.txt', seen), 'read_only');
+  await fails(files.assertWritable(share, 'fixed/open/c.txt'), 'read_only');
+  assert.deepEqual(await snapshot(root), before);
+  await save(files, open, 'c.txt', seen, 'still writable');
+});
+
+test('换一种写法称呼同一个文件夹，仍按里层的权限', async t => {
+  const { root, files, share, version } = await nested(t);
+  if (!(await lstat(join(root, 'FIXED')).catch(() => null))) return t.skip('这个磁盘区分大小写');
+  const before = await snapshot(root);
+  const seen = await version('fixed/a.txt');
+  for (const name of ['FIXED', 'Fixed', 'box/INNER', 'BOX']) {
+    await fails(files.move(share, name, undefined, 'src/taken'), 'read_only');
+    await fails(files.remove(share, name, undefined), 'read_only');
+  }
+  await fails(files.move(share, 'FIXED', undefined, 'Fixed'), 'read_only');
+  await fails(files.writeFile(share, 'FIXED/A.txt', seen), 'read_only');
+  await fails(files.makeDirectory(share, 'FIXED/new'), 'read_only');
+  await fails(files.remove(share, 'FIXED/A.TXT', seen), 'read_only');
+  assert.deepEqual(await snapshot(root), before);
+
+  /* 本人只给它改了大小写：名单里还是原来的写法，照样护住。 */
+  await rename(join(root, 'fixed'), join(root, 'FIXED'));
+  await fails(files.makeDirectory(share, 'FIXED/new'), 'read_only');
+  await fails(files.remove(share, 'fixed', undefined), 'read_only');
+});
+
+test('写到一半时里层改成只读，换上去之前就拒绝', async t => {
+  const { root, files, folders, folder, share, version, inner } = await nested(t);
+  const outer = { ...folder, writable: true };
+  folders.set([outer]);
+  const [changed, created] = [
+    await files.writeFile(share, 'fixed/a.txt', await version('fixed/a.txt')),
+    await files.writeFile(share, 'fixed/new.txt', null)
+  ];
+  for (const file of [changed, created]) await file.write('late');
+  folders.set([outer, ...inner]);
+  for (const file of [changed, created]) {
+    await fails(file.commit(), 'read_only');
+    await file.discard();
+  }
+  assert.equal(await readFile(join(root, 'fixed/a.txt'), 'utf8'), 'fixed/a.txt');
+  assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'deep', 'open', 'out']);
+
+  /* 复制到一半：临时内容已经出现，还没有放到目标名字上。 */
+  folders.set([outer]);
+  for (let index = 0; index < 300; index++) await writeFile(join(root, 'src', `${index}.txt`), 'x');
+  const copying = files.copy(share, 'src', undefined, 'fixed/src');
+  const begun = async () => (await readdir(join(root, 'fixed'))).some(name => name.startsWith(TEMPORARY));
+  while (!(await begun()));
+  folders.set([outer, ...inner]);
+  await fails(copying, 'read_only');
+  assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'deep', 'open', 'out']);
+});
+
+test('里层的文件夹现在用不了，原来的位置仍按它自己的权限', async t => {
+  const { root, files, folders, folder, share, version, inner } = await nested(t);
+  const [fixed, box, open] = inner;
+  folders.set([{ ...folder, writable: true }], [fixed, box, open]);
+  assert.deepEqual(
+    folders.list().map(({ id }) => id),
+    [share],
+    '用不了的不给桌面看'
+  );
+  assert.equal(folders.get(fixed.id), undefined);
+  const seen = await version('fixed/a.txt');
+  await fails(files.writeFile(share, 'fixed/a.txt', seen), 'read_only');
+  await fails(files.remove(share, 'box', undefined), 'read_only');
+  await save(files, share, 'fixed/open/c.txt', await version('fixed/open/c.txt'), 'allowed');
+  /* 本人暂时移走了它：不能在原来的位置放别的东西。 */
+  await rename(join(root, 'box/inner'), join(root, '../inner'));
+  await fails(files.makeDirectory(share, 'box/inner'), 'read_only');
+  await fails(files.move(share, 'src', undefined, 'box/inner'), 'read_only');
+  /* 换成通往别处的链接时，链接本身和它指向的地方都护住。 */
+  await rename(join(root, 'fixed'), join(root, 'moved'));
+  await symlink('moved', join(root, 'fixed'));
+  await fails(files.remove(share, 'fixed', await version('fixed')), 'read_only');
+  await fails(files.writeFile(share, 'moved/a.txt', seen), 'read_only');
+  await fails(files.remove(share, 'moved', undefined), 'read_only');
+});
+
+test('经外层列出里层只读的文件夹时，不清理里面的残件', async t => {
+  const { root, files, share } = await nested(t);
+  const leftover = `${TEMPORARY}11111111-2222-3333-4444-555555555555`;
+  const old = new Date(Date.now() - 10 * 60_000);
+  for (const place of ['fixed', 'box']) {
+    await writeFile(join(root, place, leftover), 'half');
+    await utimes(join(root, place, leftover), old, old);
+    await files.list(share, place);
+  }
+  assert.ok((await readdir(join(root, 'fixed'))).includes(leftover));
+  assert.ok(!(await readdir(join(root, 'box'))).includes(leftover));
+});
+
 test('写入核对版本，保留权限位，不影响另一处硬链接，也不留临时文件', async t => {
   const { root, outside, files, share } = await shared(t);
   await writeFile(join(root, 'run.sh'), 'old', { mode: 0o755 });
@@ -395,6 +583,22 @@ test('含锁定内容的文件夹可以移动，不能删除或复制', async t 
   await writeFile(join(root, '.env'), 'TOKEN=1');
   const locked = await files.entry(share, 'app').then(() => files.list(share, ''));
   assert.equal(locked.entries.find(({ name }) => name === '.env').blocked, 'locked');
+});
+
+test('凭据文件按磁盘上的实际名字核对，不能改名、复制或删除', async t => {
+  const { root, files, share } = await shared(t);
+  await writeFile(join(root, 'credentials'), 'secret');
+  await mkdir(join(root, '.ssh'));
+  const before = (await readdir(root)).sort();
+  const names = ['credential\u017f', '.\u017fsh'];
+  if (!(await lstat(join(root, names[0])).catch(() => null))) return t.skip('这个磁盘区分这两种写法');
+  for (const name of names) {
+    const { version } = await files.entry(share, name);
+    await fails(files.move(share, name, version, 'plain'), 'locked');
+    await fails(files.copy(share, name, version, 'plain'), 'locked');
+    await fails(files.remove(share, name, version), 'locked');
+  }
+  assert.deepEqual((await readdir(root)).sort(), before);
 });
 
 test('按名字查找子文件夹里的条目，不进锁定的文件夹，到上限说明结果不完整', async t => {

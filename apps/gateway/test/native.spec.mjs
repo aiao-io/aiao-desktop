@@ -554,6 +554,34 @@ test('里层只读的文件夹现在用不了，终端里也不会变成外层�
   await close();
 });
 
+test('里层只读的文件夹经外层也改不了，它暂时不在原处时也一样', { timeout: 20000 }, async t => {
+  const { launch, request, state } = await mica(t);
+  const code = join(await realpath(state), 'code');
+  const vendor = join(code, 'vendor');
+  await mkdir(vendor, { recursive: true });
+  const { send, close } = await launch();
+  await send({ action: 'folder_add', paths: [code, vendor] });
+  await send({ action: 'folder_change', path: code, writable: true });
+  const { call, shares } = await client(request, await send({ action: 'start', port: 0 }));
+  const [{ id }] = await shares();
+  const create = async path => {
+    const body = JSON.stringify({ share: id, path });
+    const headers = { 'content-type': 'application/json' };
+    const response = await call('directories', {}, { method: 'POST', body, headers });
+    return (await response.json()).error ?? response.status;
+  };
+  assert.deepEqual([await create('vendor/new'), await create('beside')], ['read_only', 201]);
+
+  await rename(vendor, join(state, 'away'));
+  const { settings } = await send({ action: 'folder_check' });
+  assert.equal(settings.folders[1].state, 'missing');
+  assert.equal((await shares()).length, 1);
+  assert.deepEqual([await create('vendor'), await create('other')], ['read_only', 201]);
+  await send({ action: 'folder_remove', path: vendor });
+  assert.equal(await create('vendor'), 201, '移除以后，那里就只按外层的权限');
+  await close();
+});
+
 test('没有随附终端程序的版本不提供远程终端', { timeout: 15000 }, async t => {
   const { launch, request } = await mica(t);
   const { send, close } = await launch();

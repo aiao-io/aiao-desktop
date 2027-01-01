@@ -15,7 +15,8 @@ const origin = 'http://127.0.0.1:4411';
 async function connect(t, root, options, writable = true) {
   const folder = await inspectFolder(root);
   const folders = createShared(options);
-  const share = writable => folders.set([{ ...folder, writable }]);
+  /** `inner` 是另外共享的里层文件夹。 */
+  const share = (writable, ...inner) => folders.set([{ ...folder, writable }, ...inner]);
   share(writable);
   const gateway = await startLoopback(origin, { cwd: '.', env: {}, folders });
   t.after(() => gateway.close());
@@ -667,4 +668,208 @@ test('只读共享只能看；接口不接受固定操作以外的参数', async
   await fails('log', { limit: '--all' }, 'invalid');
   assert.equal((await call('rebase')).status, 404);
   assert.equal(await readFile(join(root, 'README.md'), 'utf8'), 'x\n');
+});
+
+/** 仓库里有一个只读共享 `fixed`，它里面又有可读写的 `fixed/open`；`box/inner` 是空的只读共享。 */
+async function nested(t) {
+  const base = await start(t);
+  const { root, git, share, write } = base;
+  for (const path of ['fixed/open', 'box/inner', 'empty']) await mkdir(join(root, path), { recursive: true });
+  await write('fixed/a.txt', 'a\n');
+  await write('fixed/open/b.txt', 'b\n');
+  await write('box/c.txt', 'c\n');
+  git('add', '.');
+  git('commit', '--quiet', '--message', 'nested');
+  const inner = [];
+  for (const [path, writable] of [
+    ['fixed', false],
+    ['box/inner', false],
+    ['empty', false],
+    ['fixed/open', true]
+  ])
+    inner.push({ ...(await inspectFolder(join(root, path))), writable });
+  share(true, ...inner);
+  /** 在另一个分支上提交 `work` 暂存的改动，再回到 `trunk`。 */
+  const branch = async (name, work) => {
+    git('switch', '--quiet', '--create', name, 'trunk');
+    await work();
+    git('commit', '--quiet', '--message', name);
+    git('switch', '--quiet', 'trunk');
+    for (const path of ['fixed/open', 'box/inner', 'empty']) await mkdir(join(root, path), { recursive: true });
+  };
+  const version = async path => (await base.ok('status')).changes.find(row => row.path === path)?.version;
+  const text = path => readFile(join(root, path), 'utf8');
+  return { ...base, inner, branch, version, text };
+}
+
+test('放弃改动不会动到里层只读的共享；选中的里面有一个，就一个都不改', async t => {
+  const { root, git, ok, fails, write, version, text } = await nested(t);
+  for (const path of ['README.md', 'fixed/a.txt', 'fixed/open/b.txt']) await write(path, 'changed\n');
+  await write('fixed/new.txt', 'new\n');
+  const pick = async (...paths) => ({
+    files: await Promise.all(paths.map(async path => ({ path, version: await version(path) })))
+  });
+  for (const path of ['fixed/a.txt', 'fixed/new.txt'])
+    await fails('discard', await pick('README.md', path), 'read_only');
+  assert.deepEqual(
+    [await text('README.md'), await text('fixed/a.txt'), await text('fixed/new.txt')],
+    ['changed\n', 'changed\n', 'new\n']
+  );
+  await ok('discard', await pick('README.md', 'fixed/open/b.txt'));
+  assert.deepEqual([await text('README.md'), await text('fixed/open/b.txt')], ['one\ntwo\nthree\n', 'b\n']);
+
+  /* 暂存和提交只改外层的仓库，不改里层的文件。 */
+  const { staged } = await ok('stage', { files: ['fixed/a.txt'] });
+  await ok('commit', { message: '里层的改动', staged });
+  assert.equal(git('show', 'HEAD:fixed/a.txt'), 'changed\n');
+  assert.equal(await text('fixed/a.txt'), 'changed\n');
+  await rm(join(root, 'fixed/a.txt'));
+  await fails('discard', await pick('fixed/a.txt'), 'read_only');
+  await assert.rejects(lstat(join(root, 'fixed/a.txt')));
+});
+
+test('放弃改动时，里面有只读共享的文件夹不会被换回文件，换成链接的也不跟过去', async t => {
+  const { root, git, share, ok, fails, write, version, text } = await nested(t);
+  await write('place', 'file\n');
+  await mkdir(join(root, 'docs'));
+  await write('docs/a.txt', 'docs\n');
+  git('add', '.');
+  git('commit', '--quiet', '--message', 'place');
+  await rm(join(root, 'place'));
+  await mkdir(join(root, 'place/inner'), { recursive: true });
+  await write('place/inner/keep.txt', 'keep\n');
+  await rm(join(root, 'docs'), { recursive: true });
+  await symlink('fixed', join(root, 'docs'));
+  const inner = ['fixed', 'place/inner'].map(async path => ({
+    ...(await inspectFolder(join(root, path))),
+    writable: false
+  }));
+  share(true, ...(await Promise.all(inner)));
+  await fails('discard', { files: [{ path: 'place', version: await version('place') }] }, 'read_only');
+  assert.equal(await text('place/inner/keep.txt'), 'keep\n');
+  await ok('discard', { files: [{ path: 'docs/a.txt', version: await version('docs/a.txt') }] });
+  assert.deepEqual([await text('docs/a.txt'), await text('fixed/a.txt')], ['docs\n', 'a\n']);
+});
+
+test('切换分支会改到里层只读的共享时拒绝，仓库和文件都不变；改不到的照常', async t => {
+  const { root, git, ok, fails, write, branch, text } = await nested(t);
+  const head = git('rev-parse', 'HEAD');
+  const save = async (path, content) => {
+    await write(path, content);
+    git('add', path);
+  };
+  await branch('changes', () => save('fixed/a.txt', 'theirs\n'));
+  await branch('adds', () => save('fixed/new.txt', 'new\n'));
+  await branch('deletes', () => git('rm', '--quiet', 'fixed/a.txt'));
+  /* 里层可读写的文件夹空了以后，Git 会把它一起删掉，而它在只读的文件夹里。 */
+  await branch('prunes', () => git('rm', '--quiet', 'fixed/open/b.txt'));
+  await branch('replaces', async () => {
+    await rm(join(root, 'empty'), { recursive: true });
+    await save('empty', 'a file\n');
+  });
+  await branch('submodule', async () => {
+    await save('.gitmodules', '[submodule "s"]\n\tpath = fixed/sub\n\turl = x\n\tignore = all\n');
+    git('update-index', '--add', '--cacheinfo', `160000,${head.trim()},fixed/sub`);
+  });
+  /* 仓库里的设置能让差异里看不到子模块。 */
+  git('config', 'diff.ignoreSubmodules', 'all');
+  for (const name of ['changes', 'adds', 'deletes', 'prunes', 'replaces', 'submodule']) {
+    await fails('switch', { branch: name }, 'read_only');
+    assert.equal(git('branch', '--show-current').trim(), 'trunk', name);
+  }
+  assert.equal(git('status', '--porcelain'), '');
+  assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'open']);
+  assert.ok((await lstat(join(root, 'empty'))).isDirectory());
+
+  await branch('outside', async () => {
+    await save('README.md', 'theirs\n');
+    await save('fixed/open/b.txt', 'theirs\n');
+    git('rm', '--quiet', 'box/c.txt');
+  });
+  assert.equal((await ok('switch', { branch: 'outside' })).branch, 'outside');
+  assert.deepEqual([await text('README.md'), await text('fixed/open/b.txt')], ['theirs\n', 'theirs\n']);
+  assert.deepEqual(await readdir(join(root, 'box')), ['inner']);
+  await ok('switch', { branch: 'fresh', create: true });
+
+  /* 放在外层的子模块不受影响；它不是文件，不用看过滤程序。 */
+  git('switch', '--quiet', 'trunk');
+  await write('.git/info/attributes', 'sub filter=big\n');
+  await branch('beside', () => git('update-index', '--add', '--cacheinfo', `160000,${head.trim()},sub`));
+  await ok('switch', { branch: 'beside' });
+  assert.ok((await readdir(root)).includes('sub'));
+});
+
+test('分支里的文件夹换了大小写写法，或只检出一部分文件时，也不会改到里层只读的共享', async t => {
+  const { root, git, fails, write, branch } = await nested(t);
+  await write('blob', 'theirs\n');
+  const blob = git('hash-object', '-w', 'blob').trim();
+  await rm(join(root, 'blob'));
+  await branch('cased', () => git('update-index', '--add', '--cacheinfo', `100644,${blob},FIXED/new.txt`));
+  if (await lstat(join(root, 'FIXED')).catch(() => null)) {
+    git('clean', '--quiet', '--force', 'fixed');
+    await fails('switch', { branch: 'cased' }, 'read_only');
+    assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'open']);
+  }
+  /* 本人改了检出范围还没有套用时，下一次切换会把范围外的文件一起删掉，和两边的差别无关。 */
+  await branch('plain', async () => {
+    await write('README.md', 'theirs\n');
+    git('add', 'README.md');
+  });
+  git('config', 'core.sparseCheckout', 'true');
+  await write('.git/info/sparse-checkout', '/*\n!/fixed/\n');
+  await fails('switch', { branch: 'plain' }, 'read_only');
+  assert.deepEqual((await readdir(join(root, 'fixed'))).sort(), ['a.txt', 'open']);
+});
+
+test('拉取会改到里层只读的共享时停下，说明原因，文件不变', async t => {
+  const { outside, machine, git, ok, fails, text } = await nested(t);
+  const remote = await gitRemote(t, outside, machine);
+  const { url } = remote.create('site.git');
+  git('remote', 'add', 'origin', url);
+  await ok('push', { branch: 'trunk' });
+  const other = join(outside, 'other');
+  await machine.connect(outside, 'clone', '--quiet', url, other);
+  const commitThere = async path => {
+    await writeFile(join(other, path), 'theirs\n');
+    machine.git(other, 'commit', '--quiet', '--all', '--message', path);
+    await machine.connect(other, 'push', '--quiet');
+  };
+  await commitThere('box/c.txt');
+  assert.equal((await ok('pull', { branch: 'trunk' })).behind, 0);
+  assert.equal(await text('box/c.txt'), 'theirs\n');
+  await commitThere('fixed/a.txt');
+  const before = git('rev-parse', 'HEAD');
+  await fails('pull', { branch: 'trunk' }, 'read_only');
+  assert.deepEqual([git('rev-parse', 'HEAD'), await text('fixed/a.txt')], [before, 'a\n']);
+  assert.equal((await ok('status')).behind, 1);
+});
+
+test('仓库就在里层只读的共享里时，经外层也只能看', async t => {
+  const { root, machine, ok, fails, call, write } = await nested(t);
+  const inner = join(root, 'fixed');
+  await fails('init', { path: 'box/inner' }, 'exists');
+  machine.git(inner, 'init', '--quiet');
+  machine.git(inner, 'add', 'a.txt');
+  machine.git(inner, 'commit', '--quiet', '--message', 'inner');
+  await write('fixed/a.txt', 'changed\n');
+  const at = { path: 'fixed' };
+  const status = await ok('status', at);
+  assert.deepEqual(changes(status), ['.M a.txt', '.? open/b.txt']);
+  await ok('log', at);
+  const before = [await readdir(join(inner, '.git')), machine.git(inner, 'rev-parse', 'HEAD')];
+  for (const [name, body] of Object.entries({
+    stage: { files: ['a.txt'] },
+    commit: { message: 'x', staged: status.staged },
+    discard: { files: [{ path: 'a.txt', version: status.changes[0].version }] },
+    switch: { branch: 'x', create: true },
+    fetch: {},
+    pull: { branch: 'trunk' },
+    push: { branch: 'trunk' }
+  }))
+    await fails(name, { ...at, ...body }, 'read_only');
+  assert.deepEqual([await readdir(join(inner, '.git')), machine.git(inner, 'rev-parse', 'HEAD')], before);
+  await rm(join(root, '.git'), { recursive: true });
+  await fails('init', { path: 'box/inner' }, 'read_only');
+  assert.deepEqual(await readdir(join(root, 'box/inner')), []);
+  assert.equal((await call('init', { path: 'box' })).status, 201);
 });
