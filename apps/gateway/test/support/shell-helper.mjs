@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * 替身终端程序：命令行和描述符与 `native/shell/main.c` 相同，但不开伪终端，也不运行给它的命令。
+ * `mount` 和 `unmount` 什么也不做，临时主目录就是一个普通文件夹。
  * 先报告自己是怎样被启动的，再把输入原样送回；输入 `exit 数字` 就以这个退出码结束，控制通道关闭也结束。
  */
 export async function shellHelper(t) {
@@ -17,7 +18,7 @@ export async function shellHelper(t) {
   return path;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === fileURLToPath(import.meta.url) && !['mount', 'unmount'].includes(process.argv[2])) {
   const [, , rows, columns, file, ...args] = process.argv;
   const say = (text, done) => process.stdout.write(text, done);
   say(`${JSON.stringify({ rows, columns, file, args, cwd: process.cwd(), env: process.env })}\n`);

@@ -189,6 +189,7 @@ async function boot() {
 connect({ prepare, restart });
 connectLan(options => restart({ ...options, ...(current().auth !== 'local' && { coding: false }) }));
 onAction('retry', boot);
+void listen('problem', ({ payload }) => showError(t(payload)));
 void listen('runtime-progress', showProgress).then(boot, boot);
 /* 还没准备好时先不取，宿主会留着，准备好之后再读。 */
 if (available)

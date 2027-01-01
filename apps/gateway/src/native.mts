@@ -50,6 +50,7 @@ try {
 const folders = folderDesk(
   () => settings.folders,
   next => remember({ folders: next }),
+  (next, apply) => revoke({ folders: next }, apply),
   openTerminal
 );
 const openMount = () => folders.shared.dav.setPassword(settings.webdav ? settings.webdavPassword : undefined);
@@ -202,6 +203,22 @@ async function remember(change: Partial<Settings>) {
   unsaved = false;
 }
 
+class NotKept extends Error {}
+
+/**
+ * 收回权限的改动先生效再保存：设置写不下来时，已经收回的不能照旧能用。
+ * 没写下来的留在内存里，下一次保存时一起写。
+ */
+async function revoke(change: Partial<Settings>, apply: () => unknown): Promise<undefined> {
+  settings = { ...settings, ...change };
+  unsaved = true;
+  await apply();
+  await remember({}).catch(cause => {
+    throw new NotKept('The change is in effect but was not saved', { cause });
+  });
+  return undefined;
+}
+
 let gateway: (Gateway & { provider?: ModelProvider }) | undefined;
 const lifetime = new AbortController();
 type CheckResult = { models: string[] } | { tested: true } | { error: string };
@@ -259,6 +276,8 @@ const refusals = {
 
 type Failure = { error: string };
 const UNSAVED = '无法保存设置，请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。';
+const REVERTS =
+  '已经生效，但没能保存：重新打开 Mica 会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。';
 const ids = (value: unknown) => (Array.isArray(value) ? value.filter(id => typeof id === 'string') : []);
 
 /**
@@ -274,12 +293,11 @@ async function turnOn(share: ScreenShare, { control }: Request): Promise<Failure
   await remember({ control: control === true });
 }
 
-/** 改名单：先保存再生效；正在共享时当场生效，拿掉最后一个就关闭。 */
-async function setApps(share: ScreenShare, apps: Settings['apps']): Promise<Failure | undefined> {
-  if (!apps.length) share.disable();
-  await remember({ apps });
+/** 正在共享时，新的名单当场生效；名单空了就关闭。 */
+async function showApps(share: ScreenShare) {
+  if (!settings.apps.length) share.disable();
   if (!share.state().enabled) return;
-  const { error } = await share.adjust({ apps: apps.map(app => app.id) });
+  const { error } = await share.adjust({ apps: settings.apps.map(app => app.id) });
   /* 名单已经改了却没能生效，不能让拿掉的应用继续被看。 */
   if (error) share.disable();
 }
@@ -290,7 +308,10 @@ async function addApps(share: ScreenShare, request: Request) {
   const apps = new Map([...settings.apps, ...found].map(app => [app.id, app]));
   if (apps.size > MAX_APPS) return { error: `最多添加 ${MAX_APPS} 个应用。` };
   const added = [...apps.values()].slice(settings.apps.length).map(app => app.name);
-  if (added.length) await setApps(share, [...apps.values()]);
+  if (added.length) {
+    await remember({ apps: [...apps.values()] });
+    await showApps(share);
+  }
   return { ...status(), added, ignored: wanted.length + paths.length - found.length };
 }
 
@@ -327,18 +348,17 @@ const screenActions: Record<string, (share: ScreenShare, request: Request) => Pr
     icons: await share.icons(ids(request.ids).slice(0, MAX_APPS), request.large === true ? 128 : 64)
   }),
   app_add: addApps,
-  app_remove: (share, { id }) =>
-    setApps(
-      share,
-      settings.apps.filter(app => app.id !== id)
-    )
+  app_remove: (share, { id }) => revoke({ apps: settings.apps.filter(app => app.id !== id) }, () => showApps(share))
 };
 
 /** 开关 WebDAV 挂载，或换掉它的密码；当场生效，已经挂载的立即断开。 */
 async function changeMount({ enabled = settings.webdav, replace }: Request): Promise<Failure | undefined> {
   if (typeof enabled !== 'boolean') return { error: '无效操作。' };
   const webdavPassword = (replace !== true && settings.webdavPassword) || randomFixedCode();
-  await remember({ webdav: enabled, webdavPassword });
+  const change = { webdav: enabled, webdavPassword };
+  /* 正开着时，关闭和换密码都是收回。 */
+  if (settings.webdav && (!enabled || replace === true)) return revoke(change, openMount);
+  await remember(change);
   openMount();
 }
 
@@ -350,6 +370,8 @@ async function changeTerminal({ enabled, scope }: Request): Promise<Failure | un
   };
   const wanted = [enabled, scope].filter(value => value !== undefined).length;
   if (!terminal || !wanted || Object.keys(change).length !== wanted) return { error: '无效操作。' };
+  const narrower = enabled === false || (scope === 'folders' && settings.terminalScope === 'mac');
+  if (settings.terminal && narrower) return revoke(change, openTerminal);
   await remember(change);
   openTerminal();
 }
@@ -386,8 +408,7 @@ const folderActions: Record<string, (request: Request) => Promise<object | undef
 async function replaceCode({ code = randomFixedCode() }: Request): Promise<Failure | undefined> {
   if (!strongFixedCode(code))
     return { error: '配对码要有 16 到 64 位，只用字母、数字、下划线和连字符，并且至少有 8 个不同的字符。' };
-  await remember({ code });
-  gateway?.replaceCode(code);
+  return revoke({ code }, () => gateway?.replaceCode(code));
 }
 
 async function changeLanguage({ language }: Request): Promise<Failure | undefined> {
@@ -452,10 +473,11 @@ async function handle(request: Request): Promise<object> {
   return (await screenActions[action](screen, request)) ?? status();
 }
 
-/** 走到这里的只有两种：设置写不下去，或采集程序没有回应。 */
-const failure = (error: unknown): Failure => ({
-  error: error instanceof Error && 'syscall' in error ? UNSAVED : '无法读取这台 Mac 上的应用，请稍后重试。'
-});
+/** 走到这里的只有三种：收回了却没能保存、设置写不下去，或采集程序没有回应。 */
+function failure(error: unknown): Failure {
+  if (error instanceof NotKept) return { ...status(), error: REVERTS };
+  return { error: error instanceof Error && 'syscall' in error ? UNSAVED : '无法读取这台 Mac 上的应用，请稍后重试。' };
+}
 
 // 只与宿主走匿名管道，不开 HTTP 管理口。宿主异常退出时 EOF 同样关闭网关。
 try {

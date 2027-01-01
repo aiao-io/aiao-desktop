@@ -36,7 +36,7 @@ const SERVICES = [
 
 const quote = text => JSON.stringify(text);
 const literalPattern = text => text.replace(/[^A-Za-z0-9]/gu, '[$&]');
-/** 磁盘通常不分大小写，`.GIT` 也会被当成 `.git`。 */
+/** 磁盘通常不分大小写，`.GIT` 也会被当成 `.git`。磁盘还认作同一个字母的写法，沙盒自己会先换成普通字母。 */
 const anyCase = pattern => pattern.replace(/[a-z]/gu, letter => `[${letter}${letter.toUpperCase()}]`);
 const regex = pattern => `(regex #"${anyCase(pattern)}")`;
 
@@ -48,10 +48,14 @@ const CREDENTIALS = [
   `(require-all ${regex('[.](pem|p12|pfx|kdbx|jks|keystore|ppk|key)$')} (require-not ${regex('/cacert[.]pem$')}))`,
   `(require-all ${regex('/[.]env([.][^/]+)?$')} (require-not ${regex('/[.]env[.](example|sample|template|dist)$')}))`
 ];
-/** 写进这些地方的命令会在本人下次用 Git 时、在沙盒外面执行；子模块和工作树在 `.git` 里各有一份。 */
+/**
+ * 写进这些地方的命令会在本人下次用 Git 时、在沙盒外面执行；子模块和工作树在 `.git` 里各有一份，`名称.git` 是裸仓库。
+ * 任何文件夹里有了 `HEAD`，再配上别的几样，Git 也当它是仓库，所以 `.git` 以外不能有这个名字。
+ */
 const GIT_HOOKS = [
   regex('/[.]git$'),
-  regex('/[.]git/((modules|worktrees)/.+/)?(hooks|config|config[.]worktree|commondir|info/attributes)(/|$)')
+  regex('[.]git/((modules|worktrees)/.+/)?(hooks|config|config[.]worktree|commondir|info/attributes)(/|$)'),
+  `(require-all ${regex('/head$')} (require-not ${regex('/[.]git/')}))`
 ];
 
 /** 一个路径的所有上级，只放行查看它们自己的属性，不能列出里面有什么。 */
@@ -62,7 +66,10 @@ function ancestors(path) {
 
 /**
  * 「只限共享的文件夹」用的 macOS 沙盒（D-40）：默认全部拒绝，只放行系统工具、临时主目录和共享的文件夹。
- * 路径都走参数，不拼进规则，文件夹叫什么名字都不会改变规则的意思。返回 `sandbox-exec` 的参数。
+ * 路径都走参数，不拼进规则，文件夹叫什么名字都不会改变规则的意思。返回 `sandbox-exec` 的参数，
+ * 其中 `TTY` 和 `MARK` 由终端程序补上：伪终端的路径，以及用来认出沙盒里每个进程的标记。
+ *
+ * 移动或克隆整个文件夹时，沙盒只看最上面一层的名字。`home` 要在单独的卷上，共享文件夹里的内容才不能整个搬进搬出。
  */
 export function sandboxArguments(home, folders) {
   /* 后面的规则盖过前面的：里层文件夹的权限以它自己的为准。 */
@@ -71,6 +78,8 @@ export function sandboxArguments(home, folders) {
   const parents = [...new Set([home, ...ordered.map(({ path }) => path)].flatMap(ancestors))];
   parameters.push(...parents.map((path, index) => [`P${index}`, path]));
   const subpath = name => `(subpath (param ${quote(name)}))`;
+  /* 上级改了名，里层文件夹就换了位置，只剩外层的规则管它。 */
+  const fixed = [...ordered.map((_, index) => `F${index}`), ...parents.map((_, index) => `P${index}`)];
   const shared = ordered.map((_, index) => subpath(`F${index}`)).join(' ');
   const rules = [
     '(version 1)',
@@ -78,6 +87,7 @@ export function sandboxArguments(home, folders) {
     '(allow process-exec process-fork sysctl-read)',
     '(allow process-info* signal (target same-sandbox))',
     `(allow mach-lookup ${SERVICES.map(name => `(global-name ${quote(name)})`).join(' ')})`,
+    '(allow mach-lookup (global-name (param "MARK")))',
     '(allow ipc-posix-sem)',
     '(allow network-outbound (remote ip) (literal "/private/var/run/mDNSResponder"))',
     '(allow network-bind network-inbound (local ip))',
@@ -95,11 +105,19 @@ export function sandboxArguments(home, folders) {
     ]),
     ...(shared ?
       [
-        `(deny file-write-unlink ${ordered.map((_, index) => `(literal (param "F${index}"))`).join(' ')})`,
+        `(deny file-write-unlink ${fixed.map(name => `(literal (param "${name}"))`).join(' ')})`,
         `(deny file-write* (require-all (require-any ${shared}) (require-any ${GIT_HOOKS.join(' ')})))`,
         `(deny file-read-data file-write* (require-all (require-any ${shared}) (require-any ${CREDENTIALS.join(' ')})))`
       ]
     : [])
   ];
-  return [...parameters.flatMap(([name, value]) => ['-D', `${name}=${value}`]), '-D', 'TTY=', '-p', rules.join('\n')];
+  return [
+    ...parameters.flatMap(([name, value]) => ['-D', `${name}=${value}`]),
+    '-D',
+    'TTY=',
+    '-D',
+    'MARK=',
+    '-p',
+    rules.join('\n')
+  ];
 }

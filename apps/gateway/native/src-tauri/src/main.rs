@@ -378,6 +378,11 @@ fn show_window(app: &tauri::AppHandle) {
     }
 }
 
+/// 从菜单栏停止时没有界面在等回答：没停下来，或停了却没能记住，都要打开窗口告诉本人。
+fn problem(reply: Option<&Value>) -> Option<&str> {
+    reply.map_or(Some(LOST), |reply| reply["error"].as_str())
+}
+
 /// 菜单栏里的一项提示；返回的函数按最新状态显示、改写或收起它。
 fn indicator(
     app: &tauri::App,
@@ -393,7 +398,11 @@ fn indicator(
             if *event.id() == off {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    quiet(&app.state::<Service>(), (sharing.off)()).await
+                    let reply = quiet(&app.state::<Service>(), (sharing.off)()).await;
+                    if let Some(problem) = problem(reply.as_ref()) {
+                        let _ = app.emit_to("main", "problem", problem);
+                        show_window(&app);
+                    }
                 });
             }
         })
@@ -651,6 +660,14 @@ mod tests {
                 Some((title, detail.into()))
             );
         }
+    }
+
+    #[test]
+    fn stopping_from_the_menu_bar_reports_what_went_wrong() {
+        assert_eq!(problem(None), Some(LOST));
+        assert_eq!(problem(Some(&json!({"terminal":{"enabled":false}}))), None);
+        let unsaved = json!({"terminal":{"enabled":false},"error":"已经生效，但没能保存"});
+        assert_eq!(problem(Some(&unsaved)), Some("已经生效，但没能保存"));
     }
 
     #[test]

@@ -27,7 +27,7 @@ export const REMOTE_TERMINAL_EN = {
   'apps.terminal.remoteStatus.reconnecting': 'Recovering the remote shell…',
   'apps.terminal.remoteStatus.rejected': 'The gateway rejected the pairing code.',
   'apps.terminal.remoteStatus.stopped':
-    'The remote terminal was turned off, or its access was reduced, on that Mac. Running commands have ended.',
+    'The remote terminal was turned off, or its access was reduced, on that Mac. This session has ended.',
   'apps.terminal.remoteStatus.targetDenied': 'Choose a target that grants Terminal access.',
   'apps.terminal.remoteStatus.turnedOff':
     'Remote Terminal is off on that Mac. Turn it on in Mica under Remote Terminal, then connect again.',
@@ -59,7 +59,7 @@ export const REMOTE_TERMINAL_ZH = {
   'apps.terminal.remoteStatus.outputLost': '部分输出已无法找回。请开启新的 shell。',
   'apps.terminal.remoteStatus.reconnecting': '正在恢复远程 shell…',
   'apps.terminal.remoteStatus.rejected': '网关拒绝了配对码。',
-  'apps.terminal.remoteStatus.stopped': '那台 Mac 关闭了远程终端，或收窄了范围。正在运行的命令已经结束。',
+  'apps.terminal.remoteStatus.stopped': '那台 Mac 关闭了远程终端，或收窄了范围，这次的终端已经结束。',
   'apps.terminal.remoteStatus.targetDenied': '请选择具备终端能力的远程目标。',
   'apps.terminal.remoteStatus.turnedOff': '那台 Mac 没有开启远程终端。请在 Mica 的「远程终端」里开启，再连接一次。',
   'apps.terminal.remoteStatus.unreachable': '无法连接网关。请重试。'

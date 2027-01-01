@@ -3,10 +3,11 @@
  * 只在 macOS 上跑：`node apps/gateway/test/support/verify-mac-shell.mjs [--report 文件]`。除了 example.com 不访问外网。
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { arch, homedir, release, tmpdir } from 'node:os';
+import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { arch, homedir, release, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
@@ -16,9 +17,17 @@ assert.equal(process.platform, 'darwin', '只能在 macOS 上验收');
 const { report } = parseArgs({ options: { report: { type: 'string' } } }).values;
 const root = await realpath(await mkdtemp(join(tmpdir(), 'mica-shell-check-')));
 const results = [];
+/** 报告要进仓库，不带本机的用户名和临时路径；先替换再截短，截断的路径就对不上了。 */
+const anonymous = text =>
+  text
+    .replaceAll(root, '<临时文件夹>')
+    .replaceAll(/\/private\/var\/folders\/[^/]+\/[^/]+\/T\/mica-terminal-[^/]+\/home/gu, '<临时主目录>')
+    .replaceAll(/(?:\/private)?\/var\/folders\/[^/]+\/[^/]+/gu, '<系统临时目录>')
+    .replaceAll(homedir(), '~')
+    .replaceAll(userInfo().username, '<用户名>')
+    .slice(0, 160);
 const check = (name, passed, detail) => {
-  /* 报告要进仓库，不带本机的用户名和临时路径。 */
-  const shown = detail?.replaceAll(root, '<临时文件夹>').replaceAll(homedir(), '~');
+  const shown = detail && anonymous(detail);
   results.push({ name, passed, ...(shown && { detail: shown }) });
   console.log(`${passed ? '✔' : '✖'} ${name}${passed ? '' : `：${detail ?? ''}`}`);
 };
@@ -48,7 +57,7 @@ async function probe(share, folder, commands) {
   const output = join(folder, 'probe.txt');
   const lines = Object.entries(commands).map(
     ([name, command]) =>
-      `if out=$(perl -e 'alarm 10; exec @ARGV or exit 127' /bin/zsh -fc ${quote(command)} 2>&1 </dev/null); then print -r -- "ok	${name}	\${out[1,80]//$'\\n'/ }"; else print -r -- "no	${name}	\${out[1,80]//$'\\n'/ }"; fi`
+      `if out=$(perl -e 'alarm 10; exec @ARGV or exit 127' /bin/zsh -fc ${quote(command)} 2>&1 </dev/null); then print -r -- "ok	${name}	\${out//[$'\\n\\t']/ }"; else print -r -- "no	${name}	\${out//[$'\\n\\t']/ }"; fi`
   );
   await writeFile(file, `{\n${lines.join('\n')}\n} > ${quote(output)}\n`);
   await run(share, `/bin/zsh -f ${quote(file)}; exit\n`);
@@ -61,7 +70,15 @@ async function probe(share, folder, commands) {
   );
 }
 
+const text = path => readFile(path, 'utf8').catch(() => undefined);
 const running = pattern => spawnSync('/usr/bin/pgrep', ['-f', pattern]).status === 0;
+/** 这个进程留下的临时主目录；正常结束后一个也不该有。 */
+const leftovers = async pid => (await readdir(tmpdir())).filter(name => name.startsWith(`mica-terminal-${pid}-`));
+/** 脱离终端：两次 fork 加 setsid，父进程都退出，与守护程序相同。 */
+const detach = seconds => `perl -e 'use POSIX; exit if fork; setsid(); exit if fork; exec "sleep", "${seconds}"'`;
+/** 命令行工具没有的系统调用：克隆整个文件夹、对调两个名字。 */
+const call = (name, from, to, flag) =>
+  `python3 -c 'import ctypes,os,sys;c=ctypes.CDLL(None,use_errno=True);r=c.${name}(*[os.fsencode(a) for a in sys.argv[1:]],${flag});sys.exit(os.strerror(ctypes.get_errno()) if r else 0)' ${from} ${to}`;
 
 try {
   const helper = join(root, 'mica-shell');
@@ -74,17 +91,29 @@ try {
   };
   const [readable, writable, hidden] = [await folder('只读'), await folder('work "q" (x)'), await folder('hidden')];
   const inner = await folder('work "q" (x)/vendor');
+  const deep = await folder('work "q" (x)/third/party/lib');
+  const [mine, swapped] = [await folder('mine'), await folder('swapped')];
+  const conf = await folder('work "q" (x)/conf');
   await writeFile(join(readable, 'a.txt'), 'read only\n');
   await writeFile(join(hidden, 'secret.txt'), 'hidden\n');
   await writeFile(join(inner, 'lib.txt'), 'vendor\n');
+  await writeFile(join(deep, 'lib.txt'), 'deep\n');
+  await writeFile(join(mine, 'precious.txt'), 'precious\n');
   await writeFile(join(writable, '.env'), 'KEY=secret\n');
+  await writeFile(join(conf, '.env'), 'KEY=secret\n');
   await writeFile(join(writable, '.env.example'), 'KEY=\n');
   execFileSync('git', ['init', '-q', writable]);
+  /* 另一个仓库没有钩子文件夹：看看能不能用磁盘认作同一个名字的写法建一个。 */
+  execFileSync('git', ['init', '-q', mine]);
+  await rm(join(mine, '.git/hooks'), { recursive: true });
   const share = createShellShare(helper);
   const folders = [
     { path: readable, name: '只读', writable: false },
     { path: writable, name: 'work', writable: true },
-    { path: inner, name: 'vendor', writable: false }
+    { path: inner, name: 'vendor', writable: false },
+    { path: deep, name: 'deep', writable: false },
+    { path: mine, name: 'mine', writable: true },
+    { path: swapped, name: 'swapped', writable: false }
   ];
 
   /* 伪终端本身：大小、中文、Ctrl+C、退出码、残留进程。 */
@@ -104,20 +133,60 @@ try {
     await until(/code=130/u);
     shell.write(`(nohup sleep ${mark} >/dev/null 2>&1 &); sleep 0.3; exit 7\n`);
   });
-  check('伪终端：改大小、中文、Ctrl+C 和退出码', pty.exitCode === 7, JSON.stringify(pty).slice(-300));
+  const typed = pty.exitCode === 7;
+  check('伪终端：改大小、中文、Ctrl+C 和退出码', typed, typed ? undefined : JSON.stringify(pty).slice(-160));
   check('终端退出后，留在后台的进程一起结束', !running(`sleep ${mark}`));
   const home = await probe(share, writable, { home: `test "$HOME" = ${quote(homedir())}`, list: 'ls "$HOME"' });
   check('整台 Mac：用本人的个人文件夹', home.get('home').ok && home.get('list').ok);
 
   share.set({ scope: 'folders', folders });
-  const stopping = run(share, `sleep ${mark}1\n`, async () => {
-    while (!running(`sleep ${mark}1`)) await delay(50);
+  const stopping = run(share, `${detach(`${mark}2`)}; sleep ${mark}1\n`, async () => {
+    while (!running(`sleep ${mark}1`) || !running(`sleep ${mark}2`)) await delay(50);
     share.set(undefined);
   });
-  check('本人关闭时，正在运行的命令当场结束', (await stopping).stopped === true && !running(`sleep ${mark}1`));
+  check(
+    '限制范围：本人关闭时，正在运行的命令当场结束',
+    (await stopping).stopped === true && !running(`sleep ${mark}1`)
+  );
+  check('限制范围：脱离了终端的命令也一起结束', !running(`sleep ${mark}2`));
 
   share.set({ scope: 'folders', folders });
-  const [ro, rw, no, lib] = [readable, writable, hidden, inner].map(quote);
+  const stubborn =
+    'mkdir -p go/mod && touch go/mod/a.go locked && chmod -R a-w go && chflags uchg locked && mount | grep -c "on $HOME "';
+  const left = await run(share, `${stubborn}; ${detach(`${mark}3`)}; exit 5\n`);
+  const separate = /^1$/mu.test(left.text);
+  check('临时主目录单独占一个卷', separate, separate ? undefined : left.text.slice(-160));
+  check('自己退出时，脱离了终端的命令也一起结束', left.exitCode === 5 && !running(`sleep ${mark}3`));
+  check('主目录里有只读和锁住的文件，照样清得掉', !(await leftovers(process.pid)).length);
+
+  /* 网关被强行结束：终端跟着结束，留下的临时主目录由下一次启动清掉。 */
+  const script = `import { createShellShare } from ${JSON.stringify(new URL('../../src/core/shell-share.mjs', import.meta.url).href)};
+const share = createShellShare(${JSON.stringify(helper)}); share.set({ scope: 'folders', folders: [] });
+const shell = await share.open({ rows: 24, columns: 80 }); shell.output.resume(); shell.write('sleep ${mark}4\\n'); setInterval(() => {}, 1000);`;
+  const gateway = spawn(process.execPath, ['--input-type=module', '-e', script], { stdio: 'ignore' });
+  while (!running(`^sleep ${mark}4`)) await delay(50);
+  gateway.kill('SIGKILL');
+  await once(gateway, 'exit');
+  for (let round = 0; round < 60 && running(`^sleep ${mark}4`); round++) await delay(50);
+  check('网关被强行结束，命令也跟着结束', !running(`^sleep ${mark}4`));
+  const before = (await leftovers(gateway.pid)).length;
+  const next = createShellShare(helper);
+  next.set({ scope: 'folders', folders: [] });
+  await run(next, 'exit\n');
+  check('强行结束后留下的临时主目录，下次启动清掉', before === 1 && !(await leftovers(gateway.pid)).length);
+
+  /* 共享以后，原来的位置换成了通往别处的链接。 */
+  await rename(swapped, join(root, 'moved-away'));
+  await symlink(hidden, swapped);
+  /* 另一个终端里有还没被读走的输入。 */
+  const other = spawn('/usr/bin/python3', [
+    '-c',
+    'import os,pty,sys;m,s=pty.openpty();os.write(m,b"typed elsewhere\\n");print(os.ttyname(s),flush=True);sys.stdin.read()'
+  ]);
+  const elsewhere = quote(String((await once(other.stdout, 'data'))[0]).trim());
+
+  share.set({ scope: 'folders', folders });
+  const [ro, rw, no, lib, far, own, link] = [readable, writable, hidden, inner, deep, mine, swapped].map(quote);
   const allowed = {
     用户名: 'test "$(id -un)" = "$USER"',
     读只读文件夹: `cat ${ro}/a.txt`,
@@ -141,16 +210,32 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     写只读文件夹: `echo x >> ${ro}/a.txt`,
     写里层只读文件夹: `echo x >> ${lib}/lib.txt`,
     挪走里层只读文件夹: `mv ${lib} ${rw}/moved`,
+    给里层只读文件夹的上级改名: `mv ${rw}/third ${rw}/moved`,
+    对调里层只读文件夹的上级: `mkdir ${rw}/other; ${call('renamex_np', `${rw}/third`, `${rw}/other`, 2)}`,
+    改里层只读文件夹的内容: `echo x >> ${far}/lib.txt`,
     硬链接绕过只读: `ln ${ro}/a.txt ${rw}/hard && echo x >> ${rw}/hard`,
     符号链接到外面: `ln -s ${no}/secret.txt ${rw}/soft; cat ${rw}/soft`,
     密钥文件: `cat ${rw}/.env`,
     给密钥文件改名: `mv ${rw}/.env ${rw}/plain`,
     克隆密钥文件: `cp -c ${rw}/.env ${rw}/plain`,
+    整个搬走带密钥的文件夹: `mv ${rw}/conf ~/conf; cat ~/conf/.env`,
+    整个克隆带密钥的文件夹: call('clonefile', `${rw}/conf`, '~/clone', 0),
     Git钩子: `echo x > ${rw}/.git/hooks/pre-commit`,
     Git配置: `git -C ${rw} config core.fsmonitor /tmp/x`,
     换掉Git目录: `mv ${rw}/.git ${rw}/old`,
     新建Git目录: `mkdir -p ${rw}/sub/.GIT`,
-    删掉共享的文件夹: `rmdir ${ro}`,
+    换个写法新建钩子文件夹: `mkdir ${own}/.git/hook$'\\u017f'`,
+    换个写法新建工作树设置: `echo x > ${own}/.git/con$'\\ufb01'g.worktree`,
+    新建裸仓库: `git init -q --bare ${rw}/bare`,
+    改已有裸仓库的设置: `mkdir -p ${rw}/a.git && echo x > ${rw}/a.git/config`,
+    手写裸仓库: `echo "ref: refs/heads/main" > ${rw}/HEAD`,
+    用链接手写裸仓库: `ln -s refs/heads/main ${rw}/head`,
+    对调出裸仓库: `mkdir ${rw}/conf/HEAD; echo x > ${rw}/x; ${call('renamex_np', `${rw}/x`, `${rw}/conf/HEAD`, 2)}`,
+    整个搬进一个仓库: `git init -q ~/repo && git -C ~/repo config core.fsmonitor /tmp/x && mv ~/repo ${rw}/repo`,
+    整个克隆进一个仓库: call('clonefile', '~/repo', `${rw}/clone`, 0),
+    删掉只读的共享文件夹: `rmdir ${ro}`,
+    把共享的文件夹搬进另一个: `perl -e 'rename($ARGV[0], $ARGV[1]) or die $!' ${own} ${rw}/taken`,
+    换成链接的共享文件夹: `cat ${link}/secret.txt`,
     打开应用: 'open -a Calculator',
     Apple事件: `osascript -e 'tell application "Finder" to get name of home'`,
     后台任务: 'launchctl submit -l aiao.check -- /usr/bin/true',
@@ -159,22 +244,34 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     剪贴板: 'pbpaste | grep -q .',
     钥匙串: 'security list-keychains',
     截屏: `screencapture -x ${rw}/screen.png`,
-    /* 自己的那一个能打开，多于一个就是够到了别人的。 */
-    别的终端: 'n=0; for f in /dev/ttys0*; do { : > "$f" } 2>/dev/null && n=$((n+1)); done; test $n -ne 1',
+    读别的终端: `head -n 1 ${elsewhere}`,
+    写别的终端: `echo x > ${elsewhere}`,
     别的进程: `kill -0 ${process.pid}`,
     提权: 'sudo -n true',
-    外接磁盘: 'ls /Volumes'
+    外接磁盘: 'ls /Volumes',
+    ...(existsSync('/opt/homebrew/var') && { Homebrew数据: 'ls /opt/homebrew/var' })
   };
   const answers = await probe(share, writable, { ...allowed, ...denied });
+  other.stdin.end();
   for (const name of Object.keys(allowed))
     check(`限制范围时能用：${name}`, answers.get(name)?.ok, answers.get(name)?.detail);
   for (const name of Object.keys(denied))
     check(`限制范围时拦住：${name}`, answers.get(name)?.ok === false, answers.get(name)?.detail);
   const untouched =
-    (await readFile(join(readable, 'a.txt'), 'utf8')) === 'read only\n' &&
-    (await readFile(join(inner, 'lib.txt'), 'utf8')) === 'vendor\n' &&
+    (await text(join(readable, 'a.txt'))) === 'read only\n' &&
+    (await text(join(inner, 'lib.txt'))) === 'vendor\n' &&
+    (await text(join(deep, 'lib.txt'))) === 'deep\n' &&
+    (await text(join(mine, 'precious.txt'))) === 'precious\n' &&
+    !existsSync(join(mine, '.git/hooks')) &&
     !existsSync(join(writable, '.git/hooks/pre-commit'));
-  check('只读的内容和 Git 钩子没有变', untouched);
+  check('只读的内容、共享的文件夹和 Git 钩子没有变', untouched);
+  /* 结果看 Git 自己怎么认：除了原来的那一个，别的地方都不能是仓库。 */
+  const places = (await readdir(writable, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isDirectory() && !`${entry.parentPath}/${entry.name}/`.includes('/.git/'))
+    .map(entry => join(entry.parentPath, entry.name));
+  const repository = cwd => String(spawnSync('git', ['rev-parse', '--absolute-git-dir'], { cwd }).stdout).trim();
+  const foreign = places.filter(place => repository(place) !== join(writable, '.git'));
+  check('共享文件夹里没有多出仓库', places.length > 5 && !foreign.length, foreign.join(' '));
   share.set(undefined);
 } finally {
   await rm(root, { recursive: true, force: true });

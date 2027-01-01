@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { on, once } from 'node:events';
-import { chmod, mkdir, readFile, readdir, realpath, rename, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, readdir, realpath, rename, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -452,6 +452,64 @@ test('远程终端默认关闭，只能在本机开启；范围当场生效，�
     active: false
   });
   await third.close();
+});
+
+test('设置写不下来时，收回权限照样当场生效，并说明没有记住；放开的不生效', { timeout: 30000 }, async t => {
+  const { env, cli, state } = await fixture(t);
+  const { request } = await mica(t);
+  const site = join(await realpath(state), 'Site');
+  await mkdir(site);
+  await mkdir(env.HOME);
+  const path = await shellHelper(t);
+  const { send, close } = await sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SHELL_PATH: path });
+  await send({ action: 'folder_add', paths: [site] });
+  await send({ action: 'folder_change', path: site, writable: true });
+  await send({ action: 'webdav_change', enabled: true });
+  await send({ action: 'terminal_change', enabled: true });
+  const service = await send({ action: 'start', port: 0 });
+  const desk = await terminal(t, request, service);
+  assert.equal((await mounted(service.webdav)).status, 207);
+
+  /* 同名的文件夹占住位置，设置就写不下来。 */
+  const file = join(state, 'mica.json');
+  await rm(file);
+  await mkdir(file);
+  const revoked = async change => {
+    const reply = await send(change);
+    assert.match(reply.error, /已经生效，但没能保存/u, JSON.stringify(change));
+    assert.equal(reply.unsaved, true);
+    return reply;
+  };
+  async function ends(change) {
+    assert.equal((await desk.open()).answer.kind, 'shell_started');
+    const reply = await revoked(change);
+    assert.equal((await desk.read()).stopped, true, JSON.stringify(change));
+    return reply;
+  }
+  assert.equal(
+    (await ends({ action: 'folder_change', path: site, writable: false })).settings.folders[0].writable,
+    false
+  );
+  assert.match((await send({ action: 'folder_change', path: site, writable: true })).error, /无法保存设置/u);
+  assert.equal((await send({ action: 'status' })).settings.folders[0].writable, false);
+  assert.deepEqual((await ends({ action: 'folder_remove', path: site })).settings.folders, []);
+  assert.equal((await revoked({ action: 'webdav_change', enabled: false })).webdav.enabled, false);
+  assert.equal((await mounted(service.webdav)).status, 403);
+  assert.equal((await ends({ action: 'terminal_change', enabled: false })).terminal.enabled, false);
+  assert.deepEqual((await desk.open()).answer, { kind: 'shell_error', reason: 'disabled' });
+  assert.match((await send({ action: 'terminal_change', enabled: true })).error, /无法保存设置/u);
+  assert.equal((await send({ action: 'status' })).terminal.enabled, false);
+  const { code } = await revoked({ action: 'replace_code' });
+  assert.notEqual(code, service.code);
+  await desk.closed;
+
+  /* 能写了以后，下一次保存把前面没记住的一起写下来。 */
+  await rm(file, { recursive: true });
+  const kept = await send({ action: 'language', language: 'en' });
+  assert.deepEqual([kept.error, kept.unsaved], [undefined, undefined]);
+  const saved = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual([saved.code, saved.terminal, saved.webdav, saved.folders], [code, false, false, []]);
+  await close();
 });
 
 test('没有随附终端程序的版本不提供远程终端', { timeout: 15000 }, async t => {

@@ -15,6 +15,18 @@ function parse(args) {
   return { parameters, rules };
 }
 const patterns = rule => [...rule.matchAll(/\(regex #"([^"]+)"\)/gu)].map(([, source]) => new RegExp(source, 'u'));
+/** 一条拒绝规则挡不挡得住某个路径；`require-not` 只是它所在那一项的例外。 */
+function blocker(rule) {
+  const exceptional = /\(require-all (\(regex #"[^"]+"\)) \(require-not (\(regex #"[^"]+"\))\)\)/gu;
+  const pairs = [...rule.matchAll(exceptional)].map(([, denied, excepted]) => [
+    ...patterns(denied),
+    ...patterns(excepted)
+  ]);
+  const plain = patterns(rule.replaceAll(exceptional, ''));
+  return path =>
+    plain.some(item => item.test(path)) ||
+    pairs.some(([denied, excepted]) => denied.test(path) && !excepted.test(path));
+}
 
 const folder = (path, writable = false) => ({ path, writable });
 
@@ -51,9 +63,7 @@ test('不放行能请沙盒外的程序代劳的系统服务', () => {
 test('密钥文件的规则与共享文件夹的一致；改大小写绕不过去', () => {
   const { rules } = parse(sandboxArguments('/h', [folder('/work', true)]));
   const rule = rules.find(line => line.startsWith('(deny file-read-data'));
-  const denied = patterns(rule.replaceAll(/\(require-not \(regex #"[^"]+"\)\)/gu, ''));
-  const excepted = [...rule.matchAll(/require-not \(regex #"([^"]+)"/gu)].map(([, source]) => new RegExp(source, 'u'));
-  const blocked = path => denied.some(item => item.test(path)) && !excepted.some(item => item.test(path));
+  const blocked = blocker(rule);
   const names =
     '.ssh .AWS .gnupg .kube .azure .gcloud .netrc _netrc .npmrc .pypirc .pgpass .htpasswd .git-credentials credentials credentials.json application_default_credentials.json .env .ENV .env.local .env.example .env.sample .env.template .env.dist id_rsa id_ed25519 id_ecdsa_sk id_rsa.pub client_secret_1.json server.pem a.P12 b.pfx c.kdbx d.jks e.keystore f.ppk token.ts password-form.tsx environment.ts .envrc README.md package.json'.split(
       ' '
@@ -64,13 +74,31 @@ test('密钥文件的规则与共享文件夹的一致；改大小写绕不过�
   assert.ok(!blocked('/work/certifi/cacert.pem'), '公开的根证书清单不是密钥');
 });
 
-test('不能写 Git 的钩子和配置，也不能另建或换掉 .git；提交和推送要写的地方照常', () => {
+test('不能写 Git 的钩子和配置，也不能另建仓库或换掉 .git；提交和推送要写的地方照常', () => {
   const { rules } = parse(sandboxArguments('/h', [folder('/work', true)]));
-  const denied = patterns(rules.find(line => line.startsWith('(deny file-write* (require-all')));
-  const blocked = path => denied.some(item => item.test(path));
+  const blocked = blocker(rules.find(line => line.startsWith('(deny file-write* (require-all')));
   const commands =
-    '.git .GIT .git/hooks/pre-commit .git/config .git/commondir .git/info/attributes .git/modules/a/b/hooks/x .git/worktrees/w/config.worktree';
-  const data = '.git/index .git/objects/ab/cd .git/HEAD .git/refs/heads/config .git/modules/a/index .gitignore a.git';
-  for (const path of commands.split(' ')) assert.ok(blocked(`/work/${path}`), path);
+    '.git .GIT .git/hooks/pre-commit .git/config .git/commondir .git/info/attributes .git/modules/a/b/hooks/x .git/worktrees/w/config.worktree a.git/config a.git/hooks/update';
+  /* 没有 `.git` 的文件夹里有 HEAD、objects 和 refs，Git 也当它是仓库。 */
+  const bare = 'HEAD src/HEAD a.git/HEAD src/head';
+  const data =
+    '.git/index .git/objects/ab/cd .git/HEAD .git/logs/HEAD .git/refs/remotes/origin/HEAD .git/refs/heads/config .git/modules/a/HEAD .git/modules/a/index .gitignore a.git head.ts ahead config hooks/use.ts';
+  for (const path of `${commands} ${bare}`.split(' ')) assert.ok(blocked(`/work/${path}`), path);
   for (const path of data.split(' ')) assert.ok(!blocked(`/work/${path}`), path);
+});
+
+test('共享文件夹和它的每一层上级都不能改名，里层只读的不会因此换成外层的权限', () => {
+  const { parameters, rules } = parse(
+    sandboxArguments('/h', [folder('/work', true), folder('/work/third/party/vendor')])
+  );
+  const rule = rules.find(line => line.startsWith('(deny file-write-unlink'));
+  const fixed = [...rule.matchAll(/\(literal \(param "([^"]+)"\)\)/gu)].map(([, name]) => parameters[name]);
+  for (const path of ['/work', '/work/third', '/work/third/party', '/work/third/party/vendor'])
+    assert.ok(fixed.includes(path), path);
+});
+
+test('终端程序按标记认出沙盒里的每个进程，包括脱离了终端的', () => {
+  const { parameters, rules } = parse(sandboxArguments('/h', []));
+  assert.equal(parameters.MARK, '', '由终端程序补上，每次打开都不同');
+  assert.ok(rules.includes('(allow mach-lookup (global-name (param "MARK")))'));
 });

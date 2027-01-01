@@ -138,19 +138,23 @@ export const en = {
   '现在没有人在使用。': 'No one is using it now.',
   对方可以用: 'They can use',
   '整台 Mac': 'Whole Mac',
-  '命令只能打开下面的文件夹，只读的不能改，密钥文件打不开。命令能上网，也能连接这台 Mac 上正在运行的其他服务。':
-    'Commands can open only the folders below. Read-only folders can’t be changed, and key files don’t open. Commands can use the internet and connect to other services running on this Mac.',
+  '命令能用下面的文件夹，只读的不能改；也能读这台 Mac 上装好的软件和系统设置。你的其他文件打不开。命令能上网，也能连接这台 Mac 上正在运行的其他服务。':
+    'Commands can use the folders below; read-only folders can’t be changed. They can also read the software and system settings on this Mac, but not your other files. Commands can use the internet and connect to other services running on this Mac.',
   '对方能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，也能用 macOS 已经给 Mica 的授权。':
     'They can run any command as if you opened a terminal yourself. They can read, change and delete all your files, and use any access macOS has given Mica.',
   终端里能用的文件夹: 'Folders the terminal can use',
   更改共享的文件夹: 'Edit shared folders',
   '还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。':
     'No shared folders yet, so the terminal can’t see your files. Add folders in Remote Folders, then choose Read Only or Read and Write.',
+  '共享的文件夹现在都用不了，到「远程文件夹」里查看原因。':
+    'None of the shared folders can be used right now. See why in Remote Folders.',
   '开启后要注意什么？': 'What should I know before turning this on?',
-  '开关会记住：重新打开 Mica 后，配对过的桌面可以直接使用，不会每次都来问你。关闭、换成更小的范围、移除或改成只读正在用的文件夹，都会立即结束正在运行的命令。':
-    'Mica remembers this setting. After you reopen Mica, paired desktops can use the terminal without asking you each time. Running commands end right away if you turn this off, choose a smaller scope, or remove a folder in use or make it read-only.',
+  '开关会记住：重新打开 Mica 后，配对过的桌面可以直接使用，不会每次都来问你。关闭、换成更小的范围、移除或改成只读正在用的文件夹，都会立即结束终端里的命令。整台 Mac 时，对方用 screen 一类的办法转到后台的命令不会跟着结束；要停下它们，可以重新启动这台 Mac。':
+    'Mica remembers this setting. After you reopen Mica, paired desktops can use the terminal without asking you each time. Commands in the terminal end right away if you turn this off, choose a smaller scope, or remove a folder in use or make it read-only. With Whole Mac, commands they moved to the background, for example with screen, keep running. To stop them, you can restart this Mac.',
   '只限共享的文件夹时，命令用的是临时的个人文件夹，关闭终端就清空；你的 Git 登录、SSH 密钥和命令行设置不在里面。共享文件夹里的 Git 设置和钩子不能改，也不能在里面新建仓库。':
     'With shared folders only, commands use a temporary home folder that is erased when the terminal closes. Your Git sign-in, SSH keys and shell settings aren’t in it. Git settings and hooks in shared folders can’t be changed, and new repositories can’t be created there.',
+  '共享文件夹里的密钥文件打不开。但 Git 仓库里的内容都能读到，包括以前提交过的密钥和写在远程地址里的令牌。':
+    'Key files in shared folders don’t open. Everything in a Git repository can be read, including keys committed in the past and tokens in remote addresses.',
   '对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。':
     'In folders they can change, code and scripts that run later could also be altered. Turn this on only if you trust your paired desktops.',
   '允许使用整台 Mac？': 'Allow use of the whole Mac?',
@@ -158,6 +162,8 @@ export const en = {
     'Paired desktops can run any command as if you opened a terminal yourself. They can read, change and delete all your files, including passwords and keys. Mica doesn’t ask you each time. Allow this only if all paired desktops are yours.',
   '允许使用整台 Mac': 'Allow Whole Mac',
   '已关闭远程终端。正在运行的命令已经结束。': 'Remote Terminal is off. Running commands have ended.',
+  '已关闭远程终端，终端里的命令已经结束。对方转到后台的命令可能还在运行。':
+    'Remote Terminal is off and its commands have ended. Commands they moved to the background may still be running.',
 
   /* 远程窗口 */
   '在网页桌面里打开这台 Mac 上的应用。': 'Open apps on this Mac in the web desktop.',
@@ -284,8 +290,8 @@ export const en = {
   跟随系统: 'Same as System',
   版本: 'Version',
   设置没有保存: 'Settings weren’t saved',
-  '这次可以照常使用，但下次打开时配对码会变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
-    'Everything works for now, but the pairing code will be different next time. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
+  '现在的设置这次有效，但下次打开 Mica 会回到原来的，配对码也可能变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
+    'These settings work for now, but Mica goes back to the earlier ones next time it opens, and the pairing code may change. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或 http://localhost:4410。留空时不限来源，只凭配对码连接。':
     'Enter the scheme, domain and port from the browser’s address bar, such as https://desktop.aiao.io or http://localhost:4410. Leave it blank to accept any desktop that has the pairing code.',
   本机端口: 'Port on this Mac',
@@ -293,6 +299,8 @@ export const en = {
     'If you change the port, change it for the target in the desktop’s Settings → Remote targets too.',
   '开启局域网服务期间不用这个端口。': 'This port isn’t used while LAN access is on.',
   保存并重启服务: 'Save and Restart Service',
+  '已经生效，但没能保存：重新打开 Mica 会回到原来的设置。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
+    'This is in effect but wasn’t saved, so Mica goes back to the earlier setting when you reopen it. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '无法保存设置，请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
     'Couldn’t save the settings. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
   '请检查桌面来源。': 'Check the desktop address.',

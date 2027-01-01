@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { on, once } from 'node:events';
-import { mkdir, readFile, realpath, rename } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -618,7 +618,7 @@ test(
 
 test('远程终端：只用键盘开启、换范围和关闭；整台 Mac 要确认；列出能用的文件夹和谁在用', { timeout: 30000 }, async t => {
   let override;
-  const { page, tab, button, ask, accessible, errors, state } = await micaPage(t, {
+  const { page, tab, button, ask, emit, accessible, errors, state } = await micaPage(t, {
     answer: ({ action }) => (action === 'status' ? override : undefined)
   });
   await page.getByText('服务运行中', { exact: true }).waitFor();
@@ -674,8 +674,31 @@ test('远程终端：只用键盘开启、换范围和关闭；整台 Mac 要确
   await panel.getByText('已开启 · 只限共享的文件夹', { exact: true }).waitFor();
   await button('关闭远程终端').press('Enter');
   await panel.getByText('未开启', { exact: true }).waitFor();
+  await page.getByText('已关闭远程终端。正在运行的命令已经结束。', { exact: true }).waitFor();
   assert.ok(await button('开启远程终端').evaluate(node => node === document.activeElement));
   assert.deepEqual(await current(), { enabled: false, scope: 'folders', active: false });
+
+  /* 文件夹还在清单里，只是现在找不到：不能叫人再添加一次。 */
+  await Promise.all([site, notes].map(path => rm(path, { recursive: true })));
+  await ask({ action: 'folder_check' });
+  await panel.getByText(/共享的文件夹现在都用不了/u).waitFor();
+
+  /* 设置写不下来：照样关掉，说明没有记住，不说成和平时一样。 */
+  await button('开启远程终端').press('Enter');
+  await button('关闭远程终端').waitFor();
+  const file = join(root, 'mica.json');
+  await rm(file);
+  await mkdir(file);
+  await button('关闭远程终端').press('Enter');
+  await page.getByText(/已经生效，但没能保存/u).waitFor();
+  await panel.getByText('未开启', { exact: true }).waitFor();
+  assert.ok(await button('开启远程终端').evaluate(node => node === document.activeElement));
+  assert.equal(await page.getByText(/已关闭远程终端/u).count(), 0);
+
+  /* 从菜单栏停止时出的问题，宿主打开窗口后在这里说明。 */
+  await emit('problem', '本机服务没有响应，请重新启动。');
+  await page.getByText('本机服务没有响应，请重新启动。', { exact: true }).waitFor();
+  await rm(file, { recursive: true });
   assert.deepEqual(errors, []);
 });
 

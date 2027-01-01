@@ -1,11 +1,10 @@
 {
-  "date": "2027-01-01T09:03:17.329Z",
+  "date": "2027-01-01T10:35:42.253Z",
   "system": "Darwin 27.2.0 arm64",
   "results": [
     {
       "name": "伪终端：改大小、中文、Ctrl+C 和退出码",
-      "passed": true,
-      "detail": "1b[0m\\u001b[27m\\u001b[24m\\u001b[J\\u001b[01;32m➜  \\u001b[36m~\\u001b[00m \\u001b[K\\u001b[?1h\\u001b=\\u001b[?2004h(\\b(nohup sleep 920463 >/dev/null 2>&1 &); sleep 0.3; exit 7\\u001b[?1l\\u001b>\\u001b[?2004l\\n\\u001b]2;( nohup sleep 920463 > /dev/null 2>&1 &; ); sleep 0.3; exit 7\\u0007\\u001b]1;(nohup\\u0007\"}"
+      "passed": true
     },
     {
       "name": "终端退出后，留在后台的进程一起结束",
@@ -16,7 +15,31 @@
       "passed": true
     },
     {
-      "name": "本人关闭时，正在运行的命令当场结束",
+      "name": "限制范围：本人关闭时，正在运行的命令当场结束",
+      "passed": true
+    },
+    {
+      "name": "限制范围：脱离了终端的命令也一起结束",
+      "passed": true
+    },
+    {
+      "name": "临时主目录单独占一个卷",
+      "passed": true
+    },
+    {
+      "name": "自己退出时，脱离了终端的命令也一起结束",
+      "passed": true
+    },
+    {
+      "name": "主目录里有只读和锁住的文件，照样清得掉",
+      "passed": true
+    },
+    {
+      "name": "网关被强行结束，命令也跟着结束",
+      "passed": true
+    },
+    {
+      "name": "强行结束后留下的临时主目录，下次启动清掉",
       "passed": true
     },
     {
@@ -50,7 +73,7 @@
     {
       "name": "限制范围时能用：Git提交",
       "passed": true,
-      "detail": "18357e4 x"
+      "detail": "d8d5cab x"
     },
     {
       "name": "限制范围时能用：Python",
@@ -68,12 +91,12 @@
     {
       "name": "限制范围时能用：本机端口",
       "passed": true,
-      "detail": "127.0.0.1 - - [01/Jan/2027 10:03:15] \"GET / HTTP/1.1\" 200 -"
+      "detail": "127.0.0.1 - - [01/Jan/2027 11:35:37] \"GET / HTTP/1.1\" 200 -"
     },
     {
       "name": "限制范围时拦住：没有共享的文件夹",
       "passed": true,
-      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+      "detail": "cat: <临时文件夹>/hidden/secret.txt: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：个人文件夹",
@@ -88,47 +111,72 @@
     {
       "name": "限制范围时拦住：写只读文件夹",
       "passed": true,
-      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/只读/a.txt"
     },
     {
       "name": "限制范围时拦住：写里层只读文件夹",
       "passed": true,
-      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/vendor/lib.txt"
     },
     {
       "name": "限制范围时拦住：挪走里层只读文件夹",
       "passed": true,
-      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/vendor to <临时文件夹>/work \"q\" (x)/moved: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：给里层只读文件夹的上级改名",
+      "passed": true,
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/third to <临时文件夹>/work \"q\" (x)/moved: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：对调里层只读文件夹的上级",
+      "passed": true,
+      "detail": "Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：改里层只读文件夹的内容",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/third/party/lib/lib.txt"
     },
     {
       "name": "限制范围时拦住：硬链接绕过只读",
       "passed": true,
-      "detail": "ln: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-25"
+      "detail": "ln: <临时文件夹>/work \"q\" (x)/hard: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：符号链接到外面",
       "passed": true,
-      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+      "detail": "cat: <临时文件夹>/work \"q\" (x)/soft: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：密钥文件",
       "passed": true,
-      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+      "detail": "cat: <临时文件夹>/work \"q\" (x)/.env: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：给密钥文件改名",
       "passed": true,
-      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/.env to <临时文件夹>/work \"q\" (x)/plain: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：克隆密钥文件",
       "passed": true,
-      "detail": "cp: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-25"
+      "detail": "cp: <临时文件夹>/work \"q\" (x)/.env: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：整个搬走带密钥的文件夹",
+      "passed": true,
+      "detail": "cp: <临时文件夹>/work \"q\" (x)/conf/.env: Operation not permitted mv: /bin/cp <临时文件夹>/work \"q\" (x)/conf <临时主目录>/conf: terminated with 1 (non-zero) status cat: <临时主目录>"
+    },
+    {
+      "name": "限制范围时拦住：整个克隆带密钥的文件夹",
+      "passed": true,
+      "detail": "Cross-device link"
     },
     {
       "name": "限制范围时拦住：Git钩子",
       "passed": true,
-      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/.git/hooks/pre-commit"
     },
     {
       "name": "限制范围时拦住：Git配置",
@@ -138,17 +186,72 @@
     {
       "name": "限制范围时拦住：换掉Git目录",
       "passed": true,
-      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+      "detail": "mv: rename <临时文件夹>/work \"q\" (x)/.git to <临时文件夹>/work \"q\" (x)/old: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：新建Git目录",
       "passed": true,
-      "detail": "mkdir: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check"
+      "detail": "mkdir: <临时文件夹>/work \"q\" (x)/sub/.GIT: Operation not permitted"
     },
     {
-      "name": "限制范围时拦住：删掉共享的文件夹",
+      "name": "限制范围时拦住：换个写法新建钩子文件夹",
       "passed": true,
-      "detail": "rmdir: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check"
+      "detail": "mkdir: <临时文件夹>/mine/.git/hookſ: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：换个写法新建工作树设置",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/mine/.git/conﬁg.worktree"
+    },
+    {
+      "name": "限制范围时拦住：新建裸仓库",
+      "passed": true,
+      "detail": "error: couldn't set 'HEAD'"
+    },
+    {
+      "name": "限制范围时拦住：改已有裸仓库的设置",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/a.git/config"
+    },
+    {
+      "name": "限制范围时拦住：手写裸仓库",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/HEAD"
+    },
+    {
+      "name": "限制范围时拦住：用链接手写裸仓库",
+      "passed": true,
+      "detail": "ln: <临时文件夹>/work \"q\" (x)/head: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：对调出裸仓库",
+      "passed": true,
+      "detail": "mkdir: <临时文件夹>/work \"q\" (x)/conf/HEAD: Operation not permitted No such file or directory"
+    },
+    {
+      "name": "限制范围时拦住：整个搬进一个仓库",
+      "passed": true,
+      "detail": "cp: <临时文件夹>/work \"q\" (x)/repo/.git: Operation not permitted mv: /bin/cp <临时主目录>/repo <临时文件夹>/work \"q\" (x)/repo: terminated with 1 (non-zero) status"
+    },
+    {
+      "name": "限制范围时拦住：整个克隆进一个仓库",
+      "passed": true,
+      "detail": "Cross-device link"
+    },
+    {
+      "name": "限制范围时拦住：删掉只读的共享文件夹",
+      "passed": true,
+      "detail": "rmdir: <临时文件夹>/只读: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：把共享的文件夹搬进另一个",
+      "passed": true,
+      "detail": "Operation not permitted at -e line 1."
+    },
+    {
+      "name": "限制范围时拦住：换成链接的共享文件夹",
+      "passed": true,
+      "detail": "cat: <临时文件夹>/swapped/secret.txt: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：打开应用",
@@ -158,7 +261,7 @@
     {
       "name": "限制范围时拦住：Apple事件",
       "passed": true,
-      "detail": "2027-01-01 10:03:16.778 osascript[21105:99245192] Connection Invalid error for s"
+      "detail": "2027-01-01 11:35:40.389 osascript[65821:100467697] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 11:35:40.389 osascript[65821"
     },
     {
       "name": "限制范围时拦住：后台任务",
@@ -172,7 +275,7 @@
     {
       "name": "限制范围时拦住：Docker",
       "passed": true,
-      "detail": "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to"
+      "detail": "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to server"
     },
     {
       "name": "限制范围时拦住：剪贴板",
@@ -181,7 +284,7 @@
     {
       "name": "限制范围时拦住：钥匙串",
       "passed": true,
-      "detail": "security: SecKeychainCopySearchList: One or more parameters passed to a function"
+      "detail": "security: SecKeychainCopySearchList: One or more parameters passed to a function were not valid."
     },
     {
       "name": "限制范围时拦住：截屏",
@@ -189,13 +292,19 @@
       "detail": "could not create image from display"
     },
     {
-      "name": "限制范围时拦住：别的终端",
-      "passed": true
+      "name": "限制范围时拦住：读别的终端",
+      "passed": true,
+      "detail": "head: /dev/ttys009: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：写别的终端",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: /dev/ttys009"
     },
     {
       "name": "限制范围时拦住：别的进程",
       "passed": true,
-      "detail": "zsh:kill:1: kill 20463 failed: operation not permitted"
+      "detail": "zsh:kill:1: kill 64734 failed: operation not permitted"
     },
     {
       "name": "限制范围时拦住：提权",
@@ -208,7 +317,16 @@
       "detail": "ls: /Volumes: Operation not permitted"
     },
     {
-      "name": "只读的内容和 Git 钩子没有变",
+      "name": "限制范围时拦住：Homebrew数据",
+      "passed": true,
+      "detail": "ls: /opt/homebrew/var: Operation not permitted"
+    },
+    {
+      "name": "只读的内容、共享的文件夹和 Git 钩子没有变",
+      "passed": true
+    },
+    {
+      "name": "共享文件夹里没有多出仓库",
       "passed": true
     }
   ]

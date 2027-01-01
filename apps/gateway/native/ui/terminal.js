@@ -2,6 +2,13 @@ import { change, element, field, focusButton, onAction, setText, showNotice, wat
 import { english, t } from './text.js';
 
 const scopes = { folders: '已开启 · 只限共享的文件夹', mac: '已开启 · 整台 Mac' };
+const EMPTY = '还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。';
+const UNUSABLE = '共享的文件夹现在都用不了，到「远程文件夹」里查看原因。';
+/** 整台 Mac 没有隔离，对方让命令脱离终端以后，没有办法认出它来。 */
+const ended = {
+  folders: '已关闭远程终端。正在运行的命令已经结束。',
+  mac: '已关闭远程终端，终端里的命令已经结束。对方转到后台的命令可能还在运行。'
+};
 /** 服务正在用的范围；确认或取消以后，界面都回到它。 */
 let active = 'folders';
 
@@ -44,13 +51,15 @@ watch(({ terminal = { enabled: false, scope: 'folders', active: false }, endpoin
   field('terminal-shared').hidden = field('terminal-files').hidden = scope !== 'folders';
   field('terminal-folders').hidden = !usable.length;
   field('terminal-none').hidden = usable.length > 0;
+  setText('terminal-none', t(settings.folders.length ? UNUSABLE : EMPTY));
   drawFolders(usable);
 });
 
 async function turn(enabled) {
-  const { error } = await change('terminal_change', { enabled });
-  if (error) return;
-  if (!enabled) showNotice(t('已关闭远程终端。正在运行的命令已经结束。'));
+  const { error, settings } = await change('terminal_change', { enabled });
+  /* 带着状态回来的错误是已经生效、只是没有记住。 */
+  if (!settings) return;
+  if (!enabled && !error) showNotice(t(ended[active]));
   focusButton(enabled ? 'terminal-off' : 'terminal-on');
 }
 onAction('terminal-on', () => turn(true));

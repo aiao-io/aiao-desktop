@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readlink, realpath, rm } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readlink, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { shellHelper } from '../../test/support/shell-helper.mjs';
 import { createShellShare } from './shell-share.mjs';
@@ -12,14 +13,15 @@ const size = { rows: 24, columns: 80 };
 async function setup(t) {
   const root = await realpath(await mkdtemp(join(tmpdir(), 'aiao-shell-share-')));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const share = createShellShare(await shellHelper(t));
+  const helper = await shellHelper(t);
+  const share = createShellShare(helper);
   t.after(() => share.set(undefined));
   const folder = async (name, writable = false) => {
     const path = join(root, name);
     await mkdir(path);
     return { path, name, writable };
   };
-  return { share, folder };
+  return { share, folder, helper };
 }
 
 /** 读到 `pattern` 为止；先到的第一行是替身报告自己怎样被启动。 */
@@ -92,8 +94,38 @@ test('只限共享的文件夹：套上沙盒，用临时主目录，里面有�
   assert.equal(await readlink(join(cwd, 'code')), code.path);
   await shell.close();
   assert.deepEqual(await shell.finished, { exitCode: null });
-  assert.equal(existsSync(cwd), false);
+  assert.equal(existsSync(dirname(cwd)), false);
   assert.equal(existsSync(code.path), true, '只清临时主目录，不动共享的文件夹');
+});
+
+test('临时主目录清不掉时，终端照常结束，不影响网关；下次启动再清', async t => {
+  const { share, helper } = await setup(t);
+  share.set({ scope: 'folders', folders: [] });
+  const shell = await share.open(size);
+  const { cwd } = await reader(shell).launched();
+  /* Go 的模块缓存就是这样：文件夹只读，里面的文件删不掉。 */
+  const cache = join(cwd, 'cache');
+  await mkdir(cache);
+  await writeFile(join(cache, 'a.go'), '');
+  await chmod(cache, 0o500);
+  shell.write('exit 3\n');
+  assert.deepEqual(await shell.finished, { exitCode: 3 });
+  await new Promise(setImmediate);
+  assert.equal(share.state().active, false);
+  const again = await share.open(size);
+  await again.close();
+  await chmod(cache, 0o700);
+  assert.ok(existsSync(cache));
+
+  /* 名字里是创建它的进程；那个进程已经不在，就是上次留下的。 */
+  const left = join(tmpdir(), `mica-terminal-${spawnSync(process.execPath, ['-e', '']).pid}-left`);
+  await mkdir(join(left, 'home'), { recursive: true });
+  const next = createShellShare(helper);
+  next.set({ scope: 'folders', folders: [] });
+  await (await next.open(size)).close();
+  assert.equal(existsSync(left), false);
+  assert.ok(existsSync(cache), '还在运行的进程用的不能清');
+  await rm(dirname(cwd), { recursive: true });
 });
 
 test('已经不在原处的文件夹不放行，其余照常', async t => {
@@ -115,6 +147,7 @@ test('关闭、收窄范围、移除文件夹或改成只读，正在用的终�
     [both, undefined],
     [both, { scope: 'folders', folders: [docs] }],
     [both, { scope: 'folders', folders: [docs, { ...code, writable: false }] }],
+    [both, { scope: 'folders', folders: [docs, code, { ...code, path: join(code.path, 'vendor'), writable: false }] }],
     [{ scope: 'mac' }, both]
   ];
   for (const [before, next] of narrower) {
@@ -128,6 +161,8 @@ test('关闭、收窄范围、移除文件夹或改成只读，正在用的终�
   const shell = await share.open(size);
   const { launched, until } = reader(shell);
   await launched();
+  const inner = { ...docs, path: join(docs.path, 'inner') };
+  share.set({ scope: 'folders', folders: [docs, code, inner] });
   share.set({ scope: 'folders', folders: [{ ...docs, writable: true }, code, await folder('more')] });
   shell.write('still here\n');
   await until(/still here/u);

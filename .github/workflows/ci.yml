@@ -21,7 +21,9 @@ name: CI
 # 不在 CI 跑的目标，按原因分：
 #   要真机、GPU 或真人操作：
 #     aiao-desktop:gateway-lan-latency / gateway-lan-echo（局域网里的第二台设备）、
-#     gateway-window-verify、gateway-window-control-verify、gateway-window-faults-verify（macOS 的屏幕录制、辅助功能授权与真实窗口）；
+#     gateway-window-verify、gateway-window-control-verify、gateway-window-faults-verify（macOS 的屏幕录制、辅助功能授权与真实窗口）、
+#     gateway-mac-terminal-sandbox-verify、gateway-mac-terminal-verify（macOS 的沙盒与真的终端程序；上面的单测用替身，证明不了沙盒拦得住，
+#     改了 shell-sandbox.mjs、shell-share.mjs 或 native/shell/main.c 要在 Mac 上重跑）；
 #     aiao-desktop-e2e:verify-local-chat-webgpu、verify-saltline（GPU）、verify-keyboard（用手按真实键盘）、
 #     measure-window-input / measure-window-recovery / measure-launch-latency（验收报告记录的是指定真机上的帧时与冷启动）；
 #     aiao-desktop-tauri:macos-offline-kit / macos-migration-acceptance / macos-drag-acceptance、verify-mac-cross-schema、verify-macos-distribution、verify-windows-distribution、

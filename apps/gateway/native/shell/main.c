@@ -1,14 +1,19 @@
 // Mica 的远程终端程序（ADESK-US-229，D-40）：开一个伪终端，在里面运行网关给出的命令。
 //
 //   mica-shell 行 列 程序 [参数…]
+//   mica-shell mount 映像 文件夹     新建一个空的卷，挂在这个文件夹上，访达里不显示
+//   mica-shell unmount 文件夹
 //
 // 标准输入输出是终端的原始字节。描述符 3 是控制通道，每行一个「行 列」改窗口大小；它关闭就表示网关要结束终端，
 // 或网关自己没了。无论怎样结束，都把这个终端会话里剩下的进程一起结束，不留在后台。
 // 参数 `TTY=` 会补上伪终端的路径：沙盒只放行这一个终端设备，路径要开了才知道。
+// 参数 `MARK=` 会补上一个只用这一次的服务名，沙盒只对它放行。沙盒跟着进程走，脱离了终端也脱不掉，
+// 所以按「能不能找这个服务」就能认出这个沙盒里的每一个进程。没有沙盒时只认会话里的。
 #include <errno.h>
 #include <fcntl.h>
 #include <libproc.h>
 #include <signal.h>
+#include <spawn.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +25,7 @@
 #include <unistd.h>
 #include <util.h>
 
+#define DISK_IMAGES "/usr/bin/hdiutil"
 enum { CONTROL = 3, CHUNK = 65536, EXIT_USAGE = 64, EXIT_SYSTEM = 71 };
 
 struct buffer {
@@ -27,7 +33,13 @@ struct buffer {
   size_t start, end;
 };
 
+/* libsystem_sandbox 里的函数，没有公开的头文件；Chromium 也这样声明。 */
+int sandbox_check(pid_t pid, const char *operation, int type, ...);
+enum { GLOBAL_NAME = 2, NO_REPORT = 0x40000000 };
+
+extern char **environ;
 static int wake[2];
+static char mark[64];
 
 static void on_child(int signal_number) {
   (void)signal_number;
@@ -90,14 +102,24 @@ static bool control(int master, char *line, size_t limit, size_t *used) {
   return *used < limit - 1;
 }
 
-/** 给会话里的每个进程发信号，返回还剩几个。 */
+static bool may_find(pid_t pid, const char *service) {
+  return sandbox_check(pid, "mach-lookup", GLOBAL_NAME | NO_REPORT, service) == 0;
+}
+
+/** 在这次的沙盒里。没有沙盒的、别的沙盒里什么服务都能找的，都不算。 */
+static bool marked(pid_t pid) {
+  return sandbox_check(pid, NULL, NO_REPORT) == 1 && may_find(pid, mark) &&
+         !may_find(pid, "io.aiao.mica.terminal.none");
+}
+
+/** 给会话和沙盒里的每个进程发信号，返回还剩几个。 */
 static int signal_session(pid_t session, int signal_number) {
   int capacity = proc_listallpids(NULL, 0) + 64;
   pid_t *pids = calloc((size_t)capacity, sizeof *pids);
   if (!pids) return 0;
   int count = proc_listallpids(pids, capacity * (int)sizeof *pids), found = 0;
   for (int index = 0; index < count; index++) {
-    if (pids[index] <= 1 || getsid(pids[index]) != session) continue;
+    if (pids[index] <= 1 || (getsid(pids[index]) != session && !marked(pids[index]))) continue;
     found++;
     kill(pids[index], signal_number);
   }
@@ -120,11 +142,17 @@ static void end_session(pid_t session) {
   }
 }
 
-static void run_command(char **command, const char *tty) {
-  static char device[64];
-  snprintf(device, sizeof device, "TTY=%s", tty);
+static void replace(char **command, const char *empty, char *value) {
   for (char **argument = command; *argument; argument++)
-    if (!strcmp(*argument, "TTY=")) *argument = device;
+    if (!strcmp(*argument, empty)) *argument = value;
+}
+
+static void run_command(char **command, const char *tty) {
+  static char device[80], marker[80];
+  snprintf(device, sizeof device, "TTY=%s", tty);
+  snprintf(marker, sizeof marker, "MARK=%s", mark);
+  replace(command, "TTY=", device);
+  replace(command, "MARK=", marker);
   struct termios settings;
   if (!tcgetattr(STDIN_FILENO, &settings)) {
     settings.c_iflag |= IUTF8;
@@ -139,7 +167,31 @@ static void run_command(char **command, const char *tty) {
   _exit(127);
 }
 
+static int run(char *const command[]) {
+  pid_t child;
+  int status;
+  if (posix_spawn(&child, command[0], NULL, NULL, command, environ)) return EXIT_SYSTEM;
+  while (waitpid(child, &status, 0) < 0)
+    if (errno != EINTR) return EXIT_SYSTEM;
+  return WIFEXITED(status) ? WEXITSTATUS(status) : EXIT_SYSTEM;
+}
+
+/** 映像按实际写入的内容变大，64 GB 只是上限。 */
+static int mount_volume(char *image, char *folder) {
+  int failed = run((char *[]){DISK_IMAGES, "create", "-quiet", "-size", "64g", "-type", "SPARSE", "-fs", "APFS",
+                              "-layout", "NONE", "-volname", "mica-terminal", image, NULL});
+  if (failed) return failed;
+  return run((char *[]){DISK_IMAGES, "attach", "-quiet", "-nobrowse", "-noverify", "-noautofsck", "-owners", "on",
+                        "-mountpoint", folder, image, NULL});
+}
+
+static int unmount_volume(char *folder) {
+  return run((char *[]){DISK_IMAGES, "detach", "-quiet", "-force", folder, NULL});
+}
+
 int main(int argc, char **argv) {
+  if (argc == 4 && !strcmp(argv[1], "mount")) return mount_volume(argv[2], argv[3]);
+  if (argc == 3 && !strcmp(argv[1], "unmount")) return unmount_volume(argv[2]);
   struct winsize size;
   if (argc < 4 || !parse_size(argv[1], argv[2], &size) || argv[3][0] != '/' || fcntl(CONTROL, F_GETFD) < 0)
     return EXIT_USAGE;
@@ -149,6 +201,7 @@ int main(int argc, char **argv) {
   signal(SIGPIPE, SIG_IGN);
   signal(SIGCHLD, on_child);
 
+  snprintf(mark, sizeof mark, "io.aiao.mica.terminal.%08x%08x", arc4random(), arc4random());
   int master;
   char tty[64];
   pid_t child = forkpty(&master, tty, NULL, &size);

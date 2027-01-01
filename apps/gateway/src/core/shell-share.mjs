@@ -1,11 +1,15 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readlink, realpath, rm, symlink, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
+import { promisify } from 'node:util';
 import { sandboxArguments } from './shell-sandbox.mjs';
 
+const execute = promisify(execFile);
+/** 临时主目录的名字里有创建它的进程，好认出哪些是上次没来得及清的。 */
+const TEMPORARY = 'mica-terminal-';
 const SYSTEM_PATH = '/usr/bin:/bin:/usr/sbin:/sbin';
 
 /** 只给终端该有的环境变量：Mica 自己的路径和设置不传给命令。 */
@@ -54,11 +58,37 @@ async function present(folders) {
   return checked.filter(Boolean);
 }
 
-/** 临时主目录里有各个文件夹的入口；终端关掉就删，只删入口，不碰文件夹里的内容。 */
-async function sharedOnly(folders) {
-  const home = await realpath(await mkdtemp(join(tmpdir(), 'mica-terminal-')));
-  const dispose = () => rm(home, { recursive: true, force: true });
+/** 整卷丢掉，不逐个删：里面有只读的文件夹或锁住的文件也清得掉。没有挂上的不用卸。 */
+async function discard(helper, base) {
+  await execute(helper, ['unmount', join(base, 'home')]).catch(() => undefined);
+  await rm(base, { recursive: true, force: true });
+}
+
+function running(pid) {
   try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    return error.code === 'EPERM';
+  }
+}
+
+/** 网关上次被强行结束时，临时主目录会留下来；这次也清不掉的不影响使用，下次再清。 */
+async function sweep(helper) {
+  const names = await readdir(tmpdir()).catch(() => []);
+  const left = names.filter(
+    name => name.startsWith(TEMPORARY) && !running(Number.parseInt(name.slice(TEMPORARY.length), 10))
+  );
+  await Promise.allSettled(left.map(name => discard(helper, join(tmpdir(), name))));
+}
+
+/** 临时主目录单独占一个卷，里面有各个文件夹的入口；终端关掉就丢掉，不碰文件夹里的内容。 */
+async function sharedOnly(helper, folders) {
+  const base = await realpath(await mkdtemp(join(tmpdir(), `${TEMPORARY}${process.pid}-`)));
+  const home = join(base, 'home');
+  const dispose = () => discard(helper, base);
+  try {
+    await mkdir(home);
+    await execute(helper, ['mount', join(base, 'home.sparseimage'), home]);
     const temporary = join(home, '.tmp');
     await mkdir(temporary);
     /* 没有这个文件，zsh 会先问新用户一串问题。 */
@@ -84,13 +114,22 @@ async function sharedOnly(folders) {
   }
 }
 
+/** 授权在某个位置给到什么程度：0 用不了，1 只读，2 可读写。里层文件夹以它自己的为准。 */
+function reach({ scope, folders }, path) {
+  if (scope === 'mac') return 2;
+  const [nearest] = folders
+    .filter(folder => path === folder.path || path.startsWith(`${folder.path}/`))
+    .sort((left, right) => right.path.length - left.path.length);
+  if (!nearest) return 0;
+  return nearest.writable ? 2 : 1;
+}
+
 /** 正在用的终端拿到的每一样，新的授权是不是都还给。沙盒开始后改不了，所以收窄时只能结束它。 */
 function covers(next, current) {
   if (next?.scope === 'mac') return true;
   if (!next || current.scope === 'mac') return false;
-  return current.folders.every(folder =>
-    next.folders.some(({ path, writable }) => path === folder.path && (writable || !folder.writable))
-  );
+  /* 新的授权里多出来的也要看：在可读写的文件夹里加一个只读的，也是收窄。 */
+  return [...current.folders, ...next.folders].every(({ path }) => reach(next, path) >= reach(current, path));
 }
 
 /**
@@ -101,9 +140,20 @@ function covers(next, current) {
 export function createShellShare(helper) {
   let grant;
   let active;
+  const swept = sweep(helper);
+
+  async function prepare({ scope, folders }) {
+    if (scope === 'mac') return wholeMac();
+    await swept;
+    return sharedOnly(helper, folders);
+  }
 
   async function launch(session, size) {
-    const plan = await (session.grant.scope === 'mac' ? wholeMac() : sharedOnly(session.grant.folders));
+    const plan = await prepare(session.grant);
+    if (session.ending) {
+      await plan.dispose();
+      throw new Error('The terminal was turned off');
+    }
     const child = spawn(helper, [String(size.rows), String(size.columns), ...plan.command], {
       cwd: plan.home,
       env: plan.env,
@@ -121,7 +171,8 @@ export function createShellShare(helper) {
     session.finished = closed
       .catch(() => [null])
       .then(async ([exitCode]) => {
-        await plan.dispose();
+        /* 清不掉不影响终端已经结束，留给下次启动。 */
+        await plan.dispose().catch(() => undefined);
         return session.ending ?? { exitCode };
       });
     await once(child, 'spawn');
@@ -144,7 +195,7 @@ export function createShellShare(helper) {
     active = session;
     try {
       const { child, control } = await launch(session, size);
-      void session.finished.finally(() => release(session));
+      void session.finished.then(() => release(session));
       if (session.ending) {
         session.end();
         throw new Error('The terminal was turned off');
