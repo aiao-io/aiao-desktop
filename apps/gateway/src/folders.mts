@@ -69,13 +69,14 @@ export function folderDesk(
       const { state, id } = found.get(folder.path) ?? {};
       return state === 'ready' && id ? [{ ...folder, id }] : [];
     });
+  const isUnusable = ({ path }: SharedFolder) => found.get(path)?.state !== 'ready';
 
   /** 整份名单，给终端划范围：现在用不了的也要在里面，否则里层只读的会落到外层的可读写。 */
-  const listed = () =>
-    list().map(folder => ({ ...folder, ...(found.get(folder.path)?.state !== 'ready' && { unusable: true }) }));
+  const listed = () => list().map(folder => ({ ...folder, ...(isUnusable(folder) && { unusable: true }) }));
 
+  /** 网络共享也一样：用不了的不给桌面，但要让网关知道它在哪里、能不能改。 */
   function apply() {
-    shared.set(usable());
+    shared.set(usable(), list().filter(isUnusable));
     changed();
   }
 

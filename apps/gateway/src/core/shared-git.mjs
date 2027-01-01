@@ -1,8 +1,8 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
-import { assertOwnConfig, guarded, prepareGit, readConfig, realOf, runGit } from './git-process.mjs';
-import { failure, inside } from './shared-folders.mjs';
+import { assertOwnConfig, guarded, prepareGit, readConfig, runGit } from './git-process.mjs';
+import { failure, inside, realOf } from './shared-folders.mjs';
 import { lockedName, maybeKeyFile, TEMPORARY } from './shared-names.mjs';
 
 const OUTPUT_LIMIT = 32 * 1024 * 1024;
@@ -189,18 +189,26 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     }
   }
 
+  /** 写操作都会改仓库里的 `.git`：仓库就在里层只读的共享里时，经外层也不能改。 */
+  async function assertWritable(directory) {
+    if (!(await folders.permissions()).writable(directory)) throw failure('read_only');
+  }
+
   /** 从这个文件夹往上找它所在的仓库。仓库在共享之外，或 `.git` 放在别处时，说明原因，不去碰它。 */
-  async function find(share, path, options) {
-    const { folder, absolute } = await files.directory(share, path, options);
+  async function find(share, path, { write = false } = {}) {
+    const { folder, absolute } = await files.directory(share, path, { write });
     for (let at = absolute; ; at = dirname(at)) {
       const gitDir = await metadataAt(at);
       if (gitDir === 'elsewhere' || (gitDir && !inside(at, folder.path))) throw failure('git_elsewhere');
       if (gitDir) {
         await assertWhole(gitDir);
+        if (write) await assertWritable(at);
         return { folder, share, absolute, root: at, gitDir, path: relative(folder.path, at).split(sep).join('/') };
       }
-      if (dirname(at) === at) return { folder, share, absolute, gitDir: null };
+      if (dirname(at) === at) break;
     }
+    if (write) await assertWritable(absolute);
+    return { folder, share, absolute, gitDir: null };
   }
 
   async function open(body, { write = false } = {}) {
@@ -439,6 +447,48 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
   const listed = paths => paths.map(path => `${path}\0`).join('');
   const change = (repo, args, input) => repo.read(args, { input, timeoutMs: WRITE_MS });
 
+  /**
+   * Git 会改到磁盘上的哪一处：已有的文件夹按磁盘上的写法；遇到链接就停下，Git 会换掉它，不跟过去。
+   * 一次核对可能有上万个文件，同一个文件夹只查一次。
+   */
+  function placesIn(root) {
+    const known = new Map();
+    async function resolve(path) {
+      const cut = path.lastIndexOf('/');
+      const parent = cut < 0 ? { place: root, directory: true } : await locate(path.slice(0, cut));
+      const place = join(parent.place, path.slice(cut + 1));
+      const info = parent.directory && (await lstat(place).catch(() => null));
+      return info?.isDirectory() ? { place: await realpath(place), directory: true } : { place };
+    }
+    function locate(path) {
+      if (!known.has(path)) known.set(path, resolve(path));
+      return known.get(path);
+    }
+    return locate;
+  }
+
+  /** 从仓库的根到这一处所在的文件夹，每一层都算。 */
+  function foldersAbove(place, root) {
+    const names = relative(root, dirname(place)).split(sep).filter(Boolean);
+    return [root, ...names.map((_, index) => join(root, ...names.slice(0, index + 1)))];
+  }
+
+  /**
+   * 接下来的改动不能落在里层只读的共享里。`deleted` 的要一直看到仓库的根：文件夹空了，Git 会一层层删上去。
+   * `whole` 表示名单说不全，仓库里只要有只读的共享就停下。
+   */
+  async function assertOutside({ root }, rows, { whole = false } = {}) {
+    const { writable, holds } = await folders.permissions();
+    if (!holds(root)) return;
+    if (whole) throw failure('read_only');
+    const locate = placesIn(root);
+    for (const { path, deleted } of rows) {
+      const { place } = await locate(path);
+      const touched = deleted ? foldersAbove(place, root) : [dirname(place)];
+      if (holds(place) || !touched.every(writable)) throw failure('read_only');
+    }
+  }
+
   async function stage(repo, body) {
     const { rows } = await chosen(repo, body.files, 'worktree');
     refuseBlocked(rows);
@@ -460,6 +510,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     refuseBlocked(rows);
     /* 无法恢复，所以内容必须还是用户看到的那一份。 */
     for (const { path, version } of rows) if (version !== versions.get(path)) throw failure('conflict');
+    await assertOutside(repo, rows);
     const tracked = rows.filter(({ worktree }) => worktree !== '?').map(({ path }) => path);
     if (tracked.length) await change(repo, ['restore', '--worktree', ...FROM_INPUT], listed(tracked));
     for (const { path, version, worktree } of rows)
@@ -477,12 +528,31 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     await change(repo, ['commit', ...flags], message);
   }
 
-  /** 换到另一次提交会改写哪些文件；其中有需要过滤程序的就停下，否则写出来的是没处理过的内容。 */
-  async function assertPlain(repo, target) {
+  /** 两次提交之间有差别的每一处，包括子模块：Git 会建出或删掉它的空文件夹，仓库里的设置也不能把它藏起来。 */
+  async function differences(repo, from, target) {
+    const flags = ['--raw', '-z', '--no-renames', '--no-ext-diff', '--ignore-submodules=dirty'];
+    const fields = (await repo.read(['diff', ...flags, from, target, '--'])).split('\0');
+    const rows = [];
+    for (let index = 0; index + 1 < fields.length; index += 2) {
+      const [before, after, , , state] = fields[index].slice(1).split(' ');
+      const file = [before, after].some(mode => !['000000', '160000'].includes(mode));
+      rows.push({ path: fields[index + 1], deleted: state === 'D', file });
+    }
+    return rows;
+  }
+
+  /**
+   * 换到另一次提交之前核对它会改写的文件。有需要过滤程序的就停下，否则写出来的是没处理过的内容；
+   * 会改到里层只读的共享时也停下。
+   */
+  async function assertReachable(repo, target) {
     const from = (await headOf(repo)) ?? (await repo.read(['hash-object', '-t', 'tree', '--stdin'])).trim();
-    const flags = ['--name-only', '-z', '--no-renames', '--no-ext-diff', '--ignore-submodules=all'];
-    const paths = (await repo.read(['diff', ...flags, from, target, '--'])).split('\0').filter(Boolean);
+    const rows = await differences(repo, from, target);
+    const paths = rows.filter(({ file }) => file).map(({ path }) => path);
     for (const tree of [undefined, target]) if ((await filtered(repo, paths, tree)).size) throw failure('filtered');
+    /* 只检出一部分文件的仓库，范围改过还没套用时，切换会连没有差别的文件一起增删。 */
+    const whole = !/^(?:false|no|off|0|)$/iu.test(repo.last('core.sparsecheckout') ?? '');
+    await assertOutside(repo, rows, { whole });
   }
 
   async function changeBranch(repo, { branch, create = false }) {
@@ -492,7 +562,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     const { code } = await repo.git(['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]);
     if (create && code === 0) throw failure('exists');
     if (!create && code !== 0) throw failure('missing');
-    if (!create) await assertPlain(repo, `refs/heads/${branch}`);
+    if (!create) await assertReachable(repo, `refs/heads/${branch}`);
     const flags = ['--quiet', '--no-guess', '--no-recurse-submodules', '--no-overwrite-ignore'];
     await change(repo, ['switch', ...flags, ...(create ? ['--create'] : []), branch]);
   }
@@ -530,7 +600,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     if (!behind) return;
     if (ahead) throw failure('diverged');
     const target = (await repo.read(['rev-parse', '--verify', '--quiet', '@{upstream}^{commit}'])).trim();
-    await assertPlain(repo, target);
+    await assertReachable(repo, target);
     if (options.signal.aborted) throw failure('cancelled');
     const flags = ['--ff-only', '--quiet', '--no-stat', '--no-autostash', '--no-verify', '--no-overwrite-ignore'];
     await change(repo, ['merge', ...flags, target]);

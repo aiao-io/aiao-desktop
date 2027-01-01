@@ -292,6 +292,53 @@ test('密钥文件、.git、指向外面的链接和越界路径读不到，其�
   assert.equal(await readFile(join(site, '.env'), 'utf8'), 'secret');
 });
 
+test('里层只读的共享经外层也不能上锁、保存、新建、改名、复制或删除，里层可读写的照常', async t => {
+  const { call, lock, disk, site, shares, folders, gateway } = await start(t);
+  for (const path of ['fixed/open', 'box/inner']) await mkdir(join(site, path), { recursive: true });
+  for (const path of ['fixed/a.txt', 'fixed/open/b.txt', 'box/inner/c.txt']) await writeFile(join(site, path), path);
+  await symlink('fixed/a.txt', join(site, 'link.txt'));
+  const inner = async (path, writable) => ({ ...(await inspectFolder(join(site, path))), writable });
+  folders.set([
+    ...shares,
+    await inner('fixed', false),
+    await inner('box/inner', false),
+    await inner('fixed/open', true)
+  ]);
+  const to = (path, more) => ({ headers: { destination: url(gateway, path), ...more } });
+  const tag = (await call('GET', 'fixed/a.txt')).headers.etag;
+  for (const path of ['fixed/a.txt', 'link.txt', 'box/inner/c.txt', 'fixed/new.txt'])
+    assert.equal((await lock(path)).status, 403, path);
+  for (const [method, path, options] of [
+    ['PUT', 'fixed/a.txt', { headers: { 'if-match': tag }, body: 'x' }],
+    ['PUT', 'link.txt', { headers: { 'if-match': tag }, body: 'x' }],
+    ['PUT', 'fixed/new.txt', { body: 'x' }],
+    ['MKCOL', 'fixed/new'],
+    ['DELETE', 'fixed/a.txt'],
+    ['DELETE', 'fixed'],
+    ['DELETE', 'fixed/open'],
+    ['DELETE', 'box'],
+    ['MOVE', 'fixed/a.txt', to('a.txt')],
+    ['MOVE', 'fixed', to('other')],
+    ['MOVE', 'box', to('other')],
+    ['MOVE', 'README.md', to('fixed/README.md')],
+    ['MOVE', 'README.md', to('fixed/a.txt')],
+    ['COPY', 'README.md', to('fixed/README.md')],
+    ['COPY', 'fixed/a.txt', to('a.txt')],
+    ['COPY', 'fixed', to('other')],
+    ['COPY', 'fixed', to('other', { depth: '0' })]
+  ])
+    assert.equal((await call(method, path, options)).status, 403, `${method} ${path}`);
+  assert.deepEqual((await readdir(site)).sort(), ['README.md', 'box', 'fixed', 'link.txt', 'src']);
+  assert.deepEqual((await readdir(join(site, 'fixed'))).sort(), ['a.txt', 'open']);
+  assert.deepEqual([await disk('fixed/a.txt'), await disk('box/inner/c.txt')], ['fixed/a.txt', 'box/inner/c.txt']);
+
+  const held = await lock('fixed/open/b.txt');
+  assert.equal((await call('PUT', 'fixed/open/b.txt', { headers: held.condition, body: 'saved' })).status, 204);
+  assert.equal(await disk('fixed/open/b.txt'), 'saved');
+  assert.equal((await call('PUT', 'box/new.txt', { body: 'beside' })).status, 201);
+  assert.equal((await call('MOVE', 'link.txt', to('box/link.txt'))).status, 201);
+});
+
 test('像访达那样新建、上锁、保存和解锁；权限位和另一处硬链接不受影响', async t => {
   const { call, lock, disk, site } = await start(t);
   assert.equal((await call('PUT', 'new.txt', { body: '' })).status, 201);

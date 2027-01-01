@@ -116,6 +116,7 @@ cat "$BODY"
 - 移动、复制和删除文件必须带 `version`；文件夹不用带。
 - 任何操作都不覆盖同名条目。
 - 含有锁定内容的文件夹（例如带 `.git` 的项目）不能删除或复制，可以改名和移动。
+- 一个共享里面可以还有另一个共享，能不能改以最里面的为准，按真实路径算，和从哪个共享进去、路径怎么写无关。落在只读共享里的写入、新建、改名、移动、删除和复制（来源或目标）返回 `read_only`，移动或删除装着它的上级文件夹也一样。`GET shares` 里外层的 `writable` 仍是 `true`。
 
 ## 7. 错误
 
@@ -125,7 +126,7 @@ cat "$BODY"
 | ------ | --------------------------------------------------------- | ------------------------------------------------- |
 | 400    | `invalid`、`not_directory`、`is_directory`、`unsupported` | 参数不对，路径越界，或该用文件夹的地方给了文件    |
 | 401    | `unauthorized`                                            | 凭据无效、过期或已撤销，要重新配对                |
-| 403    | `read_only`、`locked`、`outside`、`special`、`permission` | 共享只读，内容锁定，指向共享之外，或系统没给权限  |
+| 403    | `read_only`、`locked`、`outside`、`special`、`permission` | 只读，内容锁定，指向共享之外，或系统没给权限      |
 | 403    | 没有响应体                                                | `Origin` 不对                                     |
 | 404    | `missing`                                                 | 共享或文件不在了                                  |
 | 404    | `unsupported_version`、`unsupported`                      | 网关没有这个版本或接口；`versions` 列出支持的版本 |
@@ -168,6 +169,7 @@ cat "$BODY"
 | `push`       | `branch`，当前分支                                | 推送当前分支，第一次推送时登记对应的远端分支；不提供强制推送                                          |
 
 - `init` 和会改动仓库的操作都返回新的 `status`。只读共享只能用 `repository`、`status`、`diff`、`log` 和 `branches`。
+- 仓库里有另一个只读共享时，会改到它的 `discard`、`switch` 和 `pull` 返回 `read_only`，一个文件都不改；`pull` 这时已经抓取完。仓库开着 sparse checkout 时，`switch` 和 `pull` 一律这样返回，新建分支除外。仓库就在只读共享里时，从外层进去也只能看。
 - 文件路径相对仓库，不是相对共享。`index` 是已暂存的部分，`worktree` 是没暂存的部分，字母与 `git status` 相同，`.` 表示没有改动，`?` 表示新文件。
 - `status` 最多列 5,000 个文件，`total` 是总数。`stage` 等一次最多 2,000 个文件。`patch` 最大 2 MiB。
 - 带 `blocked` 的文件不能查看差异、暂存或放弃：`locked` 是凭据文件，`filtered` 要经过 Git LFS 这类过滤程序，`repository` 里面是另一个仓库。

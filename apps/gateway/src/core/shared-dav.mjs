@@ -406,8 +406,10 @@ export function sharedDav({ folders, files }) {
     if (extra(at.path) || extra(to.path)) throw failure('locked');
     const from = await existing(at);
     if (await find(to)) throw failure('conflict');
-    if (from.kind === 'directory' && req.headers.depth === '0') await inParent(files.makeDirectory(at.share, to.path));
-    else await inParent(files.copy(at.share, at.path, from.version, to.path, signal));
+    if (from.kind === 'directory' && req.headers.depth === '0') {
+      await files.assertWritable(at.share, at.path);
+      await inParent(files.makeDirectory(at.share, to.path));
+    } else await inParent(files.copy(at.share, at.path, from.version, to.path, signal));
     return { status: 201 };
   }
 
@@ -426,6 +428,7 @@ export function sharedDav({ folders, files }) {
     let entry = await find(at);
     if (entry && !extra(at.path)) {
       if (entry.kind === 'directory' || entry.blocked) throw failure(entry.blocked ?? 'locked');
+      await files.assertWritable(at.share, at.path);
       /* 上次读到的已经不是现在这一版：先让它读到新的，不能拿旧内容覆盖。 */
       if (outdated(req, at, entry)) throw failure('conflict');
     }

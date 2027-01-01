@@ -1,6 +1,6 @@
 ---
 title: ADESK-US-223 验收台账
-date: 2026-12-30
+date: 2027-01-01
 status: In Progress
 related: [ADESK-US-223]
 ---
@@ -105,3 +105,19 @@ AC#12 的预算是 2 秒，不需要调整。
 实测前发现「下载文件」对远程文件只支持到 64 MiB，已改为边收边写进浏览器的文件存储。取消和断线后重试由 [remote-folders.spec.mjs](../../scripts/gateway-browser/remote-folders.spec.mjs) 的「大文件显示进度并能取消」覆盖。
 
 拷贝进桌面自己的磁盘不同：桌面磁盘一次最多导入 256 MiB，超过时说明原因。
+
+## 2027-01-01 共享里另有共享（AC#20）
+
+提交 `73a2501`。环境：Apple M1 Max，macOS 27.2.1，Node 26.13.1，Git 2.54.0（Apple Git-157），内置 APFS 磁盘，不区分大小写。都在真实的临时文件夹和仓库上跑；拿掉对应的实现，新用例都会失败。
+
+命令：`pnpm nx run aiao-desktop:gateway-test` 和 `pnpm nx run aiao-desktop-gateway:test`。
+
+| 范围             | 证据                                                                                                                                                                                                     |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 文件接口         | [shared-files.spec.mjs](../../apps/gateway/src/core/shared-files.spec.mjs)：从外层上传、改写、新建、改名、移动、复制、删除都按「只读」拒绝，内容和权限不变；外层其余部分照常；外层只读时不放宽           |
+| 真实位置         | 同上：换大小写、经链接，按磁盘上的位置判断；上传途中里层改成只读，换上去之前拒绝；里层暂时用不了时仍按它自己的权限                                                                                       |
+| Finder「网络」   | [shared-dav.spec.mjs](../../apps/gateway/src/core/shared-dav.spec.mjs)：上锁、保存、新建、改名、复制、删除；里层可读写的照常                                                                             |
+| Git              | [shared-git.spec.mjs](../../apps/gateway/src/core/shared-git.spec.mjs)：放弃改动、切换分支、拉取会改到只读的共享时停下，仓库和文件都不变；改不到的照常。仓库就在只读的共享里时只能看，也不能在里面初始化 |
+| 安装版的服务进程 | [native.spec.mjs](../../apps/gateway/test/native.spec.mjs)：权限由 Mica 的清单传到网关；里层的文件夹不在原处时，原来的位置也改不了                                                                       |
+
+没有验证的：真实 Finder 挂载后的操作，两台电脑之间。不在承诺里的：本人给里层只读的文件夹或它的上级换名字、换位置后，要重新添加才继续受保护，[说明书](../../apps/gateway/README.md#如何共享文件夹)里已写明。
