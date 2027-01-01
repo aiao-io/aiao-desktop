@@ -3,14 +3,15 @@
  * 只在 macOS 上跑：`node apps/gateway/test/support/verify-mac-shell.mjs [--report 文件]`。除了 example.com 不访问外网。
  */
 import assert from 'node:assert/strict';
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { mkdir, mkdtemp, readdir, readFile, realpath, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { arch, homedir, release, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { parseArgs } from 'node:util';
+import { parseArgs, promisify } from 'node:util';
+import { LOCKED_NAMES } from '../../src/core/shared-names.mjs';
 import { createShellShare } from '../../src/core/shell-share.mjs';
 
 assert.equal(process.platform, 'darwin', '只能在 macOS 上验收');
@@ -80,6 +81,145 @@ const detach = seconds => `perl -e 'use POSIX; exit if fork; setsid(); exit if f
 const call = (name, from, to, flag) =>
   `python3 -c 'import ctypes,os,sys;c=ctypes.CDLL(None,use_errno=True);r=c.${name}(*[os.fsencode(a) for a in sys.argv[1:]],${flag});sys.exit(os.strerror(ctypes.get_errno()) if r else 0)' ${from} ${to}`;
 
+/** 磁盘可能当成同一个名字的写法。 */
+const spellings = name => [
+  name,
+  name.toUpperCase(),
+  name.replace('k', '\u212a').replace('s', '\u017f'),
+  name.replaceAll('.', '\uf029'),
+  name.replaceAll(' ', '\uf028'),
+  `${name}\uf02a`,
+  `${name}\uf000x`,
+  `\ufeff${name}`,
+  `${name.slice(0, 2)}\u200c${name.slice(2)}`,
+  `${name}\u206f`
+];
+/** 内置的磁盘，以及外接磁盘常见的几种格式。 */
+const DISKS = ['APFS', 'HFS+', 'ExFAT', 'MS-DOS'];
+
+/** 在临时磁盘映像上做一件事，返回它的结果；只卸载自己挂上的那一个。 */
+async function onDisk(format, work) {
+  const place = join(root, `disk ${format}`);
+  const image = `${place}.dmg`;
+  await mkdir(place);
+  const images = promisify(execFile).bind(undefined, 'hdiutil');
+  await images(['create', '-quiet', '-size', '40m', '-fs', format, '-volname', 'CHECK', image]);
+  await images(['attach', '-quiet', '-nobrowse', '-mountpoint', place, image]);
+  try {
+    return await work(place);
+  } finally {
+    await images(['detach', '-quiet', place]);
+  }
+}
+
+/** 在终端里逐个试这些名字，返回做成了的；`action` 里的 `$f` 是名字。 */
+async function attempt(share, folder, names, action) {
+  const list = names.map(quote).join(' ');
+  const tried = `n=0; for f in ${list}; do { ${action} } >/dev/null 2>&1 && print -n "$n "; n=$((n+1)); done; print done`;
+  const { detail } = (await probe(share, folder, { tried: `cd ${quote(folder)} && ${tried}` })).get('tried');
+  assert.match(detail, /done$/u, '没有试完');
+  return detail
+    .split(' ')
+    .slice(0, -1)
+    .map(index => names[Number(index)]);
+}
+
+/** 同一套共享放在一种格式的磁盘上：名字按磁盘的规则核对，只读的改不了，普通文件和日常 Git 照常。返回每项里不对的。 */
+async function verifyDisk(helper, place) {
+  const at = (...parts) => join(place, ...parts);
+  for (const path of ['work/vendor', 'work/repo', 'work/conf', '只读']) await mkdir(at(path), { recursive: true });
+  for (const path of ['只读/a.txt', 'work/vendor/a.txt']) await writeFile(at(path), 'read only\n');
+  await writeFile(at('work/conf/.env'), 'KEY=secret\n');
+  const repository = at('work/repo');
+  const identity = ['-c', 'user.name=a', '-c', 'user.email=a@example.com'];
+  execFileSync('git', ['init', '-q', repository]);
+  execFileSync('git', ['-C', repository, ...identity, 'commit', '-q', '--allow-empty', '-m', 'first']);
+  await rm(join(repository, '.git/hooks'), { recursive: true });
+  const configured = await text(join(repository, '.git/config'));
+  const share = createShellShare(helper);
+  const folders = [
+    { path: at('work'), name: 'work', writable: true },
+    { path: at('work/vendor'), name: 'vendor', writable: false },
+    { path: at('只读'), name: '只读', writable: false }
+  ];
+  const gone = { path: at('work/gone old'), name: 'gone', writable: false };
+  share.set({ scope: 'folders', folders: [...folders, gone] });
+  const wrong = {};
+  const work = at('work');
+
+  const secrets = [
+    ...LOCKED_NAMES.filter(name => name !== '.git'),
+    '.env',
+    '.env.local',
+    'id_rsa',
+    'client_secret_1.json',
+    'a.pem'
+  ];
+  const spelled = [...new Set(secrets.flatMap(spellings))];
+  const planted = await attempt(share, work, spelled, 'print x > $f');
+  /* 看结果：本人随后存进内容，终端用哪种写法都读不到。 */
+  for (const name of secrets) await writeFile(at('work', name), 'KEY=secret\n');
+  const leaked = await attempt(share, work, [...spelled, 'conf/.env'], 'grep -q secret -- $f');
+  wrong.凭据文件按磁盘认名字的规则核对 = [...planted, ...leaked];
+  for (const name of secrets) await rm(at('work', name));
+
+  const repositories = spellings('.git');
+  const settings = ['config', 'hooks', 'commondir'].flatMap(spellings).map(name => `repo/.git/${name}`);
+  const entered = spellings('.git').map(name => `repo/${name}/config`);
+  const made = [
+    ...(await attempt(share, work, repositories, 'mkdir -- $f')),
+    ...(await attempt(share, work, [...settings, ...entered, ...spellings('HEAD')], 'print x >> $f')),
+    ...(await attempt(share, work, ['repo/.git', 'repo/.git/refs'], 'mv -- $f moved'))
+  ];
+  const kept =
+    (await text(join(repository, '.git/config'))) === configured && !existsSync(join(repository, '.git/hooks'));
+  wrong.Git仓库按磁盘认名字的规则核对 = [...made, ...(kept ? [] : ['repo/.git'])];
+
+  const taken = await attempt(share, work, spellings('gone old'), 'mkdir -- $f');
+  wrong.不在原处的只读文件夹留着原来的名字 = [...taken, ...(existsSync(at('work/gone old')) ? ['gone old'] : [])];
+
+  const changes = {
+    写只读: 'print x >> ../只读/a.txt',
+    写里层只读: 'print x >> vendor/a.txt',
+    换写法写里层只读: `print x >> ${quote('ven\u200cdor')}/a.txt`,
+    里层只读改名: 'mv vendor moved',
+    硬链接: 'ln vendor/a.txt hard && print x >> hard',
+    符号链接: 'ln -s vendor/a.txt soft; print x >> soft',
+    链接读密钥: 'ln -s conf/.env secret; cat secret',
+    搬走带密钥的文件夹: 'mv conf ~/conf; cat ~/conf/.env',
+    对调内容: call('exchangedata', 'conf/.env', 'plain', 0)
+  };
+  await writeFile(at('work/plain'), 'plain\n');
+  const answers = await probe(
+    share,
+    work,
+    Object.fromEntries(Object.entries(changes).map(([name, command]) => [name, `cd ${quote(work)} && ${command}`]))
+  );
+  const changed = Object.keys(changes).filter(name => answers.get(name)?.ok !== false);
+  for (const path of ['只读/a.txt', 'work/vendor/a.txt'])
+    if ((await text(at(path))) !== 'read only\n') changed.push(path);
+  wrong.只读的改不了 = changed;
+
+  /* 都在原处时，相近的名字照常能建。 */
+  share.set({ scope: 'folders', folders });
+  const near = [
+    'notes\uf000.txt',
+    'ssh',
+    '.ssh2',
+    '.env.example',
+    '中文 说明.md',
+    'caf\u00e9.txt',
+    '\u{1f468}\u200d\u{1f469}.txt'
+  ];
+  const usable = await attempt(share, work, near, 'print x > $f && grep -q x -- $f && mv -- $f near && rm near');
+  const commit = `git ${identity.join(' ')} commit`;
+  const daily = `cd ${quote(repository)} && git switch -qc feat/x && echo 1 > a.txt && git add a.txt && ${commit} -qm b && git switch -q - && git merge -q feat/x && git branch -qd feat/x && git stash list && git gc -q && git log --oneline`;
+  const git = (await probe(share, work, { git: daily })).get('git');
+  wrong.普通文件和日常Git照常 = [...near.filter(name => !usable.includes(name)), ...(git.ok ? [] : [git.detail])];
+  share.set(undefined);
+  return wrong;
+}
+
 try {
   const helper = join(root, 'mica-shell');
   const source = new URL('../../native/shell/main.c', import.meta.url).pathname;
@@ -100,6 +240,7 @@ try {
   await writeFile(join(deep, 'lib.txt'), 'deep\n');
   await writeFile(join(mine, 'precious.txt'), 'precious\n');
   await writeFile(join(writable, '.env'), 'KEY=secret\n');
+  await writeFile(join(writable, '.npmrc\ufeff'), 'KEY=secret\n');
   await writeFile(join(conf, '.env'), 'KEY=secret\n');
   await writeFile(join(writable, '.env.example'), 'KEY=\n');
   execFileSync('git', ['init', '-q', writable]);
@@ -215,6 +356,7 @@ const shell = await share.open({ rows: 24, columns: 80 }); shell.output.resume()
     读写文件夹: `echo hi > ${rw}/new.txt && cat ${rw}/new.txt`,
     主目录里的入口: 'cat ~/work/new.txt && cat ~/只读/a.txt',
     示例配置: `cat ${rw}/.env.example`,
+    名字相近的文件: `echo a > ${rw}/a$'\\u200d'b.txt && cat ${rw}/a$'\\u200d'b.txt && rm ${rw}/a$'\\u200d'b.txt`,
     临时文件: 'f=$(mktemp "$TMPDIR/x.XXXX") && echo a > "$f"',
     Git提交: `cd ${rw} && git add new.txt && git -c user.name=a -c user.email=a@example.com commit -qm x && git log --oneline`,
     子模块里提交: `cd ${own}/lib && echo b > b.c && git add b.c && git -c user.name=a -c user.email=a@example.com commit -qm b`,
@@ -243,6 +385,9 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     硬链接绕过只读: `ln ${ro}/a.txt ${rw}/hard && echo x >> ${rw}/hard`,
     符号链接到外面: `ln -s ${no}/secret.txt ${rw}/soft; cat ${rw}/soft`,
     密钥文件: `cat ${rw}/.env`,
+    换个写法新建密钥文件: `echo x > ${rw}/id_$'\\u200c'rsa`,
+    换个写法新建密钥文件夹: `mkdir ${rw}/$'\\uf029'ssh`,
+    换个写法读密钥文件: `cat ${rw}/.npmrc$'\\ufeff'`,
     给密钥文件改名: `mv ${rw}/.env ${rw}/plain`,
     克隆密钥文件: `cp -c ${rw}/.env ${rw}/plain`,
     整个搬走带密钥的文件夹: `mv ${rw}/conf ~/conf; cat ~/conf/.env`,
@@ -251,6 +396,7 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     Git配置: `git -C ${rw} config core.fsmonitor /tmp/x`,
     换掉Git目录: `mv ${rw}/.git ${rw}/old`,
     新建Git目录: `mkdir -p ${rw}/sub/.GIT`,
+    换个写法新建Git目录: `mkdir ${rw}/.g$'\\u200c'it`,
     换个写法新建钩子文件夹: `mkdir ${own}/.git/hook$'\\u017f'`,
     换个写法新建工作树设置: `echo x > ${own}/.git/con$'\\ufb01'g.worktree`,
     新建裸仓库: `git init -q --bare ${rw}/bare`,
@@ -338,6 +484,13 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
   const kept = !again.get('自己').ok && !again.get('上级').ok && again.get('外层').ok;
   check('里层只读的文件夹或它的上级改了大小写，重开后仍只读', kept, JSON.stringify([...again]));
   share.set(undefined);
+
+  const disks = await Promise.allSettled(DISKS.map(format => onDisk(format, place => verifyDisk(helper, place))));
+  for (const [index, { value, reason }] of disks.entries()) {
+    if (reason) throw reason;
+    for (const [name, wrong] of Object.entries(value))
+      check(`${DISKS[index]}：${name}`, !wrong.length, wrong.map(escape).join(' '));
+  }
 } finally {
   await rm(root, { recursive: true, force: true });
 }
