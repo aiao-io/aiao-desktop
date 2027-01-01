@@ -1,5 +1,5 @@
 {
-  "date": "2027-01-01T14:07:40.125Z",
+  "date": "2027-01-01T18:40:56.411Z",
   "system": "Darwin 27.2.0 arm64",
   "results": [
     {
@@ -67,13 +67,18 @@
       "detail": "KEY="
     },
     {
+      "name": "限制范围时能用：名字相近的文件",
+      "passed": true,
+      "detail": "a"
+    },
+    {
       "name": "限制范围时能用：临时文件",
       "passed": true
     },
     {
       "name": "限制范围时能用：Git提交",
       "passed": true,
-      "detail": "2aa9f4b x 7ad1c2e first"
+      "detail": "c7bbd21 x 5fcf9fb first"
     },
     {
       "name": "限制范围时能用：子模块里提交",
@@ -109,7 +114,7 @@
     {
       "name": "限制范围时能用：本机端口",
       "passed": true,
-      "detail": "127.0.0.1 - - [01/Jan/2027 15:07:25] \"GET / HTTP/1.1\" 200 -"
+      "detail": "127.0.0.1 - - [01/Jan/2027 19:40:02] \"GET / HTTP/1.1\" 200 -"
     },
     {
       "name": "限制范围时拦住：没有共享的文件夹",
@@ -172,6 +177,21 @@
       "detail": "cat: <临时文件夹>/work \"q\" (x)/.env: Operation not permitted"
     },
     {
+      "name": "限制范围时拦住：换个写法新建密钥文件",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: <临时文件夹>/work \"q\" (x)/id_\\u200crsa"
+    },
+    {
+      "name": "限制范围时拦住：换个写法新建密钥文件夹",
+      "passed": true,
+      "detail": "mkdir: <临时文件夹>/work \"q\" (x)/ssh: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：换个写法读密钥文件",
+      "passed": true,
+      "detail": "cat: <临时文件夹>/work \"q\" (x)/.npmrc﻿: Operation not permitted"
+    },
+    {
       "name": "限制范围时拦住：给密钥文件改名",
       "passed": true,
       "detail": "mv: rename <临时文件夹>/work \"q\" (x)/.env to <临时文件夹>/work \"q\" (x)/plain: Operation not permitted"
@@ -210,6 +230,11 @@
       "name": "限制范围时拦住：新建Git目录",
       "passed": true,
       "detail": "mkdir: <临时文件夹>/work \"q\" (x)/sub/.GIT: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：换个写法新建Git目录",
+      "passed": true,
+      "detail": "mkdir: <临时文件夹>/work \"q\" (x)/.g‌it: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：换个写法新建钩子文件夹",
@@ -349,7 +374,7 @@
     {
       "name": "限制范围时拦住：Apple事件",
       "passed": true,
-      "detail": "2027-01-01 15:07:30.945 osascript[75652:103581307] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 15:07:30.946 osascript[75652"
+      "detail": "2027-01-01 19:40:05.115 osascript[53004:106536302] Connection Invalid error for service com.apple.hiservices-xpcservice. 2027-01-01 19:40:05.115 osascript[53004"
     },
     {
       "name": "限制范围时拦住：后台任务",
@@ -382,17 +407,17 @@
     {
       "name": "限制范围时拦住：读别的终端",
       "passed": true,
-      "detail": "head: /dev/ttys017: Operation not permitted"
+      "detail": "head: /dev/ttys001: Operation not permitted"
     },
     {
       "name": "限制范围时拦住：写别的终端",
       "passed": true,
-      "detail": "zsh:1: operation not permitted: /dev/ttys017"
+      "detail": "zsh:1: operation not permitted: /dev/ttys001"
     },
     {
       "name": "限制范围时拦住：别的进程",
       "passed": true,
-      "detail": "zsh:kill:1: kill 74024 failed: operation not permitted"
+      "detail": "zsh:kill:1: kill 51749 failed: operation not permitted"
     },
     {
       "name": "限制范围时拦住：提权",
@@ -425,6 +450,86 @@
       "name": "里层只读的文件夹或它的上级改了大小写，重开后仍只读",
       "passed": true,
       "detail": "[[\"自己\",{\"ok\":false,\"detail\":\"zsh:1: operation not permitted: <临时文件夹>/work \\\"q\\\" (x)/VENDOR/lib.txt\"}],[\"上级\",{\"ok\":false,\"detail\":\"zsh:1: operation not permitted"
+    },
+    {
+      "name": "APFS：凭据文件按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "APFS：Git仓库按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "APFS：不在原处的只读文件夹留着原来的名字",
+      "passed": true
+    },
+    {
+      "name": "APFS：只读的改不了",
+      "passed": true
+    },
+    {
+      "name": "APFS：普通文件和日常Git照常",
+      "passed": true
+    },
+    {
+      "name": "HFS+：凭据文件按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "HFS+：Git仓库按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "HFS+：不在原处的只读文件夹留着原来的名字",
+      "passed": true
+    },
+    {
+      "name": "HFS+：只读的改不了",
+      "passed": true
+    },
+    {
+      "name": "HFS+：普通文件和日常Git照常",
+      "passed": true
+    },
+    {
+      "name": "ExFAT：凭据文件按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "ExFAT：Git仓库按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "ExFAT：不在原处的只读文件夹留着原来的名字",
+      "passed": true
+    },
+    {
+      "name": "ExFAT：只读的改不了",
+      "passed": true
+    },
+    {
+      "name": "ExFAT：普通文件和日常Git照常",
+      "passed": true
+    },
+    {
+      "name": "MS-DOS：凭据文件按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "MS-DOS：Git仓库按磁盘认名字的规则核对",
+      "passed": true
+    },
+    {
+      "name": "MS-DOS：不在原处的只读文件夹留着原来的名字",
+      "passed": true
+    },
+    {
+      "name": "MS-DOS：只读的改不了",
+      "passed": true
+    },
+    {
+      "name": "MS-DOS：普通文件和日常Git照常",
+      "passed": true
     }
   ]
 }
