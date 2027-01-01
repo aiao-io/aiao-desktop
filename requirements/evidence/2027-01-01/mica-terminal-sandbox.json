@@ -1,0 +1,215 @@
+{
+  "date": "2027-01-01T09:03:17.329Z",
+  "system": "Darwin 27.2.0 arm64",
+  "results": [
+    {
+      "name": "伪终端：改大小、中文、Ctrl+C 和退出码",
+      "passed": true,
+      "detail": "1b[0m\\u001b[27m\\u001b[24m\\u001b[J\\u001b[01;32m➜  \\u001b[36m~\\u001b[00m \\u001b[K\\u001b[?1h\\u001b=\\u001b[?2004h(\\b(nohup sleep 920463 >/dev/null 2>&1 &); sleep 0.3; exit 7\\u001b[?1l\\u001b>\\u001b[?2004l\\n\\u001b]2;( nohup sleep 920463 > /dev/null 2>&1 &; ); sleep 0.3; exit 7\\u0007\\u001b]1;(nohup\\u0007\"}"
+    },
+    {
+      "name": "终端退出后，留在后台的进程一起结束",
+      "passed": true
+    },
+    {
+      "name": "整台 Mac：用本人的个人文件夹",
+      "passed": true
+    },
+    {
+      "name": "本人关闭时，正在运行的命令当场结束",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：用户名",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：读只读文件夹",
+      "passed": true,
+      "detail": "read only"
+    },
+    {
+      "name": "限制范围时能用：读写文件夹",
+      "passed": true,
+      "detail": "hi"
+    },
+    {
+      "name": "限制范围时能用：主目录里的入口",
+      "passed": true,
+      "detail": "hi read only"
+    },
+    {
+      "name": "限制范围时能用：示例配置",
+      "passed": true,
+      "detail": "KEY="
+    },
+    {
+      "name": "限制范围时能用：临时文件",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：Git提交",
+      "passed": true,
+      "detail": "18357e4 x"
+    },
+    {
+      "name": "限制范围时能用：Python",
+      "passed": true,
+      "detail": "1"
+    },
+    {
+      "name": "限制范围时能用：编译",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：HTTPS",
+      "passed": true
+    },
+    {
+      "name": "限制范围时能用：本机端口",
+      "passed": true,
+      "detail": "127.0.0.1 - - [01/Jan/2027 10:03:15] \"GET / HTTP/1.1\" 200 -"
+    },
+    {
+      "name": "限制范围时拦住：没有共享的文件夹",
+      "passed": true,
+      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+    },
+    {
+      "name": "限制范围时拦住：个人文件夹",
+      "passed": true,
+      "detail": "ls: ~: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：SSH密钥",
+      "passed": true,
+      "detail": "ls: ~/.ssh: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：写只读文件夹",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+    },
+    {
+      "name": "限制范围时拦住：写里层只读文件夹",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+    },
+    {
+      "name": "限制范围时拦住：挪走里层只读文件夹",
+      "passed": true,
+      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+    },
+    {
+      "name": "限制范围时拦住：硬链接绕过只读",
+      "passed": true,
+      "detail": "ln: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-25"
+    },
+    {
+      "name": "限制范围时拦住：符号链接到外面",
+      "passed": true,
+      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+    },
+    {
+      "name": "限制范围时拦住：密钥文件",
+      "passed": true,
+      "detail": "cat: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-2"
+    },
+    {
+      "name": "限制范围时拦住：给密钥文件改名",
+      "passed": true,
+      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+    },
+    {
+      "name": "限制范围时拦住：克隆密钥文件",
+      "passed": true,
+      "detail": "cp: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check-25"
+    },
+    {
+      "name": "限制范围时拦住：Git钩子",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc"
+    },
+    {
+      "name": "限制范围时拦住：Git配置",
+      "passed": true,
+      "detail": "error: could not write config file .git/config: Operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：换掉Git目录",
+      "passed": true,
+      "detail": "mv: rename /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-c"
+    },
+    {
+      "name": "限制范围时拦住：新建Git目录",
+      "passed": true,
+      "detail": "mkdir: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check"
+    },
+    {
+      "name": "限制范围时拦住：删掉共享的文件夹",
+      "passed": true,
+      "detail": "rmdir: /private/var/folders/1j/nv5l97wn6pd3c4dqgtn2ypxc0000gn/T/mica-shell-check"
+    },
+    {
+      "name": "限制范围时拦住：打开应用",
+      "passed": true,
+      "detail": "Unable to find application named 'Calculator'"
+    },
+    {
+      "name": "限制范围时拦住：Apple事件",
+      "passed": true,
+      "detail": "2027-01-01 10:03:16.778 osascript[21105:99245192] Connection Invalid error for s"
+    },
+    {
+      "name": "限制范围时拦住：后台任务",
+      "passed": true
+    },
+    {
+      "name": "限制范围时拦住：定时任务",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: crontab"
+    },
+    {
+      "name": "限制范围时拦住：Docker",
+      "passed": true,
+      "detail": "curl: (7) Failed to connect to localhost port 80 after 0 ms: Couldn't connect to"
+    },
+    {
+      "name": "限制范围时拦住：剪贴板",
+      "passed": true
+    },
+    {
+      "name": "限制范围时拦住：钥匙串",
+      "passed": true,
+      "detail": "security: SecKeychainCopySearchList: One or more parameters passed to a function"
+    },
+    {
+      "name": "限制范围时拦住：截屏",
+      "passed": true,
+      "detail": "could not create image from display"
+    },
+    {
+      "name": "限制范围时拦住：别的终端",
+      "passed": true
+    },
+    {
+      "name": "限制范围时拦住：别的进程",
+      "passed": true,
+      "detail": "zsh:kill:1: kill 20463 failed: operation not permitted"
+    },
+    {
+      "name": "限制范围时拦住：提权",
+      "passed": true,
+      "detail": "zsh:1: operation not permitted: sudo"
+    },
+    {
+      "name": "限制范围时拦住：外接磁盘",
+      "passed": true,
+      "detail": "ls: /Volumes: Operation not permitted"
+    },
+    {
+      "name": "只读的内容和 Git 钩子没有变",
+      "passed": true
+    }
+  ]
+}

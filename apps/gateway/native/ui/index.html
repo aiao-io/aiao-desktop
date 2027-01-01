@@ -18,6 +18,7 @@
         <ui-tabs-list aria-label="Mica 的页面">
           <ui-tabs-tab value="folders"><button tabindex="0" type="button">远程文件夹</button></ui-tabs-tab>
           <ui-tabs-tab value="windows"><button type="button">远程窗口</button></ui-tabs-tab>
+          <ui-tabs-tab value="terminal"><button type="button">远程终端</button></ui-tabs-tab>
           <ui-tabs-tab value="pairing"><button type="button">配对</button></ui-tabs-tab>
           <!-- coding -->
           <ui-tabs-tab value="coding"><button type="button">Claude 编码</button></ui-tabs-tab>
@@ -204,6 +205,73 @@
           </ui-collapsible>
         </ui-tabs-panel>
 
+        <ui-tabs-panel value="terminal">
+          <div class="title">
+            <div>
+              <h2>远程终端</h2>
+              <p>在网页桌面的终端里，对这台 Mac 运行命令。</p>
+            </div>
+            <ui-button id="terminal-on" disabled>
+              <button class="primary" aria-describedby="terminal-reach" tabindex="0" type="button">开启远程终端</button>
+            </ui-button>
+            <ui-button id="terminal-off" hidden>
+              <button class="danger" tabindex="0" type="button">关闭远程终端</button>
+            </ui-button>
+          </div>
+
+          <div class="card" id="terminal">
+            <div class="line">
+              <strong id="terminal-state" role="status">未开启</strong>
+            </div>
+            <p id="terminal-user" role="status"></p>
+            <div class="choices">
+              <div>
+                <span id="reach-label">对方可以用</span>
+                <ui-segmented-control id="terminal-scope" aria-labelledby="reach-label" default-value="folders">
+                  <ui-segmented-control-item tabindex="0" value="folders">共享的文件夹</ui-segmented-control-item>
+                  <ui-segmented-control-item value="mac">整台 Mac</ui-segmented-control-item>
+                </ui-segmented-control>
+              </div>
+            </div>
+            <div id="terminal-reach">
+              <p id="terminal-shared">
+                命令只能打开下面的文件夹，只读的不能改，密钥文件打不开。命令能上网，也能连接这台 Mac
+                上正在运行的其他服务。
+              </p>
+              <p id="terminal-mac" hidden>
+                对方能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，也能用 macOS 已经给 Mica 的授权。
+              </p>
+            </div>
+          </div>
+
+          <div id="terminal-files">
+            <div class="title small">
+              <h3 id="terminal-folders-title">终端里能用的文件夹</h3>
+              <ui-button id="terminal-edit">
+                <button class="link" aria-label="更改共享的文件夹" tabindex="0" type="button">更改</button>
+              </ui-button>
+            </div>
+            <ul class="card" id="terminal-folders" aria-labelledby="terminal-folders-title"></ul>
+            <p id="terminal-none">还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。</p>
+          </div>
+          <ui-collapsible>
+            <ui-collapsible-trigger>
+              <button aria-expanded="false" tabindex="0" type="button">开启后要注意什么？</button>
+            </ui-collapsible-trigger>
+            <ui-collapsible-panel hidden keep-mounted>
+              <p>
+                开关会记住：重新打开 Mica
+                后，配对过的桌面可以直接使用，不会每次都来问你。关闭、换成更小的范围、移除或改成只读正在用的文件夹，都会立即结束正在运行的命令。
+              </p>
+              <p>
+                只限共享的文件夹时，命令用的是临时的个人文件夹，关闭终端就清空；你的 Git 登录、SSH
+                密钥和命令行设置不在里面。共享文件夹里的 Git 设置和钩子不能改，也不能在里面新建仓库。
+              </p>
+              <p>对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。</p>
+            </ui-collapsible-panel>
+          </ui-collapsible>
+        </ui-tabs-panel>
+
         <ui-tabs-panel value="pairing">
           <div class="title">
             <div>
@@ -247,11 +315,12 @@
           <ol>
             <li data-lan="on" hidden>在另一台电脑上信任你选的证书，再用浏览器打开网页桌面。</li>
             <li data-lan="on" hidden>
-              第一次用时，先到桌面的「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」和「远程窗口」。
+              第一次用时，先到桌面的「设置 →
+              远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
             </li>
             <li data-lan="off">
               在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 →
-              远程目标」添加目标：填上面的连接地址，勾选「文件管理」和「远程窗口」。
+              远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
             </li>
             <li>从顶栏的「网关」进入配对。在「访达」的「网络」或「远程窗口」里也可以。</li>
             <li data-lan="off">选刚添加的目标，填入配对码，点「连接」。以后打开桌面就会自动连上。</li>
@@ -487,7 +556,7 @@
               </dl>
               <p>换了网络、地址或证书时，先关闭，改好再开启。</p>
             </div>
-            <p id="lan-restarts">开启和关闭都会重启服务，正在开启的远程窗口会关闭。</p>
+            <p id="lan-restarts">开启和关闭都会重启服务，正在开启的远程窗口和正在用的终端会关闭。</p>
             <p class="bad" id="lan-error" role="alert"></p>
             <div class="row">
               <ui-button id="lan-on" data-lan="off">
@@ -657,12 +726,28 @@
       </ui-dialog-content>
     </ui-dialog>
 
+    <ui-dialog id="terminal-allowing">
+      <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+      <ui-dialog-content class="dialog" hidden>
+        <ui-dialog-title>允许使用整台 Mac？</ui-dialog-title>
+        <ui-dialog-description>
+          已配对的桌面能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，包括密码和密钥，不会每次都来问你。只在配对的都是你自己的桌面时允许。
+        </ui-dialog-description>
+        <div class="row end">
+          <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>
+          <ui-button id="terminal-allow">
+            <button class="danger" tabindex="0" type="button">允许使用整台 Mac</button>
+          </ui-button>
+        </div>
+      </ui-dialog-content>
+    </ui-dialog>
+
     <ui-dialog id="replacing">
       <ui-dialog-backdrop hidden></ui-dialog-backdrop>
       <ui-dialog-content class="dialog" hidden>
         <ui-dialog-title>更换配对码</ui-dialog-title>
         <ui-dialog-description>
-          旧码立即失效，现在连接的桌面会断开，要用新码重新配对一次。正在开启的远程窗口也会关闭。
+          旧码立即失效，现在连接的桌面会断开，要用新码重新配对一次。正在开启的远程窗口和正在用的终端也会关闭。
         </ui-dialog-description>
         <form class="fields" id="replace-form" autocomplete="off" novalidate>
           <label for="custom">新的配对码</label>

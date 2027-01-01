@@ -14,6 +14,7 @@ export const en = {
   'Mica 的页面': 'Mica pages',
   远程文件夹: 'Remote Folders',
   远程窗口: 'Remote Window',
+  远程终端: 'Remote Terminal',
   配对: 'Pairing',
   设置: 'Settings',
   帮助: 'Help',
@@ -127,6 +128,37 @@ export const en = {
   '已更换密码。挂载着的磁盘要用新密码重新连接。': 'Password changed. Reconnect any mounted disk with the new password.',
   '已关闭挂载。挂载着的磁盘不能再用。': 'Turned off. Mounted disks no longer work.',
 
+  /* 远程终端 */
+  '在网页桌面的终端里，对这台 Mac 运行命令。': 'Run commands on this Mac from the terminal in the web desktop.',
+  开启远程终端: 'Turn On Remote Terminal',
+  关闭远程终端: 'Turn Off Remote Terminal',
+  '已开启 · 只限共享的文件夹': 'On · Shared Folders Only',
+  '已开启 · 整台 Mac': 'On · Whole Mac',
+  '{0} 正在使用终端。': '{0} is using the terminal.',
+  '现在没有人在使用。': 'No one is using it now.',
+  对方可以用: 'They can use',
+  '整台 Mac': 'Whole Mac',
+  '命令只能打开下面的文件夹，只读的不能改，密钥文件打不开。命令能上网，也能连接这台 Mac 上正在运行的其他服务。':
+    'Commands can open only the folders below. Read-only folders can’t be changed, and key files don’t open. Commands can use the internet and connect to other services running on this Mac.',
+  '对方能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，也能用 macOS 已经给 Mica 的授权。':
+    'They can run any command as if you opened a terminal yourself. They can read, change and delete all your files, and use any access macOS has given Mica.',
+  终端里能用的文件夹: 'Folders the terminal can use',
+  更改共享的文件夹: 'Edit shared folders',
+  '还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。':
+    'No shared folders yet, so the terminal can’t see your files. Add folders in Remote Folders, then choose Read Only or Read and Write.',
+  '开启后要注意什么？': 'What should I know before turning this on?',
+  '开关会记住：重新打开 Mica 后，配对过的桌面可以直接使用，不会每次都来问你。关闭、换成更小的范围、移除或改成只读正在用的文件夹，都会立即结束正在运行的命令。':
+    'Mica remembers this setting. After you reopen Mica, paired desktops can use the terminal without asking you each time. Running commands end right away if you turn this off, choose a smaller scope, or remove a folder in use or make it read-only.',
+  '只限共享的文件夹时，命令用的是临时的个人文件夹，关闭终端就清空；你的 Git 登录、SSH 密钥和命令行设置不在里面。共享文件夹里的 Git 设置和钩子不能改，也不能在里面新建仓库。':
+    'With shared folders only, commands use a temporary home folder that is erased when the terminal closes. Your Git sign-in, SSH keys and shell settings aren’t in it. Git settings and hooks in shared folders can’t be changed, and new repositories can’t be created there.',
+  '对方能修改的文件夹里，将来会运行的代码和脚本也可能被改掉。只在你信任已配对的桌面时开启。':
+    'In folders they can change, code and scripts that run later could also be altered. Turn this on only if you trust your paired desktops.',
+  '允许使用整台 Mac？': 'Allow use of the whole Mac?',
+  '已配对的桌面能像你本人打开终端一样运行任何命令，读取、修改和删除你的全部文件，包括密码和密钥，不会每次都来问你。只在配对的都是你自己的桌面时允许。':
+    'Paired desktops can run any command as if you opened a terminal yourself. They can read, change and delete all your files, including passwords and keys. Mica doesn’t ask you each time. Allow this only if all paired desktops are yours.',
+  '允许使用整台 Mac': 'Allow Whole Mac',
+  '已关闭远程终端。正在运行的命令已经结束。': 'Remote Terminal is off. Running commands have ended.',
+
   /* 远程窗口 */
   '在网页桌面里打开这台 Mac 上的应用。': 'Open apps on this Mac in the web desktop.',
   开启远程窗口: 'Turn On Remote Window',
@@ -215,12 +247,12 @@ export const en = {
   允许配对的桌面: 'Desktop allowed to pair',
   更改: 'Edit',
   怎样连接: 'How to connect',
-  '在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」和「远程窗口」。':
-    'Open the web desktop in a browser on this Mac. The first time, go to Settings → Remote targets and add a target: enter the connection address above and select Files and Remote windows.',
+  '在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。':
+    'Open the web desktop in a browser on this Mac. The first time, go to Settings → Remote targets and add a target: enter the connection address above and select Files, Remote windows and Terminal.',
   '在另一台电脑上信任你选的证书，再用浏览器打开网页桌面。':
     'On the other computer, trust the certificate you chose. Then open the web desktop in a browser.',
-  '第一次用时，先到桌面的「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」和「远程窗口」。':
-    'The first time, go to the desktop’s Settings → Remote targets and add a target: enter the connection address above and select Files and Remote windows.',
+  '第一次用时，先到桌面的「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。':
+    'The first time, go to the desktop’s Settings → Remote targets and add a target: enter the connection address above and select Files, Remote windows and Terminal.',
   '选刚添加的目标，填入配对码，点「连接」。': 'Choose the target you added, enter the pairing code and click Connect.',
   '从顶栏的「网关」进入配对。在「访达」的「网络」或「远程窗口」里也可以。':
     'Start pairing from Gateway in the menu bar. You can also do it from Network in Finder or from Remote Window.',
@@ -234,8 +266,8 @@ export const en = {
   '已复制配对码。': 'Pairing code copied.',
   '已选中配对码，请按 ⌘C 复制。': 'Pairing code selected. Press ⌘C to copy it.',
   更换配对码: 'Change Pairing Code',
-  '旧码立即失效，现在连接的桌面会断开，要用新码重新配对一次。正在开启的远程窗口也会关闭。':
-    'The old code stops working right away. Connected desktops disconnect and need to pair again with the new code. Remote Window turns off too.',
+  '旧码立即失效，现在连接的桌面会断开，要用新码重新配对一次。正在开启的远程窗口和正在用的终端也会关闭。':
+    'The old code stops working right away. Connected desktops disconnect and need to pair again with the new code. Remote Window turns off and any open terminal ends.',
   新的配对码: 'New pairing code',
   留空则随机生成: 'Leave blank for a random code',
   '自己填写时要有 16 到 64 位，只用字母、数字、下划线和连字符，并且至少有 8 个不同的字符。':
@@ -292,8 +324,8 @@ export const en = {
   复制连接地址: 'Copy connection address',
   '换了网络、地址或证书时，先关闭，改好再开启。':
     'If the network, address or certificate changes, turn this off, update it and turn it on again.',
-  '开启和关闭都会重启服务，正在开启的远程窗口会关闭。':
-    'Turning this on or off restarts the service and turns off Remote Window.',
+  '开启和关闭都会重启服务，正在开启的远程窗口和正在用的终端会关闭。':
+    'Turning this on or off restarts the service, turns off Remote Window and ends any open terminal.',
   开启局域网服务: 'Turn On LAN Access',
   关闭局域网服务: 'Turn Off LAN Access',
   '已开启局域网服务。桌面要用新的连接地址添加目标。':

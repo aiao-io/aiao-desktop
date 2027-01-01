@@ -51,20 +51,26 @@ function freeName(folders: readonly SharedFolder[], path: string) {
 
 /**
  * 共享清单：核对每个文件夹现在能不能用，能用的才交给网关。
- * `list` 取本人的设置，`save` 写下来；保存成功才生效。
+ * `list` 取本人的设置，`save` 写下来；保存成功才生效。能用的可能变了就叫 `changed`。
  */
-export function folderDesk(list: () => readonly SharedFolder[], save: (folders: SharedFolder[]) => Promise<void>) {
+export function folderDesk(
+  list: () => readonly SharedFolder[],
+  save: (folders: SharedFolder[]) => Promise<void>,
+  changed: () => void
+) {
   const shared = createShared();
   const found = new Map<string, { state: FolderState; id?: string }>();
   const running = new Map<string, Promise<void>>();
 
+  const usable = () =>
+    list().flatMap(folder => {
+      const { state, id } = found.get(folder.path) ?? {};
+      return state === 'ready' && id ? [{ ...folder, id }] : [];
+    });
+
   function apply() {
-    shared.set(
-      list().flatMap(folder => {
-        const { state, id } = found.get(folder.path) ?? {};
-        return state === 'ready' && id ? [{ ...folder, id }] : [];
-      })
-    );
+    shared.set(usable());
+    changed();
   }
 
   async function examine(path: string) {
@@ -158,6 +164,7 @@ export function folderDesk(list: () => readonly SharedFolder[], save: (folders: 
 
   return {
     shared,
+    usable,
     add,
     change,
     check: checkAll,

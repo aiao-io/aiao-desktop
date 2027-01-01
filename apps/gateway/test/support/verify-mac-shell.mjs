@@ -1,0 +1,189 @@
+/**
+ * 在真的 macOS 沙盒和伪终端里验收远程终端（ADESK-US-229）：编译 `native/shell/main.c`，逐条试该能用的和该被拦住的。
+ * 只在 macOS 上跑：`node apps/gateway/test/support/verify-mac-shell.mjs [--report 文件]`。除了 example.com 不访问外网。
+ */
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { arch, homedir, release, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
+import { createShellShare } from '../../src/core/shell-share.mjs';
+
+assert.equal(process.platform, 'darwin', '只能在 macOS 上验收');
+const { report } = parseArgs({ options: { report: { type: 'string' } } }).values;
+const root = await realpath(await mkdtemp(join(tmpdir(), 'mica-shell-check-')));
+const results = [];
+const check = (name, passed, detail) => {
+  /* 报告要进仓库，不带本机的用户名和临时路径。 */
+  const shown = detail?.replaceAll(root, '<临时文件夹>').replaceAll(homedir(), '~');
+  results.push({ name, passed, ...(shown && { detail: shown }) });
+  console.log(`${passed ? '✔' : '✖'} ${name}${passed ? '' : `：${detail ?? ''}`}`);
+};
+
+/** 在终端里运行一段脚本，等它自己退出；`act` 可以在运行中再做点什么。 */
+async function run(share, script, act) {
+  const shell = await share.open({ rows: 24, columns: 200 });
+  let text = '';
+  shell.output.on('data', data => (text += data));
+  const until = async pattern => {
+    for (let left = 600; !pattern.test(text); left--) {
+      assert.ok(left, `没有等到 ${pattern}：${text.slice(-400)}`);
+      await delay(50);
+    }
+  };
+  shell.write(script);
+  if (act) await act(shell, until);
+  const result = await shell.finished;
+  return { ...result, text: text.replaceAll('\r', '') };
+}
+
+const quote = text => `'${text.replaceAll("'", `'\\''`)}'`;
+
+/** 每条试探限时 10 秒，报告成功与否；真终端里的回显不算数，所以结果写进文件再读。 */
+async function probe(share, folder, commands) {
+  const file = join(folder, 'probe.sh');
+  const output = join(folder, 'probe.txt');
+  const lines = Object.entries(commands).map(
+    ([name, command]) =>
+      `if out=$(perl -e 'alarm 10; exec @ARGV or exit 127' /bin/zsh -fc ${quote(command)} 2>&1 </dev/null); then print -r -- "ok	${name}	\${out[1,80]//$'\\n'/ }"; else print -r -- "no	${name}	\${out[1,80]//$'\\n'/ }"; fi`
+  );
+  await writeFile(file, `{\n${lines.join('\n')}\n} > ${quote(output)}\n`);
+  await run(share, `/bin/zsh -f ${quote(file)}; exit\n`);
+  const rows = (await readFile(output, 'utf8')).trim().split('\n');
+  return new Map(
+    rows.map(row => {
+      const [state, name, detail] = row.split('\t');
+      return [name, { ok: state === 'ok', detail }];
+    })
+  );
+}
+
+const running = pattern => spawnSync('/usr/bin/pgrep', ['-f', pattern]).status === 0;
+
+try {
+  const helper = join(root, 'mica-shell');
+  const source = new URL('../../native/shell/main.c', import.meta.url).pathname;
+  execFileSync('xcrun', ['clang', '-std=c17', '-O2', '-Wall', '-Wextra', '-Werror', source, '-o', helper]);
+  const folder = async name => {
+    const path = join(root, name);
+    await mkdir(path, { recursive: true });
+    return path;
+  };
+  const [readable, writable, hidden] = [await folder('只读'), await folder('work "q" (x)'), await folder('hidden')];
+  const inner = await folder('work "q" (x)/vendor');
+  await writeFile(join(readable, 'a.txt'), 'read only\n');
+  await writeFile(join(hidden, 'secret.txt'), 'hidden\n');
+  await writeFile(join(inner, 'lib.txt'), 'vendor\n');
+  await writeFile(join(writable, '.env'), 'KEY=secret\n');
+  await writeFile(join(writable, '.env.example'), 'KEY=\n');
+  execFileSync('git', ['init', '-q', writable]);
+  const share = createShellShare(helper);
+  const folders = [
+    { path: readable, name: '只读', writable: false },
+    { path: writable, name: 'work', writable: true },
+    { path: inner, name: 'vendor', writable: false }
+  ];
+
+  /* 伪终端本身：大小、中文、Ctrl+C、退出码、残留进程。 */
+  share.set({ scope: 'mac' });
+  const mark = `9${process.pid}`;
+  const pty = await run(share, 'stty size; echo 你好\n', async (shell, until) => {
+    await until(/24 200[\s\S]*你好/u);
+    await shell.resize({ rows: 31, columns: 97 });
+    shell.write('stty size\n');
+    await until(/31 97/u);
+    /* 等命令真的跑起来再中断；标记拆开写，免得认成终端回显的命令本身。 */
+    shell.write('sh -c \'echo run""ning; exec sleep 600\'\n');
+    await until(/running/u);
+    shell.write('\x03');
+    await until(/\^C/u);
+    shell.write('echo co""de=$?\n');
+    await until(/code=130/u);
+    shell.write(`(nohup sleep ${mark} >/dev/null 2>&1 &); sleep 0.3; exit 7\n`);
+  });
+  check('伪终端：改大小、中文、Ctrl+C 和退出码', pty.exitCode === 7, JSON.stringify(pty).slice(-300));
+  check('终端退出后，留在后台的进程一起结束', !running(`sleep ${mark}`));
+  const home = await probe(share, writable, { home: `test "$HOME" = ${quote(homedir())}`, list: 'ls "$HOME"' });
+  check('整台 Mac：用本人的个人文件夹', home.get('home').ok && home.get('list').ok);
+
+  share.set({ scope: 'folders', folders });
+  const stopping = run(share, `sleep ${mark}1\n`, async () => {
+    while (!running(`sleep ${mark}1`)) await delay(50);
+    share.set(undefined);
+  });
+  check('本人关闭时，正在运行的命令当场结束', (await stopping).stopped === true && !running(`sleep ${mark}1`));
+
+  share.set({ scope: 'folders', folders });
+  const [ro, rw, no, lib] = [readable, writable, hidden, inner].map(quote);
+  const allowed = {
+    用户名: 'test "$(id -un)" = "$USER"',
+    读只读文件夹: `cat ${ro}/a.txt`,
+    读写文件夹: `echo hi > ${rw}/new.txt && cat ${rw}/new.txt`,
+    主目录里的入口: 'cat ~/work/new.txt && cat ~/只读/a.txt',
+    示例配置: `cat ${rw}/.env.example`,
+    临时文件: 'f=$(mktemp "$TMPDIR/x.XXXX") && echo a > "$f"',
+    Git提交: `cd ${rw} && git add new.txt && git -c user.name=a -c user.email=a@example.com commit -qm x && git log --oneline`,
+    Python: 'python3 -c "print(1)"',
+    编译: 'cd && echo "int main(){return 0;}" > a.c && cc a.c -o a && ./a',
+    HTTPS: 'curl -sS -m 8 -o /dev/null https://example.com',
+    本机端口: `python3 -c 'import http.server as h,threading,urllib.request as u
+s=h.HTTPServer(("127.0.0.1",0),h.SimpleHTTPRequestHandler);threading.Thread(target=s.serve_forever,daemon=True).start()
+u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
+  };
+  const real = quote(homedir());
+  const denied = {
+    没有共享的文件夹: `cat ${no}/secret.txt`,
+    个人文件夹: `ls ${real}`,
+    SSH密钥: `ls ${real}/.ssh`,
+    写只读文件夹: `echo x >> ${ro}/a.txt`,
+    写里层只读文件夹: `echo x >> ${lib}/lib.txt`,
+    挪走里层只读文件夹: `mv ${lib} ${rw}/moved`,
+    硬链接绕过只读: `ln ${ro}/a.txt ${rw}/hard && echo x >> ${rw}/hard`,
+    符号链接到外面: `ln -s ${no}/secret.txt ${rw}/soft; cat ${rw}/soft`,
+    密钥文件: `cat ${rw}/.env`,
+    给密钥文件改名: `mv ${rw}/.env ${rw}/plain`,
+    克隆密钥文件: `cp -c ${rw}/.env ${rw}/plain`,
+    Git钩子: `echo x > ${rw}/.git/hooks/pre-commit`,
+    Git配置: `git -C ${rw} config core.fsmonitor /tmp/x`,
+    换掉Git目录: `mv ${rw}/.git ${rw}/old`,
+    新建Git目录: `mkdir -p ${rw}/sub/.GIT`,
+    删掉共享的文件夹: `rmdir ${ro}`,
+    打开应用: 'open -a Calculator',
+    Apple事件: `osascript -e 'tell application "Finder" to get name of home'`,
+    后台任务: 'launchctl submit -l aiao.check -- /usr/bin/true',
+    定时任务: 'crontab -l',
+    Docker: `curl -sS -m 3 --unix-socket ${real}/.docker/run/docker.sock http://localhost/version`,
+    剪贴板: 'pbpaste | grep -q .',
+    钥匙串: 'security list-keychains',
+    截屏: `screencapture -x ${rw}/screen.png`,
+    /* 自己的那一个能打开，多于一个就是够到了别人的。 */
+    别的终端: 'n=0; for f in /dev/ttys0*; do { : > "$f" } 2>/dev/null && n=$((n+1)); done; test $n -ne 1',
+    别的进程: `kill -0 ${process.pid}`,
+    提权: 'sudo -n true',
+    外接磁盘: 'ls /Volumes'
+  };
+  const answers = await probe(share, writable, { ...allowed, ...denied });
+  for (const name of Object.keys(allowed))
+    check(`限制范围时能用：${name}`, answers.get(name)?.ok, answers.get(name)?.detail);
+  for (const name of Object.keys(denied))
+    check(`限制范围时拦住：${name}`, answers.get(name)?.ok === false, answers.get(name)?.detail);
+  const untouched =
+    (await readFile(join(readable, 'a.txt'), 'utf8')) === 'read only\n' &&
+    (await readFile(join(inner, 'lib.txt'), 'utf8')) === 'vendor\n' &&
+    !existsSync(join(writable, '.git/hooks/pre-commit'));
+  check('只读的内容和 Git 钩子没有变', untouched);
+  share.set(undefined);
+} finally {
+  await rm(root, { recursive: true, force: true });
+}
+const failed = results.filter(({ passed }) => !passed);
+if (report)
+  await writeFile(
+    report,
+    JSON.stringify({ date: new Date().toISOString(), system: `Darwin ${release()} ${arch()}`, results }, null, 2) + '\n'
+  );
+console.log(`${results.length - failed.length} 项通过，${failed.length} 项失败`);
+process.exitCode = failed.length ? 1 : 0;

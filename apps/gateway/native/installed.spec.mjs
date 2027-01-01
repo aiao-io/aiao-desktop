@@ -40,6 +40,8 @@ test(
       assert.equal(scheme.trim(), 'aiao-mica');
       /* 远程窗口的采集程序随包安装；退出码 0 是已有屏幕录制授权，1 是没有，其余都说明它跑不起来。 */
       assert.ok([0, 1].includes(spawnSync(join(app, 'Contents/MacOS/mica-screen'), ['check']).status));
+      /* 远程终端的程序同样随包安装；不带参数时它只报告用法错误，退出码 64。 */
+      assert.equal(spawnSync(join(app, 'Contents/MacOS/mica-shell')).status, 64);
       const runtime = join(app, 'Contents/Resources/runtime');
       assert.ok(!existsSync(join(runtime, 'node')));
       assert.ok(!existsSync(join(runtime, 'node_modules/@anthropic-ai', `claude-agent-sdk-darwin-${process.arch}`)));

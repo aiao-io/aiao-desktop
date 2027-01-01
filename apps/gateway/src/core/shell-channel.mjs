@@ -9,7 +9,10 @@ const COMMANDS = new Set(['shell_open', 'shell_input', 'shell_resize', 'shell_cl
 const terminalSize = ({ rows, columns }) =>
   [rows, columns].every(value => Number.isInteger(value) && value > 0 && value <= 1000) ? { rows, columns } : null;
 
-/** 网关内的终端与当前配对同寿命。意外断线后允许同一配对短暂追赶输出。 */
+/**
+ * 网关内的终端与当前配对同寿命。意外断线后允许同一配对短暂追赶输出。
+ * `runtime.available` 表示本人可以在运行中开关它；没有的一直可用。
+ */
 export function shellChannel(runtime) {
   let active;
 
@@ -48,12 +51,12 @@ export function shellChannel(runtime) {
       const shell = await runtime.open(size);
       state.shell = shell;
       void shell.finished.then(
-        ({ exitCode }) => finish(state, { kind: 'shell_closed', exitCode }),
+        ({ exitCode, stopped }) => finish(state, { kind: 'shell_closed', exitCode, ...(stopped && { stopped }) }),
         () => finish(state, { kind: 'shell_error', reason: 'unavailable' })
       );
       if (state.closing) return;
       state.started = true;
-      state.link.send({ kind: 'shell_started', sessionId: state.id });
+      state.link.send({ kind: 'shell_started', sessionId: state.id, ...(shell.scope && { scope: shell.scope }) });
       shell.output.on('data', bytes => {
         for (let offset = 0; offset < bytes.length && !state.closing; offset += CHUNK_BYTES) {
           remember(state, bytes.subarray(offset, offset + CHUNK_BYTES));
@@ -141,7 +144,7 @@ export function shellChannel(runtime) {
   function command(link, frame) {
     const state = active;
     if (frame.kind === 'shell_open') {
-      if (!runtime) return link.error('disabled');
+      if (!runtime || runtime.available?.() === false) return link.error('disabled');
       if (state && !state.result) return link.error('shell_active');
       const size = terminalSize(frame);
       return size ? open(link, size) : link.error('invalid_size');

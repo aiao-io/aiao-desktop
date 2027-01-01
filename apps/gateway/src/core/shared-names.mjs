@@ -2,7 +2,7 @@
  * 共享文件夹里哪些名字读不到内容（ADESK-US-223，D-37）：只挡真正放凭据的文件，列表里仍显示名字。
  * 不按字样过滤：`token.ts`、`password-form.tsx` 这类源码照常使用。
  */
-const LOCKED = new Set([
+export const LOCKED_NAMES = [
   '.git',
   '.ssh',
   '.aws',
@@ -20,7 +20,8 @@ const LOCKED = new Set([
   'credentials',
   'credentials.json',
   'application_default_credentials.json'
-]);
+];
+const LOCKED = new Set(LOCKED_NAMES);
 const LOCKED_PATTERN =
   /^\.env(?:\.(?!(?:example|sample|template|dist)$).+)?$|^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$|^client_secret.*\.json$|\.(?:pem|p12|pfx|kdbx|jks|keystore|ppk)$/iu;
 

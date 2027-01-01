@@ -11,11 +11,13 @@ import { randomFixedCode, strongFixedCode } from './core/pairing.mjs';
 import { screenHost } from './core/screen-host.mjs';
 import { createScreenShare, type ScreenShare } from './core/screen-share.mjs';
 import { DAV_ROOT, DAV_USER } from './core/shared-dav.mjs';
+import { createShellShare } from './core/shell-share.mjs';
 import { CODING } from './features.mjs';
 import { folderDesk } from './folders.mjs';
 import { lanAddresses, lanProblem, type Lan } from './lan.mjs';
 import {
   isLanguage,
+  isShellScope,
   loadSettings,
   MAX_APPS,
   parseSettings,
@@ -30,6 +32,7 @@ const profile = join(homedir(), '.config/anthropic');
 // 仅由原生宿主在清空环境后传入，IPC 请求不能指定可执行文件。
 const claude = process.env.MICA_CLAUDE_PATH;
 const screenHelper = process.env.MICA_SCREEN_PATH;
+const shellHelper = process.env.MICA_SHELL_PATH;
 /** 没有启动服务时也要能列应用、改名单，所以共享不随网关创建；网关停止时把它一起关掉。 */
 const screen = screenHelper ? createScreenShare(screenHost(screenHelper)) : undefined;
 const directory = stateDirectory(process.env);
@@ -46,10 +49,20 @@ try {
 /** 共享清单也不随网关创建：没有启动服务时一样能看、能改。 */
 const folders = folderDesk(
   () => settings.folders,
-  next => remember({ folders: next })
+  next => remember({ folders: next }),
+  openTerminal
 );
 const openMount = () => folders.shared.dav.setPassword(settings.webdav ? settings.webdavPassword : undefined);
 openMount();
+
+const terminal = shellHelper ? createShellShare(shellHelper) : undefined;
+/** 按现在的设置和能用的文件夹放行；收窄时正在用的终端当场结束。 */
+function openTerminal() {
+  const { terminal: enabled, terminalScope: scope } = settings;
+  const grant = scope === 'mac' ? { scope } : { scope, folders: folders.usable() };
+  terminal?.set(enabled ? grant : undefined);
+}
+openTerminal();
 
 /** 只采信宿主校验过的 CLI 的状态分类，不将账号信息、输出或错误写入 IPC。 */
 function loginStatus(cwd: string, isolated: boolean): Promise<'none' | 'console' | 'unsupported' | 'unknown'> {
@@ -157,6 +170,7 @@ async function start(request: Request) {
       ...(lan.enabled && { tls: lan }),
       projectsRoot: config.projectsRoot,
       screen,
+      terminal,
       folders: folders.shared,
       ...(CODING && codingHistoryOptions({}))
     });
@@ -328,6 +342,18 @@ async function changeMount({ enabled = settings.webdav, replace }: Request): Pro
   openMount();
 }
 
+/** 开关远程终端，或换它的范围（D-40）；和远程窗口一样只在这里改，网络侧没有对应的接口。 */
+async function changeTerminal({ enabled, scope }: Request): Promise<Failure | undefined> {
+  const change: Partial<Settings> = {
+    ...(typeof enabled === 'boolean' && { terminal: enabled }),
+    ...(isShellScope(scope) && { terminalScope: scope })
+  };
+  const wanted = [enabled, scope].filter(value => value !== undefined).length;
+  if (!terminal || !wanted || Object.keys(change).length !== wanted) return { error: '无效操作。' };
+  await remember(change);
+  openTerminal();
+}
+
 const PRIVACY = 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders';
 
 /** 文件夹只在这里共享、取消和开放挂载：网络侧没有对应的接口。返回空表示照常回服务状态。 */
@@ -371,7 +397,7 @@ async function changeLanguage({ language }: Request): Promise<Failure | undefine
 
 /** 设置和服务状态一起给：界面只认这一份，不自己另存。 */
 function status() {
-  const { code, lan, webdav, webdavPassword, ...saved } = settings;
+  const { code, lan, webdav, webdavPassword, terminal: enabled, terminalScope, ...saved } = settings;
   const configured = lan.enabled ? `https://${lan.host}:${lan.port}` : `http://127.0.0.1:${settings.port}`;
   const address = gateway?.url ?? configured;
   return {
@@ -393,7 +419,8 @@ function status() {
           : 'api'
         : 'off'
     }),
-    ...(screen && { screen: { ...screen.state(), viewer: screen.viewer() } })
+    ...(screen && { screen: { ...screen.state(), viewer: screen.viewer() } }),
+    ...(terminal && { terminal: { enabled, scope: terminalScope, active: terminal.state().active } })
   };
 }
 
@@ -418,6 +445,7 @@ async function handle(request: Request): Promise<object> {
     return error ? { error } : {};
   }
   if (action === 'replace_code') return (await replaceCode(request)) ?? status();
+  if (action === 'terminal_change') return (await changeTerminal(request)) ?? status();
   if (action === 'language') return (await changeLanguage(request)) ?? status();
   if (Object.hasOwn(folderActions, action)) return (await folderActions[action](request)) ?? status();
   if (!screen || !Object.hasOwn(screenActions, action)) return { error: '当前状态不支持此操作。' };

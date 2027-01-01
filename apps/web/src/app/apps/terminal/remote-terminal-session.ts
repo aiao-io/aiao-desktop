@@ -20,12 +20,17 @@ type Status =
   | 'connected'
   | 'reconnecting'
   | 'closed'
+  | 'stopped'
   | 'newPairing'
   | 'disabled'
+  | 'turnedOff'
   | 'busy'
   | 'outputLost'
   | 'inputBlocked'
   | 'targetDenied';
+
+/** 能用的范围：隔离的容器、那台 Mac 上共享的文件夹，或整台 Mac（ADESK-US-229）。 */
+type Reach = 'isolated' | 'folders' | 'mac';
 
 const errors: Readonly<Record<string, Status>> = {
   disabled: 'disabled',
@@ -42,8 +47,11 @@ export class RemoteTerminalSession {
   private sequence = 0;
   private size: PtySize = { rows: 24, columns: 80 };
   private sentSize?: PtySize;
+  /** 网关提供的是那台 Mac 自己的终端，本人可以在 Mica 里随时开关。 */
+  private host = false;
   readonly target = signal<RemoteTarget | null>(null);
   readonly status = signal<Status>('idle');
+  readonly reach = signal<Reach>('isolated');
   readonly exitCode = signal<number | null>(null);
 
   constructor(
@@ -117,7 +125,8 @@ export class RemoteTerminalSession {
   }
 
   private ready(frame: GatewayFrame): void {
-    if (frame['isolatedShell'] !== true) return this.stop('disabled');
+    this.host = frame['hostShell'] === true;
+    if (!this.host && frame['isolatedShell'] !== true) return this.stop('disabled');
     if (this.status() === 'reconnecting') {
       if (!this.connection?.send({ kind: 'shell_resume', sessionId: this.sessionId, sequence: this.sequence })) {
         this.stop('unreachable');
@@ -151,6 +160,8 @@ export class RemoteTerminalSession {
     if (frame.kind === 'ready') return this.ready(frame);
     if (frame.kind === 'shell_started' && this.status() === 'opening' && typeof sessionId === 'string' && sessionId) {
       this.sessionId = sessionId;
+      const shared = frame['scope'] === 'folders' ? 'folders' : 'mac';
+      this.reach.set(this.host ? shared : 'isolated');
       this.status.set('connected');
       this.resize(this.size);
       return;
@@ -158,6 +169,7 @@ export class RemoteTerminalSession {
     if (frame.kind === 'shell_error' && (!this.sessionId || !sessionId || this.sessionId === sessionId)) {
       const reason = frame['reason'];
       if (!this.sessionId && reason === 'shell_active') this.requested = false;
+      if (this.host && reason === 'disabled') return this.stop('turnedOff');
       this.stop(typeof reason === 'string' && Object.hasOwn(errors, reason) ? errors[reason] : 'failed');
       return;
     }
@@ -171,7 +183,7 @@ export class RemoteTerminalSession {
       this.requested = false;
       const code = frame['exitCode'];
       this.exitCode.set(typeof code === 'number' ? code : null);
-      this.stop('closed');
+      this.stop(frame['stopped'] === true ? 'stopped' : 'closed');
     }
   }
 }

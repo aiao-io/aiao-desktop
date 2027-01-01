@@ -26,6 +26,7 @@ import { available, connect, readOffer } from './coding.js';
 import './drop.js';
 import { connectLan } from './lan.js';
 import './pairing.js';
+import './terminal.js';
 import { english, setLanguage, t } from './text.js';
 import './webdav.js';
 import { check } from './windows.js';

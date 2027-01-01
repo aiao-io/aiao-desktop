@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { once } from 'node:events';
+import { on, once } from 'node:events';
 import { chmod, mkdir, readFile, readdir, realpath, rename, stat, symlink, writeFile } from 'node:fs/promises';
 import { request as httpRequest } from 'node:http';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { fixture } from './artifact.mjs';
 import { sidecar } from './sidecar.mjs';
 import { modelFixture, textReply } from './support/model-fixture.mjs';
 import { screenHelper } from './support/screen-helper.mjs';
+import { shellHelper } from './support/shell-helper.mjs';
 
 const settings = {
   action: 'start',
@@ -356,6 +357,113 @@ test('共享文件夹：默认只读，能改名和改权限，当场生效；�
   assert.deepEqual((await third.send({ action: 'folder_remove', path: site })).settings.folders, []);
   assert.deepEqual(await again.shares(), []);
   await third.close();
+});
+
+/** 已配对的桌面终端连接；`open` 返回网关的答复和替身报告的启动方式。 */
+async function terminal(t, request, service) {
+  const { token } = await (await request(service, '/pair', service.code)).json();
+  const socket = new WebSocket(`${service.endpoint.replace(/^http/u, 'ws')}/chat`, { origin: settings.origin });
+  t.after(() => socket.terminate());
+  await once(socket, 'open');
+  const closed = once(socket, 'close');
+  const events = on(socket, 'message');
+  const send = frame => socket.send(JSON.stringify(frame));
+  /* 共享文件夹的变化通知也走这条连接，与终端无关。 */
+  async function read() {
+    let frame;
+    do frame = JSON.parse((await events.next()).value[0]);
+    while (frame.kind !== 'ready' && !frame.kind.startsWith('shell_'));
+    return frame;
+  }
+  send({ kind: 'auth', token });
+  async function open() {
+    send({ kind: 'shell_open', rows: 24, columns: 80 });
+    const answer = await read();
+    if (answer.kind !== 'shell_started') return { answer };
+    let text = '';
+    while (!text.includes('\n')) text += Buffer.from((await read()).data, 'base64');
+    return { answer, launched: JSON.parse(text) };
+  }
+  return { ready: await read(), open, read, closed };
+}
+
+test('远程终端默认关闭，只能在本机开启；范围当场生效，重新打开还记得', { timeout: 30000 }, async t => {
+  const { env, cli, state } = await fixture(t);
+  const { request } = await mica(t);
+  const site = join(await realpath(state), 'Site');
+  await mkdir(site);
+  await mkdir(env.HOME);
+  const path = await shellHelper(t);
+  const launch = () => sidecar(t, join(cli, '../native.mjs'), { ...env, MICA_SHELL_PATH: path });
+  const saved = async () => {
+    const { terminal, terminalScope } = JSON.parse(await readFile(join(state, 'mica.json'), 'utf8'));
+    return { terminal, terminalScope };
+  };
+  const first = await launch();
+  await first.send({ action: 'folder_add', paths: [site] });
+  const service = await first.send({ action: 'start', port: 0 });
+  assert.deepEqual(service.terminal, { enabled: false, scope: 'folders', active: false });
+  for (const change of [{}, { enabled: 'yes' }, { scope: 'all' }, { enabled: true, scope: 1 }])
+    assert.ok((await first.send({ action: 'terminal_change', ...change })).error);
+  assert.deepEqual((await first.send({ action: 'status' })).terminal, service.terminal);
+
+  const desk = await terminal(t, request, service);
+  assert.equal(desk.ready.hostShell, true);
+  assert.deepEqual((await desk.open()).answer, { kind: 'shell_error', reason: 'disabled' });
+  assert.equal((await first.send({ action: 'terminal_change', enabled: true })).terminal.enabled, true);
+  assert.deepEqual(await saved(), { terminal: true, terminalScope: 'folders' });
+  const shared = await desk.open();
+  assert.equal(shared.answer.scope, 'folders');
+  assert.equal(shared.launched.file, '/usr/bin/sandbox-exec');
+  assert.ok(shared.launched.args.includes(`F0=${site}`));
+  assert.equal((await first.send({ action: 'status' })).terminal.active, true);
+
+  /* 放宽不打断；移除正在用的文件夹当场结束。 */
+  await first.send({ action: 'folder_change', path: site, writable: true });
+  assert.equal((await first.send({ action: 'status' })).terminal.active, true);
+  await first.send({ action: 'folder_remove', path: site });
+  const { kind, stopped } = await desk.read();
+  assert.deepEqual([kind, stopped], ['shell_closed', true]);
+
+  const whole = await first.send({ action: 'terminal_change', scope: 'mac' });
+  assert.deepEqual(whole.terminal, { enabled: true, scope: 'mac', active: false });
+  const mac = await desk.open();
+  assert.equal(mac.answer.scope, 'mac');
+  assert.deepEqual(mac.launched.args, ['-l']);
+  await first.send({ action: 'terminal_change', enabled: false });
+  assert.equal((await desk.read()).stopped, true);
+  assert.deepEqual((await desk.open()).answer, { kind: 'shell_error', reason: 'disabled' });
+
+  await first.send({ action: 'terminal_change', enabled: true });
+  await desk.open();
+  await first.send({ action: 'replace_code' });
+  await desk.closed;
+  while ((await first.send({ action: 'status' })).terminal.active) await delay(10);
+  await first.close();
+
+  const second = await launch();
+  assert.deepEqual((await second.send({ action: 'status' })).terminal, { enabled: true, scope: 'mac', active: false });
+  await second.close();
+  await writeFile(join(state, 'mica.json'), JSON.stringify({ terminal: 'yes', terminalScope: 'everything' }));
+  const third = await launch();
+  assert.deepEqual((await third.send({ action: 'status' })).terminal, {
+    enabled: false,
+    scope: 'folders',
+    active: false
+  });
+  await third.close();
+});
+
+test('没有随附终端程序的版本不提供远程终端', { timeout: 15000 }, async t => {
+  const { launch, request } = await mica(t);
+  const { send, close } = await launch();
+  const service = await send({ action: 'start', port: 0 });
+  assert.equal(service.terminal, undefined);
+  assert.ok((await send({ action: 'terminal_change', enabled: true })).error);
+  const desk = await terminal(t, request, service);
+  assert.equal(desk.ready.hostShell, undefined);
+  assert.deepEqual((await desk.open()).answer, { kind: 'shell_error', reason: 'disabled' });
+  await close();
 });
 
 /** macOS 挂载程序那样的请求：不带网页来源，用名称和密码登录。 */

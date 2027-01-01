@@ -185,6 +185,34 @@ node apps/gateway/operator-cli.mjs
 
 ### 远程终端
 
+有两种，共用 `/chat` 上的 `shell_*` 消息和桌面的「终端」。两种都同时只开一个，断线 30 秒内能接回。
+
+| 谁提供                  | 终端是什么           | 隔离                                        | `ready` 里的标记      |
+| ----------------------- | -------------------- | ------------------------------------------- | --------------------- |
+| 图形版 Mica             | 那台 Mac 自己的终端  | 本人选：共享的文件夹用 macOS 沙盒，或不隔离 | `hostShell: true`     |
+| 命令行版，配置了 Docker | Linux 容器里的 shell | Docker，禁止外网和宿主挂载                  | `isolatedShell: true` |
+
+#### Mica 的终端
+
+[ADESK-US-229](../../requirements/stories/application/ADESK-US-229-mica-terminal.md) 的网关侧（[D-40](../../requirements/decisions.md#d-40mica-的远程终端就是那台-mac-的终端)）。
+
+- **终端程序**：`native/shell/main.c` 编成 `Mica.app/Contents/MacOS/mica-shell`，由 `MICA_SHELL_PATH` 告诉网关。没有这个变量时，网关不声明能力。用法是 `mica-shell 行 列 程序 [参数…]`：标准输入输出是终端的原始字节，描述符 3 收 `行 列\n` 改大小，它一关，终端里的所有进程先收到 HUP 再收到 KILL。网关崩溃时管道也会关，不会留下进程。
+- **授权**：`src/core/shell-share.mjs` 是唯一的授权点。开关和范围存在 `mica.json`，只有 Mica 与服务之间的 `terminal_change` 能改，配对连接上没有对应的命令。文件夹用 `src/folders.mts` 核对过、当前能用的那些，打开终端前再核对一次真实位置。
+- **收窄**：沙盒启动后改不了，所以新的授权没有盖住旧的时就结束终端，`shell_closed` 带 `stopped: true`。放宽不影响正在用的。
+- **没有开启时**：仍然声明 `hostShell`，打开时回 `disabled`，桌面才能告诉用户去 Mica 里开启。`shell_started` 带 `scope`，桌面照它写能用到什么范围。
+- **沙盒**：`src/core/shell-sandbox.mjs` 生成规则，默认拒绝。系统服务是逐个放行的名单：多放一个就可能让沙盒外面的程序代为执行，增加前先在下面的验收脚本里补一条该拦住的。密钥文件的名单与共享文件夹同一份，在 `shared-names.mjs`。
+- **开发工具**：`/usr/bin/git` 和 `cc` 是转接程序，要往系统临时目录写缓存，在沙盒里会卡住，所以 `PATH` 直接用它们转接到的目录。
+- **旧版桌面**：只认 `isolatedShell`，连上新版 Mica 会说没有终端。先发布网页桌面，再发布 Mica。
+
+```bash
+pnpm nx run aiao-desktop:gateway-mac-terminal-sandbox-verify # 真的沙盒和伪终端：该能用的和该拦住的逐条试，约半分钟
+pnpm nx run aiao-desktop:gateway-mac-terminal-verify         # 正式桌面 + 真的 Mica 服务和终端程序，走完两种范围
+```
+
+两项都只在 macOS 上跑，不进 CI。单测用 `test/support/shell-helper.mjs` 代替终端程序，证明不了沙盒拦得住；改了沙盒规则或终端程序，要重跑这两项。
+
+#### 命令行版的 Docker 终端
+
 在目标机器设置 `AIAO_SHELL_DOCKER_SOCKET` 为本机 Docker Unix 套接字的绝对路径，并将 `AIAO_SHELL_IMAGE_ID` 设为已安装的 Linux 镜像完整 `sha256:` ID。镜像需要提供 `/bin/sh`，且不能声明数据卷。只使用远程终端时可以省略模型凭据。需要编码与终端共用网关时，同时配置模型凭据和固定配对码。
 
 在「设置 → 远程目标」登记网关来源并授权终端能力。本机回环来源为 `http://127.0.0.1:<终端显示的网关端口>`，局域网使用目标机器显示的 HTTPS 地址。打开桌面 Terminal 的「远程 Shell…」，选择目标并输入配对码。仅启用终端且未配置固定码时，使用网关显示的一次性配对码。同一桌面已配对到该网关时，可直接开启相应通道。

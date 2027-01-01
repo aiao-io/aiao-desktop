@@ -38,6 +38,7 @@ owner: jimmy
 - [ ] 登记和删除授权远程目标、声明能力，图形版 Mica 能在局域网里提供服务并恢复连接（[ADESK-US-210](../stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)）。
 - [ ] 两台电脑之间能手动输入短配对码完成配对，桌面来源默认受限（[ADESK-US-221](../stories/application/ADESK-US-221-gateway-pairing-code.md)）。
 - [ ] 在桌面 Terminal 里连接远程目标执行命令（[ADESK-US-215](../stories/application/ADESK-US-215-remote-terminal.md)）。
+- [ ] 经被控端本人开启后，在桌面 Terminal 里使用那台 Mac 自己的终端，范围是整台 Mac 或选定的文件夹（[ADESK-US-229](../stories/application/ADESK-US-229-mica-terminal.md)）。
 - [ ] 正式产品 1.0 起，提供给用户的 Mica 安装包都经过正式签名与公证，不合格的包发不出来（[ADESK-US-014](../stories/platform/ADESK-US-014-mica-signed-release.md)）。
 
 暂停：
@@ -64,6 +65,7 @@ owner: jimmy
 - [ADESK-US-226 暂停 Claude 编码，Mica 与桌面改以远程文件夹和远程应用为主](../stories/application/ADESK-US-226-park-claude-coding.md) (High)
 - [ADESK-US-227 一次配对、远程应用列表与 Mica 新界面](../stories/application/ADESK-US-227-pair-once-app-launcher.md) (High)
 - [ADESK-US-228 用 WebDAV 挂载共享文件夹](../stories/application/ADESK-US-228-webdav-mount.md) (Medium)
+- [ADESK-US-229 Mica 的远程终端：使用那台 Mac 自己的终端](../stories/application/ADESK-US-229-mica-terminal.md) (High)
 - [ADESK-US-014 Mica 安装包的正式签名与发布检查](../stories/platform/ADESK-US-014-mica-signed-release.md) (Low)
 
 ## 非目标
