@@ -46,7 +46,8 @@ updates:
       # @vivari/core 带 patchedDependencies 补丁（patches/@vivari__core@1.4.0.patch），升级要重做补丁。
       - dependency-name: '@vivari/core'
     groups:
-      # @aiao/* 由 aiao-io/aiao 同批发版，彼此是精确版本的 peer，必须一起升（Tauri 的 aiao-rx-tauri crate tag 跟着手工改）。
+      # @aiao/* 由 aiao-io/aiao 同批发版，必须一起升（Tauri 的 aiao-rx-tauri crate tag 跟着手工改）。
+      # 各包之间用 ^ 声明依赖：0.0.x 只收同一版；0.1.0 起也收后面的补丁版，混装时 peer 检查不一定报得出来。
       aiao:
         patterns: ['@aiao/*']
       angular:
