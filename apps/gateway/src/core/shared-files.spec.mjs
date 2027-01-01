@@ -20,7 +20,15 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { reasonOf, sharedFiles } from './shared-files.mjs';
 import { forbiddenFolder, inspectFolder, sharedFolders } from './shared-folders.mjs';
-import { LOCKED_NAMES, lockedName, maybeKeyFile, newName, TEMPORARY } from './shared-names.mjs';
+import {
+  LOCKED_NAMES,
+  lockedName,
+  maybeKeyFile,
+  newName,
+  plainSegment,
+  TEMPORARY,
+  temporaryName
+} from './shared-names.mjs';
 
 async function temporary(t, name = 'aiao-shared-') {
   const root = await realpath(await mkdtemp(join(tmpdir(), name)));
@@ -92,7 +100,13 @@ const spellings = name =>
     name.replaceAll('st', '\ufb06'),
     `${name}\u200c`,
     `${name.slice(0, 2)}\u206f\ufeff${name.slice(2)}`,
-    name.replaceAll('.', '\uf029')
+    name.replaceAll('.', '\uf029'),
+    `\ufeff${name}`,
+    `${name}\uf000`,
+    `${name}\uf02a`,
+    `${name}\uf000x`,
+    `${name}\uf02a.example`,
+    `\ufeff\u200e${name.replaceAll('.', '\uf029').toUpperCase()}\uf02a\uf000.txt`
   ].filter(other => other !== name);
 
 test('凭据文件按磁盘认名字的规则核对，名字只是相近的照常', () => {
@@ -111,9 +125,29 @@ test('凭据文件按磁盘认名字的规则核对，名字只是相近的照�
       assert.equal(lockedName(other), true, escape(other));
       assert.equal(newName(other), false, escape(other));
     }
-  for (const other of ['a.key', ...spellings('a.key')]) assert.equal(maybeKeyFile(other), true, escape(other));
-  for (const other of [...spellings(`${TEMPORARY}x`), '\u200c', '\uf029', '.\uf029', '\uf029\uf029', '.\u200c.'])
+  for (const other of ['a.key', ...spellings('a.key'), 'a\uf000.key', 'a\uf02ab.key', 'a\uf000.key\uf02ab'])
+    assert.equal(maybeKeyFile(other), true, escape(other));
+  for (const other of [
+    'a\uf000.pem',
+    'id_\uf02a\uf000.p12',
+    '.env.ex\u200cample',
+    '.env.sample\uf000x',
+    '.env.a\nb',
+    'a\uf000.pem\uf02ab',
+    '.env.',
+    '.env\uf029\u200c'
+  ])
+    assert.equal(lockedName(other), true, escape(other));
+  for (const other of [`${TEMPORARY}x`, TEMPORARY].flatMap(name => [name, ...spellings(name)])) {
+    assert.equal(temporaryName(other), true, escape(other));
+    assert.equal(plainSegment(other), false, escape(other));
     assert.equal(newName(other), false, escape(other));
+  }
+  const empty = ['\u200c', '\uf029', '.\uf029', '\uf029\uf029', '.\u200c.', '\uf000', '\uf02ax'];
+  for (const other of [...empty, '.\uf000x', '..\uf02a', '\ufeff.\uf029\uf000x']) {
+    assert.equal(plainSegment(other), false, escape(other));
+    assert.equal(newName(other), false, escape(other));
+  }
   const similar = [
     'credential',
     'credentials.txt',
@@ -121,7 +155,14 @@ test('凭据文件按磁盘认名字的规则核对，名字只是相近的照�
     '.sshd',
     '.env.sample',
     '.env.\u017fample',
-    '.aiao'
+    '.env.di\ufb06',
+    '.aiao',
+    '.aiao\uf000-part-x',
+    'notes\uf000.txt',
+    'notes\uf02a draft.md',
+    'a\uf025b\uf028c.txt',
+    'credential\uf000s',
+    '\u{1f468}\u200d\u{1f469}.md'
   ];
   for (const name of [...similar, 'Stra\u00dfe.txt', '\u03a3\u03af\u03c3.md']) {
     assert.equal(lockedName(name), false, escape(name));
@@ -488,7 +529,9 @@ test('里层只读的文件夹不在原处时，原来的名字不论怎么写�
     ['vendor', 'VENDOR', 'Vendor'],
     ['caf\u00e9', 'cafe\u0301', 'CAF\u00c9', 'CAFE\u0301'],
     ['disk', 'DIS\u212a', 'di\u017fk'],
-    ['stra\u00dfe', 'STRASSE', 'STRA\u1e9eE']
+    ['stra\u00dfe', 'STRASSE', 'STRA\u1e9eE'],
+    ['old files', '\ufeffold files', 'ol\u200dd files', 'old\uf028files', 'OLD files\uf02a', 'old files\uf000x'],
+    ['what? (1)*', 'what\uf025 (1)*', 'what? (1)\uf021']
   ];
   const inner = [];
   for (const path of [...names.map(([name]) => `box/${name}`), 'gone/inner']) {
@@ -514,7 +557,8 @@ test('里层只读的文件夹不在原处时，原来的名字不论怎么写�
   assert.deepEqual(await snapshot(root), before);
 
   /* 名字只是相近，或在别的文件夹里的，照常。 */
-  for (const path of ['box/vendors', 'box/VENDO', 'src/VENDOR', 'GONER']) await files.makeDirectory(share, path);
+  for (const path of ['box/vendors', 'box/VENDO', 'src/VENDOR', 'box/old\uf025files', 'GONER'])
+    await files.makeDirectory(share, path);
   await files.makeDirectory(share, 'box/vendors/vendor');
   const { writable } = await folders.permissions();
   const asked = ['box', 'box/VENDOR', 'box/VENDOR/a', 'box/vendors/vendor'];
@@ -700,7 +744,7 @@ test('凭据文件按磁盘上的实际名字核对，不能改名、复制或�
 test('凭据文件按磁盘认名字的规则核对，已经在磁盘上的也一样', async t => {
   const { root, files, share } = await shared(t);
   const { version } = await files.entry(share, 'README.md');
-  const odd = ['credential\u017f.json', '.\u017f\u017fh', '.env\u200c', '\uf029npmrc'];
+  const odd = ['credential\u017f.json', '.\u017f\u017fh', '.env\u200c', '\uf029npmrc', '.aws\uf000x', '.kube\uf02a'];
   for (const name of odd) {
     await fails(files.writeFile(share, name, null), 'locked');
     await fails(files.makeDirectory(share, name), 'locked');
@@ -740,6 +784,24 @@ test('凭据文件按磁盘认名字的规则核对，已经在磁盘上的也�
   await fails(files.list(share, folder), 'locked');
   await fails(files.copy(share, 'src', undefined, 'copied'), 'locked');
   await fails(files.remove(share, 'src', undefined), 'locked');
+});
+
+test('名字里带这些字符的普通文件照常列出、打开、保存和改名', async t => {
+  const { root, files, share } = await shared(t);
+  const ordinary = ['notes\uf000 draft.txt', 'a\uf025b\uf028c.md', 'b\uf02a.txt', '\u{1f468}\u200d\u{1f469}.md'];
+  for (const name of ordinary) await writeFile(join(root, name), 'text');
+  const { entries } = await files.list(share, '');
+  for (const name of ordinary) {
+    const entry = entries.find(item => item.name === name);
+    assert.equal(entry?.blocked, undefined, escape(name));
+    const { handle } = await files.openFile(share, name);
+    assert.equal(await handle.readFile('utf8'), 'text');
+    await handle.close();
+    await save(files, share, name, entry.version, 'next');
+    await files.move(share, name, (await files.entry(share, name)).version, `src/${name}`);
+    assert.equal(await readFile(join(root, 'src', name), 'utf8'), 'next');
+  }
+  assert.equal((await readdir(join(root, 'src'))).length, ordinary.length + 1);
 });
 
 test('按名字查找子文件夹里的条目，不进锁定的文件夹，到上限说明结果不完整', async t => {

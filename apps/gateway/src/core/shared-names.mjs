@@ -22,22 +22,27 @@ export const LOCKED_NAMES = [
   'application_default_credentials.json'
 ];
 
+/** 只有大小写和 Unicode 写法不同的，得到同一个结果。 */
+const letters = name => name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
+const IGNORED = /[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/gu;
+/** 磁盘用别的字符代存的普通字符，按顺序排列。 */
+const MAPPED = String.fromCharCode(...Array.from({ length: 31 }, (_, index) => index + 1)) + '"*:<>?\\| .';
+const plain = name =>
+  letters(
+    name.replace(IGNORED, '').replace(/[\uf001-\uf029]/gu, character => MAPPED[character.charCodeAt(0) - 0xf001])
+  );
+
 /**
  * 磁盘当成同一个名字的，这里得到同一个结果；两个名字是不是同一个，都用它比较。
  * macOS 能用的几种磁盘规则不同，合在一起算：宁可多认，不能漏认。
  */
-export const folded = name =>
-  name
-    .replace(/[\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff]/gu, '')
-    .replaceAll('\uf029', '.')
-    .normalize('NFD')
-    .toLowerCase()
-    .toUpperCase()
-    .normalize('NFD');
+export const folded = name => plain(name.replace(/[\uf000\uf02a].*$/su, ''));
 
 const LOCKED = new Set(LOCKED_NAMES.map(folded));
 const LOCKED_PATTERN =
-  /^\.env(?:\.(?!(?:example|sample|template|dist)$).+)?$|^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$|^client_secret.*\.json$|\.(?:pem|p12|pfx|kdbx|jks|keystore|ppk)$/iu;
+  /^\.env(?:\..*)?$|^id_(?:rsa|dsa|ecdsa|ed25519)(?:_sk)?$|^client_secret.*\.json$|\.(?:pem|p12|pfx|kdbx|jks|keystore|ppk)$/isu;
+/** 例外只按字母的写法比较，别的要一字不差：放宽了就会少锁。 */
+const SAMPLE = /^\.env\.(?:example|sample|template|dist)$/iu;
 
 /** 写到一半的内容先放在这种名字里，任何列表和请求都看不到它。 */
 export const TEMPORARY = '.aiao-part-';
@@ -45,10 +50,17 @@ export const TEMPORARY = '.aiao-part-';
 /** 是不是这种临时名字。清理残件时另外核对完整的写法，只删自己留下的。 */
 export const temporaryName = name => folded(name).startsWith(folded(TEMPORARY));
 
-export const lockedName = name => LOCKED.has(folded(name)) || LOCKED_PATTERN.test(folded(name));
+/** 同一个名字在不同磁盘上读出来可能不一样，每一种都要核对。 */
+const readings = name =>
+  [name.length, ...[...name.matchAll(/[\uf000\uf02a]/gu)].map(({ index }) => index)].map(end =>
+    plain(name.slice(0, end))
+  );
+
+export const lockedName = name =>
+  !SAMPLE.test(letters(name)) && readings(name).some(other => LOCKED.has(other) || LOCKED_PATTERN.test(other));
 
 /** Keynote 文稿和私钥都叫 `*.key`，只看名字分不出来，要再看文件开头。 */
-export const maybeKeyFile = name => /\.key$/iu.test(folded(name));
+export const maybeKeyFile = name => readings(name).some(other => /\.key$/iu.test(other));
 
 /** 路径里的一段能不能用：不能为空、不能跳出上级，也不能是写到一半的临时文件。 */
 export const plainSegment = part =>
