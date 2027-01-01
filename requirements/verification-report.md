@@ -1,5 +1,16 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-01 网页版发布 `v0.0.3`
+
+推送 tag `v0.0.3`（`15d7228`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后 11:23 上线。数据版本不变。部署 `6bd22ee1-89f5-4ffd-9518-f1f61c3c4fd1`，完整产物摘要 `6f1609df…`，入口摘要 `77911361…`。回滚点 `90aeebc9`（`7174bc6`）。
+
+- **用户能看到的变化**：网关面板换成 ui-sdk 的下拉框、输入框和按钮；收起面板后，键盘会交给可操作的远程窗口，不再出现打字没有反应。另外升级了几个有安全告警的依赖。
+- **线上对账**：部署地址 675 个文件一致，两个生产域名的入口和 PWA 文件一致，没有下载超时。
+- **线上验收**：[巡检](https://github.com/aiao-io/aiao-desktop/actions/runs/53081841502)在 GitHub 的 Linux runner 上运行，命中的正是这一版。双域名数据隔离通过；`desktop.aiao.io` 里的 Aiao Code 通过，没有控制台错误。
+- **没有验**：在线上桌面里用真实的 Mica 打开远程窗口，冷启动耗时，线上 PWA 断网重开，`aiao-desktop.pages.dev` 里的 Aiao Code。Mica 更新后重新授权的修复不在网页版里，要等下一版 Mica。
+
+[证据](evidence/2027-01-01/web-release-15d7228.json)
+
 ## 2027-01-01 网页版发布 `v0.0.2`
 
 推送 tag `v0.0.2`（`7174bc6`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，01:34 上线。用户能看到的变化是桌面改为下载 Mica 0.8.0，数据版本不变。部署 `90aeebc9-e65d-464a-98ae-157516822a82`，完整产物摘要 `11df9e39…`，入口摘要 `902ef6ca…`。回滚点 `4799799a`（`8b5a11b`）。
