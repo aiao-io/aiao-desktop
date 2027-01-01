@@ -53,7 +53,7 @@ const characters = ranges =>
 const DEFINITIONS = [
   `(define ignored "((${characters(IGNORED).join('|')})*)")`,
   `(define dot "([.]|${DOT})")`,
-  `(define end "(${characters(END).join('|')})")`,
+  `(define rest "((${characters(END).join('|')})[^/]*)?")`,
   `(define odd "(${characters(IGNORED + END + MAPPED).join('|')})")`
 ];
 /** 一字不差才算（大小写除外）。例外只用它：放宽了就会多放行。 */
@@ -63,9 +63,11 @@ const exactly = pattern => `(regex #"${anyCase(pattern)}")`;
  * 沙盒一次最多读 1024 字节的文字，所以拼起来，不写成一长条。
  */
 const regex = pattern => {
-  const parts = pattern.match(/\[\^[^\]]*\]|\[[^\]]\]|[\w/-]|[^[\]\w/-]+/gu).map(part => {
+  const parts = pattern.match(/\[\^[^\]]*\]|\[[^\]]\]|[\w/$-]|[^[\]\w/$-]+/gu).map(part => {
     if (part === '[.]') return 'dot ignored';
-    return /^(?:\[[^^]\]|[\w/-])$/u.test(part) ? `${quote(anyCase(part))} ignored` : quote(part);
+    if (part === '$') return 'rest "$"';
+    if (part === '/') return 'rest "/" ignored';
+    return /^(?:\[[^^]\]|[\w-])$/u.test(part) ? `${quote(anyCase(part))} ignored` : quote(part);
   });
   return `(regex (string-append ${parts.join(' ')}))`;
 };
@@ -76,7 +78,7 @@ const CREDENTIALS = [
   regex('/id_(rsa|dsa|ecdsa|ed25519)(_sk)?$'),
   regex('/client_secret[^/]*[.]json$'),
   `(require-all ${regex('[.](pem|p12|pfx|kdbx|jks|keystore|ppk|key)$')} (require-not ${exactly('/cacert[.]pem$')}))`,
-  `(require-all ${regex('/[.]env([.][^/]+)?$')} (require-not ${exactly('/[.]env[.](example|sample|template|dist)$')}))`
+  `(require-all ${regex('/[.]env([.][^/]*)?$')} (require-not ${exactly('/[.]env[.](example|sample|template|dist)$')}))`
 ];
 const all = (...filters) => `(require-all ${filters.join(' ')})`;
 const any = (...filters) => `(require-any ${filters.join(' ')})`;
@@ -189,7 +191,7 @@ export function sandboxArguments(home, folders) {
     ...(ordered.length ?
       [
         `(deny file-write-unlink ${fixed.map(name => `(literal (param "${name}"))`).join(' ')})`,
-        `(deny file-read-data file-write* ${all(shared, any('(regex end)', ...CREDENTIALS))})`
+        `(deny file-read-data file-write* ${all(shared, any(...CREDENTIALS))})`
       ]
     : [])
   ];

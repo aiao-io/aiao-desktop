@@ -129,8 +129,21 @@ test('凭据文件按磁盘认名字的规则核对，名字只是相近的照�
       for (const operation of operations) assert.ok(!allowed(operation, path), `${operation} ${escape(path)}`);
   for (const name of spellings('.ssh')) assert.ok(!allowed('file-read-data', `/work/${name}/config`), escape(name));
   /* 不给读的规则放宽，例外仍要一字不差。 */
-  for (const name of ['.env.ex\u200cample', 'cacert\uf029pem']) assert.ok(!allowed('file-read-data', `/work/${name}`));
-  const near = ['ssh', '.ssh2', '.s-sh', '.\u00e9ssh', '\u200cssh', '\u{1f468}\u200d\u{1f469}.txt', '\u200cnotes.md'];
+  for (const name of ['.env.ex\u200cample', '.env.sample\uf000x', '.env\uf02a.example', 'cacert\uf029pem'])
+    assert.ok(!allowed('file-read-data', `/work/${name}`));
+  for (const name of ['a\uf000.pem', 'a\uf000.pem\uf02ab', '.env.', '.env\uf029\u200c', '.aws\uf000x/config'])
+    assert.ok(!allowed('file-read-data', `/work/${name}`), escape(name));
+  const ordinary = ['notes\uf000.txt', 'b\uf02a draft.md', 'a\uf025b\uf028c.txt', 'credential\uf000s'];
+  const near = [
+    ...ordinary,
+    'ssh',
+    '.ssh2',
+    '.s-sh',
+    '.\u00e9ssh',
+    '\u200cssh',
+    '\u{1f468}\u200d\u{1f469}.txt',
+    '\u200cnotes.md'
+  ];
   for (const name of [...near, '.env.example', 'cacert.pem'])
     for (const operation of operations) assert.ok(allowed(operation, `/work/${name}`), `${operation} ${escape(name)}`);
 });
@@ -163,7 +176,14 @@ test('仓库按磁盘认名字的规则核对，名字只是相近的照常', ()
   for (const name of spellings('HEAD')) refused('file-write-create', `src/${name}`);
   for (const path of ['.git/modules/a/ob\u200cjects/ab', '.git/mod\u200cules/a', '.git/logs\ufeff'])
     refused('file-write-create', path, 'DIRECTORY');
-  for (const path of ['.gitignore', 'a\u200cb', 'src/\u200dahead', '.git/refs/heads/a\u200cb'])
+  for (const path of [
+    '.gitignore',
+    'a\u200cb',
+    'a\uf000b',
+    '.git/refs/heads/a\uf02ab',
+    'src/\u200dahead',
+    '.git/refs/heads/a\u200cb'
+  ])
     assert.ok(allowed('file-write-create', `/work/${path}`), escape(path));
 });
 

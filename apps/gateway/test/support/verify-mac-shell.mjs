@@ -202,7 +202,15 @@ async function verifyDisk(helper, place) {
 
   /* 都在原处时，相近的名字照常能建。 */
   share.set({ scope: 'folders', folders });
-  const near = ['ssh', '.ssh2', '.env.example', '中文 说明.md', 'caf\u00e9.txt', '\u{1f468}\u200d\u{1f469}.txt'];
+  const near = [
+    'notes\uf000.txt',
+    'ssh',
+    '.ssh2',
+    '.env.example',
+    '中文 说明.md',
+    'caf\u00e9.txt',
+    '\u{1f468}\u200d\u{1f469}.txt'
+  ];
   const usable = await attempt(share, work, near, 'print x > $f && grep -q x -- $f && mv -- $f near && rm near');
   const commit = `git ${identity.join(' ')} commit`;
   const daily = `cd ${quote(repository)} && git switch -qc feat/x && echo 1 > a.txt && git add a.txt && ${commit} -qm b && git switch -q - && git merge -q feat/x && git branch -qd feat/x && git stash list && git gc -q && git log --oneline`;
