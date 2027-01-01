@@ -4,6 +4,7 @@ import { useRemoteWindowI18n } from '../../i18n/remote-window-catalog';
 import { GatewayConnections } from '../../services/gateway-connections';
 import { PopoverService, RETURNS_FOCUS } from '../../services/popover';
 import { RemoteTargets } from '../../services/remote-targets';
+import { WindowManager } from '../../services/window-manager';
 
 const PANEL = { load: () => import('../../components/menubar/gateway-panel').then(module => module.GatewayPanel) };
 
@@ -58,6 +59,7 @@ export class RemoteGatewayButton {
   private readonly gateways = inject(GatewayConnections);
   private readonly targets = inject(RemoteTargets);
   private readonly popover = inject(PopoverService);
+  private readonly wm = inject(WindowManager);
 
   protected readonly i18n = useRemoteWindowI18n();
   protected readonly open = signal(false);
@@ -89,7 +91,10 @@ export class RemoteGatewayButton {
         focus: event.detail === 0,
         onClose: reason => {
           this.open.set(false);
-          if (event.detail === 0 && RETURNS_FOCUS.has(reason) && button.isConnected) button.focus();
+          if (!RETURNS_FOCUS.has(reason)) return;
+          // 连上时窗口会撤下工具栏直接打开应用，原来的按钮可能已经不在了。
+          if (!button.isConnected) this.wm.focusFront();
+          else if (event.detail === 0) button.focus();
         }
       },
       { apps: false }

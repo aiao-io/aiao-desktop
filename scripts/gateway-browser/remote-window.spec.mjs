@@ -175,6 +175,14 @@ async function desktopFixture(
   const entry = appId === 'remote-window' ? launcher : window;
   await entry.waitFor();
   const panel = page.getByRole('dialog', { name: text.gateway, exact: true });
+  /** 从窗口工具栏右侧的网关按钮配对，内容里没有连接表单。配好后面板还开着。 */
+  const pair = async (code = gateway.issue()) => {
+    await entry.locator('.rw-toolbar').locator('[data-remote-window-gateway]').press('Enter');
+    await chooseTarget(panel, text.target, gateway.url);
+    await panel.getByLabel(text.code).fill(code);
+    await panel.getByRole('button', { name: text.connect, exact: true }).click();
+    await expect(panel.locator('[data-gateway-latency]')).toBeVisible();
+  };
   return {
     text,
     page,
@@ -197,13 +205,10 @@ async function desktopFixture(
       await expect.poll(() => host.captures.length).toBeGreaterThan(index);
       return host.captures.at(index);
     },
-    /** 从窗口工具栏右侧的网关按钮配对，内容里没有连接表单。 */
-    async connect(code = gateway.issue()) {
-      await entry.locator('.rw-toolbar').locator('[data-remote-window-gateway]').press('Enter');
-      await chooseTarget(panel, text.target, gateway.url);
-      await panel.getByLabel(text.code).fill(code);
-      await panel.getByRole('button', { name: text.connect, exact: true }).click();
-      await expect(panel.locator('[data-gateway-latency]')).toBeVisible();
+    pair,
+    /** 配对，再收起面板。 */
+    async connect(code) {
+      await pair(code);
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
       await expect(entry.locator('[data-remote-window-gateway]')).toHaveText('Studio Mac');
@@ -624,8 +629,11 @@ test('远程微信连上就直接打开微信的窗口，不经过列表；停�
   assert.deepEqual(fixture.errors, []);
 });
 
-/** 一个会改大小、能最小化、弹菜单、开新窗口的远程微信：采集端是替身，两倍像素密度，大小按点算。 */
-async function wechatFixture(t) {
+/**
+ * 一个会改大小、能最小化、弹菜单、开新窗口的远程微信：采集端是替身，两倍像素密度，大小按点算。
+ * `shared`：配对之前那边已经开启，画面出来时网关面板还开着。
+ */
+async function wechatFixture(t, { shared = false } = {}) {
   const fixture = await desktopFixture(t, {
     appId: 'remote-wechat',
     appName: 'Remote WeChat',
@@ -686,9 +694,12 @@ async function wechatFixture(t) {
     await window.paint();
     return window;
   };
-  await fixture.connect();
-  await expect(window.locator('[data-remote-window-off]')).toBeVisible();
+  if (!shared) {
+    await fixture.connect();
+    await expect(window.locator('[data-remote-window-off]')).toBeVisible();
+  }
   assert.deepEqual(await share.enable({ apps: [WECHAT], control: true }), {});
+  if (shared) await fixture.pair();
   const capture = await fixture.capture(0);
   const remote = await act(capture);
   const picture = window.locator('[data-remote-window-picture]');
@@ -817,6 +828,19 @@ test('可操作的远程微信像本机应用：没有工具栏，两边大小�
   await expect.poll(() => capture.closed).toBe(true);
   assert.ok(!capture.arranged.some(({ action }) => action === 'close'));
   assert.deepEqual(fixture.errors, []);
+});
+
+test('那边已经开着时配对：远程微信在面板后面打开，不抢面板的键盘；收起面板就交给它', async t => {
+  const { page, window, panel, capture, errors } = await wechatFixture(t, { shared: true });
+  const keyboard = window.locator('[data-remote-window-keyboard]');
+  await expect(panel).toBeVisible();
+  await expect(keyboard).not.toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(keyboard).toBeFocused();
+  await page.keyboard.type('a');
+  await expect.poll(() => capture.inputs.flatMap(({ text }) => text ?? [])).toEqual(['a']);
+  assert.deepEqual(errors, []);
 });
 
 test('输入法跟着远程的输入光标；菜单可以伸到窗口外面，照样点得准', async t => {

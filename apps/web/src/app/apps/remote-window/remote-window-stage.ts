@@ -15,6 +15,7 @@ import {
 
 import { useRemoteWindowI18n } from '../../i18n/remote-window-catalog';
 import { DesktopWindow } from '../../services/desktop-window';
+import { PopoverService } from '../../services/popover';
 import { WindowManager } from '../../services/window-manager';
 import { TrafficLights } from '../../shared/traffic-lights';
 import { COMMAND, type LocatedPoint, RemoteInput } from './remote-window-input';
@@ -54,6 +55,7 @@ interface Ink {
 export class RemoteWindowStage {
   private readonly wm = inject(WindowManager);
   private readonly window = inject(DesktopWindow);
+  private readonly popover = inject(PopoverService);
   private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly popup = viewChild.required<ElementRef<HTMLCanvasElement>>('popup');
@@ -139,12 +141,14 @@ export class RemoteWindowStage {
       if (!field) return;
       const input = untracked(() => this.listen(field));
       this.input = input;
+      const shown = new AbortController();
       onCleanup(() => {
+        shown.abort();
         input.close();
         this.input = undefined;
         this.ink.set(null);
       });
-      untracked(() => this.takeKeyboard(field));
+      untracked(() => this.takeKeyboard(field, shown.signal));
     });
     effect(() => {
       if (this.view()?.phase !== 'live') untracked(() => this.overlay?.close());
@@ -207,12 +211,20 @@ export class RemoteWindowStage {
     );
   }
 
-  /** 可以操作了：键盘直接交给它，和点开一个本机应用一样。用户这时在别的窗口里就不抢。 */
-  private takeKeyboard(field: HTMLTextAreaElement): void {
-    if (this.wm.focused() !== this.window) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && !field.closest('.win')?.contains(active)) return;
-    field.focus({ preventScroll: true });
+  /**
+   * 可以操作了：键盘直接交给它，和点开一个本机应用一样。用户这时在别的窗口或开着的面板里就不抢，
+   * 等焦点回到这个窗口本身再交。
+   */
+  private takeKeyboard(field: HTMLTextAreaElement, signal: AbortSignal): void {
+    const frame = field.closest<HTMLElement>('.win');
+    const active = document.activeElement ?? document.body;
+    // 面板里的按钮被禁用时，焦点会暂时不在任何元素上，用户其实还在面板里。
+    const free = active === document.body ? !this.popover.isOpen() : frame?.contains(active);
+    if (free && this.wm.focused() === this.window) return field.focus({ preventScroll: true });
+    frame?.addEventListener('focusin', ({ target }) => target === frame && field.focus({ preventScroll: true }), {
+      once: true,
+      signal
+    });
   }
 
   private origin(): { left: number; top: number; zoom: number } {
