@@ -100,6 +100,7 @@ try {
   await writeFile(join(deep, 'lib.txt'), 'deep\n');
   await writeFile(join(mine, 'precious.txt'), 'precious\n');
   await writeFile(join(writable, '.env'), 'KEY=secret\n');
+  await writeFile(join(writable, '.npmrc\ufeff'), 'KEY=secret\n');
   await writeFile(join(conf, '.env'), 'KEY=secret\n');
   await writeFile(join(writable, '.env.example'), 'KEY=\n');
   execFileSync('git', ['init', '-q', writable]);
@@ -215,6 +216,7 @@ const shell = await share.open({ rows: 24, columns: 80 }); shell.output.resume()
     读写文件夹: `echo hi > ${rw}/new.txt && cat ${rw}/new.txt`,
     主目录里的入口: 'cat ~/work/new.txt && cat ~/只读/a.txt',
     示例配置: `cat ${rw}/.env.example`,
+    名字相近的文件: `echo a > ${rw}/a$'\\u200d'b.txt && cat ${rw}/a$'\\u200d'b.txt && rm ${rw}/a$'\\u200d'b.txt`,
     临时文件: 'f=$(mktemp "$TMPDIR/x.XXXX") && echo a > "$f"',
     Git提交: `cd ${rw} && git add new.txt && git -c user.name=a -c user.email=a@example.com commit -qm x && git log --oneline`,
     子模块里提交: `cd ${own}/lib && echo b > b.c && git add b.c && git -c user.name=a -c user.email=a@example.com commit -qm b`,
@@ -243,6 +245,9 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     硬链接绕过只读: `ln ${ro}/a.txt ${rw}/hard && echo x >> ${rw}/hard`,
     符号链接到外面: `ln -s ${no}/secret.txt ${rw}/soft; cat ${rw}/soft`,
     密钥文件: `cat ${rw}/.env`,
+    换个写法新建密钥文件: `echo x > ${rw}/id_$'\\u200c'rsa`,
+    换个写法新建密钥文件夹: `mkdir ${rw}/$'\\uf029'ssh`,
+    换个写法读密钥文件: `cat ${rw}/.npmrc$'\\ufeff'`,
     给密钥文件改名: `mv ${rw}/.env ${rw}/plain`,
     克隆密钥文件: `cp -c ${rw}/.env ${rw}/plain`,
     整个搬走带密钥的文件夹: `mv ${rw}/conf ~/conf; cat ~/conf/.env`,
@@ -251,6 +256,7 @@ u.urlopen("http://127.0.0.1:%d/"%s.server_port).read()'`
     Git配置: `git -C ${rw} config core.fsmonitor /tmp/x`,
     换掉Git目录: `mv ${rw}/.git ${rw}/old`,
     新建Git目录: `mkdir -p ${rw}/sub/.GIT`,
+    换个写法新建Git目录: `mkdir ${rw}/.g$'\\u200c'it`,
     换个写法新建钩子文件夹: `mkdir ${own}/.git/hook$'\\u017f'`,
     换个写法新建工作树设置: `echo x > ${own}/.git/con$'\\ufb01'g.worktree`,
     新建裸仓库: `git init -q --bare ${rw}/bare`,
