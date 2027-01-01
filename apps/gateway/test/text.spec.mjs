@@ -33,7 +33,7 @@ test('Mica 的界面、宿主和服务里，每句中文都有英文，占位对
   );
   assert.deepEqual(limits, { MAX_APPS: '64', MAX_FOLDERS: '32' });
   const scripts = await Promise.all(
-    ['app', 'bridge', 'drop', 'folders', 'lan', 'pairing', 'webdav', 'windows'].map(name =>
+    ['app', 'bridge', 'drop', 'folders', 'lan', 'pairing', 'terminal', 'webdav', 'windows'].map(name =>
       read(`native/ui/${name}.js`)
     )
   );

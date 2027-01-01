@@ -102,15 +102,24 @@ async function stageRuntime(runtime, arch) {
   }
 }
 
-/** 远程窗口的采集程序（ADESK-US-220）。放在应用包里由网关启动，macOS 把屏幕录制授权记在 Mica 名下。 */
-async function screenHelper(app, arch) {
-  const helper = join(app, 'Contents/MacOS/mica-screen');
-  const sources = await Array.fromAsync(glob('screen/*.swift'));
+/** 放在应用包里由网关启动的程序，编译后各自签名。 */
+function helper(app, name, arch, ...compiler) {
+  const path = join(app, 'Contents/MacOS', name);
   const triple = `${arch === 'x64' ? 'x86_64' : 'arm64'}-apple-macosx13.5`;
-  run('xcrun', 'swiftc', '-O', '-swift-version', '5', '-target', triple, ...sources.sort(), '-o', helper);
-  run('strip', '-x', helper);
-  run('codesign', '--force', '--sign', '-', helper);
+  run('xcrun', ...compiler, '-target', triple, '-o', path);
+  run('strip', '-x', path);
+  run('codesign', '--force', '--sign', '-', path);
 }
+
+/** 远程窗口的采集程序（ADESK-US-220）：macOS 把屏幕录制授权记在 Mica 名下。 */
+async function screenHelper(app, arch) {
+  const sources = await Array.fromAsync(glob('screen/*.swift'));
+  helper(app, 'mica-screen', arch, 'swiftc', '-O', '-swift-version', '5', ...sources.sort());
+}
+
+/** 远程终端的程序（ADESK-US-229）：开伪终端，并保证终端里的进程不会留在后台。 */
+const shellHelper = (app, arch) =>
+  helper(app, 'mica-shell', arch, 'clang', '-std=c17', '-O2', '-Wall', '-Wextra', '-Werror', 'shell/main.c');
 
 async function build(arch, target) {
   const staging = join(output, arch);
@@ -125,6 +134,7 @@ async function build(arch, target) {
   }
   await stageRuntime(join(resources, 'runtime'), arch);
   await screenHelper(app, arch);
+  shellHelper(app, arch);
   run('codesign', '--force', '--sign', '-', app);
   run('codesign', '--verify', '--deep', '--strict', app);
   await symlink('/Applications', join(staging, 'Applications'));

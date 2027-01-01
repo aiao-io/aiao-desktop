@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-01
-updated: 2026-12-30
+updated: 2027-01-01
 tags: [application, remote, terminal, gateway, shell]
 dependsOn: [ADESK-US-210]
 capabilities: []
@@ -50,6 +50,8 @@ capabilities: []
 
 2026-12-30 注：远程终端不依赖 Claude，不随编码暂停（[D-37](../../decisions.md#d-37远程文件夹与远程应用是核心功能)），排在远程文件夹和远程应用之后。阶段 B 原来依赖 US-213 阶段 B 的异机连接，改为 US-210 阶段 B。
 
+2027-01-01 注：本故事只管命令行版网关的 Docker 隔离终端。图形版 Mica 的终端是那台 Mac 自己的终端，授权和隔离的规则不同，由 [ADESK-US-229](ADESK-US-229-mica-terminal.md) 负责（[D-40](../../decisions.md#d-40mica-的远程终端就是那台-mac-的终端)）。两者共用同一条通道和桌面界面。
+
 ## 验收标准
 
 | #   | 前置条件                                             | 操作                       | 预期结果                                                                                                                                                                                                                                                                                                                                                                       | 状态 |
@@ -83,4 +85,5 @@ capabilities: []
 - [ADESK-US-213 远程编码客户端](ADESK-US-213-remote-coding-client.md)
 - [ADESK-US-214 工作区未提交变更回显与提交清理](ADESK-US-214-working-tree-overlay-sync.md)
 - [ADESK-US-210 远程目标登记、能力声明与连接会话](ADESK-US-210-remote-app-simulation-and-scheduling.md)
+- [ADESK-US-229 Mica 的远程终端](ADESK-US-229-mica-terminal.md)
 - [远程编码客户端可行性研究](../../plans/remote-coding-client-feasibility.md)

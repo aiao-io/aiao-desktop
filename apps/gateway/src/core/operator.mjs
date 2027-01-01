@@ -40,6 +40,7 @@ export async function operatorGateway(
     pairingCode,
     loopbackPort,
     shell,
+    terminal,
     models,
     efforts,
     folders,
@@ -57,7 +58,7 @@ export async function operatorGateway(
   const worktree = coding && codingRoot ? await codingWorktree(codingRoot) : undefined;
   if (worktree && overlayRoot && (await realpath(codingRoot)) !== (await realpath(overlayRoot)))
     throw new Error('Coding and overlay must use the same worktree');
-  const shellRuntime = shell && (await connectDockerShell(shell));
+  const shellRuntime = terminal ?? (shell && (await connectDockerShell(shell)));
   const options = {
     shellRuntime,
     pairingCode,

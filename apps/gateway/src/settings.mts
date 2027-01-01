@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path';
 import { randomFixedCode, strongFixedCode } from './core/pairing.mjs';
 import type { ScreenApp } from './core/screen-share.mjs';
+import type { ShellScope } from './core/shell-share.mjs';
 import { folderName, MAX_FOLDERS, type SharedFolder } from './folders.mjs';
 import type { Lan } from './lan.mjs';
 
@@ -24,6 +25,9 @@ export interface Settings {
   /** 能不能用 WebDAV 挂载这些文件夹（ADESK-US-228），以及它单独的密码；第一次开启时才生成。 */
   webdav: boolean;
   webdavPassword: string;
+  /** 远程终端（ADESK-US-229）开没开，以及能用整台 Mac 还是只限共享的文件夹。重新打开 Mica 后沿用。 */
+  terminal: boolean;
+  terminalScope: ShellScope;
   /** 远程窗口的应用名单和能不能操作。只是记住选择，开启仍要本人点。 */
   apps: ScreenApp[];
   control: boolean;
@@ -33,6 +37,8 @@ export interface Settings {
 
 export type Language = 'system' | 'zh' | 'en';
 export const isLanguage = (value: unknown): value is Language => value === 'system' || value === 'zh' || value === 'en';
+
+export const isShellScope = (value: unknown): value is ShellScope => value === 'mac' || value === 'folders';
 
 export const MAX_APPS = 64;
 const FILE = 'mica.json';
@@ -79,7 +85,7 @@ export function readLan(value: unknown): Lan {
 export function parseSettings(value: unknown): Settings {
   const stored = (value ?? {}) as Partial<Record<keyof Settings, unknown>>;
   const { code, origin, projectsRoot, auth, baseUrl, folders, webdav, webdavPassword } = stored;
-  const { apps, control, language } = stored;
+  const { terminal, terminalScope, apps, control, language } = stored;
   const mountable = strongFixedCode(webdavPassword);
   return {
     code: strongFixedCode(code) ? code : randomFixedCode(),
@@ -92,6 +98,9 @@ export function parseSettings(value: unknown): Settings {
     folders: readFolders(folders),
     webdav: mountable && webdav === true,
     webdavPassword: mountable ? webdavPassword : '',
+    terminal: terminal === true,
+    /* 认不出的范围按小的算。 */
+    terminalScope: isShellScope(terminalScope) ? terminalScope : 'folders',
     apps: readApps(apps),
     control: control === true,
     language: isLanguage(language) ? language : 'system'

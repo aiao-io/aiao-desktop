@@ -53,8 +53,13 @@ function tile({ id, name }) {
   remove.setAttribute('aria-label', t`移除 ${name}`);
   remove.addEventListener('click', async () => {
     remove.disabled = true;
-    const result = await change('app_remove', { id });
-    if (!result.error) showNotice(t`已移除 ${name}。`);
+    const { error, settings } = await change('app_remove', { id });
+    /* 没有带状态回来就是没有移除，这一行还在，要能再点。 */
+    if (!settings) {
+      remove.disabled = false;
+      return remove.focus();
+    }
+    if (!error) showNotice(t`已移除 ${name}。`);
     field('add').focus();
   });
   return element('li', {}, picture(id, true), element('span', { textContent: name, title: name }), remove);

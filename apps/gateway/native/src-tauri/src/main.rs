@@ -35,8 +35,54 @@ struct Prepared {
 type Service = Mutex<Option<Server>>;
 type ProviderOffer = std::sync::Mutex<Option<String>>;
 const LOST: &str = "本机服务没有响应，请重新启动。";
-const SCREEN_OFF: &str = "screen_off";
 const SHOW: &str = "show";
+
+/// 网络那头正在用这台 Mac 时，菜单栏里的一项提示：显示什么，以及点「停止」时做什么。
+struct Sharing {
+    notice: fn(&Value, bool) -> Option<(&'static str, String)>,
+    off: fn() -> Value,
+    /// 中文和英文。
+    stop: [&'static str; 2],
+}
+const SHARINGS: [Sharing; 2] = [
+    Sharing {
+        notice: screen_notice,
+        off: || json!({"action":"screen_off"}),
+        stop: ["停止并关闭远程窗口", "Stop and Turn Off Remote Window"],
+    },
+    Sharing {
+        notice: terminal_notice,
+        off: || json!({"action":"terminal_change","enabled":false}),
+        stop: ["结束并关闭远程终端", "End and Turn Off Remote Terminal"],
+    },
+];
+
+/// 菜单栏提示：有桌面正在用终端时才显示。只是开着不显示：开关会记住，一直显示等于没有提示。
+fn terminal_notice(status: &Value, english: bool) -> Option<(&'static str, String)> {
+    let terminal = status.get("terminal")?;
+    if terminal["active"] != true {
+        return None;
+    }
+    let origin = status["pairedOrigin"].as_str().unwrap_or_default();
+    Some(match (terminal["scope"] == "mac", english) {
+        (true, false) => (
+            "终端正在使用",
+            format!("{origin} 正在使用终端，可以用整台 Mac"),
+        ),
+        (false, false) => (
+            "终端正在使用",
+            format!("{origin} 正在使用终端，只限共享的文件夹"),
+        ),
+        (true, true) => (
+            "Terminal in use",
+            format!("{origin} is using the terminal with access to the whole Mac"),
+        ),
+        (false, true) => (
+            "Terminal in use",
+            format!("{origin} is using the terminal with shared folders only"),
+        ),
+    })
+}
 
 /// 菜单栏提示：远程窗口开启期间一直显示，写明正在被谁查看；没有开启时不显示。
 fn screen_notice(status: &Value, english: bool) -> Option<(&'static str, String)> {
@@ -107,10 +153,11 @@ fn provider_base(url: &Url) -> Option<String> {
     Some(base.as_str().trim_end_matches('/').to_owned())
 }
 
-fn screen_executable() -> Option<PathBuf> {
+/// 应用包里与宿主放在一起的程序；开发时直接运行的没有。
+fn bundled(name: &str) -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
-        .map(|path| path.with_file_name("mica-screen"))
+        .map(|path| path.with_file_name(name))
         .filter(|path| path.is_file())
 }
 
@@ -136,8 +183,17 @@ impl Server {
         if let Some(path) = &tools.claude {
             command.env("MICA_CLAUDE_PATH", path);
         }
-        if let Some(path) = screen_executable() {
-            command.env("MICA_SCREEN_PATH", path);
+        for (name, file) in [
+            ("MICA_SCREEN_PATH", "mica-screen"),
+            ("MICA_SHELL_PATH", "mica-shell"),
+        ] {
+            if let Some(path) = bundled(file) {
+                command.env(name, path);
+            }
+        }
+        // 整台 Mac 的终端要能用本人登录时的 SSH 密钥代理。
+        if let Some(agent) = std::env::var_os("SSH_AUTH_SOCK") {
+            command.env("SSH_AUTH_SOCK", agent);
         }
         let mut child = command
             .spawn()
@@ -167,7 +223,8 @@ impl Server {
 
     async fn stop(mut self) {
         self.child.stdin.take();
-        if timeout(Duration::from_secs(4), self.child.wait())
+        // 正在用的终端要先结束命令、卸掉临时主目录的卷，电脑忙时要几秒；强行结束会把它留到下次启动。
+        if timeout(Duration::from_secs(10), self.child.wait())
             .await
             .is_err()
         {
@@ -211,6 +268,7 @@ async fn dispatch(
                 | "folder_check"
                 | "folder_permission"
                 | "webdav_change"
+                | "terminal_change"
                 | "lan_check"
                 | "app_add"
                 | "app_remove"
@@ -231,9 +289,9 @@ async fn dispatch(
         _ if temporary || action == "start" => *slot = Some(Server::launch(runtime, tools)?),
         "status" | "settings" | "models" | "test_model" | "model_result" | "replace_code"
         | "language" | "folder_add" | "folder_change" | "folder_remove" | "folder_check"
-        | "folder_permission" | "webdav_change" | "lan_check" | "app_add" | "app_remove"
-        | "app_choices" | "app_icons" | "screen_check" | "screen_permission" | "screen_on"
-        | "screen_off" => (),
+        | "folder_permission" | "webdav_change" | "terminal_change" | "lan_check" | "app_add"
+        | "app_remove" | "app_choices" | "app_icons" | "screen_check" | "screen_permission"
+        | "screen_on" | "screen_off" => (),
         _ => return Err("无效操作。"),
     }
     let server = slot.as_mut().ok_or("请先启动服务。")?;
@@ -290,7 +348,7 @@ async fn gateway(
             let _ = app.emit_to("main", "runtime-progress", progress);
         })
         .await?;
-        sources["screenAvailable"] = json!(screen_executable().is_some());
+        sources["screenAvailable"] = json!(bundled("mica-screen").is_some());
         *prepared.runtime.lock().await = Some(runtime);
         return Ok(sources);
     }
@@ -301,10 +359,9 @@ async fn gateway(
 
 /// 菜单栏提示直接问服务，不经界面：界面在后台时网页计时器会变慢，提示不能跟着变慢。
 /// 出错时只结束进程、不收走服务，留给界面下一次查询去报告，否则界面会不声不响地回到启动页。
-async fn quiet(service: &Service, action: &str) -> Option<Value> {
+async fn quiet(service: &Service, request: Value) -> Option<Value> {
     let mut slot = service.lock().await;
     let server = slot.as_mut()?;
-    let request = json!({ "action": action });
     let reply = timeout(Duration::from_secs(15), server.request(&request)).await;
     if let Ok(Ok(reply)) = reply {
         return Some(reply);
@@ -322,49 +379,72 @@ fn show_window(app: &tauri::AppHandle) {
     }
 }
 
-fn watch_screen(app: &tauri::App) -> tauri::Result<()> {
-    let viewer = MenuItem::new(app, "", false, None::<&str>)?;
+/// 从菜单栏停止时没有界面在等回答：没停下来，或停了却没能记住，都要打开窗口告诉本人。
+fn problem(reply: Option<&Value>) -> Option<&str> {
+    reply.map_or(Some(LOST), |reply| reply["error"].as_str())
+}
+
+/// 菜单栏里的一项提示；返回的函数按最新状态显示、改写或收起它。
+fn indicator(
+    app: &tauri::App,
+    sharing: &'static Sharing,
+) -> tauri::Result<impl FnMut(Option<&Value>, bool) + Send + 'static> {
+    let detail = MenuItem::new(app, "", false, None::<&str>)?;
     let show = MenuItem::with_id(app, SHOW, "", true, None::<&str>)?;
-    let stop = MenuItem::with_id(app, SCREEN_OFF, "", true, None::<&str>)?;
+    let stop = MenuItem::new(app, "", true, None::<&str>)?;
+    let off = stop.id().clone();
     let tray = TrayIconBuilder::new()
-        .menu(&Menu::with_items(app, &[&viewer, &show, &stop])?)
-        .on_menu_event(|app, event| {
-            if event.id() == SHOW {
-                show_window(app);
-            }
-            if event.id() == SCREEN_OFF {
+        .menu(&Menu::with_items(app, &[&detail, &show, &stop])?)
+        .on_menu_event(move |app, event| {
+            if *event.id() == off {
                 let app = app.clone();
                 tauri::async_runtime::spawn(async move {
-                    quiet(&app.state::<Service>(), SCREEN_OFF).await
+                    let reply = quiet(&app.state::<Service>(), (sharing.off)()).await;
+                    if let Some(problem) = problem(reply.as_ref()) {
+                        let _ = app.emit_to("main", "problem", problem);
+                        show_window(&app);
+                    }
                 });
             }
         })
         .build(app)?;
     tray.set_visible(false)?;
+    let mut shown = None;
+    Ok(move |status: Option<&Value>, english: bool| {
+        let notice = status.and_then(|status| (sharing.notice)(status, english));
+        if notice == shown {
+            return;
+        }
+        if let Some((title, text)) = &notice {
+            let _ = tray.set_title(Some(title));
+            let _ = detail.set_text(text);
+            let _ = show.set_text(if english { "Open Mica" } else { "打开 Mica" });
+            let _ = stop.set_text(sharing.stop[usize::from(english)]);
+        }
+        let _ = tray.set_visible(notice.is_some());
+        shown = notice;
+    })
+}
+
+fn watch_sharing(app: &tauri::App) -> tauri::Result<()> {
+    let mut indicators = SHARINGS
+        .iter()
+        .map(|sharing| indicator(app, sharing))
+        .collect::<tauri::Result<Vec<_>>>()?;
+    app.on_menu_event(|app, event| {
+        if event.id() == SHOW {
+            show_window(app);
+        }
+    });
     let app = app.handle().clone();
     tauri::async_runtime::spawn(async move {
-        let mut shown = None;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;
             let english = app.state::<Prepared>().english.load(Relaxed);
-            let notice = quiet(&app.state::<Service>(), "status")
-                .await
-                .and_then(|status| screen_notice(&status, english));
-            if notice == shown {
-                continue;
+            let status = quiet(&app.state::<Service>(), json!({"action":"status"})).await;
+            for update in &mut indicators {
+                update(status.as_ref(), english);
             }
-            if let Some((title, detail)) = &notice {
-                let _ = tray.set_title(Some(title));
-                let _ = viewer.set_text(detail);
-                let _ = show.set_text(if english { "Open Mica" } else { "打开 Mica" });
-                let _ = stop.set_text(if english {
-                    "Stop and Turn Off Remote Window"
-                } else {
-                    "停止并关闭远程窗口"
-                });
-            }
-            let _ = tray.set_visible(notice.is_some());
-            shown = notice;
         }
     });
     Ok(())
@@ -437,7 +517,7 @@ fn main() {
                 let _ = window.hide();
             }
         })
-        .setup(|app| Ok(watch_screen(app)?))
+        .setup(|app| Ok(watch_sharing(app)?))
         .build(tauri::generate_context!())
         .expect("launch Mica")
         .run(|app, event| {
@@ -544,6 +624,54 @@ mod tests {
     }
 
     #[test]
+    fn menu_bar_shows_the_terminal_only_while_in_use() {
+        let status = |active: bool, scope: &str| json!({"pairedOrigin":"https://desktop.aiao.io","terminal":{"enabled":true,"scope":scope,"active":active}});
+        for english in [false, true] {
+            assert_eq!(terminal_notice(&json!({}), english), None);
+            assert_eq!(terminal_notice(&status(false, "mac"), english), None);
+        }
+        for (scope, english, title, detail) in [
+            (
+                "mac",
+                false,
+                "终端正在使用",
+                "https://desktop.aiao.io 正在使用终端，可以用整台 Mac",
+            ),
+            (
+                "folders",
+                false,
+                "终端正在使用",
+                "https://desktop.aiao.io 正在使用终端，只限共享的文件夹",
+            ),
+            (
+                "mac",
+                true,
+                "Terminal in use",
+                "https://desktop.aiao.io is using the terminal with access to the whole Mac",
+            ),
+            (
+                "folders",
+                true,
+                "Terminal in use",
+                "https://desktop.aiao.io is using the terminal with shared folders only",
+            ),
+        ] {
+            assert_eq!(
+                terminal_notice(&status(true, scope), english),
+                Some((title, detail.into()))
+            );
+        }
+    }
+
+    #[test]
+    fn stopping_from_the_menu_bar_reports_what_went_wrong() {
+        assert_eq!(problem(None), Some(LOST));
+        assert_eq!(problem(Some(&json!({"terminal":{"enabled":false}}))), None);
+        let unsaved = json!({"terminal":{"enabled":false},"error":"已经生效，但没能保存"});
+        assert_eq!(problem(Some(&unsaved)), Some("已经生效，但没能保存"));
+    }
+
+    #[test]
     fn language_follows_the_system_until_chosen() {
         let home = std::env::temp_dir().join(format!("gateway-language-{}", std::process::id()));
         assert_eq!(saved_language(&home), "system");
@@ -598,6 +726,7 @@ mod tests {
             "folder_check",
             "folder_permission",
             "webdav_change",
+            "terminal_change",
             "lan_check",
             "app_add",
             "app_choices",
@@ -631,13 +760,13 @@ mod tests {
         fs::write(&script, "read -r request; echo '{}'").unwrap();
         assert!(call("start").is_ok());
         assert_eq!(
-            tauri::async_runtime::block_on(quiet(&service, "status")),
+            tauri::async_runtime::block_on(quiet(&service, json!({"action":"status"}))),
             None
         );
         assert_eq!(call("status"), Err(LOST));
         assert_eq!(call("status").unwrap(), json!({}));
         assert_eq!(
-            tauri::async_runtime::block_on(quiet(&service, "status")),
+            tauri::async_runtime::block_on(quiet(&service, json!({"action":"status"}))),
             None
         );
         fs::write(&script, "echo invalid").unwrap();

@@ -178,7 +178,8 @@ function connect(socket, source, authorize, config, writer, terminal) {
         ...codingCapabilities(config),
         ...(config.projects && { projectSelection: true }),
         ...(config.historyRetained && { historyRetained: true }),
-        ...(config.shellRuntime && { isolatedShell: true }),
+        /* 本机终端关着也声明：连接一直开着，本人随后开启时桌面不用重连。 */
+        ...(config.shellRuntime && { [config.shellRuntime.available ? 'hostShell' : 'isolatedShell']: true }),
         ...(config.folders && { folders: true }),
         ...(config.screen && { screen: true }),
         ...(config.codingDisabled && { codingDisabled: true }),

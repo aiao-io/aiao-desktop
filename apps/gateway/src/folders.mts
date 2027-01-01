@@ -51,20 +51,32 @@ function freeName(folders: readonly SharedFolder[], path: string) {
 
 /**
  * 共享清单：核对每个文件夹现在能不能用，能用的才交给网关。
- * `list` 取本人的设置，`save` 写下来；保存成功才生效。
+ * `list` 取本人的设置。放开权限用 `save`，写下来了才生效；收回权限用 `revoke`，先改好、让 `apply` 生效再写。
+ * 能用的可能变了就叫 `changed`。
  */
-export function folderDesk(list: () => readonly SharedFolder[], save: (folders: SharedFolder[]) => Promise<void>) {
+export function folderDesk(
+  list: () => readonly SharedFolder[],
+  save: (folders: SharedFolder[]) => Promise<void>,
+  revoke: (folders: SharedFolder[], apply: () => void) => Promise<void>,
+  changed: () => void
+) {
   const shared = createShared();
   const found = new Map<string, { state: FolderState; id?: string }>();
   const running = new Map<string, Promise<void>>();
 
+  const usable = () =>
+    list().flatMap(folder => {
+      const { state, id } = found.get(folder.path) ?? {};
+      return state === 'ready' && id ? [{ ...folder, id }] : [];
+    });
+
+  /** 整份名单，给终端划范围：现在用不了的也要在里面，否则里层只读的会落到外层的可读写。 */
+  const listed = () =>
+    list().map(folder => ({ ...folder, ...(found.get(folder.path)?.state !== 'ready' && { unusable: true }) }));
+
   function apply() {
-    shared.set(
-      list().flatMap(folder => {
-        const { state, id } = found.get(folder.path) ?? {};
-        return state === 'ready' && id ? [{ ...folder, id }] : [];
-      })
-    );
+    shared.set(usable());
+    changed();
   }
 
   async function examine(path: string) {
@@ -152,18 +164,21 @@ export function folderDesk(list: () => readonly SharedFolder[], save: (folders: 
     if (name !== undefined && taken(others, name)) return '已经有同名的共享文件夹。';
     if (writable !== undefined && typeof writable !== 'boolean') return '权限无效。';
     const next = { ...folder, name: name ?? folder.name, writable: writable ?? folder.writable };
-    await update(list().map(entry => (entry === folder ? next : entry)));
+    const folders = list().map(entry => (entry === folder ? next : entry));
+    await (folder.writable && !next.writable ? revoke(folders, apply) : update(folders));
     return undefined;
   }
 
   return {
     shared,
+    listed,
     add,
     change,
     check: checkAll,
     async remove(path: unknown) {
-      await update(list().filter(folder => folder.path !== path));
+      const folders = list().filter(folder => folder.path !== path);
       found.delete(String(path));
+      await revoke(folders, apply);
     },
     view: () => list().map(folder => ({ ...folder, state: found.get(folder.path)?.state ?? 'checking' }))
   };

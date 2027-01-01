@@ -75,9 +75,14 @@ export class TerminalTab implements OnDestroy {
     const target = this.target();
     return !!target && this.gateways.isPaired(target.address);
   });
-  protected readonly remoteStatusText = computed(() =>
-    this.remoteI18n.t(`apps.terminal.remoteStatus.${this.session.status()}`)
-  );
+  protected readonly remoteStatusText = computed(() => {
+    const status = this.session.status();
+    return this.remoteI18n.t(
+      status === 'connected' ?
+        `apps.terminal.remoteReach.${this.session.reach()}`
+      : `apps.terminal.remoteStatus.${status}`
+    );
+  });
   protected readonly showPairing = computed(
     () => !['connecting', 'opening', 'connected', 'reconnecting', 'disconnected'].includes(this.session.status())
   );

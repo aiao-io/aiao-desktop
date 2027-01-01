@@ -50,9 +50,10 @@ function access(path) {
       const wanted = control.value === 'write';
       if (wanted === folder.writable) return;
       if (wanted) return confirmWrites(folder);
-      const { error } = await change('folder_change', { path, writable: false });
-      if (error) return (control.value = 'write');
-      showNotice(t`「${folder.name}」已改为只读。`);
+      const { error, settings } = await change('folder_change', { path, writable: false });
+      /* 带着状态回来的错误是已经改成只读、只是没有记住。 */
+      if (!settings) return (control.value = 'write');
+      if (!error) showNotice(t`「${folder.name}」已改为只读。`);
     })
   );
   return control;
@@ -66,9 +67,9 @@ function createRow(path) {
   const settings = button(t('打开系统设置'), '', () => change('folder_permission'));
   const remove = button(t('移除'), 'danger', async () => {
     const { folder } = rows.get(path);
-    const { error } = await change('folder_remove', { path });
-    if (error) return;
-    showNotice(t`不再共享「${folder.name}」。文件还在这台 Mac 上。`);
+    const { error, settings } = await change('folder_remove', { path });
+    if (!settings) return;
+    if (!error) showNotice(t`不再共享「${folder.name}」。文件还在这台 Mac 上。`);
     focusButton('folder-add');
   });
   const line = element('div', { className: 'line' });

@@ -82,6 +82,28 @@
         "command": "node scripts/gateway-browser/overlay-host/lan-echo.mjs"
       }
     },
+    "gateway-mac-terminal-sandbox-verify": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": ".",
+        "command": "node apps/gateway/test/support/verify-mac-shell.mjs"
+      }
+    },
+    "gateway-mac-terminal-verify": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web", "aiao-desktop-gateway"],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "cwd": ".",
+        "command": "node --test scripts/gateway-browser/mica-terminal.verify.mjs"
+      }
+    },
     "gateway-shell-verify": {
       "executor": "nx:run-commands",
       "cache": false,

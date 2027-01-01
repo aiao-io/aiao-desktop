@@ -150,6 +150,41 @@ describe('远程终端', () => {
     expect(socket.frames().at(-1)).toEqual({ kind: 'shell_close', sessionId: 'shell' });
   });
 
+  it.each([
+    [{ kind: 'ready', isolatedShell: true }, {}, 'isolated'],
+    [{ kind: 'ready', hostShell: true }, { scope: 'folders' }, 'folders'],
+    [{ kind: 'ready', hostShell: true }, { scope: 'mac' }, 'mac'],
+    /* 认不出的范围按最大的说，不让人以为受着限制。 */
+    [{ kind: 'ready', hostShell: true }, { scope: 'other' }, 'mac']
+  ])('连接后说明能用的范围：%j %j', async (announced, started, reach) => {
+    const { terminal } = fixture();
+    await terminal.connect(target, 'code', size);
+    Socket.active.receive(announced);
+    Socket.active.receive({ ...start, ...started });
+    expect(terminal.status()).toBe('connected');
+    expect(terminal.reach()).toBe(reach);
+    terminal.close();
+  });
+
+  it('那台 Mac 没有开启终端、中途关闭，与网关不提供终端分开说明；开启后能再连', async () => {
+    const { terminal } = fixture();
+    await terminal.connect(target, 'code', size);
+    Socket.active.receive({ kind: 'ready' });
+    expect(terminal.status()).toBe('disabled');
+
+    await terminal.connect(target, 'code', size);
+    Socket.active.receive({ kind: 'ready', hostShell: true });
+    Socket.active.receive({ kind: 'shell_error', reason: 'disabled' });
+    expect(terminal.status()).toBe('turnedOff');
+
+    await terminal.connect(target, 'code', size);
+    Socket.active.receive({ kind: 'ready', hostShell: true });
+    Socket.active.receive({ ...start, scope: 'folders' });
+    Socket.active.receive({ kind: 'shell_closed', sessionId: 'shell', exitCode: null, stopped: true });
+    expect(terminal.status()).toBe('stopped');
+    expect(terminal.exitCode()).toBeNull();
+  });
+
   it('聊天与终端共用已配对的 WebSocket，分别释放通道', async () => {
     const { pairingRequests, gateways, terminal, write } = fixture();
     const shared: RemoteTarget = { ...target, capabilities: ['terminal', 'coding'] };

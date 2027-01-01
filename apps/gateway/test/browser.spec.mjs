@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { on, once } from 'node:events';
-import { mkdir, readFile, realpath, rename } from 'node:fs/promises';
+import { mkdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -54,6 +54,7 @@ test('打开 Mica 就启动服务；配对码不变、可复制，本人换码�
   await tab('远程文件夹').press('ArrowDown');
   assert.equal(await tab('远程窗口').getAttribute('aria-selected'), 'true');
   await tab('远程窗口').press('ArrowDown');
+  await tab('远程终端').press('ArrowDown');
   await page.getByRole('heading', { name: '配对', exact: true }).waitFor();
   await accessible();
   const code = page.getByRole('status', { name: '配对码' });
@@ -169,8 +170,9 @@ async function watchWindow(t, { endpoint, origin, code }) {
 }
 
 test('应用名单：从列表搜索添加、从访达拖进来或选择，不能共享的说明原因；键盘可以移除', { timeout: 30000 }, async t => {
+  const answers = { choose_apps: ['/Applications/TextEdit.app'] };
   const { page, tab, button, emit, accessible, errors } = await micaPage(t, {
-    answer: ({ action }) => (action === 'choose_apps' ? ['/Applications/TextEdit.app'] : undefined)
+    answer: ({ action }) => answers[action]
   });
   await page.getByText('服务运行中', { exact: true }).waitFor();
   await tab('远程窗口').click();
@@ -196,6 +198,12 @@ test('应用名单：从列表搜索添加、从访达拖进来或选择，不�
   assert.equal(await apps.count(), 3);
   await page.waitForFunction(() => [...document.querySelectorAll('#apps img')].every(image => image.src));
   await accessible();
+  /* 没移除成功就还能再点一次。 */
+  answers.app_remove = { error: '无法保存设置。' };
+  await button('移除 TextEdit').press('Enter');
+  await page.getByText('无法保存设置。', { exact: true }).waitFor();
+  assert.ok(await button('移除 TextEdit').evaluate(node => !node.disabled && node === document.activeElement));
+  delete answers.app_remove;
   await button('移除 TextEdit').press('Enter');
   await page.getByText('已移除 TextEdit。', { exact: true }).waitFor();
   assert.ok(await button('添加应用').evaluate(node => node === document.activeElement));
@@ -476,8 +484,8 @@ test('窄窗口：导航换到上面，左右方向键切换，内容不横向�
   await page.getByRole('list', { name: '共享的文件夹' }).getByRole('listitem').waitFor();
   await tab('远程窗口').click();
   await tab('远程窗口').press('ArrowRight');
-  assert.equal(await tab('配对').getAttribute('aria-selected'), 'true');
-  for (const name of ['远程文件夹', '远程窗口', '配对', 'Claude 编码', '设置', '帮助']) {
+  assert.equal(await tab('远程终端').getAttribute('aria-selected'), 'true');
+  for (const name of ['远程文件夹', '远程窗口', '远程终端', '配对', 'Claude 编码', '设置', '帮助']) {
     await tab(name).click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
     assert.ok(await page.locator('main').evaluate(node => node.scrollWidth <= node.clientWidth), name);
@@ -614,6 +622,93 @@ test(
     assert.deepEqual(errors, []);
   }
 );
+
+test('远程终端：只用键盘开启、换范围和关闭；整台 Mac 要确认；列出能用的文件夹和谁在用', { timeout: 30000 }, async t => {
+  let override;
+  const { page, tab, button, ask, emit, accessible, errors, state } = await micaPage(t, {
+    answer: ({ action }) => (action === 'status' ? override : undefined)
+  });
+  await page.getByText('服务运行中', { exact: true }).waitFor();
+  const root = await realpath(state);
+  const [site, notes] = ['Site', 'Notes'].map(name => join(root, name));
+  await Promise.all([site, notes].map(path => mkdir(path)));
+  await tab('远程终端').click();
+  const panel = page.getByRole('tabpanel', { name: '远程终端' });
+  const current = async () => (await ask({ action: 'status' })).terminal;
+  await panel.getByText('未开启', { exact: true }).waitFor();
+  await panel.getByText(/还没有共享文件夹/u).waitFor();
+  await accessible();
+
+  await ask({ action: 'folder_add', paths: [site, notes] });
+  await ask({ action: 'folder_change', path: site, writable: true });
+  const usable = panel.getByRole('list', { name: '终端里能用的文件夹' }).getByRole('listitem');
+  await usable.nth(1).waitFor();
+  assert.deepEqual(await usable.allTextContents(), ['Site可读写', 'Notes只读']);
+
+  await button('开启远程终端').press('Enter');
+  await panel.getByText('已开启 · 只限共享的文件夹', { exact: true }).waitFor();
+  assert.ok(await button('关闭远程终端').evaluate(node => node === document.activeElement));
+  await panel.getByText('现在没有人在使用。', { exact: true }).waitFor();
+  await accessible();
+
+  /* 整台 Mac 要确认；Esc 就保持原来的范围。 */
+  const scope = panel.getByRole('radiogroup', { name: '对方可以用' });
+  const option = name => scope.getByRole('radio', { name, exact: true });
+  const confirm = page.getByRole('dialog', { name: '允许使用整台 Mac？' });
+  await option('共享的文件夹').press('ArrowRight');
+  await confirm.getByText(/读取、修改和删除你的全部文件/u).waitFor();
+  await accessible();
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'hidden' });
+  await page.waitForFunction(
+    () => document.querySelector('#terminal-scope [aria-checked="true"]').textContent === '共享的文件夹'
+  );
+  assert.equal((await current()).scope, 'folders');
+  await option('共享的文件夹').press('ArrowRight');
+  await button('允许使用整台 Mac', confirm).press('Enter');
+  await confirm.waitFor({ state: 'hidden' });
+  await panel.getByText('已开启 · 整台 Mac', { exact: true }).waitFor();
+  assert.ok(await usable.first().isHidden());
+  assert.deepEqual(await current(), { enabled: true, scope: 'mac', active: false });
+  await accessible();
+
+  const status = await ask({ action: 'status' });
+  override = { ...status, pairedOrigin: 'https://desktop.aiao.io', terminal: { ...status.terminal, active: true } };
+  await panel.getByText('https://desktop.aiao.io 正在使用终端。', { exact: true }).waitFor();
+  override = undefined;
+
+  await option('整台 Mac').press('ArrowLeft');
+  await panel.getByText('已开启 · 只限共享的文件夹', { exact: true }).waitFor();
+  await button('关闭远程终端').press('Enter');
+  await panel.getByText('未开启', { exact: true }).waitFor();
+  /* 收窄以后再关闭，当时转到后台的命令也可能还在。 */
+  await page.getByText(/已关闭远程终端，终端里的命令已经结束。如果用过「整台 Mac」/u).waitFor();
+  assert.ok(await button('开启远程终端').evaluate(node => node === document.activeElement));
+  assert.deepEqual(await current(), { enabled: false, scope: 'folders', active: false });
+
+  /* 文件夹还在清单里，只是现在找不到：不能叫人再添加一次。 */
+  await Promise.all([site, notes].map(path => rm(path, { recursive: true })));
+  await ask({ action: 'folder_check' });
+  await panel.getByText(/共享的文件夹现在都用不了/u).waitFor();
+
+  /* 设置写不下来：照样关掉，说明没有记住，不说成和平时一样。 */
+  await button('开启远程终端').press('Enter');
+  await button('关闭远程终端').waitFor();
+  const file = join(root, 'mica.json');
+  await rm(file);
+  await mkdir(file);
+  await button('关闭远程终端').press('Enter');
+  await page.getByText(/已经生效，但没能保存/u).waitFor();
+  await panel.getByText('未开启', { exact: true }).waitFor();
+  assert.ok(await button('开启远程终端').evaluate(node => node === document.activeElement));
+  assert.equal(await page.getByText(/已关闭远程终端/u).count(), 0);
+
+  /* 从菜单栏停止时出的问题，宿主打开窗口后在这里说明。 */
+  await emit('problem', '本机服务没有响应，请重新启动。');
+  await page.getByText('本机服务没有响应，请重新启动。', { exact: true }).waitFor();
+  await rm(file, { recursive: true });
+  assert.deepEqual(errors, []);
+});
 
 test(
   '从另一台电脑连接：只用键盘选证书、开启和关闭；缺一项或开不起来时说明原因，原来的服务照常',
@@ -825,7 +920,7 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await page.getByText('Service running', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
   assert.deepEqual(await leftovers(page), []);
-  const names = ['Remote Folders', 'Remote Window', 'Pairing', 'Settings', 'Help'];
+  const names = ['Remote Folders', 'Remote Window', 'Remote Terminal', 'Pairing', 'Settings', 'Help'];
   assert.deepEqual(await page.getByRole('tab').allTextContents(), names);
   for (const name of names) {
     await tab(name).click();
@@ -883,7 +978,14 @@ test('默认构建里没有 Claude 编码：不检测登录、不下载，外部
     answer: ({ action }) => (action === 'provider' ? 'https://models.example' : undefined)
   });
   await page.getByText('服务运行中', { exact: true }).waitFor();
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), ['远程文件夹', '远程窗口', '配对', '设置', '帮助']);
+  assert.deepEqual(await page.getByRole('tab').allTextContents(), [
+    '远程文件夹',
+    '远程窗口',
+    '远程终端',
+    '配对',
+    '设置',
+    '帮助'
+  ]);
   assert.doesNotMatch(await page.content(), /claude|编码|模型|API Key/iu);
   assert.ok(await button('添加文件夹…').isVisible());
   assert.deepEqual(

@@ -178,6 +178,7 @@ ui-tabs-panel {
 #state::before,
 #screen-state::before,
 #webdav-state::before,
+#terminal-state::before,
 #lan-state::before,
 #coding-state::before {
   content: '';
@@ -194,6 +195,7 @@ ui-tabs-panel {
 #state.online::before,
 #screen-state.online::before,
 #webdav-state.online::before,
+#terminal-state.online::before,
 #lan-state.online::before,
 #coding-state.online::before {
   background: currentColor;
@@ -411,10 +413,12 @@ ui-collapsible-panel p {
 }
 
 /* 远程窗口 */
-#sharing.on {
+#sharing.on,
+#terminal.on {
   border-color: var(--good);
 }
-#screen-viewer {
+#screen-viewer,
+#terminal-user {
   color: var(--text);
 }
 .choices {
@@ -426,6 +430,20 @@ ui-collapsible-panel p {
   display: grid;
   flex: 1 1 220px;
   gap: 5px;
+}
+#terminal-folders {
+  gap: 6px;
+  list-style: none;
+}
+#terminal-folders li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+#terminal-folders span {
+  flex: none;
+  color: var(--muted);
 }
 #apps {
   display: grid;
@@ -728,7 +746,7 @@ ui-progress-indicator {
   ui-tabs-list {
     order: 1;
     flex: 1 1 100%;
-    flex-direction: row;
+    flex-flow: row wrap;
   }
   ui-tabs-tab button {
     flex: 1 1 auto;

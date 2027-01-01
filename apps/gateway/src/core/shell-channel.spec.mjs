@@ -280,3 +280,45 @@ test('新配对撤销离线会话，不能用已知会话 ID 恢复上一配对'
   await fixture.ended.promise;
   assert.deepEqual(fixture.received, ['closed']);
 });
+
+/** Mica 的终端：能在运行中开关，并说明这次能用的范围。 */
+function hostShell() {
+  const fixture = fakeShell();
+  const { open: start } = fixture.runtime;
+  const host = {
+    enabled: false,
+    available: () => host.enabled,
+    open: async size => ({ ...(await start(size)), scope: 'folders' })
+  };
+  return { ...fixture, host };
+}
+
+test('本机终端与隔离容器分开声明；没有开启时说明原因，开启后不用重连就能打开', async t => {
+  const { host, opened } = hostShell();
+  const gateway = await start(t, host);
+  const client = await open(t, gateway);
+  const ready = await authenticate(gateway, client);
+  assert.equal(ready.hostShell, true);
+  assert.equal(ready.isolatedShell, undefined, '旧桌面会把它当成隔离的容器');
+  client.send({ kind: 'shell_open', rows: 24, columns: 80 });
+  assert.deepEqual(await client.read(), { kind: 'shell_error', reason: 'disabled' });
+  assert.deepEqual(opened, []);
+
+  host.enabled = true;
+  client.send({ kind: 'shell_open', rows: 24, columns: 80 });
+  const { sessionId, ...started } = await client.read();
+  assert.deepEqual(started, { kind: 'shell_started', scope: 'folders' });
+  assert.ok(sessionId);
+});
+
+test('本人关闭终端或收窄范围时，告诉桌面不是命令自己退出的', async t => {
+  const { host, ended } = hostShell();
+  host.enabled = true;
+  const gateway = await start(t, host);
+  const client = await open(t, gateway);
+  await authenticate(gateway, client);
+  client.send({ kind: 'shell_open', rows: 24, columns: 80 });
+  const { sessionId } = await client.read();
+  ended.resolve({ exitCode: null, stopped: true });
+  assert.deepEqual(await client.read(), { kind: 'shell_closed', exitCode: null, stopped: true, sessionId });
+});
