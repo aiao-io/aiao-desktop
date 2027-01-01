@@ -115,6 +115,8 @@ const spellings = name => [
   `${name}\ufeff`,
   `${name.slice(0, 2)}\u200c${name.slice(2)}`,
   `${name.slice(0, -1)}\u202e\u206a${name.slice(-1)}`,
+  `${name}\uf02a`,
+  `${name}\uf000x.txt`,
   ...(name.includes('.') ? [name.replaceAll('.', '\uf029')] : [])
 ];
 
@@ -238,7 +240,7 @@ test('用不了的里层文件夹原来的名字也按磁盘认名字的规则�
   const inner = [folder('/work', true), folder('/work/open', true), folder('/other', true)];
   const missing = sandbox(sandboxArguments('/h', [...inner, { ...folder('/work/third/vendor'), unusable: true }]));
   const complete = sandbox(sandboxArguments('/h', [...inner, folder('/work/third/vendor')]));
-  const odd = ['third/ven\u200cdor', 'third/vendor\ufeff/a', 'th\u200cird', 'third/vendor\uf029'];
+  const odd = ['third/ven\u200cdor', 'third/vendor\ufeff/a', 'th\u200cird', 'third/vendor\uf029', 'third/ven\uf028dor'];
   for (const path of odd) {
     assert.ok(!missing('file-write-create', `/work/${path}`, 'DIRECTORY'), escape(path));
     for (const base of ['/work/open', '/other'])

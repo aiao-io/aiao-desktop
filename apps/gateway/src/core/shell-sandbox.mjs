@@ -41,6 +41,8 @@ const anyCase = pattern => pattern.replace(/[a-z]/gu, letter => `[${letter}${let
 /** 按磁盘认名字的规则核对时要用的字符；macOS 能用的几种磁盘规则不同，合在一起算。 */
 const IGNORED = '\u200c-\u200f\u202a-\u202e\u206a-\u206f\ufeff';
 const DOT = '\uf029';
+const END = '\uf000\uf02a';
+const MAPPED = '\uf001-\uf029';
 /** 沙盒按字节读正则，方括号里不能放这些字符，只能逐个列出来。 */
 const characters = ranges =>
   [...ranges.matchAll(/(.)(?:-(.))?/gu)].flatMap(([, first, last = first]) => {
@@ -51,7 +53,8 @@ const characters = ranges =>
 const DEFINITIONS = [
   `(define ignored "((${characters(IGNORED).join('|')})*)")`,
   `(define dot "([.]|${DOT})")`,
-  `(define odd "(${characters(IGNORED + DOT).join('|')})")`
+  `(define end "(${characters(END).join('|')})")`,
+  `(define odd "(${characters(IGNORED + END + MAPPED).join('|')})")`
 ];
 /** 一字不差才算（大小写除外）。例外只用它：放宽了就会多放行。 */
 const exactly = pattern => `(regex #"${anyCase(pattern)}")`;
@@ -186,7 +189,7 @@ export function sandboxArguments(home, folders) {
     ...(ordered.length ?
       [
         `(deny file-write-unlink ${fixed.map(name => `(literal (param "${name}"))`).join(' ')})`,
-        `(deny file-read-data file-write* ${all(shared, any(...CREDENTIALS))})`
+        `(deny file-read-data file-write* ${all(shared, any('(regex end)', ...CREDENTIALS))})`
       ]
     : [])
   ];
