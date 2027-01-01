@@ -31,19 +31,19 @@
 
 远程文件夹和远程应用是当前的核心（[D-37](decisions.md#d-37远程文件夹与远程应用是核心功能)），两条线可以并行：远程应用的顺序见[下一节](#远程窗口与网关2026-12-28)，远程文件夹按下表。
 
-| 顺序 | 工作                                                                                                                                                                     | 依赖                              |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
-| 0    | ✅ 负责人已确认 D-37 的三项设计选择（2026-12-30）；WebDAV 随后立项，见第 9 项                                                                                            | 无                                |
-| 1    | [原型](plans/2026-12-30-remote-folder-design.md#10-实施顺序)：增量同步、大目录的变化通知、Aiao Code 经现有协议打开远程仓库。不成立就先改设计                             | 第 0 项                           |
-| 2    | ✅ [ADESK-US-226 暂停 Claude 编码](stories/application/ADESK-US-226-park-claude-coding.md)                                                                               | 第 0 项；与其他各项互不影响       |
-| 3    | ✅ [ADESK-US-223 共享、接口与增量同步](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)阶段 A、B：代码已完成，收尾项见故事                            | 第 1 项                           |
-| 4    | ✅ [ADESK-US-219 Finder「网络」](stories/application/ADESK-US-219-remote-files.md)阶段 A，同时移除「远程文件」应用                                                       | 第 3 项                           |
-| 5    | ✅ [ADESK-US-225 远程文件夹的 Git](stories/application/ADESK-US-225-remote-folder-git.md)阶段 A                                                                          | 第 4 项                           |
-| 6    | [ADESK-US-224 用 Aiao Code 开发](stories/application/ADESK-US-224-remote-folder-in-aiao-code.md)阶段 A：已实现；更多文本类型（AC#16）已随 Aiao Code 上线                 | 第 5 项                           |
-| 7    | 以上四个故事的局域网档：Mica 已能开启局域网 HTTPS（US-210 AC#6），差两台电脑之间的验收                                                                                   | 两台电脑                          |
-| 8    | US-224 阶段 B：大项目按需载入、远程改动自动出现、更多 Git 操作                                                                                                           | 第 6 项；Aiao Code 先发布对应改动 |
-| 9    | [ADESK-US-228 用 WebDAV 挂载](stories/application/ADESK-US-228-webdav-mount.md)：本机档的代码已完成，差真实访达里的验收；局域网档才真正有用                              | 第 3 项；局域网档要两台电脑       |
-| 10   | [ADESK-US-229 Mica 的远程终端](stories/application/ADESK-US-229-mica-terminal.md)：2027-01-01 负责人要求提前。代码已完成；先发布网页桌面，再随 Mica 发布，最后做局域网档 | 第 3 项；局域网档要两台电脑       |
+| 顺序 | 工作                                                                                                                                                                                   | 依赖                              |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| 0    | ✅ 负责人已确认 D-37 的三项设计选择（2026-12-30）；WebDAV 随后立项，见第 9 项                                                                                                          | 无                                |
+| 1    | [原型](plans/2026-12-30-remote-folder-design.md#10-实施顺序)：增量同步、大目录的变化通知、Aiao Code 经现有协议打开远程仓库。不成立就先改设计                                           | 第 0 项                           |
+| 2    | ✅ [ADESK-US-226 暂停 Claude 编码](stories/application/ADESK-US-226-park-claude-coding.md)                                                                                             | 第 0 项；与其他各项互不影响       |
+| 3    | ✅ [ADESK-US-223 共享、接口与增量同步](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)阶段 A、B：代码已完成，收尾项见故事                                          | 第 1 项                           |
+| 4    | ✅ [ADESK-US-219 Finder「网络」](stories/application/ADESK-US-219-remote-files.md)阶段 A，同时移除「远程文件」应用                                                                     | 第 3 项                           |
+| 5    | ✅ [ADESK-US-225 远程文件夹的 Git](stories/application/ADESK-US-225-remote-folder-git.md)阶段 A                                                                                        | 第 4 项                           |
+| 6    | [ADESK-US-224 用 Aiao Code 开发](stories/application/ADESK-US-224-remote-folder-in-aiao-code.md)阶段 A：已实现；更多文本类型（AC#16）已随 Aiao Code 上线                               | 第 5 项                           |
+| 7    | 以上四个故事的局域网档：Mica 已能开启局域网 HTTPS（US-210 AC#6），差两台电脑之间的验收                                                                                                 | 两台电脑                          |
+| 8    | US-224 阶段 B：大项目按需载入、远程改动自动出现、更多 Git 操作                                                                                                                         | 第 6 项；Aiao Code 先发布对应改动 |
+| 9    | [ADESK-US-228 用 WebDAV 挂载](stories/application/ADESK-US-228-webdav-mount.md)：本机档的代码已完成，差真实访达里的验收；局域网档才真正有用                                            | 第 3 项；局域网档要两台电脑       |
+| 10   | [ADESK-US-229 Mica 的远程终端](stories/application/ADESK-US-229-mica-terminal.md)：2027-01-01 负责人要求提前。代码已合并，网页桌面已随 `v0.0.4` 发布；接着随 Mica 发布，最后做局域网档 | 第 3 项；局域网档要两台电脑       |
 
 ## 远程窗口与网关（2026-12-28）
 
@@ -61,7 +61,7 @@
 
 - [ADESK-US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md)（2026-12-30 负责人试用后要求）插在第 4 项之前，代码已完成：配对一次以后自动连接，按图标打开应用，重做 Mica 的界面。已随 Mica 0.7.0 测试版发布。
 - 第 4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
-- [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)（2026-12-31 负责人要求）不占上面的顺序：已用 `v0.0.1`、`v0.0.2` 和 `v0.0.3` 真实发布，还差在 GitHub 上实测几种拒绝的情况。
+- [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)（2026-12-31 负责人要求）不占上面的顺序：已用 `v0.0.1` 到 `v0.0.4` 真实发布，还差在 GitHub 上实测几种拒绝的情况。
 - 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
 - 经 Tailscale 跨网络连接还没有决定，留在[后续方向](future-requirements.md#候选方向)，不在这个顺序里。
 
