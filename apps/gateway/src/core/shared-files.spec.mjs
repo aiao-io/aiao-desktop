@@ -436,6 +436,51 @@ test('里层的文件夹现在用不了，原来的位置仍按它自己的权�
   await fails(files.remove(share, 'moved', undefined), 'read_only');
 });
 
+test('里层只读的文件夹不在原处时，原来的名字不论怎么写都留着', async t => {
+  const { root, files, folders, folder, share, version } = await nested(t);
+  /* 每一组的第一个是共享时的名字，后面的是不分大小写的磁盘会当成同一个的写法。 */
+  const names = [
+    ['vendor', 'VENDOR', 'Vendor'],
+    ['caf\u00e9', 'cafe\u0301', 'CAF\u00c9', 'CAFE\u0301'],
+    ['disk', 'DIS\u212a', 'di\u017fk'],
+    ['stra\u00dfe', 'STRASSE', 'STRA\u1e9eE']
+  ];
+  const inner = [];
+  for (const path of [...names.map(([name]) => `box/${name}`), 'gone/inner']) {
+    await mkdir(join(root, path), { recursive: true });
+    inner.push({ ...(await inspectFolder(join(root, path))), writable: false });
+  }
+  const outer = { ...folder, writable: true };
+  const note = await version('README.md');
+  const refused = async path => {
+    await fails(files.makeDirectory(share, path), 'read_only');
+    await fails(files.writeFile(share, path, null), 'read_only');
+    await fails(files.move(share, 'README.md', note, path), 'read_only');
+    await fails(files.move(share, 'src', undefined, path), 'read_only');
+    await fails(files.copy(share, 'README.md', note, path), 'read_only');
+  };
+  for (const [name] of names) await rm(join(root, 'box', name), { recursive: true });
+  await rm(join(root, 'gone'), { recursive: true });
+  const before = await snapshot(root);
+  for (const entries of [[[outer, ...inner]], [[outer], inner]]) {
+    folders.set(...entries);
+    for (const path of [...names.flat().map(name => `box/${name}`), 'gone', 'GONE']) await refused(path);
+  }
+  assert.deepEqual(await snapshot(root), before);
+
+  /* 名字只是相近，或在别的文件夹里的，照常。 */
+  for (const path of ['box/vendors', 'box/VENDO', 'src/VENDOR', 'GONER']) await files.makeDirectory(share, path);
+  await files.makeDirectory(share, 'box/vendors/vendor');
+
+  /* 上级换成了链接：链接指向的地方也留着这个名字，链接自己不能移走。 */
+  await rename(join(root, 'box'), join(root, 'elsewhere'));
+  await symlink('elsewhere', join(root, 'box'));
+  for (const path of ['elsewhere/VENDOR', 'box/VENDOR', 'elsewhere/vendor']) await refused(path);
+  if (!(await lstat(join(root, 'BOX')).catch(() => null))) return;
+  await fails(files.remove(share, 'BOX', await version('BOX')), 'read_only');
+  await fails(files.move(share, 'BOX', await version('BOX'), 'src/taken'), 'read_only');
+});
+
 test('经外层列出里层只读的文件夹时，不清理里面的残件', async t => {
   const { root, files, share } = await nested(t);
   const leftover = `${TEMPORARY}11111111-2222-3333-4444-555555555555`;
