@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { reasonOf, sharedFiles } from './shared-files.mjs';
 import { forbiddenFolder, inspectFolder, sharedFolders } from './shared-folders.mjs';
-import { lockedName, newName, TEMPORARY } from './shared-names.mjs';
+import { LOCKED_NAMES, lockedName, maybeKeyFile, newName, TEMPORARY } from './shared-names.mjs';
 
 async function temporary(t, name = 'aiao-shared-') {
   const root = await realpath(await mkdtemp(join(tmpdir(), name)));
@@ -82,6 +82,51 @@ test('只锁真正放凭据的名字，字样相近的源码照常使用', () =>
     3
   ])
     assert.equal(newName(name), false, String(name));
+});
+
+const spellings = name =>
+  [
+    name.toUpperCase(),
+    name.replaceAll('s', '\u017f'),
+    name.replaceAll('k', '\u212a'),
+    name.replaceAll('st', '\ufb06'),
+    `${name}\u200c`,
+    `${name.slice(0, 2)}\u206f\ufeff${name.slice(2)}`,
+    name.replaceAll('.', '\uf029')
+  ].filter(other => other !== name);
+
+test('凭据文件按磁盘认名字的规则核对，名字只是相近的照常', () => {
+  const others = [
+    '.env',
+    '.env.local',
+    'id_rsa',
+    'id_ecdsa_sk',
+    'client_secret_1.json',
+    'a.pem',
+    'a.keystore',
+    'a.jks'
+  ];
+  for (const name of [...LOCKED_NAMES, ...others])
+    for (const other of [name, ...spellings(name)]) {
+      assert.equal(lockedName(other), true, escape(other));
+      assert.equal(newName(other), false, escape(other));
+    }
+  for (const other of ['a.key', ...spellings('a.key')]) assert.equal(maybeKeyFile(other), true, escape(other));
+  for (const other of [...spellings(`${TEMPORARY}x`), '\u200c', '\uf029', '.\uf029', '\uf029\uf029', '.\u200c.'])
+    assert.equal(newName(other), false, escape(other));
+  const similar = [
+    'credential',
+    'credentials.txt',
+    'my-credentials',
+    '.sshd',
+    '.env.sample',
+    '.env.\u017fample',
+    '.aiao'
+  ];
+  for (const name of [...similar, 'Stra\u00dfe.txt', '\u03a3\u03af\u03c3.md']) {
+    assert.equal(lockedName(name), false, escape(name));
+    assert.equal(newName(name), true, escape(name));
+  }
 });
 
 test('磁盘根目录、主目录和它的上级、资源库、系统目录与凭据文件夹不能共享', async t => {
@@ -650,6 +695,51 @@ test('凭据文件按磁盘上的实际名字核对，不能改名、复制或�
     await fails(files.remove(share, name, version), 'locked');
   }
   assert.deepEqual((await readdir(root)).sort(), before);
+});
+
+test('凭据文件按磁盘认名字的规则核对，已经在磁盘上的也一样', async t => {
+  const { root, files, share } = await shared(t);
+  const { version } = await files.entry(share, 'README.md');
+  const odd = ['credential\u017f.json', '.\u017f\u017fh', '.env\u200c', '\uf029npmrc'];
+  for (const name of odd) {
+    await fails(files.writeFile(share, name, null), 'locked');
+    await fails(files.makeDirectory(share, name), 'locked');
+    await fails(files.makeDirectory(share, `src/${name}`), 'locked');
+    await fails(files.move(share, 'README.md', version, name), 'locked');
+    await fails(files.move(share, 'src', undefined, name), 'locked');
+    await fails(files.copy(share, 'README.md', version, name), 'locked');
+  }
+  assert.deepEqual((await readdir(root)).sort(), ['README.md', 'src']);
+
+  /* 已经在磁盘上的，写入和替换以后仍然锁定。 */
+  const [saved, folder] = ['src/credential\u017f.json', 'src/.\u017f\u017fh'];
+  await writeFile(join(root, saved), '');
+  await writeFile(join(root, 'src/credentials.json'), 'secret');
+  await mkdir(join(root, folder));
+  await writeFile(join(root, folder, 'config'), 'secret');
+  for (const replaced of [false, true]) {
+    if (replaced) {
+      await writeFile(join(root, 'next'), 'secret');
+      await rename(join(root, 'next'), join(root, 'src/credentials.json'));
+    }
+    const { entries } = await files.list(share, 'src');
+    const locked = entries.filter(({ blocked }) => blocked === 'locked').map(({ name }) => name);
+    assert.deepEqual(
+      locked,
+      entries.map(({ name }) => name).filter(name => name !== 'token.ts')
+    );
+    assert.ok(locked.length >= 2);
+    for (const path of [saved, `src/${locked[0]}`, `${folder}/config`])
+      await fails(files.openFile(share, path), 'locked');
+  }
+  const seen = (await files.entry(share, saved)).version;
+  await fails(files.writeFile(share, saved, seen), 'locked');
+  await fails(files.move(share, saved, seen, 'plain'), 'locked');
+  await fails(files.copy(share, saved, seen, 'plain'), 'locked');
+  await fails(files.remove(share, saved, seen), 'locked');
+  await fails(files.list(share, folder), 'locked');
+  await fails(files.copy(share, 'src', undefined, 'copied'), 'locked');
+  await fails(files.remove(share, 'src', undefined), 'locked');
 });
 
 test('按名字查找子文件夹里的条目，不进锁定的文件夹，到上限说明结果不完整', async t => {

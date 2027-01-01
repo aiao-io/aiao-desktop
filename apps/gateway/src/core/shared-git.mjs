@@ -3,7 +3,7 @@ import { lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/p
 import { dirname, join, relative, sep } from 'node:path';
 import { assertOwnConfig, guarded, prepareGit, readConfig, runGit } from './git-process.mjs';
 import { failure, inside, realOf } from './shared-folders.mjs';
-import { lockedName, maybeKeyFile, TEMPORARY } from './shared-names.mjs';
+import { lockedName, maybeKeyFile, TEMPORARY, temporaryName } from './shared-names.mjs';
 
 const OUTPUT_LIMIT = 32 * 1024 * 1024;
 const PATCH_LIMIT = 2 * 1024 * 1024;
@@ -251,7 +251,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     );
     const status = readStatus(text);
     /* 正在写入的临时内容不算改动。 */
-    status.rows = status.rows.filter(({ path }) => !path.split('/').some(name => name.startsWith(TEMPORARY)));
+    status.rows = status.rows.filter(({ path }) => !path.split('/').some(temporaryName));
     const unfinished = await Promise.all(
       ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'rebase-merge', 'rebase-apply'].map(name =>
         lstat(join(repo.gitDir, name)).then(
@@ -677,7 +677,7 @@ export function sharedGit({ folders, files }, { env = process.env, networkMs = N
     const text = await usable.read(['ls-files', ...flags, '--', ...(prefix ? [prefix] : [])], { signal });
     /* 有冲突的文件在暂存区里有几份。 */
     const listed = [...new Set(text.split('\0'))]
-      .filter(name => name && !name.split('/').some(part => part.startsWith(TEMPORARY)))
+      .filter(name => name && !name.split('/').some(temporaryName))
       .map(name => name.slice(prefix ? prefix.length + 1 : 0));
     const { repository: found } = await repository({ share, path });
     return { repository: found, ...(await files.inventory(share, path, { listed, limit, signal })) };

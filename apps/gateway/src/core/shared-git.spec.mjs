@@ -250,6 +250,23 @@ test('状态、差异与在那台电脑上直接运行 Git 一致；凭据只有
   await fails('diff', { file: 'README.md', context: -1 }, 'invalid');
 });
 
+test('凭据文件按磁盘认名字的规则核对，Git 里也只有名字', async t => {
+  const { git, ok, fails, write, root } = await start(t);
+  const odd = 'credential\u017f.json';
+  const before = (await ok(TREE)).count;
+  await write(odd, 'secret\n');
+  const row = (await ok('status')).changes.find(({ path }) => path === odd);
+  assert.equal(row.blocked, 'locked');
+  await fails('diff', { file: odd }, 'locked');
+  await fails('stage', { files: [odd] }, 'locked');
+  await fails('discard', { files: [{ path: odd, version: row.version }] }, 'locked');
+  const { count, skipped, files } = await ok(TREE);
+  assert.deepEqual([count, skipped, files.some(({ path }) => path === odd)], [before, 1, false]);
+  git('add', '--all');
+  await fails('diff', { file: odd, staged: true }, 'locked');
+  assert.equal(await readFile(join(root, odd), 'utf8'), 'secret\n');
+});
+
 test('暂存、取消暂存和放弃改动只影响选中的文件，并核对用户看到的版本', async t => {
   const { root, git, ok, fails, write } = await start(t);
   await write('src/b.txt', 'b\n');

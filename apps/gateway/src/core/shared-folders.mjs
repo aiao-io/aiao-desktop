@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { lstat, readdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, parse, sep } from 'node:path';
-import { lockedName } from './shared-names.mjs';
+import { folded, lockedName } from './shared-names.mjs';
 
 const SYSTEM = {
   darwin: ['/System', '/Library', '/usr', '/bin', '/sbin', '/dev', '/cores', '/private/etc', '/Applications'],
@@ -25,9 +25,6 @@ export async function realOf(path) {
     return parent === path ? path : join(await realOf(parent), path.slice(parent.length));
   }
 }
-
-/** 不分大小写的磁盘把哪些写法当成同一个名字，这里就得到同一个结果。先转小写再转大写，单转一次会漏掉 `ſ`、`ß` 这类字母。 */
-const folded = name => name.normalize('NFD').toLowerCase().toUpperCase().normalize('NFD');
 
 const namesIn = path => path.split(sep).filter(Boolean);
 
