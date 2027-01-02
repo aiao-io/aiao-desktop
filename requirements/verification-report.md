@@ -1,5 +1,17 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-02 网页版发布 `v0.0.5`
+
+推送 tag `v0.0.5`（`a4c81d4`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后北京时间 15:39 上线。数据版本不变。部署 `9b60c8cb-290d-4abe-9829-ab1f13bfa3f0`，完整产物摘要 `7214d6ed…`，入口摘要 `d7786899…`。回滚点 `fabc6009`（`123093e`）。
+
+- **用户能看到的变化**：顶栏「网关」里下载的 Mica 换成 0.9.0，可以在桌面里使用那台 Mac 自己的终端（[US-229](stories/application/ADESK-US-229-mica-terminal.md)）。另外把 `@aiao/*` 升级到 0.1.0-rc.1。
+- **线上对账**：部署地址 675 个文件一致，两个生产域名的入口和 PWA 文件一致，没有下载超时。两个域名给的下载地址都是 0.9.0。
+- **线上验收**：[巡检](https://github.com/aiao-io/aiao-desktop/actions/runs/53267468273)在 GitHub 的 Linux runner 上运行，命中的正是这一版。双域名数据隔离通过；`desktop.aiao.io` 里的 Aiao Code 通过，没有控制台错误。
+- **本地数据升级**：发布前在 Chromium 里用 `v0.0.4` 存好数据，再换成升级依赖的构建（`ca7225e`，不是上线的这份产物）：没有少数据，能继续使用，退回 `v0.0.4` 也读得到。
+- **没有验**：Firefox 和 Safari、两个版本同时打开、很大的数据、安装版的本地数据升级；在线上桌面里连真实的 Mica，冷启动耗时，线上 PWA 断网重开，`aiao-desktop.pages.dev` 里的 Aiao Code。
+
+[证据](evidence/2027-01-02/web-release-a4c81d4.json)
+
 ## 2027-01-02 Mica 0.9.0 发布
 
 从 `df7a0b3` 打包，`native-publish` 已把两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.9.0/SHA256SUMS) 发布到 `aiao-gateway-downloads/v0.9.0/`，从公开地址回读一致，保留 0.8.0。网页桌面 `v0.0.4` 先于它发布，认识新的远程终端。只有 ad-hoc 签名，未经 Apple 公证。负责人决定先发布再试用。
