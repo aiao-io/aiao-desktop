@@ -12,7 +12,7 @@ import { fixture, start } from './artifact.mjs';
 import { loopbackCertificate } from './support/loopback-certificate.mjs';
 import { micaPage } from './support/mica-page.mjs';
 import { modelFixture, textReply } from './support/model-fixture.mjs';
-import { tailnet } from './support/tailnet.mjs';
+import { SITE, tailnet } from './support/tailnet.mjs';
 
 test('Chromium 管理页可登录、保存配置、签发配对码和撤销连接', { timeout: 25_000 }, async t => {
   const { state, env, cli } = await fixture(t);
@@ -807,7 +807,7 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   const { page, tab, button, ask, actions, accessible, errors } = await micaPage(t, { env: net.env });
   await page.getByText('服务运行中', { exact: true }).waitFor();
   await tab('设置').click();
-  const form = page.getByRole('form', { name: '从外网连接（Tailscale）' });
+  const form = page.getByRole('form', { name: '从外网连接' });
   const status = () => ask({ action: 'status' });
   const { endpoint, code } = await status();
   net.state.port = Number(new URL(endpoint).port);
@@ -886,7 +886,7 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   await tab('配对').click();
   await page.getByText('https://desktop.aiao.io（从外网连接）', { exact: true }).waitFor();
   await page.locator('#paired-external').filter({ hasText: net.address }).waitFor();
-  await page.getByText(/外网访问开着/u).waitFor();
+  await page.getByText(/网络里知道配对码的人也能连接/u).waitFor();
   await accessible();
 
   await tab('设置').click();
@@ -897,6 +897,75 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   assert.equal((await status()).pairedOrigin, null);
   assert.equal(await address.inputValue(), net.address, '关掉以后不用重填');
   assert.ok(await results.first().isHidden());
+  assert.deepEqual(errors, []);
+});
+
+test('经 Cloudflare 连接：换一种方式，步骤、命令和代价跟着换；没通过时说明到哪里改', { timeout: 40000 }, async t => {
+  const net = await tailnet(t, SITE);
+  const { page, tab, button, ask, accessible, errors } = await micaPage(t, { env: net.env });
+  await page.getByText('服务运行中', { exact: true }).waitFor();
+  await tab('设置').click();
+  const form = page.getByRole('form', { name: '从外网连接' });
+  const choice = form.getByRole('radiogroup', { name: '用哪一种' });
+  const option = name => choice.getByRole('radio', { name, exact: true });
+  const { endpoint } = await ask({ action: 'status' });
+  net.state.port = Number(new URL(endpoint).port);
+  await option('Tailscale').press('ArrowRight');
+  await form.getByText(/Cloudflare 能看到传输的全部内容/u).waitFor();
+  assert.ok(await button('读取地址', form).isHidden());
+  assert.ok(
+    await form
+      .getByText(/^tailscale serve/u)
+      .first()
+      .isHidden()
+  );
+  await form.getByText(endpoint, { exact: true }).waitFor();
+  for (const name of ['复制安装的命令', '复制停止隧道的命令']) {
+    await button(name, form).press('Enter');
+    await page.getByText(/^已(?:复制|选中)命令/u).waitFor();
+  }
+  await button('复制转发到的地址', form).press('Enter');
+  await page.getByText(/^已(?:复制|选中)地址/u).waitFor();
+  await accessible();
+
+  /* 换回去再换回来，只有选着的那一种的说明和按钮。 */
+  await option('Cloudflare').press('ArrowLeft');
+  await button('读取地址', form).waitFor();
+  await option('Tailscale').press('ArrowRight');
+  const address = form.getByLabel('外网地址', { exact: true });
+  const confirm = page.getByRole('dialog', { name: '开启外网访问？' });
+  const allow = async value => {
+    await address.fill(value);
+    await address.press('Enter');
+    await confirm.getByText(/包括文件、窗口画面、键盘输入、终端输出和配对码/u).waitFor();
+    assert.ok(await confirm.getByText(/公开的证书日志/u).isHidden());
+    await accessible();
+    await button('开启', confirm).press('Enter');
+  };
+  await allow('https://quick-words.trycloudflare.com');
+  await form.getByRole('alert').filter({ hasText: '临时隧道的地址每次都会变' }).waitFor();
+  await allow(net.address);
+  await form.getByText(/检查全部通过。$/u).waitFor();
+  assert.ok(await choice.isHidden(), '开着的时候不能换');
+  await form.getByText(/一次最多上传 100 MB/u).waitFor();
+  await accessible();
+  net.state.reply = (_, res) => res.writeHead(530).end('error code: 1033');
+  await button('重新检查', form).press('Enter');
+  await form.getByText(/检查没有通过。隧道没有运行/u).waitFor();
+  await tab('配对').click();
+  await page.getByText(/互联网上知道配对码的人都能连接/u).waitFor();
+  assert.ok(await page.getByText(/网络里知道配对码的人也能连接/u).isHidden());
+  await accessible();
+
+  await tab('设置').click();
+  await button('关闭外网访问', form).press('Enter');
+  await form.getByText('未开启', { exact: true }).waitFor();
+  assert.equal(await option('Cloudflare').getAttribute('aria-checked'), 'true', '记着上次用的方式');
+  assert.equal(await address.inputValue(), net.address);
+  await option('Cloudflare').press('ArrowLeft');
+  assert.equal(await address.inputValue(), '', '两种方式的地址不通用');
+  await option('Tailscale').press('ArrowRight');
+  assert.equal(await address.inputValue(), net.address);
   assert.deepEqual(errors, []);
 });
 
@@ -1073,7 +1142,7 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await page.keyboard.press('Escape');
 
   await tab('Settings').click();
-  const outside = page.getByRole('form', { name: 'Connect from outside your network (Tailscale)' });
+  const outside = page.getByRole('form', { name: 'Connect from outside your network' });
   net.state.port = Number(new URL((await ask({ action: 'status' })).endpoint).port);
   await outside.getByLabel('Outside address', { exact: true }).fill(net.address);
   await button('Turn On Outside Access…', outside).press('Enter');
@@ -1083,6 +1152,9 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   net.state.port = 1;
   await button('Check Again', outside).press('Enter');
   await outside.getByText(/Forwarding is on but doesn’t reach Mica/u).waitFor();
+  await button('Turn Off Outside Access', outside).press('Enter');
+  await outside.getByRole('radio', { name: 'Tailscale', exact: true }).press('ArrowRight');
+  await outside.getByText(/Cloudflare can see everything that’s sent/u).waitFor();
   assert.ok(await page.locator('main').evaluate(node => node.scrollWidth <= node.clientWidth), '命令和地址会换行');
   assert.deepEqual(await leftovers(page), []);
   await accessible();

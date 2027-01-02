@@ -7,15 +7,17 @@ import { join } from 'node:path';
 import { loopbackCertificate } from './loopback-certificate.mjs';
 
 export const MAC = 'mac.example.ts.net';
+/** 本人在 Cloudflare 上的域名；转发和 Tailscale 一样，只是多一个访问者的标记。 */
+export const SITE = 'mica.example.com';
 
 /**
  * Tailscale 的替身：像 Serve 那样用正式域名收 HTTPS，原样转发主机名，自己加上 `X-Forwarded-*`；命令行只会报告状态。
  * 每次请求都先看 `state`，测试改它来制造故障。
  */
-export async function tailnet(t) {
+export async function tailnet(t, name = MAC) {
   const directory = await mkdtemp(join(tmpdir(), 'aiao-tailnet-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
-  const { tls, server: pem, publicKeyHash } = await loopbackCertificate(t, `DNS:${MAC}`);
+  const { tls, server: pem, publicKeyHash } = await loopbackCertificate(t, `DNS:${name}`);
   const state = { port: 0, headers: {}, reply: undefined, upgrade: true };
   const upstream = req => ({
     host: '127.0.0.1',
@@ -28,6 +30,7 @@ export async function tailnet(t) {
       'x-forwarded-for': '100.64.0.2',
       'x-forwarded-host': req.headers.host,
       'x-forwarded-proto': 'https',
+      ...(name === SITE && { 'cf-connecting-ip': '100.64.0.2' }),
       ...state.headers
     }
   });
@@ -72,7 +75,7 @@ export async function tailnet(t) {
   await report(serve, {});
   return {
     state,
-    address: `https://${MAC}:${port}`,
+    address: `https://${name}:${port}`,
     ca: pem.cert,
     publicKeyHash,
     setStatus: value => report(status, value),

@@ -1422,6 +1422,8 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
     'This file is too large to open here. Copy it to a local folder first, or download it.',
   'error.remoteFolder.trash': 'Files on a remote computer can’t go to the Trash. Delete them instead.',
   'error.remoteFolder.unavailable': 'The remote computer couldn’t complete this. Try again.',
+  'error.remoteFolder.upload_limit':
+    'This file wasn’t uploaded. Through Cloudflare, the Free and Pro plans allow up to 100 MB per upload. Use Tailscale instead, or upload it from the same network.',
   'error.remoteFolder.unsent':
     'This file has changes that haven’t been uploaded. Wait for the upload or settle the conflict first.',
   'error.remoteFolder.unsupported': 'This isn’t available in remote folders.',

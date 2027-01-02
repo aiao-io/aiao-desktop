@@ -18,6 +18,7 @@ const visitor = req =>
  */
 export function externalAccess() {
   let host = null;
+  let limit;
   const probes = new Map();
 
   /** `local` 是监听的主机名；返回请求从哪里来，不该接受的返回空。 */
@@ -31,9 +32,12 @@ export function externalAccess() {
 
   return {
     reach,
+    /** 这条路一次最多能传多少字节，不知道或没有上限时为空。 */
+    uploadLimit: () => limit,
     /** 换成另一个地址，或用 `null` 关闭；返回有没有变。 */
-    set(address) {
+    set(address, uploadLimit) {
       const next = address === null ? null : new URL(address).host;
+      limit = uploadLimit;
       const changed = next !== host;
       host = next;
       return changed;
@@ -53,5 +57,27 @@ export function externalAccess() {
       probes.delete(id);
       return answer === undefined ? null : { answer, external: reach(req, local)?.external === true };
     }
+  };
+}
+
+/**
+ * 同时能连几个。外面的人不用配对就能先占住连接几秒，所以和本机分开算，每个访问者也有上限：
+ * 占满了也不影响本机，以及别的访问者。返回占一个名额的函数，它返回归还名额的函数，满了返回空。
+ */
+export function connectionSlots(each, outside = each * 4) {
+  const taken = new Map();
+  let external = 0;
+  return from => {
+    const key = from.external ? `external ${from.visitor}` : 'local';
+    const count = taken.get(key) ?? 0;
+    if (count >= each || (from.external && external >= outside)) return null;
+    taken.set(key, count + 1);
+    if (from.external) external += 1;
+    return () => {
+      const left = taken.get(key) - 1;
+      if (left) taken.set(key, left);
+      else taken.delete(key);
+      if (from.external) external -= 1;
+    };
   };
 }

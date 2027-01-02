@@ -144,25 +144,42 @@
 
 ### 如何从外网连接？
 
-0.9.0 还没有，随下一个版本提供。已经在同一台 Mac 上用真实的 Tailscale 走通；两台真实电脑之间还没有测过。
+0.9.0 还没有，随下一个版本提供。两台真实电脑之间还没有测过。
 
-两台电脑不在同一个网络时，用你自己的 [Tailscale](https://tailscale.com/download) 账号连接。只有加入你 Tailscale 网络的设备能打开，仍要输入配对码。
+两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接。两种都仍要输入配对码。
 
-1. **安装。** 在这台 Mac 上安装 Tailscale，打开并登录。另一台电脑也要装，登录同一个账号。
-2. **改名。** 在 Tailscale 后台的 Machines 页，把这台 Mac 改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开，删不掉。
-3. **启用证书。** 在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。
-4. **开始转发。** 在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行 `tailscale serve --bg 4414`。改过 Mica 的本机端口时，换成那个端口。
-5. **开启。** 在 Mica 的「设置 → 从外网连接（Tailscale）」点「读取地址」，再点「开启外网访问…」。Mica 随即检查一遍，说明哪一步不通、怎么办。
-6. **连接。** 在另一台电脑的桌面用 Mica 显示的外网地址添加目标，再输入配对码。浏览器询问时，允许访问本地网络。
+|                  | Tailscale（推荐）                        | Cloudflare                                         |
+| ---------------- | ---------------------------------------- | -------------------------------------------------- |
+| 要准备什么       | Tailscale 账号，两台电脑都装             | Cloudflare 账号和自己的域名，只在这台 Mac 上安装   |
+| 谁能打开这个地址 | 只有你 Tailscale 网络里的设备            | 互联网上任何人，只靠「允许配对的桌面」和配对码挡住 |
+| 中间能看到内容吗 | 不能。无法直连时经过中继，只转发加密数据 | 能，包括文件、窗口画面、键盘输入、终端输出和配对码 |
+| 上传文件         | 没有这个限制                             | 免费和 Pro 套餐一次最多 100 MB                     |
+
+**用 Tailscale：**
+
+1. 在这台 Mac 上安装 [Tailscale](https://tailscale.com/download)，打开并登录。另一台电脑也要装，登录同一个账号。
+2. 在 Tailscale 后台的 Machines 页，把这台 Mac 改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开，删不掉。
+3. 在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。
+4. 在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行 `tailscale serve --bg 4414`。
+5. 在 Mica 的「设置 → 从外网连接」选 Tailscale，点「读取地址」，再点「开启外网访问…」。
+
+**用 Cloudflare：**
+
+1. 准备一个 Cloudflare 账号，和一个已经托管在 Cloudflare 的域名。
+2. 在这台 Mac 上运行 `brew install cloudflared`。
+3. 在 Cloudflare 后台打开 Networking → Tunnels，新建隧道，选 macOS，再到这台 Mac 上运行它给出的命令。命令里的令牌等同密码，不要发给别人。
+4. 在隧道的 Routes 里添加 Published application：选你的域名，只填一级子域名，Service URL 填 `http://127.0.0.1:4414`。HTTP Host Header 留空，也不要给它加 Access 登录。
+5. 在 Mica 的「设置 → 从外网连接」选 Cloudflare，填写这个地址，再点「开启外网访问…」。
+
+开启后，Mica 随即从外网地址绕一圈检查，说明哪一步不通、怎么办。然后在另一台电脑的桌面用这个地址添加目标，再输入配对码。用 Tailscale 时浏览器会询问，允许访问本地网络。
 
 - **能用什么**：共享的文件夹、远程窗口和远程终端，各自仍要在 Mica 里开启。WebDAV 挂载不能从外网用。
-- **数据经过谁**：两台电脑无法直连时，加密的数据会经过 Tailscale 的中继，中继看不到内容。
 - **检查通过，不代表另一台电脑的网络也通**：检查是从这台 Mac 发出的。
-- **开着代理软件时**，让 `*.ts.net` 不走代理，两台电脑都要设。否则浏览器连不上，检查却能通过。
-- 必须填「允许配对的桌面」，而且是 `https://` 地址。外网访问和局域网服务只能开一个。
+- **用 Tailscale 又开着代理软件时**，让 `*.ts.net` 不走代理，两台电脑都要设。否则浏览器连不上，检查却能通过。
+- 必须填「允许配对的桌面」，而且是 `https://` 地址。外网访问和局域网服务只能开一个，Tailscale 和 Cloudflare 也只能用一种。改过 Mica 的本机端口时，命令和 Service URL 里的端口也要改。
 - 从外网连接时，桌面不会记住配对码，每次打开都要输入。
-- 关闭外网访问会当场断开从外网连着的桌面，本机的不受影响。Tailscale 还在转发，只是 Mica 不再接受；要停止转发，运行 `tailscale serve --https=443 off`。
-- 不要用 `tailscale funnel`，它会把地址开放给整个互联网。Mica 会拒绝这样来的请求。
+- 关闭外网访问会当场断开从外网连着的桌面，本机的不受影响。转发还开着，只是 Mica 不再接受。要停止转发：Tailscale 运行 `tailscale serve --https=443 off`；Cloudflare 在 Routes 里删掉这个地址，或运行 `sudo cloudflared service uninstall` 停掉这台 Mac 上的全部隧道。
+- 不要用 `tailscale funnel`，它会把地址开放给整个互联网，Mica 会拒绝这样来的请求。Cloudflare 不用账号的临时隧道也不支持，它的地址每次都会变。
 
 ### 界面是什么语言？
 

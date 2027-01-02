@@ -4,7 +4,7 @@ import { request as httpRequest } from 'node:http';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { loopbackCertificate } from '../../test/support/loopback-certificate.mjs';
-import { externalAccess } from './external-access.mjs';
+import { connectionSlots, externalAccess } from './external-access.mjs';
 import { startGateway, startLoopback } from './loopback.mjs';
 import { createPairing } from './pairing.mjs';
 
@@ -157,6 +157,56 @@ test('外面有人不停试错，不占本机和别的访问者的次数；连�
   assert.equal(await session(token, {}), 200);
   assert.equal((await pair(forwarded('100.64.0.2'))).status, 200);
   assert.equal((await pair({})).status, 200);
+});
+
+test('外面的人占满连接，不影响本机和别的访问者；断开后名额归还', { timeout: 10_000 }, async t => {
+  const { gateway } = await gatewayFor(t);
+  gateway.setExternal(address);
+  const url = `${gateway.url.replace('http', 'ws')}/chat`;
+  const open = async headers => {
+    const socket = new WebSocket(url, { headers: { ...headers, Origin: origin } });
+    const [result] = await Promise.race([once(socket, 'open').then(() => [socket]), once(socket, 'error')]);
+    return result instanceof Error ? null : result;
+  };
+  const held = [];
+  for (let index = 0; index < 8; index += 1) held.push(await open(forwarded('203.0.113.9')));
+  assert.ok(held.every(Boolean));
+  assert.equal(await open(forwarded('203.0.113.9')), null);
+  const others = [await open(forwarded('203.0.113.10')), await open({})];
+  assert.ok(others.every(Boolean));
+  held[0].close();
+  await once(held[0], 'close');
+  const again = await open(forwarded('203.0.113.9'));
+  assert.ok(again);
+  for (const socket of [...held, ...others, again]) socket.terminate();
+
+  const occupy = connectionSlots(2, 3);
+  const from = visitor => ({ external: true, visitor });
+  assert.ok(occupy(from('a')) && occupy(from('a')) && occupy(from('b')));
+  assert.equal(occupy(from('c')), null, '外网合起来也有上限');
+  assert.ok(occupy({ external: false }));
+});
+
+test('经有上传上限的路连上时告诉桌面；本机和没有上限的不说', { timeout: 10_000 }, async t => {
+  const folders = { dav: { serves: () => false }, http: () => undefined, watch: () => ({ close: () => undefined }) };
+  const { gateway, pair } = await gatewayFor(t, { folders });
+  const ready = async headers => {
+    const { token } = await pair(headers);
+    const socket = new WebSocket(`${gateway.url.replace('http', 'ws')}/chat`, {
+      headers: { ...headers, Origin: origin }
+    });
+    await once(socket, 'open');
+    socket.send(JSON.stringify({ kind: 'auth', token }));
+    const [frame] = await once(socket, 'message');
+    socket.terminate();
+    await once(socket, 'close');
+    return JSON.parse(frame).uploadLimit;
+  };
+  gateway.setExternal(address, 100);
+  assert.equal(await ready(forwarded()), 100);
+  assert.equal(await ready({}), undefined);
+  gateway.setExternal(address);
+  assert.equal(await ready(forwarded()), undefined);
 });
 
 test('记次数的访问者有上限，满了先忘掉最早的', () => {

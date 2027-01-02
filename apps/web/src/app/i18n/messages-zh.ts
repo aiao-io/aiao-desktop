@@ -1383,6 +1383,8 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'error.remoteFolder.too_large': '这个文件太大，不能在这里打开。请先拷贝到本地文件夹，或下载它。',
   'error.remoteFolder.trash': '远程电脑上的文件不能放进废纸篓，只能直接删除。',
   'error.remoteFolder.unavailable': '远程电脑没能完成这个操作，请重试。',
+  'error.remoteFolder.upload_limit':
+    '这个文件没有传上去。经 Cloudflare 连接时，免费和 Pro 套餐一次最多上传 100 MB。请换用 Tailscale，或到同一个网络里再传。',
   'error.remoteFolder.unsent': '这个文件有没上传的更改。请等上传完成，或者先处理冲突。',
   'error.remoteFolder.unsupported': '远程文件夹里不能这样做。',
   'error.safari.addressNotAFile': '该地址不是 Macintosh HD 上的文件。',

@@ -66,6 +66,16 @@ describe('一台电脑的连接', () => {
     expect(host.online).toHaveBeenCalledTimes(1);
   });
 
+  it('记着这条路的上传上限；换一条路重连后以新的为准', async () => {
+    const { computer, receive, online } = setup();
+    await online();
+    expect(computer.uploadLimit()).toBeUndefined();
+    receive({ kind: 'ready', folders: true, uploadLimit: 100 });
+    expect(computer.uploadLimit()).toBe(100);
+    receive({ kind: 'ready', folders: true, uploadLimit: 'x' });
+    expect(computer.uploadLimit()).toBeUndefined();
+  });
+
   it('网关没有共享文件夹的能力时说明要更新', () => {
     const { computer, receive } = setup();
     computer.connect();

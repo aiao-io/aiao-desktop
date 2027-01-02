@@ -41,7 +41,10 @@ export async function startGateway(origin, config, tls) {
   const reach = req => outside.reach(req, endpoint().host);
   /* 宿主页、脚本和挂载只给本机和局域网，不经外网提供。 */
   const hostMatches = req => reach(req)?.external === false;
-  const allowed = req => reach(req) !== null && req.headers.origin === (origin ?? pairing.pairedOrigin());
+  const allowed = req => {
+    const from = reach(req);
+    return from && req.headers.origin === (origin ?? pairing.pairedOrigin()) ? from : null;
+  };
   const lease = (req, token) => {
     const from = reach(req);
     return from && pairing.lease(req.headers.origin, token, from.external);
@@ -102,9 +105,15 @@ export async function startGateway(origin, config, tls) {
   const screen = config?.screen && screenChannel(config.screen, allowed);
   const closeChat = attachChat(
     server,
-    req => allowed(req) || (hostMatches(req) && req.headers.origin === endpoint().origin),
+    req => allowed(req) ?? (hostMatches(req) && req.headers.origin === endpoint().origin ? reach(req) : null),
     lease,
-    config && { ...config, screen, hostTickets: tickets, authorizeHost: token => tickets.consume(token) }
+    config && {
+      ...config,
+      screen,
+      hostTickets: tickets,
+      authorizeHost: token => tickets.consume(token),
+      uploadLimit: outside.uploadLimit
+    }
   );
   server.listen(tls?.port ?? config?.loopbackPort ?? 0, host);
   await once(server, 'listening');
@@ -113,11 +122,14 @@ export async function startGateway(origin, config, tls) {
     url: endpoint().origin,
     pairedOrigin: pairing.pairedOrigin,
     pairedExternally: pairing.pairedExternally,
-    /** 多接受一个外网地址，或用 `null` 关闭；正从外网连着的当场断开，本机的不受影响。 */
-    setExternal(address) {
+    /**
+     * 多接受一个外网地址，或用 `null` 关闭；正从外网连着的当场断开，本机的不受影响。
+     * `uploadLimit` 是这条路一次最多能传的字节数，超过时桌面据此说明原因。
+     */
+    setExternal(address, uploadLimit) {
       if (address !== null && (tls || !origin?.startsWith('https:')))
         throw new Error('External access requires an HTTPS desktop origin and the loopback listener');
-      if (outside.set(address)) pairing.endExternal();
+      if (outside.set(address, uploadLimit)) pairing.endExternal();
     },
     probe: outside.probe,
     pairingStatus: pairing.status,

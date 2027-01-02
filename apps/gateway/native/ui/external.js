@@ -57,6 +57,16 @@ function summary({ checking, check }) {
   return check.failed ? t`${time} 检查没有通过。${t(check.failed.error)}` : t`${time} 检查全部通过。`;
 }
 
+/** 服务记着的方式；开着的时候以它为准，没开时看本人正在选哪一种。 */
+let saved = 'tailscale';
+let active = false;
+const via = () => (active ? saved : field('external-via').value);
+
+function showVia() {
+  const chosen = via();
+  for (const node of document.querySelectorAll('[data-via]')) node.hidden = node.dataset.via !== chosen;
+}
+
 watch(({ endpoint, external, settings }) => {
   const { enabled, address } = external;
   const running = enabled && Boolean(endpoint);
@@ -73,14 +83,32 @@ watch(({ endpoint, external, settings }) => {
     node.hidden = (node.dataset.external === 'on') !== enabled;
   setText('external-address', address);
   setText('paired-external', address);
-  setText('external-serve', `tailscale serve --bg ${endpoint ? new URL(endpoint).port : settings.port}`);
+  const port = endpoint ? new URL(endpoint).port : settings.port;
+  setText('external-serve', `tailscale serve --bg ${port}`);
+  setText('external-target', `http://127.0.0.1:${port}`);
   setText('external-checking', summary(external));
   field('external-check').disabled = !running || Boolean(external.checking);
   drawCheck(external.check);
-  if (field('external-form').dataset.saved === address) return;
-  field('external-form').dataset.saved = address;
-  field('external-wanted').value = address;
+  active = enabled;
+  const key = `${external.via} ${address}`;
+  if (field('external-form').dataset.saved !== key) {
+    field('external-form').dataset.saved = key;
+    saved = external.via;
+    field('external-via').value = saved;
+    field('external-wanted').value = address;
+  }
+  showVia();
 });
+
+/** 换一种方式，地址也要换；换回来时还是原来那个。 */
+field('external-via').addEventListener('valuechange', () =>
+  queueMicrotask(() => {
+    if (active) return;
+    setText('external-error', '');
+    field('external-wanted').value = via() === saved ? field('external-address').textContent : '';
+    showVia();
+  })
+);
 
 field('external-form').onsubmit = event => {
   event.preventDefault();
@@ -88,8 +116,8 @@ field('external-form').onsubmit = event => {
   field('external-allowing').open = true;
 };
 onAction('external-allow', async () => {
-  const address = value('external-wanted');
-  const { error, external } = await change('external_change', { enabled: true, address }, true);
+  const wanted = { enabled: true, via: via(), address: value('external-wanted') };
+  const { error, external } = await change('external_change', wanted, true);
   field('external-allowing').open = false;
   if (error) return setText('external-error', error);
   if (external) focusButton('external-off');
@@ -111,5 +139,6 @@ onAction('external-read', async () => {
   showNotice(t('已填入这台 Mac 在 Tailscale 里的地址。'));
 });
 onAction('external-copy', () => copy('external-address', t('已复制外网地址。'), t('已选中外网地址，请按 ⌘C 复制。')));
-for (const id of ['serve', 'unserve'])
+for (const id of ['serve', 'unserve', 'install', 'uninstall'])
   onAction(`external-copy-${id}`, () => copy(`external-${id}`, t('已复制命令。'), t('已选中命令，请按 ⌘C 复制。')));
+onAction('external-copy-target', () => copy('external-target', t('已复制地址。'), t('已选中地址，请按 ⌘C 复制。')));

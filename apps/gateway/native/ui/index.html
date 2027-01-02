@@ -302,9 +302,14 @@
             <p data-lan="on" hidden>
               它一直有效，直到你更换。同一网络里知道配对码的人都可以连接 Mica，请不要发给别人。
             </p>
-            <p data-external="on" hidden>
-              外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。从外网连接时，每次打开桌面都要输入配对码。
-            </p>
+            <div data-external="on" hidden>
+              <p data-via="tailscale">
+                外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。从外网连接时，每次打开桌面都要输入配对码。
+              </p>
+              <p data-via="cloudflare" hidden>
+                外网访问开着：互联网上知道配对码的人都能连接。从外网连接时，每次打开桌面都要输入配对码。
+              </p>
+            </div>
           </div>
           <dl class="card">
             <div>
@@ -588,15 +593,28 @@
           </form>
           <form class="card" id="external-form" aria-labelledby="external-title" autocomplete="off" novalidate>
             <div class="line">
-              <h3 id="external-title">从外网连接（Tailscale）</h3>
+              <h3 id="external-title">从外网连接</h3>
               <strong id="external-state" role="status">未开启</strong>
             </div>
             <div data-external="off">
-              <p>
-                两台电脑不在同一个网络时，用你自己的 Tailscale 账号连接。只有你 Tailscale
-                网络里的设备能打开，仍要输入配对码。
+              <p>两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接，仍要输入配对码。</p>
+              <div class="choices">
+                <div>
+                  <span id="via-label">用哪一种</span>
+                  <ui-segmented-control id="external-via" aria-labelledby="via-label" default-value="tailscale">
+                    <ui-segmented-control-item tabindex="0" value="tailscale">Tailscale</ui-segmented-control-item>
+                    <ui-segmented-control-item value="cloudflare">Cloudflare</ui-segmented-control-item>
+                  </ui-segmented-control>
+                </div>
+              </div>
+              <p data-via="tailscale">
+                推荐。只有你 Tailscale 网络里的设备能打开，中间的服务器看不到内容。两台电脑都要装 Tailscale。
               </p>
-              <ol>
+              <p data-via="cloudflare" hidden>
+                另一台电脑不用装软件，但要有自己的域名。互联网上任何人都能打开这个地址，Cloudflare
+                能看到传输的全部内容。
+              </p>
+              <ol data-via="tailscale">
                 <li>
                   在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale
                   显示已连接，就做好了。
@@ -612,10 +630,27 @@
                 </li>
                 <li>点「读取地址」，或自己填写刚才显示的地址，再开启外网访问。</li>
               </ol>
+              <ol data-via="cloudflare" hidden>
+                <li>准备一个 Cloudflare 账号，和一个已经托管在 Cloudflare 的域名。</li>
+                <li>
+                  在这台 Mac 的「终端」运行下面「安装」的命令。没有 Homebrew 时，从 Cloudflare 的网站下载 cloudflared。
+                </li>
+                <li>
+                  在 Cloudflare 后台打开 Networking → Tunnels，新建隧道，选 macOS，再到这台 Mac
+                  的「终端」运行它给出的命令。后台显示已连接，就做好了。命令里的令牌等同密码，不要发给别人。
+                </li>
+                <li>
+                  在隧道的 Routes 里添加 Published application：选你的域名，只填一级子域名，Service URL
+                  填下面「转发到」的地址。HTTP Host Header 留空，也不要给它加 Access 登录。
+                </li>
+                <li>在下面填写这个地址，例如 https://mica.example.com，再开启外网访问。</li>
+              </ol>
               <label for="external-wanted">外网地址</label>
               <div class="row">
                 <input id="external-wanted" placeholder="https://" spellcheck="false" tabindex="0" type="url" />
-                <ui-button id="external-read"><button tabindex="0" type="button">读取地址</button></ui-button>
+                <ui-button id="external-read" data-via="tailscale">
+                  <button tabindex="0" type="button">读取地址</button>
+                </ui-button>
               </div>
             </div>
             <div data-external="on" hidden>
@@ -630,10 +665,14 @@
                   </dd>
                 </div>
               </dl>
-              <p>
+              <p data-via="tailscale">
                 在另一台电脑上也安装
                 Tailscale，登录同一个账号，再打开网页桌面，用这个地址添加目标。浏览器询问时，允许访问本地网络。开着代理软件时，让
                 *.ts.net 不走代理。
+              </p>
+              <p data-via="cloudflare" hidden>
+                在另一台电脑上打开网页桌面，用这个地址添加目标，不用装别的软件。免费和 Pro 套餐一次最多上传 100
+                MB，更大的文件传不上去。
               </p>
               <div class="line">
                 <h4>检查连接</h4>
@@ -645,7 +684,7 @@
               <ul id="external-steps" aria-label="检查结果"></ul>
               <p>从这台 Mac 检查通过，不代表另一台电脑的网络也通。</p>
             </div>
-            <dl>
+            <dl data-via="tailscale">
               <div>
                 <dt>开始转发</dt>
                 <dd>
@@ -665,8 +704,41 @@
                 </dd>
               </div>
             </dl>
-            <p id="external-stays">
+            <dl data-via="cloudflare" hidden>
+              <div>
+                <dt>安装</dt>
+                <dd>
+                  <code id="external-install" dir="ltr">brew install cloudflared</code>
+                  <ui-button id="external-copy-install">
+                    <button class="link" aria-label="复制安装的命令" tabindex="0" type="button">复制</button>
+                  </ui-button>
+                </dd>
+              </div>
+              <div>
+                <dt>转发到</dt>
+                <dd>
+                  <code id="external-target" dir="ltr"></code>
+                  <ui-button id="external-copy-target">
+                    <button class="link" aria-label="复制转发到的地址" tabindex="0" type="button">复制</button>
+                  </ui-button>
+                </dd>
+              </div>
+              <div>
+                <dt>停止隧道</dt>
+                <dd>
+                  <code id="external-uninstall" dir="ltr">sudo cloudflared service uninstall</code>
+                  <ui-button id="external-copy-uninstall">
+                    <button class="link" aria-label="复制停止隧道的命令" tabindex="0" type="button">复制</button>
+                  </ui-button>
+                </dd>
+              </div>
+            </dl>
+            <p data-via="tailscale">
               Mica 不会替你运行这些命令。关闭外网访问后，Tailscale 还在转发，只是 Mica 不再接受。
+            </p>
+            <p data-via="cloudflare" hidden>
+              Mica 不会替你运行这些命令。关闭外网访问后，隧道还在转发，只是 Mica 不再接受。「停止隧道」会停掉这台 Mac
+              上的全部隧道；只想停这一个，就在 Routes 里删掉它。
             </p>
             <p class="bad" id="external-error" role="alert"></p>
             <div class="row">
@@ -674,9 +746,7 @@
                 <button tabindex="0" type="submit">开启外网访问…</button>
               </ui-button>
               <ui-button id="external-off" data-external="on" hidden>
-                <button class="danger" aria-describedby="external-stays" tabindex="0" type="button">
-                  关闭外网访问
-                </button>
+                <button class="danger" tabindex="0" type="button">关闭外网访问</button>
               </ui-button>
             </div>
           </form>
@@ -859,9 +929,15 @@
       <ui-dialog-content class="dialog" hidden>
         <ui-dialog-title>开启外网访问？</ui-dialog-title>
         <ui-dialog-description>
-          你 Tailscale
-          网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过
-          Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。
+          <span data-via="tailscale">
+            你 Tailscale
+            网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过
+            Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。
+          </span>
+          <span data-via="cloudflare" hidden>
+            互联网上任何人都能打开这个地址，只靠「允许配对的桌面」和配对码挡住。知道配对码就能使用你开放的文件夹、窗口和终端。Cloudflare
+            能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。
+          </span>
         </ui-dialog-description>
         <div class="row end">
           <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>

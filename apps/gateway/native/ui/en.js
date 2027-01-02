@@ -367,9 +367,64 @@ export const en = {
   '私钥不是 PEM 格式，或已损坏。': 'The private key isn’t a PEM file or is damaged.',
 
   /* 从外网连接 */
-  '从外网连接（Tailscale）': 'Connect from outside your network (Tailscale)',
-  '两台电脑不在同一个网络时，用你自己的 Tailscale 账号连接。只有你 Tailscale 网络里的设备能打开，仍要输入配对码。':
-    'When the two computers aren’t on the same network, connect through your own Tailscale account. Only devices in your Tailscale network can open the address, and they still need the pairing code.',
+  从外网连接: 'Connect from outside your network',
+  '两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接，仍要输入配对码。':
+    'When the two computers aren’t on the same network, connect through your own Tailscale or Cloudflare account. You still need the pairing code.',
+  用哪一种: 'Connect through',
+  '推荐。只有你 Tailscale 网络里的设备能打开，中间的服务器看不到内容。两台电脑都要装 Tailscale。':
+    'Recommended. Only devices in your Tailscale network can open the address, and no server in between can read the content. Both computers need Tailscale.',
+  '另一台电脑不用装软件，但要有自己的域名。互联网上任何人都能打开这个地址，Cloudflare 能看到传输的全部内容。':
+    'The other computer needs no software, but you need your own domain. Anyone on the internet can open the address, and Cloudflare can see everything that’s sent.',
+  '准备一个 Cloudflare 账号，和一个已经托管在 Cloudflare 的域名。':
+    'Have a Cloudflare account and a domain that Cloudflare already manages.',
+  '在这台 Mac 的「终端」运行下面「安装」的命令。没有 Homebrew 时，从 Cloudflare 的网站下载 cloudflared。':
+    'In Terminal on this Mac, run the “Install” command below. If you don’t have Homebrew, download cloudflared from Cloudflare’s website.',
+  '在 Cloudflare 后台打开 Networking → Tunnels，新建隧道，选 macOS，再到这台 Mac 的「终端」运行它给出的命令。后台显示已连接，就做好了。命令里的令牌等同密码，不要发给别人。':
+    'In the Cloudflare dashboard, open Networking → Tunnels, create a tunnel and choose macOS. Then run the command it gives you in Terminal on this Mac. You’re done when the dashboard shows the tunnel as connected. The token in the command works like a password, so don’t share it.',
+  '在隧道的 Routes 里添加 Published application：选你的域名，只填一级子域名，Service URL 填下面「转发到」的地址。HTTP Host Header 留空，也不要给它加 Access 登录。':
+    'Under the tunnel’s Routes, add a published application: choose your domain, enter a single-level subdomain, and set Service URL to the “Forward to” address below. Leave HTTP Host Header empty, and don’t put an Access login in front of it.',
+  '在下面填写这个地址，例如 https://mica.example.com，再开启外网访问。':
+    'Enter the address below, for example https://mica.example.com, then turn on outside access.',
+  '在另一台电脑上打开网页桌面，用这个地址添加目标，不用装别的软件。免费和 Pro 套餐一次最多上传 100 MB，更大的文件传不上去。':
+    'On the other computer, open the web desktop and add a target with this address. It needs no other software. The Free and Pro plans allow uploads of up to 100 MB each, so larger files won’t go through.',
+  安装: 'Install',
+  转发到: 'Forward to',
+  停止隧道: 'Stop the tunnel',
+  复制安装的命令: 'Copy the install command',
+  复制转发到的地址: 'Copy the address to forward to',
+  复制停止隧道的命令: 'Copy the command that stops the tunnel',
+  'Mica 不会替你运行这些命令。关闭外网访问后，隧道还在转发，只是 Mica 不再接受。「停止隧道」会停掉这台 Mac 上的全部隧道；只想停这一个，就在 Routes 里删掉它。':
+    'Mica doesn’t run these commands for you. After you turn off outside access, the tunnel keeps forwarding, but Mica no longer accepts it. “Stop the tunnel” stops every tunnel on this Mac. To stop just this one, delete it under Routes.',
+  '互联网上任何人都能打开这个地址，只靠「允许配对的桌面」和配对码挡住。知道配对码就能使用你开放的文件夹、窗口和终端。Cloudflare 能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。':
+    'Anyone on the internet can open this address. Only the desktop allowed to pair and the pairing code keep them out. Anyone with the pairing code can use the folders, windows and terminal you’ve opened up. Cloudflare can see everything that’s sent, including files, window images, what you type, terminal output and the pairing code.',
+  '外网访问开着：互联网上知道配对码的人都能连接。从外网连接时，每次打开桌面都要输入配对码。':
+    'Outside access is on: anyone on the internet who knows the pairing code can connect. From outside, you enter the pairing code each time you open the desktop.',
+  '已复制地址。': 'Address copied.',
+  '已选中地址，请按 ⌘C 复制。': 'Address selected. Press ⌘C to copy it.',
+  'Tailscale 的地址以 .ts.net 结尾，请核对。': 'Tailscale addresses end in .ts.net. Check the address.',
+  '这是 Tailscale 的地址，请在上面改选 Tailscale。': 'This is a Tailscale address. Choose Tailscale above.',
+  '临时隧道的地址每次都会变，请用你自己的域名。': 'Quick tunnel addresses change every time. Use your own domain.',
+  '请填写你自己的域名，例如 https://mica.example.com。': 'Enter your own domain, for example https://mica.example.com.',
+  '连不上这个地址。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行「开始转发」的命令。':
+    'Couldn’t connect to this address. Make sure Tailscale is connected and HTTPS Certificates is enabled in the admin console, then run the “Start forwarding” command again.',
+  '找不到这个地址。请核对有没有写错，以及隧道的 Routes 里有没有它。':
+    'This address can’t be found. Check it for typos, and make sure it’s listed under the tunnel’s Routes.',
+  '这个地址没有有效的证书。请用一级子域名，例如 mica.example.com；再多一级就没有证书。':
+    'This address has no valid certificate. Use a single-level subdomain such as mica.example.com. Deeper subdomains don’t get a certificate.',
+  '连不上这个地址。请核对有没有写错，并检查这台 Mac 的网络。':
+    'Couldn’t connect to this address. Check it for typos, and check this Mac’s network.',
+  '隧道开着，但没有连到 Mica。请把 Routes 里的 Service URL 改成下面「转发到」的地址。':
+    'The tunnel is running but doesn’t reach Mica. Under Routes, set Service URL to the “Forward to” address below.',
+  '这个地址前面有登录页，桌面过不去。请在 Cloudflare 后台去掉给它加的 Access 应用。':
+    'There’s a sign-in page in front of this address, and the desktop can’t get past it. Remove its Access application in the Cloudflare dashboard.',
+  '这个地址没有转到这个 Mica。请核对 Routes 里的域名和 Service URL。':
+    'This address doesn’t reach this Mica. Check the domain and Service URL under Routes.',
+  '到了这台 Mac，但主机名被改掉了。请在 Routes 里把 HTTP Host Header 留空。':
+    'It reached this Mac, but the host name was changed. Under Routes, leave HTTP Host Header empty.',
+  '隧道没有运行。请到 Cloudflare 后台查看，没有连接就重新运行后台给出的安装命令。':
+    'The tunnel isn’t running. Check it in the Cloudflare dashboard. If it isn’t connected, run the install command from the dashboard again.',
+  'Cloudflare 把请求拦下了。请在它的安全设置里，不要对这个地址做人机验证。':
+    'Cloudflare blocked the request. In its security settings, turn off bot challenges for this address.',
   '在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale 显示已连接，就做好了。':
     'On this Mac, download Tailscale from tailscale.com/download, install it, open it and sign in. You’re done when Tailscale in the menu bar shows Connected.',
   '在 Tailscale 后台的 Machines 页，把这台 Mac 改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开。':
@@ -437,14 +492,10 @@ export const en = {
   '请填写外网地址。': 'Enter the outside address.',
   '外网地址要用 https:// 开头，只填到域名，后面不要有别的内容。':
     'The outside address must start with https:// and end at the domain, with nothing after it.',
-  '现在只支持 Tailscale 的地址，它以 .ts.net 结尾。':
-    'Only Tailscale addresses are supported for now. They end in .ts.net.',
   '找不到这个地址。请核对有没有写错，以及 Tailscale 是不是已经登录并连接。':
     'This address can’t be found. Check it for typos, and make sure Tailscale is signed in and connected.',
   '这个地址的证书无效。请核对地址，并在 Tailscale 后台启用 HTTPS Certificates。':
     'This address doesn’t have a valid certificate. Check the address, and enable HTTPS Certificates in the Tailscale admin console.',
-  '地址找到了，但连不上。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行「开始转发」的命令。':
-    'The address was found but doesn’t accept connections. Make sure Tailscale is connected and HTTPS Certificates is enabled in the admin console, then run the “Start forwarding” command again.',
   '这个地址开着 Funnel，整个互联网都能打开。请重新运行「开始转发」的命令，它会关掉 Funnel。':
     'Funnel is on for this address, so the whole internet can open it. Run the “Start forwarding” command again to turn Funnel off.',
   '到了这台 Mac，但主机名被转发程序改掉了。请去掉改写主机名的设置。':

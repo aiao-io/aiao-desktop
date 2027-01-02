@@ -196,6 +196,22 @@ describe('远程文件夹接口', () => {
     result = write();
     FakeRequest.last.onerror?.();
     expect(await result).toBe('offline');
+    const limited = new RemoteFolderClient({
+      origin: 'https://m.invalid',
+      headers: () => headers,
+      uploadLimit: () => 3
+    });
+    for (const [text, reason] of [
+      ['four', 'upload_limit'],
+      ['abc', 'offline']
+    ]) {
+      result = problem(limited.write('s', 'a.txt', new Blob([text]), 'v1'));
+      FakeRequest.last.onerror?.();
+      expect(await result).toBe(reason);
+    }
+    result = problem(limited.write('s', 'a.txt', new Blob(['four']), 'v1'));
+    FakeRequest.last.finish(200, { entry: ENTRY });
+    expect(await result, '套餐的上限更高时照常能传').toBe('ok');
     const abort = new AbortController();
     result = write(abort.signal);
     abort.abort();

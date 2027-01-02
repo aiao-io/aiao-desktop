@@ -1,18 +1,20 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { readFile, writeFile } from 'node:fs/promises';
 import { request } from 'node:https';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import WebSocket from 'ws';
 import { fixture } from './artifact.mjs';
 import { sidecar } from './sidecar.mjs';
-import { MAC, tailnet } from './support/tailnet.mjs';
+import { MAC, SITE, tailnet } from './support/tailnet.mjs';
 
 const origin = 'https://desktop.aiao.io';
 
-async function setup(t) {
+async function setup(t, name = MAC) {
   const { env, cli, state } = await fixture(t);
-  const net = await tailnet(t);
+  const net = await tailnet(t, name);
   const launch = () => sidecar(t, join(cli, '../native.mjs'), { ...env, ...net.env });
   return { launch, net, file: join(state, 'mica.json') };
 }
@@ -20,8 +22,9 @@ async function setup(t) {
 /** 像另一台电脑的桌面那样，从外网地址发一次请求。 */
 const ask = ({ address, ca }, path, { method = 'GET', secret, source = origin } = {}) =>
   new Promise((resolve, reject) => {
-    const headers = { Origin: source, Host: new URL(address).host, Authorization: `Bearer ${secret}` };
-    const options = { method, ca, headers, servername: MAC, host: '127.0.0.1', port: new URL(address).port };
+    const { host, hostname, port } = new URL(address);
+    const headers = { Origin: source, Host: host, Authorization: `Bearer ${secret}` };
+    const options = { method, ca, headers, servername: hostname, host: '127.0.0.1', port };
     request({ ...options, path, agent: false }, async res => {
       let body = '';
       for await (const chunk of res) body += chunk;
@@ -48,7 +51,7 @@ test(
   async t => {
     const { launch, net } = await setup(t);
     const { send, close } = await launch();
-    assert.deepEqual((await send({ action: 'status' })).external, { enabled: false, address: '' });
+    assert.deepEqual((await send({ action: 'status' })).external, { enabled: false, via: 'tailscale', address: '' });
     const { endpoint, code } = await send({ action: 'start', port: 0 });
     net.state.port = Number(new URL(endpoint).port);
     const pair = () => ask(net, '/pair', { method: 'POST', secret: code });
@@ -60,11 +63,12 @@ test(
       ['http://mac.example.ts.net', /https:\/\//u],
       ['https://mac.example.ts.net/app', /只填到域名/u],
       ['https://user@mac.example.ts.net', /只填到域名/u],
-      ['https://mica.example.com', /现在只支持 Tailscale/u],
-      ['https://mac.example.ts.net.evil.test', /现在只支持 Tailscale/u]
+      ['https://mica.example.com', /以 \.ts\.net 结尾/u],
+      ['https://mac.example.ts.net.evil.test', /以 \.ts\.net 结尾/u]
     ])
       assert.match((await on(address)).error, reason);
-    assert.equal((await send({ action: 'external_change', enabled: 'yes' })).error, '无效操作。');
+    for (const wrong of [{ enabled: 'yes' }, { enabled: true, via: 'frp' }, { enabled: true, address: 7 }])
+      assert.equal((await send({ action: 'external_change', ...wrong })).error, '无效操作。');
     assert.equal((await pair()).status, 403);
 
     const opened = await on(`${net.address.toUpperCase().replace('HTTPS', 'https')}/`);
@@ -78,7 +82,7 @@ test(
 
     assert.match((await send({ action: 'lan_check', lan: {} })).error, /只能开一个/u);
     const off = await send({ action: 'external_change', enabled: false });
-    assert.deepEqual(off.external, { enabled: false, address: net.address }, '关掉以后不用重填');
+    assert.deepEqual(off.external, { enabled: false, via: 'tailscale', address: net.address }, '关掉以后不用重填');
     assert.equal(off.pairedOrigin, null);
     assert.equal((await session()).status, 403);
     const local = await fetch(`${endpoint}/pair`, {
@@ -150,7 +154,7 @@ test('检查：每一种故障都指出是哪一步、怎么办；结果里没�
   assert.deepEqual([passed, failed], [all, undefined]);
 
   const named = name => net.address.replace(MAC, name);
-  await fails('address', /找不到这个地址/u, {}, named('missing.example.ts.net'));
+  await fails('address', /Tailscale 是不是已经登录/u, {}, named('missing.example.ts.net'));
   await fails('secure', /证书无效/u, {}, named('other.example.ts.net'));
   await fails('secure', /连不上/u, {}, `https://${MAC}:1`);
   const again = /重新运行「开始转发」的命令/u;
@@ -189,5 +193,68 @@ test('从 Tailscale 读出这台 Mac 的地址；没有安装、没有登录时�
   }
   await net.setStatus(7);
   assert.match((await read()).error, /没有读到 Tailscale/u);
+  await close();
+});
+
+test('Cloudflare：只接受自己的域名；连上后告诉桌面上传上限；每一种故障都指出到哪里改', { timeout: 40000 }, async t => {
+  const { launch, net } = await setup(t, SITE);
+  const { send, close } = await launch();
+  const { endpoint, code } = await send({ action: 'start', port: 0 });
+  const port = Number(new URL(endpoint).port);
+  const change = address => send({ action: 'external_change', enabled: true, via: 'cloudflare', address });
+  for (const [address, reason] of [
+    ['https://mac.example.ts.net', /改选 Tailscale/u],
+    ['https://quick-words.trycloudflare.com', /临时隧道/u],
+    ['https://203.0.113.9', /你自己的域名/u],
+    ['https://[2001:db8::1]', /你自己的域名/u],
+    ['https://localhost', /你自己的域名/u]
+  ])
+    assert.match((await change(address)).error, reason);
+
+  const all = ['address', 'secure', 'arrival', 'desktop', 'live'];
+  async function check(state = {}, address = net.address) {
+    Object.assign(net.state, { port, headers: {}, reply: undefined, upgrade: true }, state);
+    await change(address);
+    return checked(send);
+  }
+  assert.deepEqual((await check()).passed, all);
+  assert.equal((await send({ action: 'status' })).external.via, 'cloudflare');
+  const named = name => net.address.replace(SITE, name);
+  const answers = (status, body = '', headers = {}) => ({
+    reply: (_, res) => res.writeHead(status, headers).end(body)
+  });
+  for (const [step, reason, state, address] of [
+    ['address', /Routes 里有没有它/u, {}, named('missing.example.com')],
+    ['secure', /一级子域名/u, {}, named('a.mica.example.com')],
+    ['secure', /检查这台 Mac 的网络/u, {}, `https://${SITE}:1`],
+    ['arrival', /隧道没有运行/u, answers(530, 'error code: 1033')],
+    ['arrival', /「转发到」的地址/u, { port: 1 }],
+    ['arrival', /Access 应用/u, answers(302, '', { location: 'https://team.cloudflareaccess.com/' })],
+    ['arrival', /人机验证/u, answers(403, '<html>', { 'cf-mitigated': 'challenge' })],
+    ['arrival', /人机验证/u, answers(403, 'error code: 1010')],
+    ['arrival', /没有转到这个 Mica/u, answers(404)],
+    ['arrival', /HTTP Host Header 留空/u, { headers: { host: `127.0.0.1:${port}` } }]
+  ]) {
+    const { passed, failed } = await check(state, address);
+    assert.equal(failed?.step, step, `${reason} ${failed?.error}`);
+    assert.match(failed.error, reason);
+    assert.deepEqual(passed, all.slice(0, all.indexOf(step)));
+  }
+
+  await check();
+  const { token } = JSON.parse((await ask(net, '/pair', { method: 'POST', secret: code })).body);
+  const { host, port: entry } = new URL(net.address);
+  const socket = new WebSocket(`wss://127.0.0.1:${entry}/chat`, {
+    ca: net.ca,
+    servername: SITE,
+    headers: { Host: host, Origin: origin }
+  });
+  await once(socket, 'open');
+  socket.send(JSON.stringify({ kind: 'auth', token }));
+  const [ready] = await once(socket, 'message');
+  assert.equal(JSON.parse(ready).uploadLimit, 100_000_000);
+  const closed = once(socket, 'close');
+  await send({ action: 'external_change', enabled: false });
+  assert.equal((await closed)[0], 1001);
   await close();
 });

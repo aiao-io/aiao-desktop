@@ -17,7 +17,9 @@ import {
   externalOrigin,
   externalProblem,
   funnelOn,
+  isVia,
   tailscaleAddress,
+  UPLOAD_LIMIT,
   type CheckReport
 } from './external.mjs';
 import { CODING } from './features.mjs';
@@ -150,9 +152,8 @@ const ONE_WAY = '外网访问和局域网服务只能开一个。请先关闭另
 
 /** 开着的外网访问和这次要用的来源、监听方式配不配得上；缺一项时不悄悄关掉它，说明原因。 */
 function externalConflict(origin: string, lan: boolean): string | undefined {
-  const { enabled, address } = settings.external;
-  if (!enabled) return undefined;
-  return lan ? ONE_WAY : externalProblem(address, origin);
+  if (!settings.external.enabled) return undefined;
+  return lan ? ONE_WAY : externalProblem(settings.external, origin);
 }
 
 /** 没有给出的设置沿用上次的。`coding` 为假只是这次不启用编码，不改变记住的认证方式。 */
@@ -195,7 +196,7 @@ async function start(request: Request) {
       ...(CODING && codingHistoryOptions({}))
     });
     service.issue();
-    if (settings.external.enabled) service.setExternal(settings.external.address);
+    openExternal(service);
     await folders.check();
     await remember({
       origin,
@@ -401,6 +402,12 @@ async function changeTerminal({ enabled, scope }: Request): Promise<Failure | un
   openTerminal();
 }
 
+/** 按现在的设置多接受外网地址，或不再接受。 */
+function openExternal(service = gateway) {
+  const { enabled, via, address } = settings.external;
+  service?.setExternal(enabled ? address : null, UPLOAD_LIMIT[via]);
+}
+
 let reaching: AbortController | undefined;
 let reached: CheckReport | undefined;
 
@@ -413,7 +420,7 @@ function forgetReach() {
 
 /** 从外网地址绕回来要几秒，结果随状态给出，期间不耽误别的操作。 */
 function checkReach() {
-  const { enabled, address } = settings.external;
+  const { enabled, via, address } = settings.external;
   if (!gateway || !enabled || reaching) return;
   const { probe } = gateway;
   const run = new AbortController();
@@ -425,25 +432,27 @@ function checkReach() {
     reached = report;
   };
   void checkExternal({
+    via,
     address,
     origin: settings.origin,
     probe,
-    funnel: () => funnelOn(address, tailscalePath),
+    funnel: async () => via === 'tailscale' && (await funnelOn(address, tailscalePath)),
     signal: AbortSignal.any([lifetime.signal, run.signal])
   }).then(done, () => done());
 }
 
 /** 开关外网访问（D-41）：当场生效，不重启服务，本机的连接不受影响。 */
-async function changeExternal({ enabled, address = settings.external.address }: Request): Promise<Failure | undefined> {
-  if (typeof enabled !== 'boolean' || typeof address !== 'string') return { error: '无效操作。' };
+async function changeExternal({ enabled, ...request }: Request): Promise<Failure | undefined> {
+  const { via, address } = { ...settings.external, ...request };
+  if (typeof enabled !== 'boolean' || !isVia(via) || typeof address !== 'string') return { error: '无效操作。' };
   const apply = () => {
     forgetReach();
-    gateway?.setExternal(enabled ? settings.external.address : null);
+    openExternal();
   };
   if (!enabled) return revoke({ external: { ...settings.external, enabled } }, apply);
-  const problem = settings.lan.enabled ? ONE_WAY : externalProblem(address, settings.origin);
+  const problem = settings.lan.enabled ? ONE_WAY : externalProblem({ enabled, via, address }, settings.origin);
   if (problem) return { error: problem };
-  await remember({ external: { enabled, address: externalOrigin(address) ?? '' } });
+  await remember({ external: { enabled, via, address: externalOrigin(address) ?? '' } });
   apply();
   checkReach();
 }
