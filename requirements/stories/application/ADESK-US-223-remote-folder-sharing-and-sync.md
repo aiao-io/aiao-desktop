@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-30
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [application, remote, files, gateway, api, rxdb, sync]
 dependsOn: [ADESK-US-210]
 capabilities: [rx:US-212, rx:US-023]
@@ -38,7 +38,7 @@ capabilities: [rx:US-212, rx:US-023]
 - Finder 界面，由 [ADESK-US-219](ADESK-US-219-remote-files.md) 承接；Git 接口，由 [ADESK-US-225](ADESK-US-225-remote-folder-git.md) 承接。
 - 多人同时编辑、自动合并、多用户权限。
 - 在网关里运行 RxDB，或把整个文件夹复制到本地。
-- 跨公网访问和 SMB。WebDAV 由 [ADESK-US-228](ADESK-US-228-webdav-mount.md) 承接。
+- SMB。从外网连接由 [ADESK-US-230](ADESK-US-230-mica-external-access.md) 承接，WebDAV 由 [ADESK-US-228](ADESK-US-228-webdav-mount.md) 承接。
 
 ## 交付阶段
 

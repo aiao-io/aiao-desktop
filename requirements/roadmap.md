@@ -44,6 +44,7 @@
 | 8    | US-224 阶段 B：大项目按需载入、远程改动自动出现、更多 Git 操作                                                                                                                         | 第 6 项；Aiao Code 先发布对应改动 |
 | 9    | [ADESK-US-228 用 WebDAV 挂载](stories/application/ADESK-US-228-webdav-mount.md)：本机档的代码已完成，差真实访达里的验收；局域网档才真正有用                                            | 第 3 项；局域网档要两台电脑       |
 | 10   | [ADESK-US-229 Mica 的远程终端](stories/application/ADESK-US-229-mica-terminal.md)：2027-01-01 负责人要求提前。代码已合并，网页桌面已随 `v0.0.4` 发布；接着随 Mica 发布，最后做局域网档 | 第 3 项；局域网档要两台电脑       |
+| 11   | [ADESK-US-230 从外网连接 Mica](stories/application/ADESK-US-230-mica-external-access.md)：先用真实账号做原型，再做 Tailscale，最后做 Cloudflare                                        | 第 7 项里 US-210 的异机验收       |
 
 ## 远程窗口与网关（2026-12-28）
 
@@ -63,7 +64,7 @@
 - 第 4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
 - [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)（2026-12-31 负责人要求）不占上面的顺序：已用 `v0.0.1` 到 `v0.0.4` 真实发布，还差在 GitHub 上实测几种拒绝的情况。
 - 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
-- 经 Tailscale 跨网络连接还没有决定，留在[后续方向](future-requirements.md#候选方向)，不在这个顺序里。
+- 从外网连接 2027-01-02 已立项，由 [ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md) 承接，排在上一张表第 11 项，不在这个顺序里。
 
 ## 自动完成增量（2026-11-17）
 

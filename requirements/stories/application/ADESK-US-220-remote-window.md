@@ -5,7 +5,7 @@ status: In Progress
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-26
-updated: 2027-01-01
+updated: 2027-01-02
 tags: [application, remote, screen, gateway, macos]
 dependsOn: [ADESK-US-210, ADESK-US-221]
 capabilities: []
@@ -40,7 +40,7 @@ capabilities: []
 ### Out of Scope
 
 - 整台桌面、剪贴板同步、声音、Windows 与 Linux 被控端：列为候选阶段，不参与本故事关闭。
-- 跨公网连接。它需要信令和中继服务器，会带来费用和新的信任对象，另立决策。
+- 从外网连接，由 [ADESK-US-230](ADESK-US-230-mica-external-access.md) 承接。
 - 长期无人值守、开机自动开启、锁屏状态下的操作与解锁。
 - 录屏、截图存档，以及摄像头、USB 等设备转发。
 - 远程文件夹和远程命令：由 [ADESK-US-219](ADESK-US-219-remote-files.md) 与 [ADESK-US-215](ADESK-US-215-remote-terminal.md) 承接，不在画面通道里另做一套。
