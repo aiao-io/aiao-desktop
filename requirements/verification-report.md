@@ -1,5 +1,14 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-02 介绍页上线
+
+从本机用 `aiao-desktop-site:deploy` 部署 Worker `aiao-desktop-site`，地址 https://desktop-site.aiao.io ，版本 `577b8c64-b56e-4001-aae4-ef5e3b6c49e0`。当时的文件还没有提交，随 [US-016](stories/platform/ADESK-US-016-intro-site.md) 的 PR 合并。桌面没有重新发布。
+
+- **线上对账**：页面、样式和图片与仓库里的一致，安全响应头与 `_headers` 一致，不存在的地址返回 404 页面。1440 和 390 像素宽度下图片都能显示，没有控制台错误。
+- **文件还在**（AC#6）：在线上桌面用终端建一个文件，在访达里看到它，再打开介绍页点「进入桌面」，登录后文件还在。在 Chromium 里验的。
+- **Cloudflare 的统计脚本**：Cloudflare 会往首页里加统计脚本，被内容安全策略拦下并报控制台错误。首页加了 `no-transform`，不再插入。
+- **没有验**：Firefox 和 Safari、真实手机；按页面上的步骤重新安装 Mica。
+
 ## 2027-01-02 Mica 界面与交互整理
 
 在 `01a799f` 之上未提交的工作区，Intel Mac，macOS 15.7.9，Node 26.13.0。

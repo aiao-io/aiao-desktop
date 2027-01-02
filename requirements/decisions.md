@@ -573,3 +573,12 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 - **不当成本机**：转发来的请求来自本机回环，但按外网处理。配对码和本机的一样由桌面长期记住（[D-38](#d-38mica-的配对码长期有效桌面记住本机配对)，2027-01-02 负责人改定，原来不记）。
 - **随时能停**：关闭外网访问、更换配对码和停止服务都当场断开。Tailscale 或 Cloudflare 那边的转发由本人自己停，Mica 给出命令。
 - **不留存**：检查结果、日志和证据里不写配对码，对外的文档里不写真实的机器名、域名和账号。
+
+## D-42：介绍页与桌面分开部署，桌面留在原地址
+
+2027-01-02 负责人要求先有一个介绍页，点按钮再进入桌面，两个应用分开（[ADESK-US-016](stories/platform/ADESK-US-016-intro-site.md)）。
+
+- **两个应用**：介绍页是 `apps/site`，部署成 Cloudflare Worker `aiao-desktop-site`；桌面仍是 `apps/web`，部署到 Pages 项目 `aiao-desktop`（[D-16](#d-16发布到-cloudflare-pages一键发布命令)）。两边不共用代码，只有介绍页上的一个链接。
+- **桌面不换地址**：用户的文件和设置按 `https://desktop.aiao.io` 这个来源存在浏览器里，换了地址就看不到；Mica 默认只允许这个地址配对，Aiao Code 也只接受登记的桌面地址。所以介绍页用另外的地址，`apps/site/wrangler.jsonc` 里不能写桌面的域名，由 `aiao-desktop-site:test` 检查。
+- **没有采用**：把介绍页放在 `desktop.aiao.io`、桌面搬走。已有用户会看到一个空的桌面，Mica 也要逐台改设置。
+- **介绍页的地址**：`https://desktop-site.aiao.io`（2027-01-02 负责人选定）。官网的 Aiao Desktop 卡片先到这里，再从这里进入桌面。

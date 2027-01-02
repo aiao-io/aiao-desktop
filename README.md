@@ -16,6 +16,7 @@
 | [apps/e2e](apps/e2e)         | `aiao-desktop-e2e`     | Node + Chromium（Playwright） | 对 web 的正式构建跑冒烟，外网请求全部拦截                                                                            |
 | [apps/gateway](apps/gateway) | `aiao-desktop-gateway` | Node / Tauri                  | 可选的本机或远程网关，提供[交互终端试用](apps/gateway/DEVELOPMENT.md#本机试用)与[独立安装包](apps/gateway/README.md) |
 | [apps/tauri](apps/tauri)     | `aiao-desktop-tauri`   | Tauri                         | 候选原生宿主与打包                                                                                                   |
+| [apps/site](apps/site)       | `aiao-desktop-site`    | 静态页面                      | 桌面之前的介绍页，说明怎么用，点「进入桌面」打开桌面；单独部署                                                       |
 | 产品根（本目录）             | `aiao-desktop`         | —                             | 本地开发入口与开发导航、需求门禁、密钥扫描，以及一次跑完全部门禁的 `verify`                                          |
 
 ## 本地开发
@@ -28,12 +29,13 @@ pnpm dev
 
 它等同于 `pnpm nx dev aiao-desktop`：先检查固定端口，再启动支持热更新的开发服务器，就绪后自动打开[开发导航](http://127.0.0.1:4412/)。导航页集中展示服务入口与实时状态（是否运行、跨源隔离响应头是否齐全）、常用命令（一键复制）、在 VS Code 中打开的文档与源码，以及当前检出位和分支。
 
-| 服务           | 地址                   | 说明                                                                                |
-| -------------- | ---------------------- | ----------------------------------------------------------------------------------- |
-| 开发导航       | http://127.0.0.1:4412/ | 随 `nx dev` 启动                                                                    |
-| Web 开发服务器 | http://localhost:4410  | 随 `nx dev` 启动，也可单独 `pnpm nx serve aiao-desktop-web`；`?boot=0` 跳过开机动画 |
-| 正式构建预览   | http://127.0.0.1:4411  | 按需 `pnpm nx run aiao-desktop-web:serve-static`，先正式构建，不随代码热更新        |
-| 开发网关       | http://127.0.0.1:4413  | 有模型配置和固定配对码时随开发导航启动，配对目标为 Web 开发服务器                   |
+| 服务           | 地址                   | 说明                                                                                   |
+| -------------- | ---------------------- | -------------------------------------------------------------------------------------- |
+| 开发导航       | http://127.0.0.1:4412/ | 随 `nx dev` 启动                                                                       |
+| Web 开发服务器 | http://localhost:4410  | 随 `nx dev` 启动，也可单独 `pnpm nx serve aiao-desktop-web`；`?boot=0` 跳过开机动画    |
+| 正式构建预览   | http://127.0.0.1:4411  | 按需 `pnpm nx run aiao-desktop-web:serve-static`，先正式构建，不随代码热更新           |
+| 开发网关       | http://127.0.0.1:4413  | 有模型配置和固定配对码时随开发导航启动，配对目标为 Web 开发服务器                      |
+| 介绍页         | http://127.0.0.1:4415  | 按需 `pnpm nx serve aiao-desktop-site`，改文件后刷新即可；「进入桌面」打开的是线上桌面 |
 
 开发服务器和开发导航的端口被占用时，启动阶段会报错。网关端口被占用时，导航页会显示网关状态，其他开发入口仍可用。固定端口统一登记在 [scripts/dev/services.mjs](scripts/dev/services.mjs)。
 
@@ -197,6 +199,16 @@ git push origin v1.0.0
 1. Deployment branches and tags 选 Selected branches and tags，只加一条 tag 规则 `v*`。
 2. 勾选 Required reviewers，填批准发布的人。批准之前不会构建和上传。
 3. 在 Environment secrets 里加 `CLOUDFLARE_API_TOKEN` 和 `CLOUDFLARE_ACCOUNT_ID`。Token 在 Cloudflare 面板新建，权限只给 Account → Cloudflare Pages → Edit，并限定到项目所在的账号；账号编号的查法见上文。
+
+### 发布介绍页
+
+介绍页与桌面分开发布，不随 `v*` tag 走，也不会动到桌面（[D-42](requirements/decisions.md#d-42介绍页与桌面分开部署桌面留在原地址)）。在本机登录 Cloudflare 后运行：
+
+```bash
+pnpm nx run aiao-desktop-site:deploy
+```
+
+它先跑介绍页的检查，再部署 Worker `aiao-desktop-site`。线上地址是 https://desktop-site.aiao.io ，写在 [wrangler.jsonc](apps/site/wrangler.jsonc) 的 `routes` 里，不能改成 `desktop.aiao.io`。
 
 ### 发布命令做了什么
 

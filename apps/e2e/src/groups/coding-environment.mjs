@@ -110,6 +110,7 @@ export const codingEnvironment = {
 
 async function checkCodingModels({ page, helpers, origin }) {
   const pair = 'http://127.0.0.1:45137/pair';
+  const probe = 'http://127.0.0.1:45137/session';
   const websocket = 'ws://127.0.0.1:45137/chat';
   const choices = { models: ['fixture-model'], efforts: ['high'], model: null, effort: null };
   const project = { id: 'a'.repeat(64), name: 'notebook' };
@@ -119,6 +120,13 @@ async function checkCodingModels({ page, helpers, origin }) {
     route.fulfill({
       headers: { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization' },
       json: { token: 'cladue-model-fixture' }
+    })
+  );
+  /* 桌面连上后定时探测，连续几次没有回音就断开：不应答的话，机器慢一点这组就跑不完。 */
+  await page.route(probe, route =>
+    route.fulfill({
+      headers: { 'access-control-allow-origin': origin, 'access-control-allow-headers': 'authorization' },
+      json: {}
     })
   );
   await page.routeWebSocket(websocket, socket =>
@@ -398,6 +406,7 @@ async function checkCodingModels({ page, helpers, origin }) {
   } finally {
     /* 出错时不在这里关窗口：弹窗还开着时关闭按钮点不到，等到超时会盖住原来的错误。下一节开始时会关掉所有窗口。 */
     await page.unroute(pair);
+    await page.unroute(probe);
   }
 }
 

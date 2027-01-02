@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { test } from 'node:test';
-import { dashboardUrl, previewUrl, services, webUrl } from './services.mjs';
+import { dashboardUrl, previewUrl, services, siteUrl, webUrl } from './services.mjs';
 
 const product = path.resolve(import.meta.dirname, '../..');
 
@@ -17,6 +17,15 @@ test('开发服务器、正式构建预览与开发导航的端口和固定入�
   assert.equal(web.targets['serve-static'].readyWhen.url, previewUrl);
   assert.equal(root.targets['dev-dashboard'].readyWhen.url, dashboardUrl);
   assert.equal(root.targets.dev.readyWhen.url, dashboardUrl);
+});
+
+test('介绍页的本地地址与登记一致', async () => {
+  const site = await project('apps/site');
+  assert.equal(site.targets.serve.readyWhen.url, siteUrl);
+  assert.match(
+    site.targets.serve.options.command,
+    new RegExp(`--ip ${services.site.host} --port ${services.site.port}$`)
+  );
 });
 
 test('开发服务器启动前先检查固定端口、构建依赖包并准备包管理器资源', async () => {

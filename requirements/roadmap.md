@@ -63,6 +63,7 @@
 - [ADESK-US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md)（2026-12-30 负责人试用后要求）插在第 4 项之前，代码已完成：配对一次以后自动连接，按图标打开应用，重做 Mica 的界面。已随 Mica 0.7.0 测试版发布。
 - 第 4、5 项需要两台在同一局域网的 Mac；Apple 开发者证书到第 7 项才需要。
 - [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)（2026-12-31 负责人要求）不占上面的顺序：已用 `v0.0.1` 到 `v0.0.5` 真实发布，还差在 GitHub 上实测几种拒绝的情况。
+- [ADESK-US-016 桌面之前的介绍页](stories/platform/ADESK-US-016-intro-site.md)（2027-01-02 负责人要求）不占上面的顺序：已上线 https://desktop-site.aiao.io ，差按页面上的步骤重新安装一遍 Mica。
 - 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
 - 从外网连接 2027-01-02 已立项，由 [ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md) 承接，排在上一张表第 11 项，不在这个顺序里。
 

@@ -1,0 +1,55 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "implicitDependencies": [],
+  "name": "aiao-desktop-site",
+  "projectType": "application",
+  "sourceRoot": "apps/site/public",
+  "tags": ["scope:aiao-desktop", "type:app", "layer:ui"],
+  "targets": {
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "cwd": "apps/site",
+        "command": "eslint . --max-warnings=0"
+      }
+    },
+    "serve": {
+      "executor": "nx:run-commands",
+      "continuous": true,
+      "cache": false,
+      "readyWhen": {
+        "url": "http://127.0.0.1:4415"
+      },
+      "options": {
+        "cwd": "apps/site",
+        "command": "wrangler dev --ip 127.0.0.1 --port 4415"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "cache": true,
+      "inputs": ["default", "{workspaceRoot}/scripts/deploy/config.mjs"],
+      "options": {
+        "cwd": "apps/site",
+        "command": "node --test test/site.spec.mjs"
+      }
+    },
+    "browser-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "options": {
+        "cwd": "apps/site",
+        "command": "node --test test/browser.spec.mjs"
+      }
+    },
+    "deploy": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": ["test", "browser-test"],
+      "options": {
+        "cwd": "apps/site",
+        "command": "wrangler deploy"
+      }
+    }
+  }
+}
