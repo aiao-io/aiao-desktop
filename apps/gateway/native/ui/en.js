@@ -315,8 +315,8 @@ export const en = {
 
   /* 从另一台电脑连接 */
   '从另一台电脑连接（局域网）': 'Connect from another computer (LAN)',
-  '现在只有这台 Mac 上的浏览器能连接。开启后改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。同一网络里知道配对码的人都能连接。':
-    'For now only browsers on this Mac can connect. Turning this on switches to an encrypted LAN address, which browsers on this Mac must use too. Anyone on the same network who knows the pairing code can connect.',
+  '开启后，同一网络里知道配对码的人都能连接。Mica 改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。':
+    'When this is on, anyone on the same network who knows the pairing code can connect. Mica switches to an encrypted LAN address, and browsers on this Mac need the new address too.',
   '这台 Mac 的地址': 'This Mac’s address',
   '这台 Mac 现在没有局域网地址。请先连上 Wi-Fi 或网线。':
     'This Mac has no LAN address now. Connect to Wi-Fi or a wired network first.',
@@ -365,6 +365,103 @@ export const en = {
   '私钥带着密码，Mica 打不开。请换成不带密码的私钥。':
     'The private key has a password, so Mica can’t open it. Use a private key without one.',
   '私钥不是 PEM 格式，或已损坏。': 'The private key isn’t a PEM file or is damaged.',
+
+  /* 从外网连接 */
+  '从外网连接（Tailscale）': 'Connect from outside your network (Tailscale)',
+  '两台电脑不在同一个网络时，用你自己的 Tailscale 账号连接。只有你 Tailscale 网络里的设备能打开，仍要输入配对码。':
+    'When the two computers aren’t on the same network, connect through your own Tailscale account. Only devices in your Tailscale network can open the address, and they still need the pairing code.',
+  '在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale 显示已连接，就做好了。':
+    'On this Mac, download Tailscale from tailscale.com/download, install it, open it and sign in. You’re done when Tailscale in the menu bar shows Connected.',
+  '在 Tailscale 后台的 Machines 页，把这台 Mac 改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开。':
+    'On the Machines page of the Tailscale admin console, give this Mac a name with no personal information. Once you enable certificates in the next step, the name becomes public for good.',
+  '在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。':
+    'On the console’s DNS page, turn on MagicDNS, then enable HTTPS Certificates.',
+  '在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行下面「开始转发」的命令。显示 https:// 开头的地址，就做好了。':
+    'In Tailscale’s settings, install the command line tool (CLI integration). Then run the “Start forwarding” command below in Terminal. You’re done when it shows an address starting with https://.',
+  '点「读取地址」，或自己填写刚才显示的地址，再开启外网访问。':
+    'Click Get Address, or enter the address you just saw, then turn on outside access.',
+  外网地址: 'Outside address',
+  读取地址: 'Get Address',
+  复制外网地址: 'Copy outside address',
+  '在另一台电脑上也安装 Tailscale，登录同一个账号，再打开网页桌面，用这个地址添加目标。浏览器询问时，允许访问本地网络。开着代理软件时，让 *.ts.net 不走代理。':
+    'On the other computer, install Tailscale too and sign in to the same account. Then open the web desktop and add a target with this address. If the browser asks, allow access to the local network. If you use a proxy app, let *.ts.net bypass it.',
+  检查连接: 'Check the connection',
+  重新检查: 'Check Again',
+  检查结果: 'Check results',
+  '从这台 Mac 检查通过，不代表另一台电脑的网络也通。':
+    'Passing the check from this Mac doesn’t prove that the other computer’s network works too.',
+  开始转发: 'Start forwarding',
+  停止转发: 'Stop forwarding',
+  复制开始转发的命令: 'Copy the command that starts forwarding',
+  复制停止转发的命令: 'Copy the command that stops forwarding',
+  'Mica 不会替你运行这些命令。关闭外网访问后，Tailscale 还在转发，只是 Mica 不再接受。':
+    'Mica doesn’t run these commands for you. After you turn off outside access, Tailscale keeps forwarding, but Mica no longer accepts it.',
+  '开启外网访问…': 'Turn On Outside Access…',
+  关闭外网访问: 'Turn Off Outside Access',
+  '开启外网访问？': 'Turn on outside access?',
+  '你 Tailscale 网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过 Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。':
+    'Every device in your Tailscale network can open this address, and anyone with the pairing code can use the folders, windows and terminal you’ve opened up. When the two computers can’t connect directly, the encrypted data goes through Tailscale’s relays, which can’t read it. This Mac’s name in Tailscale and your network’s name go into the public certificate log and can’t be removed.',
+  开启: 'Turn On',
+  '外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。从外网连接时，每次打开桌面都要输入配对码。':
+    'Outside access is on: anyone in your Tailscale network who knows the pairing code can connect too. From outside, you enter the pairing code each time you open the desktop.',
+  '从另一台电脑连接时，在那台电脑的桌面用外网地址添加目标，其余步骤相同。':
+    'To connect from another computer, add a target with the outside address on that computer’s desktop. The other steps are the same.',
+  '从外网连接时，先到「设置」里的「从外网连接」点「重新检查」，它会说明是哪一步不通。':
+    'If you connect from outside, click Check Again under “Connect from outside your network” in Settings. It tells you which step isn’t working.',
+  '{0} 已从外网连接': '{0} connected from outside',
+  '{0}（从外网连接）': '{0} (from outside)',
+  找得到地址: 'The address can be found',
+  能建立加密连接: 'The encrypted connection works',
+  '到达的是这台 Mac': 'It reaches this Mac',
+  允许配对的桌面能连接: 'The allowed desktop can connect',
+  实时连接可用: 'Live connections work',
+  通过: 'Passed',
+  没有通过: 'Failed',
+  没有检查: 'Not checked',
+  '正在检查…': 'Checking…',
+  '{0} 检查没有通过。{1}': 'Check failed at {0}. {1}',
+  '{0} 检查全部通过。': 'All checks passed at {0}.',
+  '已关闭外网访问，从外网连着的桌面已经断开。':
+    'Outside access is off. Any desktop connected from outside has been disconnected.',
+  '已填入这台 Mac 在 Tailscale 里的地址。': 'Filled in this Mac’s Tailscale address.',
+  '已复制外网地址。': 'Outside address copied.',
+  '已选中外网地址，请按 ⌘C 复制。': 'Outside address selected. Press ⌘C to copy it.',
+  '已复制命令。': 'Command copied.',
+  '已选中命令，请按 ⌘C 复制。': 'Command selected. Press ⌘C to copy it.',
+  '外网访问和局域网服务只能开一个。请先关闭另一个。':
+    'Outside access and LAN access can’t both be on. Turn the other one off first.',
+  '从外网连接时，不能不限来源。请先填写允许配对的桌面。':
+    'Outside access doesn’t work with any desktop allowed. Enter the desktop allowed to pair first.',
+  '从外网连接时，允许配对的桌面要用 https:// 开头的地址。':
+    'For outside access, the desktop allowed to pair must have an address starting with https://.',
+  '请填写外网地址。': 'Enter the outside address.',
+  '外网地址要用 https:// 开头，只填到域名，后面不要有别的内容。':
+    'The outside address must start with https:// and end at the domain, with nothing after it.',
+  '现在只支持 Tailscale 的地址，它以 .ts.net 结尾。':
+    'Only Tailscale addresses are supported for now. They end in .ts.net.',
+  '找不到这个地址。请核对有没有写错，以及 Tailscale 是不是已经登录并连接。':
+    'This address can’t be found. Check it for typos, and make sure Tailscale is signed in and connected.',
+  '这个地址的证书无效。请核对地址，并在 Tailscale 后台启用 HTTPS Certificates。':
+    'This address doesn’t have a valid certificate. Check the address, and enable HTTPS Certificates in the Tailscale admin console.',
+  '地址找到了，但连不上。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行「开始转发」的命令。':
+    'The address was found but doesn’t accept connections. Make sure Tailscale is connected and HTTPS Certificates is enabled in the admin console, then run the “Start forwarding” command again.',
+  '这个地址开着 Funnel，整个互联网都能打开。请重新运行「开始转发」的命令，它会关掉 Funnel。':
+    'Funnel is on for this address, so the whole internet can open it. Run the “Start forwarding” command again to turn Funnel off.',
+  '到了这台 Mac，但主机名被转发程序改掉了。请去掉改写主机名的设置。':
+    'It reached this Mac, but the forwarding app changed the host name. Remove the setting that rewrites it.',
+  '转发开着，但没有连到 Mica，可能是端口不对。请重新运行「开始转发」的命令。':
+    'Forwarding is on but doesn’t reach Mica, possibly because of the wrong port. Run the “Start forwarding” command again.',
+  '这个地址先跳到了别的页面，例如登录页。请去掉它，只转发到 Mica。':
+    'This address redirects to another page first, such as a sign-in page. Remove it so the address goes straight to Mica.',
+  '这个地址到了别的程序或另一台电脑，不是这个 Mica。请重新运行「开始转发」的命令。':
+    'This address reaches another app or computer, not this Mica. Run the “Start forwarding” command again.',
+  '允许配对的桌面从这个地址连不上。请关闭外网访问，再重新开启。':
+    'The allowed desktop can’t connect at this address. Turn outside access off, then on again.',
+  '实时连接没有建立，文件夹、窗口和终端都用不了。请确认转发程序支持 WebSocket。':
+    'The live connection didn’t open, so folders, windows and the terminal won’t work. Make sure the forwarding app supports WebSocket.',
+  '没有读到 Tailscale 的地址。请确认已经安装并打开，或者自己填写。':
+    'Couldn’t get the address from Tailscale. Make sure it’s installed and open, or enter the address yourself.',
+  'Tailscale 还没有连接。请打开它并登录，再试一次。': 'Tailscale isn’t connected. Open it, sign in and try again.',
 
   /* 帮助 */
   '连接不上怎么办？': 'What if the desktop can’t connect?',

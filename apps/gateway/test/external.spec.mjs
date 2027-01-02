@@ -12,7 +12,7 @@ const origin = 'https://desktop.aiao.io';
 
 async function setup(t) {
   const { env, cli, state } = await fixture(t);
-  const net = await tailnet(t, state);
+  const net = await tailnet(t);
   const launch = () => sidecar(t, join(cli, '../native.mjs'), { ...env, ...net.env });
   return { launch, net, file: join(state, 'mica.json') };
 }
@@ -153,7 +153,7 @@ test('检查：每一种故障都指出是哪一步、怎么办；结果里没�
   await fails('address', /找不到这个地址/u, {}, named('missing.example.ts.net'));
   await fails('secure', /证书无效/u, {}, named('other.example.ts.net'));
   await fails('secure', /连不上/u, {}, `https://${MAC}:1`);
-  const again = new RegExp(`tailscale serve --bg ${port} `, 'u');
+  const again = /重新运行「开始转发」的命令/u;
   await fails('arrival', again, { port: 1 });
   await fails('arrival', /没有连到 Mica/u, { port: 1 });
   const page = status => (req, res) => res.writeHead(status, { location: '/login' }).end('<html>'.repeat(2000));

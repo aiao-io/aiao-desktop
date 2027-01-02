@@ -1839,7 +1839,9 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.gateway.intel': 'Intel',
   'shell.gateway.downloadHint': '安装或更新到要连接的那台 Mac。芯片类型可在「关于本机」查看。',
   'shell.gateway.state.connecting': '正在连接…',
-  'shell.gateway.state.unreachable': '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。',
+  'shell.gateway.state.unreachable':
+    '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。从外网连接时，到那台 Mac 的 Mica「设置」里检查。',
+  'shell.gateway.state.blocked': '浏览器不让这个网页访问本地网络。点地址栏左边的图标，允许「本地网络」，再重试。',
   'shell.gateway.state.rejected': '配对码不对，或已经在 Mica 里更换。',
   'shell.gateway.state.replaced': '另一个窗口或浏览器接着连了这个网关。',
   'shell.gateway.state.elsewhere': '桌面的另一个标签页正连着这个网关。',

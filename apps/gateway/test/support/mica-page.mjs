@@ -17,13 +17,14 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
  * 在 Chromium 里打开 Mica 的界面，服务是真的 `native.mjs`，采集程序和终端程序是替身。这里顶替 Rust 宿主：
  * 没启动时临时起一个进程办完就结束，启动后一直用同一个（见 `src-tauri/src/main.rs` 的 `dispatch`）。
  * `coding` 为真时界面和服务都带着 Claude 编码（ADESK-US-226 的恢复开关）。
- * `answer` 先看一眼请求，返回非空就用它作答；`requests` 是收到过的动作。
+ * `env` 是另外传给服务的环境变量。`answer` 先看一眼请求，返回非空就用它作答；`requests` 是收到过的动作。
  */
 export async function micaPage(
   t,
   {
     answer = () => undefined,
     coding = false,
+    env: extra = {},
     viewport = { width: 900, height: 680 },
     colorScheme,
     locale = 'zh-CN'
@@ -33,7 +34,7 @@ export async function micaPage(
   const { env, cli, state } = await fixture(t, { coding });
   const [{ path }, shell] = await Promise.all([screenHelper(t), shellHelper(t)]);
   const helpers = { MICA_SCREEN_PATH: path, MICA_SHELL_PATH: shell };
-  const launch = () => sidecar(t, join(cli, '../native.mjs'), { ...env, ...helpers });
+  const launch = () => sidecar(t, join(cli, '../native.mjs'), { ...env, ...helpers, ...extra });
   let service;
   async function once(request) {
     const temporary = await launch();

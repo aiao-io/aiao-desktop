@@ -48,6 +48,9 @@ function webOrigin(value) {
 const MAX_COUNTED = 1024;
 const LOCAL = { external: false };
 
+/** 配对码没有换，只是这个地址不能用了；桌面按连不上处理，不说成配对码不对。 */
+export const UNREACHABLE = 'unreachable';
+
 const REASONS = ['replaced', 'revoked', 'expired'];
 
 /** 租约为什么结束，只有这三种：另一次配对顶替、操作者撤销或换码、到期。 */
@@ -183,7 +186,7 @@ export function createPairing(origin, now = Date.now, fixedCode) {
     },
     /** 关闭或更换外网地址：只断开从外网连着的桌面，配对码照旧。 */
     endExternal() {
-      if (session?.external) end('revoked');
+      if (session?.external) end(UNREACHABLE);
     }
   };
 }

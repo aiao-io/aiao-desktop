@@ -180,6 +180,7 @@ ui-tabs-panel {
 #webdav-state::before,
 #terminal-state::before,
 #lan-state::before,
+#external-state::before,
 #coding-state::before {
   content: '';
   display: inline-block;
@@ -197,6 +198,7 @@ ui-tabs-panel {
 #webdav-state.online::before,
 #terminal-state.online::before,
 #lan-state.online::before,
+#external-state.online::before,
 #coding-state.online::before {
   background: currentColor;
   border-color: currentColor;
@@ -567,13 +569,46 @@ ui-collapsible-panel p {
 #webdav-login,
 #webdav dl,
 #lan-form > div[data-lan],
-#lan-form dl {
+#lan-form dl,
+#external-form > div[data-external],
+#external-form dl {
   display: grid;
   gap: 8px;
 }
+#external-form ol {
+  margin: 0;
+}
+#external-form li + li {
+  margin-top: 6px;
+}
+#external-steps {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#external-steps:empty {
+  display: none;
+}
+#external-steps li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+}
+#external-steps .bad {
+  color: var(--bad);
+}
+#external-form code {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
 #webdav-address,
 #webdav-password,
-#lan-address {
+#lan-address,
+#external-address,
+#external-form code {
   -webkit-user-select: all;
   user-select: all;
 }

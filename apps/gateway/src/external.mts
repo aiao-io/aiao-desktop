@@ -46,8 +46,6 @@ export interface CheckReport {
 interface CheckOptions {
   address: string;
   origin: string;
-  /** Mica 现在监听的本机端口，写进要重新运行的命令。 */
-  port: number;
   probe: () => { path: string; answer: string };
   funnel: () => Promise<boolean>;
   signal: AbortSignal;
@@ -75,7 +73,7 @@ function reason(error: unknown): Failed {
     return new Failed('secure', '这个地址的证书无效。请核对地址，并在 Tailscale 后台启用 HTTPS Certificates。');
   return new Failed(
     'secure',
-    '地址找到了，但连不上。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行开始转发的命令。'
+    '地址找到了，但连不上。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行「开始转发」的命令。'
   );
 }
 
@@ -123,7 +121,7 @@ function opens(url: string, { origin, signal }: CheckOptions): Promise<boolean> 
 
 /** 到了哪里：只有这一个 Mica 说得出答案，别的都按回答的样子说明。 */
 async function arrive(options: CheckOptions) {
-  const { address, port, probe, funnel } = options;
+  const { address, probe, funnel } = options;
   const { path, answer } = probe();
   const reply = await ask(address + path, options, 'GET').catch(error => {
     throw reason(error);
@@ -138,17 +136,16 @@ async function arrive(options: CheckOptions) {
     if (await funnel())
       throw new Failed(
         'arrival',
-        '这个地址开着 Funnel，整个互联网都能打开。请运行 tailscale funnel reset 关掉，再重新开始转发。'
+        '这个地址开着 Funnel，整个互联网都能打开。请重新运行「开始转发」的命令，它会关掉 Funnel。'
       );
     if (found.external === true) return;
     throw new Failed('arrival', '到了这台 Mac，但主机名被转发程序改掉了。请去掉改写主机名的设置。');
   }
-  const again = `请运行 tailscale serve --bg ${port} 重新设置。`;
   if (reply.status >= 502 && reply.status <= 504)
-    throw new Failed('arrival', `转发开着，但没有连到 Mica，可能是端口不对。${again}`);
+    throw new Failed('arrival', '转发开着，但没有连到 Mica，可能是端口不对。请重新运行「开始转发」的命令。');
   if (reply.status >= 300 && reply.status < 400)
     throw new Failed('arrival', '这个地址先跳到了别的页面，例如登录页。请去掉它，只转发到 Mica。');
-  throw new Failed('arrival', `这个地址到了别的程序或另一台电脑，不是这个 Mica。${again}`);
+  throw new Failed('arrival', '这个地址到了别的程序或另一台电脑，不是这个 Mica。请重新运行「开始转发」的命令。');
 }
 
 /**

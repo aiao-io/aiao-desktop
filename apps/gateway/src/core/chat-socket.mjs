@@ -3,7 +3,7 @@ import { addAbortListener } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
 import { codingModelSettings } from './coding-models.mjs';
 import { overlayChannel } from './overlay-channel.mjs';
-import { leaseLoss } from './pairing.mjs';
+import { leaseLoss, UNREACHABLE } from './pairing.mjs';
 import { SCREEN_PATH } from './screen-socket.mjs';
 import { shellChannel } from './shell-channel.mjs';
 import { turnChannel } from './turn-channel.mjs';
@@ -235,7 +235,9 @@ function connect(socket, source, authorize, config, writer, terminal) {
     }
     writer.socket = socket;
     /* 说明配对为什么没了：到期可以自动重新配对，被另一个桌面顶替时不能，否则两边会来回抢。 */
-    listener = addAbortListener(lease, () => stop(1008, leaseLoss(lease)));
+    listener = addAbortListener(lease, () =>
+      lease.reason === UNREACHABLE ? stop(1001) : stop(1008, leaseLoss(lease))
+    );
     if (!config.resolveScope) return ready();
     authenticating = true;
     void config.resolveScope(source).then(

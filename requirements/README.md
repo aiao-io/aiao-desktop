@@ -1,6 +1,6 @@
 # Aiao Desktop 产品需求
 
-当前交付：[59/79 已交付](status-overview.md)。14 条进行中，4 条待开发，2 条暂停，无待评审。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
+当前交付：[59/79 已交付](status-overview.md)。15 条进行中，3 条待开发，2 条暂停，无待评审。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
 
 ## 产品定位
 
@@ -11,7 +11,7 @@ Aiao Desktop 当前是在浏览器里运行的 macOS 风格桌面，把本地文
   1. 创建文件，在 Finder、TextEdit 与终端之间处理，保存、关闭、再次打开后内容不变。
   2. 独立启动 Aiao Code 后新建、修改并运行自己的项目。从桌面仓库打开 Aiao Code 时，保存回同一桌面仓库。
   3. 从启动台或聚焦搜索找到应用，完成一次操作，关闭后再次进入仍能继续工作。
-- **当前交付不支持**：账号与跨设备同步、连接另一台机器（Mica 能开启局域网服务，还没有在两台真实电脑之间验收，见 [ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)；从外网连接已立项，待开发，见 [ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md)）、远程网络出口、移动端的专门设计（窄屏只承诺最低限度的可用，见 [ADESK-US-005](stories/platform/ADESK-US-005-cross-browser-smoke.md)）以及浏览器之外的原生应用能力；除上面的任务外，其余内置应用只承诺已关闭故事写明的范围，不承诺完整的业务功能。Tauri 原生安装版已单列为 [ADESK-EPIC-005](epics/ADESK-EPIC-005.md)，远程文件夹与远程应用已单列为 [ADESK-EPIC-006](epics/ADESK-EPIC-006.md)，两者都没有整体交付：安装版还缺正式签名包、Mac 整机断网和 Windows 真实设备的验收；远程部分只关闭了 cladue 设置（US-217）与记住配对（US-218），其余故事在进行中、待开发或已暂停。两者都不改变当前浏览器版和 PWA 的交付边界。
+- **当前交付不支持**：账号与跨设备同步、连接另一台机器（Mica 能开启局域网服务，还没有在两台真实电脑之间验收，见 [ADESK-US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)；从外网连接的 Tailscale 部分代码已完成，还没有发布，见 [ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md)）、远程网络出口、移动端的专门设计（窄屏只承诺最低限度的可用，见 [ADESK-US-005](stories/platform/ADESK-US-005-cross-browser-smoke.md)）以及浏览器之外的原生应用能力；除上面的任务外，其余内置应用只承诺已关闭故事写明的范围，不承诺完整的业务功能。Tauri 原生安装版已单列为 [ADESK-EPIC-005](epics/ADESK-EPIC-005.md)，远程文件夹与远程应用已单列为 [ADESK-EPIC-006](epics/ADESK-EPIC-006.md)，两者都没有整体交付：安装版还缺正式签名包、Mac 整机断网和 Windows 真实设备的验收；远程部分只关闭了 cladue 设置（US-217）与记住配对（US-218），其余故事在进行中、待开发或已暂停。两者都不改变当前浏览器版和 PWA 的交付边界。
 - **扩大使用范围的条件**：见[路线图](roadmap.md#扩大使用范围的条件)。三条任务现在各自闭环到哪一步，看下面的「当前范围」和[能力矩阵](capability-matrix.md)。
 
 「像真正的系统」「完整的桌面」描述的是设计方向，不是完成条件；完成条件是上面的任务、各故事的验收标准，以及能力矩阵里写明的边界。

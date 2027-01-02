@@ -127,7 +127,7 @@ test('关闭或换掉外网地址，从外网连着的桌面当场断开；本�
     assert.equal(await session(token, forwarded()), 200, '没有变就不断开');
     const closed = once(socket, 'close');
     gateway.setExternal(next);
-    assert.equal((await closed)[0], 1008);
+    assert.equal((await closed)[0], 1001, '不说成配对码不对');
     assert.equal(await session(token, forwarded()), 403);
     assert.equal(gateway.pairedOrigin(), null);
   }

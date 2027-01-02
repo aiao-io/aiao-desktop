@@ -28,6 +28,7 @@ export const GATEWAY_RESUME: Partial<Record<GatewayPresence, string>> = {
   replaced: 'shell.gateway.takeOver',
   elsewhere: 'shell.gateway.takeOver',
   unreachable: 'shell.gateway.retry',
+  blocked: 'shell.gateway.retry',
   failed: 'shell.gateway.retry',
   rejected: 'shell.gateway.retry',
   disconnected: 'shell.gateway.connect'

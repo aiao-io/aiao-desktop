@@ -1,11 +1,15 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { type ScreenShareState, readShare } from './gateway-screen';
+import { localNetworkDenied } from './local-network';
 
 export type GatewayFrame = Record<string, unknown> & { kind: string };
 export type GatewayLoss = 'rejected' | 'unreachable' | 'disconnected' | 'failed';
-/** `replaced`：另一个桌面用同一个配对码接手了。它不能自动重连，否则两边会来回抢。 */
-export type GatewayState = 'connecting' | 'connected' | 'replaced' | GatewayLoss;
+/**
+ * `replaced`：另一个桌面用同一个配对码接手了。它不能自动重连，否则两边会来回抢。
+ * `blocked`：本人拒绝过让浏览器访问本地网络，要先到浏览器里允许。
+ */
+export type GatewayState = 'connecting' | 'connected' | 'replaced' | 'blocked' | GatewayLoss;
 type Channel = 'coding' | 'terminal' | 'folders' | 'screen' | 'desktop';
 export interface GatewayApp {
   readonly id: string;
@@ -274,8 +278,8 @@ class GatewayTransport {
       if (payload.reusable === true) this.memory()?.remember(this.origin, code);
       this.openSocket(payload.token, signal);
     } catch {
-      await Promise.resolve();
-      if (!signal.aborted) this.stop('unreachable');
+      const blocked = await localNetworkDenied(this.origin);
+      if (!signal.aborted) this.stop('unreachable', blocked ? 'blocked' : 'unreachable');
     }
   }
 

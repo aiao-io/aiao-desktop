@@ -302,6 +302,9 @@
             <p data-lan="on" hidden>
               它一直有效，直到你更换。同一网络里知道配对码的人都可以连接 Mica，请不要发给别人。
             </p>
+            <p data-external="on" hidden>
+              外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。从外网连接时，每次打开桌面都要输入配对码。
+            </p>
           </div>
           <dl class="card">
             <div>
@@ -311,6 +314,10 @@
             <div>
               <dt>连接地址</dt>
               <dd id="address" dir="ltr"></dd>
+            </div>
+            <div data-external="on" hidden>
+              <dt>外网地址</dt>
+              <dd id="paired-external" dir="ltr"></dd>
             </div>
             <div>
               <dt>允许配对的桌面</dt>
@@ -334,6 +341,7 @@
             <li>从顶栏的「网关」进入配对。在「访达」的「网络」或「远程窗口」里也可以。</li>
             <li data-lan="off">选刚添加的目标，填入配对码，点「连接」。以后打开桌面就会自动连上。</li>
             <li data-lan="on" hidden>选刚添加的目标，填入配对码，点「连接」。</li>
+            <li data-external="on" hidden>从另一台电脑连接时，在那台电脑的桌面用外网地址添加目标，其余步骤相同。</li>
           </ol>
         </ui-tabs-panel>
 
@@ -524,8 +532,7 @@
             </div>
             <div data-lan="off">
               <p>
-                现在只有这台 Mac 上的浏览器能连接。开启后改用加密的局域网地址，这台 Mac
-                上的浏览器也要用新地址。同一网络里知道配对码的人都能连接。
+                开启后，同一网络里知道配对码的人都能连接。Mica 改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。
               </p>
               <label for="lan-host">这台 Mac 的地址</label>
               <select id="lan-host" tabindex="0"></select>
@@ -579,6 +586,100 @@
               </ui-button>
             </div>
           </form>
+          <form class="card" id="external-form" aria-labelledby="external-title" autocomplete="off" novalidate>
+            <div class="line">
+              <h3 id="external-title">从外网连接（Tailscale）</h3>
+              <strong id="external-state" role="status">未开启</strong>
+            </div>
+            <div data-external="off">
+              <p>
+                两台电脑不在同一个网络时，用你自己的 Tailscale 账号连接。只有你 Tailscale
+                网络里的设备能打开，仍要输入配对码。
+              </p>
+              <ol>
+                <li>
+                  在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale
+                  显示已连接，就做好了。
+                </li>
+                <li>
+                  在 Tailscale 后台的 Machines 页，把这台 Mac
+                  改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开。
+                </li>
+                <li>在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。</li>
+                <li>
+                  在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行下面「开始转发」的命令。显示
+                  https:// 开头的地址，就做好了。
+                </li>
+                <li>点「读取地址」，或自己填写刚才显示的地址，再开启外网访问。</li>
+              </ol>
+              <label for="external-wanted">外网地址</label>
+              <div class="row">
+                <input id="external-wanted" placeholder="https://" spellcheck="false" tabindex="0" type="url" />
+                <ui-button id="external-read"><button tabindex="0" type="button">读取地址</button></ui-button>
+              </div>
+            </div>
+            <div data-external="on" hidden>
+              <dl>
+                <div>
+                  <dt>外网地址</dt>
+                  <dd>
+                    <span id="external-address" dir="ltr"></span>
+                    <ui-button id="external-copy">
+                      <button class="link" aria-label="复制外网地址" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+              </dl>
+              <p>
+                在另一台电脑上也安装
+                Tailscale，登录同一个账号，再打开网页桌面，用这个地址添加目标。浏览器询问时，允许访问本地网络。开着代理软件时，让
+                *.ts.net 不走代理。
+              </p>
+              <div class="line">
+                <h4>检查连接</h4>
+                <ui-button id="external-check">
+                  <button aria-describedby="external-checking" tabindex="0" type="button">重新检查</button>
+                </ui-button>
+              </div>
+              <p id="external-checking" role="status"></p>
+              <ul id="external-steps" aria-label="检查结果"></ul>
+              <p>从这台 Mac 检查通过，不代表另一台电脑的网络也通。</p>
+            </div>
+            <dl>
+              <div>
+                <dt>开始转发</dt>
+                <dd>
+                  <code id="external-serve" dir="ltr"></code>
+                  <ui-button id="external-copy-serve">
+                    <button class="link" aria-label="复制开始转发的命令" tabindex="0" type="button">复制</button>
+                  </ui-button>
+                </dd>
+              </div>
+              <div>
+                <dt>停止转发</dt>
+                <dd>
+                  <code id="external-unserve" dir="ltr">tailscale serve --https=443 off</code>
+                  <ui-button id="external-copy-unserve">
+                    <button class="link" aria-label="复制停止转发的命令" tabindex="0" type="button">复制</button>
+                  </ui-button>
+                </dd>
+              </div>
+            </dl>
+            <p id="external-stays">
+              Mica 不会替你运行这些命令。关闭外网访问后，Tailscale 还在转发，只是 Mica 不再接受。
+            </p>
+            <p class="bad" id="external-error" role="alert"></p>
+            <div class="row">
+              <ui-button id="external-on" data-external="off">
+                <button tabindex="0" type="submit">开启外网访问…</button>
+              </ui-button>
+              <ui-button id="external-off" data-external="on" hidden>
+                <button class="danger" aria-describedby="external-stays" tabindex="0" type="button">
+                  关闭外网访问
+                </button>
+              </ui-button>
+            </div>
+          </form>
           <p id="sources"></p>
         </ui-tabs-panel>
 
@@ -598,6 +699,7 @@
                   从另一台电脑连接时，两台电脑要在同一网络，那台电脑要信任你选的证书。这台 Mac
                   开着防火墙时，要允许传入连接。
                 </p>
+                <p>从外网连接时，先到「设置」里的「从外网连接」点「重新检查」，它会说明是哪一步不通。</p>
               </ui-collapsible-panel>
             </ui-collapsible>
             <ui-collapsible>
@@ -747,6 +849,24 @@
           <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>
           <ui-button id="terminal-allow">
             <button class="danger" tabindex="0" type="button">允许使用整台 Mac</button>
+          </ui-button>
+        </div>
+      </ui-dialog-content>
+    </ui-dialog>
+
+    <ui-dialog id="external-allowing">
+      <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+      <ui-dialog-content class="dialog" hidden>
+        <ui-dialog-title>开启外网访问？</ui-dialog-title>
+        <ui-dialog-description>
+          你 Tailscale
+          网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过
+          Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。
+        </ui-dialog-description>
+        <div class="row end">
+          <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>
+          <ui-button id="external-allow">
+            <button class="danger" tabindex="0" type="button">开启</button>
           </ui-button>
         </div>
       </ui-dialog-content>

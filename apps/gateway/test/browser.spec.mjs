@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { on, once } from 'node:events';
 import { mkdir, readFile, realpath, rename, rm } from 'node:fs/promises';
+import { request } from 'node:https';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -11,6 +12,7 @@ import { fixture, start } from './artifact.mjs';
 import { loopbackCertificate } from './support/loopback-certificate.mjs';
 import { micaPage } from './support/mica-page.mjs';
 import { modelFixture, textReply } from './support/model-fixture.mjs';
+import { tailnet } from './support/tailnet.mjs';
 
 test('Chromium 管理页可登录、保存配置、签发配对码和撤销连接', { timeout: 25_000 }, async t => {
   const { state, env, cli } = await fixture(t);
@@ -800,6 +802,104 @@ test(
   }
 );
 
+test('从外网连接：只用键盘读地址、确认、开启、检查和关闭；没通过时说明是哪一步', { timeout: 40000 }, async t => {
+  const net = await tailnet(t);
+  const { page, tab, button, ask, actions, accessible, errors } = await micaPage(t, { env: net.env });
+  await page.getByText('服务运行中', { exact: true }).waitFor();
+  await tab('设置').click();
+  const form = page.getByRole('form', { name: '从外网连接（Tailscale）' });
+  const status = () => ask({ action: 'status' });
+  const { endpoint, code } = await status();
+  net.state.port = Number(new URL(endpoint).port);
+  await form.getByText('未开启', { exact: true }).waitFor();
+  await form.getByText(`tailscale serve --bg ${net.state.port}`, { exact: true }).waitFor();
+  for (const name of ['复制开始转发的命令', '复制停止转发的命令']) {
+    await button(name, form).press('Enter');
+    await page.getByText(/^已(?:复制|选中)命令/u).waitFor();
+  }
+  await accessible();
+
+  const address = form.getByLabel('外网地址', { exact: true });
+  const confirm = page.getByRole('dialog', { name: '开启外网访问？' });
+  const allow = async () => {
+    await address.press('Enter');
+    await confirm.getByText(/写进公开的证书日志，删不掉/u).waitFor();
+    await button('开启', confirm).press('Enter');
+  };
+  await button('读取地址', form).press('Enter');
+  await page.waitForFunction(() => document.querySelector('#external-wanted').value === 'https://mac.example.ts.net');
+  await address.fill('http://mac.example.ts.net');
+  await allow();
+  await form
+    .getByRole('alert')
+    .filter({ hasText: /https:\/\/ 开头/u })
+    .waitFor();
+  await accessible();
+  await address.fill(net.address);
+  await button('开启外网访问…', form).press('Enter');
+  await accessible();
+  await page.keyboard.press('Escape');
+  await confirm.waitFor({ state: 'hidden' });
+  assert.equal((await status()).external.enabled, false, '取消就不开启');
+
+  await allow();
+  await form.getByText('已开启', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#external-off button'));
+  await form.getByText(net.address, { exact: true }).waitFor();
+  await form.getByText(/检查全部通过。$/u).waitFor();
+  const results = form.getByRole('list', { name: '检查结果' }).getByRole('listitem');
+  assert.deepEqual(await results.allTextContents(), [
+    '找得到地址通过',
+    '能建立加密连接通过',
+    '到达的是这台 Mac通过',
+    '允许配对的桌面能连接通过',
+    '实时连接可用通过'
+  ]);
+  assert.ok(!actions().includes('stop'), '不重启服务');
+  await accessible();
+  const { port } = net.state;
+  net.state.port = 1;
+  await button('重新检查', form).press('Enter');
+  await form.getByText(/检查没有通过。转发开着，但没有连到 Mica/u).waitFor();
+  assert.deepEqual((await results.allTextContents()).slice(2), [
+    '到达的是这台 Mac没有通过',
+    '允许配对的桌面能连接没有检查',
+    '实时连接可用没有检查'
+  ]);
+  await accessible();
+
+  /* 一个桌面从外网连上：侧栏和「配对」页都说明它是从外网来的。 */
+  net.state.port = port;
+  const headers = { Host: 'mac.example.ts.net', Origin: 'https://desktop.aiao.io', Authorization: `Bearer ${code}` };
+  const paired = await new Promise((resolve, reject) => {
+    const target = { host: '127.0.0.1', port: new URL(net.address).port, servername: headers.Host, ca: net.ca };
+    headers.Host = new URL(net.address).host;
+    request({ ...target, method: 'POST', path: '/pair', headers, agent: false }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    })
+      .on('error', reject)
+      .end();
+  });
+  assert.equal(paired, 200);
+  await page.getByText('desktop.aiao.io 已从外网连接', { exact: true }).waitFor();
+  await tab('配对').click();
+  await page.getByText('https://desktop.aiao.io（从外网连接）', { exact: true }).waitFor();
+  await page.locator('#paired-external').filter({ hasText: net.address }).waitFor();
+  await page.getByText(/外网访问开着/u).waitFor();
+  await accessible();
+
+  await tab('设置').click();
+  await button('关闭外网访问', form).press('Enter');
+  await form.getByText('未开启', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.activeElement === document.querySelector('#external-on button'));
+  await page.getByText(/^已关闭外网访问/u).waitFor();
+  assert.equal((await status()).pairedOrigin, null);
+  assert.equal(await address.inputValue(), net.address, '关掉以后不用重填');
+  assert.ok(await results.first().isHidden());
+  assert.deepEqual(errors, []);
+});
+
 test('远程文件夹不能用时说明原因，恢复后提示自己消失；从访达拖进来的按种类分开', { timeout: 30000 }, async t => {
   let blocked;
   const { page, tab, button, ask, actions, emit, accessible, errors, state } = await micaPage(t, {
@@ -909,7 +1009,9 @@ test(
 test('不是中文的系统上全部显示英文，窄窗口也放得下', { timeout: 40000 }, async t => {
   let permitted = false;
   const picked = [];
-  const { page, tab, button, emit, requests, accessible, errors, state } = await micaPage(t, {
+  const net = await tailnet(t);
+  const { page, tab, button, ask, emit, requests, accessible, errors, state } = await micaPage(t, {
+    env: net.env,
     locale: 'fr-FR',
     viewport: { width: 480, height: 520 },
     answer: ({ action }) =>
@@ -966,6 +1068,22 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await page.getByText('No one is viewing now.', { exact: true }).waitFor();
   await button('Add App').press('Enter');
   await page.getByRole('dialog', { name: 'Add App' }).getByRole('heading', { name: 'Running now' }).waitFor();
+  assert.deepEqual(await leftovers(page), []);
+  await accessible();
+  await page.keyboard.press('Escape');
+
+  await tab('Settings').click();
+  const outside = page.getByRole('form', { name: 'Connect from outside your network (Tailscale)' });
+  net.state.port = Number(new URL((await ask({ action: 'status' })).endpoint).port);
+  await outside.getByLabel('Outside address', { exact: true }).fill(net.address);
+  await button('Turn On Outside Access…', outside).press('Enter');
+  const allowing = page.getByRole('dialog', { name: 'Turn on outside access?' });
+  await button('Turn On', allowing).press('Enter');
+  await outside.getByText(/^All checks passed at/u).waitFor();
+  net.state.port = 1;
+  await button('Check Again', outside).press('Enter');
+  await outside.getByText(/Forwarding is on but doesn’t reach Mica/u).waitFor();
+  assert.ok(await page.locator('main').evaluate(node => node.scrollWidth <= node.clientWidth), '命令和地址会换行');
   assert.deepEqual(await leftovers(page), []);
   await accessible();
   /* 菜单栏和系统的选择面板由宿主显示，语言由界面告诉它。 */

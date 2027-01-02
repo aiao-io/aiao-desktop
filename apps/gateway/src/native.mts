@@ -415,7 +415,7 @@ function forgetReach() {
 function checkReach() {
   const { enabled, address } = settings.external;
   if (!gateway || !enabled || reaching) return;
-  const { probe, url } = gateway;
+  const { probe } = gateway;
   const run = new AbortController();
   reaching = run;
   reached = undefined;
@@ -427,7 +427,6 @@ function checkReach() {
   void checkExternal({
     address,
     origin: settings.origin,
-    port: Number(new URL(url).port),
     probe,
     funnel: () => funnelOn(address, tailscalePath),
     signal: AbortSignal.any([lifetime.signal, run.signal])

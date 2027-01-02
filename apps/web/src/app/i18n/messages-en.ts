@@ -1886,7 +1886,9 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.gateway.downloadHint': 'Install or update it on the Mac you want to reach. About This Mac shows its chip.',
   'shell.gateway.state.connecting': 'Connecting…',
   'shell.gateway.state.unreachable':
-    'Gateway unavailable. Check that Mica is running and accepts this desktop address.',
+    'Gateway unavailable. Check that Mica is running and accepts this desktop address. If you connect from outside your network, run the check in Mica’s Settings on that Mac.',
+  'shell.gateway.state.blocked':
+    'The browser doesn’t let this page reach your local network. Click the icon at the left of the address bar, allow local network access, then try again.',
   'shell.gateway.state.rejected': 'The pairing code is wrong, or it was changed in Mica.',
   'shell.gateway.state.replaced': 'Another window or browser took over this gateway.',
   'shell.gateway.state.elsewhere': 'Another tab of this desktop is connected to this gateway.',

@@ -1,10 +1,11 @@
 import { change, copy, field, onAction, setText, showNotice, value, watch } from './bridge.js';
 import { t } from './text.js';
 
-watch(({ address, code, endpoint, lan, pairedOrigin, settings }) => {
+watch(({ address, code, endpoint, lan, pairedOrigin, pairedExternally, settings }) => {
   const idle = lan.enabled ? '现在没有桌面连接。' : '现在没有桌面连接。配对过的桌面打开后会自动连接。';
   setText('code', code);
-  setText('paired', pairedOrigin || t(endpoint ? idle : '服务没有启动，桌面连接不上。'));
+  const desktop = pairedExternally ? t`${pairedOrigin}（从外网连接）` : pairedOrigin;
+  setText('paired', desktop || t(endpoint ? idle : '服务没有启动，桌面连接不上。'));
   setText('address', address);
   setText('active-origin', settings.origin || t('不限，只凭配对码'));
 });

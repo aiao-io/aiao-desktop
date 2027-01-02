@@ -24,6 +24,7 @@ import {
 } from './bridge.js';
 import { available, connect, readOffer } from './coding.js';
 import './drop.js';
+import './external.js';
 import { connectLan } from './lan.js';
 import './pairing.js';
 import './terminal.js';
@@ -48,7 +49,7 @@ let ready = false;
 /** 正在启动或重启；期间不显示「已停止」，也不能再点一次。 */
 let busy = false;
 
-watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
+watch(({ endpoint, pairedOrigin, pairedExternally, settings, unsaved }) => {
   const online = Boolean(endpoint);
   field('state').classList.toggle('online', online);
   setText(
@@ -59,7 +60,13 @@ watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
       : '服务已停止'
     )
   );
-  setText('connected', pairedOrigin ? t`${new URL(pairedOrigin).host} 已连接` : '');
+  const desktop = pairedOrigin && new URL(pairedOrigin).host;
+  setText(
+    'connected',
+    !desktop ? ''
+    : pairedExternally ? t`${desktop} 已从外网连接`
+    : t`${desktop} 已连接`
+  );
   field('start').hidden = online || busy;
   field('stop').hidden = !online;
   field('unsaved').hidden = !unsaved;

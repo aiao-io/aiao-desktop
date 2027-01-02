@@ -545,7 +545,7 @@ Aiao Desktop 的首个原生安装版使用 Tauri 2 作为桌面宿主，首版�
 
 ## D-41：从外网连接只用本人自己的 Tailscale 或 Cloudflare
 
-状态：方向已接受，尚未实现（[ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md)）。2027-01-02 负责人决定立项，要求 Tailscale 和 Cloudflare 都支持、用本人自己的账号、附教学并帮忙检查服务是否正常，开放文件夹、窗口和终端。
+状态：已接受，Tailscale 部分的代码已完成，两台电脑之间的验收和 Cloudflare 部分待做（[ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md)）。2027-01-02 负责人决定立项，要求 Tailscale 和 Cloudflare 都支持、用本人自己的账号、附教学并帮忙检查服务是否正常，开放文件夹、窗口和终端。
 
 同一天负责人确认接受：用 Cloudflare 时，它能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。条件是默认推荐 Tailscale，并在开启 Cloudflare 前写明这一点。
 

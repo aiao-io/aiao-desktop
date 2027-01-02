@@ -1,7 +1,8 @@
 import { once } from 'node:events';
-import { chmod, writeFile } from 'node:fs/promises';
+import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:https';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loopbackCertificate } from './loopback-certificate.mjs';
 
@@ -11,8 +12,10 @@ export const MAC = 'mac.example.ts.net';
  * Tailscale 的替身：像 Serve 那样用正式域名收 HTTPS，原样转发主机名，自己加上 `X-Forwarded-*`；命令行只会报告状态。
  * 每次请求都先看 `state`，测试改它来制造故障。
  */
-export async function tailnet(t, directory) {
-  const { tls, server: pem } = await loopbackCertificate(t, `DNS:${MAC}`);
+export async function tailnet(t) {
+  const directory = await mkdtemp(join(tmpdir(), 'aiao-tailnet-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const { tls, server: pem, publicKeyHash } = await loopbackCertificate(t, `DNS:${MAC}`);
   const state = { port: 0, headers: {}, reply: undefined, upgrade: true };
   const upstream = req => ({
     host: '127.0.0.1',
@@ -71,6 +74,7 @@ export async function tailnet(t, directory) {
     state,
     address: `https://${MAC}:${port}`,
     ca: pem.cert,
+    publicKeyHash,
     setStatus: value => report(status, value),
     setServe: value => report(serve, value),
     /** 让服务进程认得这些名字、信任这份证书，并用替身命令。 */

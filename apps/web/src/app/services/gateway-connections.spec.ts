@@ -145,6 +145,22 @@ describe('同一网关共用一条连接', () => {
     expect([terminal.seen, screen.seen]).toEqual([['ready'], ['ready']]);
   });
 
+  it('连不上时，本人拒绝过本地网络授权的说明是浏览器拦下的；应用仍只当作连不上', async () => {
+    const attempt = async (state: string) => {
+      vi.stubGlobal('navigator', { permissions: { query: async () => ({ state }) } });
+      answer = () => Promise.reject(new TypeError('Failed to fetch'));
+      const terminal = listener();
+      const connection = gateways.join(origin, 'one', 'terminal', terminal)!;
+      await settle();
+      expect(terminal.seen).toEqual(['lost:unreachable']);
+      const [{ state: shown }] = gateways.status();
+      connection.close();
+      return shown;
+    };
+    expect(await attempt('denied')).toBe('blocked');
+    expect(await attempt('prompt')).toBe('unreachable');
+  });
+
   it('断线后没有配对码时不能加入；同一种通道同一时间只有一个', async () => {
     await dropped();
     expect(gateways.join(origin, '', 'screen', listener())).toBeUndefined();

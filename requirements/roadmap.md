@@ -44,7 +44,7 @@
 | 8    | US-224 阶段 B：大项目按需载入、远程改动自动出现、更多 Git 操作                                                                                                                         | 第 6 项；Aiao Code 先发布对应改动 |
 | 9    | [ADESK-US-228 用 WebDAV 挂载](stories/application/ADESK-US-228-webdav-mount.md)：本机档的代码已完成，差真实访达里的验收；局域网档才真正有用                                            | 第 3 项；局域网档要两台电脑       |
 | 10   | [ADESK-US-229 Mica 的远程终端](stories/application/ADESK-US-229-mica-terminal.md)：2027-01-01 负责人要求提前。代码已合并，网页桌面已随 `v0.0.4` 发布；接着随 Mica 发布，最后做局域网档 | 第 3 项；局域网档要两台电脑       |
-| 11   | [ADESK-US-230 从外网连接 Mica](stories/application/ADESK-US-230-mica-external-access.md)：先用真实账号做原型，再做 Tailscale，最后做 Cloudflare                                        | 第 7 项里 US-210 的异机验收       |
+| 11   | [ADESK-US-230 从外网连接 Mica](stories/application/ADESK-US-230-mica-external-access.md)：Tailscale 的代码已完成，差发布和两台电脑之间的验收；接着做 Cloudflare                        | 第 7 项里 US-210 的异机验收       |
 
 ## 远程窗口与网关（2026-12-28）
 
