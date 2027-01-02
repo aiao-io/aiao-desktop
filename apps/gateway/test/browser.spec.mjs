@@ -103,8 +103,8 @@ test('设置：改允许配对的桌面要重启服务；停止后可以再启�
   await page.getByText('服务运行中', { exact: true }).waitFor();
   const code = (await ask({ action: 'status' })).code;
   await tab('配对').click();
-  await button('更改').press('Enter');
-  const origin = page.getByLabel('允许配对的桌面');
+  await button('更改允许配对的桌面').press('Enter');
+  const origin = page.getByRole('textbox', { name: '允许配对的桌面' });
   assert.equal(await origin.inputValue(), 'https://desktop.aiao.io');
   await page.waitForFunction(() => document.activeElement.id === 'origin');
   assert.ok(await button('保存并重启服务').isDisabled());
@@ -479,6 +479,102 @@ test('先准备运行环境：显示下载进度，失败时可用键盘重试�
   assert.deepEqual(errors, []);
 });
 
+test(
+  '导航写明现在开着什么；操作的结果滚到哪里都看得到，读完自己收起；指路的按钮和 ⌘, 把焦点带过去',
+  { timeout: 30000 },
+  async t => {
+    const { page, tab, button, ask, accessible, errors, state } = await micaPage(t, {
+      viewport: { width: 900, height: 520 }
+    });
+    await page.getByText('服务运行中', { exact: true }).waitFor();
+    await page.getByText('没有桌面连接', { exact: true }).waitFor();
+    const open = () =>
+      page
+        .getByRole('tab')
+        .evaluateAll(tabs =>
+          tabs.map(node => document.getElementById(node.getAttribute('aria-describedby'))?.textContent ?? '').join('|')
+        );
+    const settled = wanted =>
+      page.waitForFunction(
+        text =>
+          ['folders', 'windows', 'terminal']
+            .map(name => document.querySelector(`#on-${name}`).textContent)
+            .join('|') === text,
+        wanted
+      );
+    assert.equal(await open(), '|||||||', '什么都没开');
+
+    /* 开不了的时候说明先做什么。 */
+    await tab('远程窗口').click();
+    await page.getByText('先在下面添加应用，才能开启。', { exact: true }).waitFor();
+    assert.ok(await button('开启远程窗口').isDisabled());
+    await ask({ action: 'app_add', ids: ['com.apple.TextEdit'] });
+    await page.getByText('先在下面添加应用，才能开启。', { exact: true }).waitFor({ state: 'hidden' });
+    await button('开启远程窗口').press('Enter');
+    const site = join(await realpath(state), 'Site');
+    await mkdir(site);
+    await ask({ action: 'folder_add', paths: [site] });
+    await tab('远程终端').click();
+    await button('开启远程终端').press('Enter');
+    await settled('1|开|开');
+    assert.equal(await open(), '1|开|开|||||', '读屏也念得到');
+    await accessible();
+
+    const focused = id => page.waitForFunction(at => document.activeElement.closest(at), id);
+    await tab('远程文件夹').click();
+    await button('打开「局域网」').press('Enter');
+    await focused('ui-tabs-tab[value="lan"]');
+    await button('怎样准备证书').press('Enter');
+    await focused('#help-certificate');
+    assert.equal(await button('怎样准备局域网的证书？').getAttribute('aria-expanded'), 'true');
+    await page.keyboard.press('Meta+,');
+    await focused('ui-tabs-tab[value="settings"]');
+
+    /* 把等着收起的时间缩短，不真的等。 */
+    await page.evaluate(() => {
+      const wait = window.setTimeout;
+      window.setTimeout = (run, ms) => wait(run, ms > 5000 ? 400 : ms);
+    });
+    const main = page.locator('main');
+    const notice = page.locator('#notice');
+    await tab('外网访问').click();
+    await main.evaluate(node => node.scrollTo(0, node.scrollHeight));
+    assert.ok(await main.evaluate(node => node.scrollTop > 0));
+    await button('复制停止转发的命令').press('Enter');
+    await notice.filter({ hasText: /^已(?:复制|选中)命令/u }).waitFor();
+    const { y, height } = await page.locator('#toast').boundingBox();
+    assert.ok(y >= 0 && y + height <= 520, '没有滚到顶上也看得到');
+    await page.waitForFunction(() => document.querySelector('#notice').textContent === '');
+    await tab('帮助').click();
+    assert.equal(await main.evaluate(node => node.scrollTop), 0, '换页从头看起');
+
+    /* 关掉终端以后可能还有命令在运行，这句话要等本人关掉。 */
+    await tab('远程终端').click();
+    await button('关闭远程终端').press('Enter');
+    await notice.filter({ hasText: /可能还在运行/u }).waitFor();
+    await page.waitForTimeout(700);
+    assert.match(await notice.textContent(), /可能还在运行/u);
+    await accessible();
+    await button('关闭提示').press('Enter');
+    await focused('ui-tabs-tab[value="terminal"]');
+    assert.equal(await notice.textContent(), '');
+    assert.ok(await page.locator('#notice-close').isHidden());
+
+    /* 服务停了就都不算开着；记住的开关还在。 */
+    await button('开启远程终端').press('Enter');
+    await settled('1|开|开');
+    await tab('设置').click();
+    await button('停止服务').press('Enter');
+    await settled('1||');
+    assert.ok(await page.getByText('没有桌面连接', { exact: true }).isHidden());
+    await tab('远程终端').click();
+    await page.locator('#terminal-state').filter({ hasText: '服务已停止' }).waitFor();
+    await tab('远程窗口').click();
+    await page.getByText('先启动服务，才能开启。', { exact: true }).waitFor();
+    assert.deepEqual(errors, []);
+  }
+);
+
 test('窄窗口：导航换到上面，左右方向键切换，内容不横向溢出', { timeout: 15000 }, async t => {
   const { page, tab, state, ask, accessible } = await micaPage(t, {
     coding: true,
@@ -492,7 +588,17 @@ test('窄窗口：导航换到上面，左右方向键切换，内容不横向�
   await tab('远程窗口').click();
   await tab('远程窗口').press('ArrowRight');
   assert.equal(await tab('远程终端').getAttribute('aria-selected'), 'true');
-  for (const name of ['远程文件夹', '远程窗口', '远程终端', '配对', 'Claude 编码', '设置', '帮助']) {
+  for (const name of [
+    '远程文件夹',
+    '远程窗口',
+    '远程终端',
+    '配对',
+    '局域网',
+    '外网访问',
+    'Claude 编码',
+    '设置',
+    '帮助'
+  ]) {
     await tab(name).click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
     assert.ok(await page.locator('main').evaluate(node => node.scrollWidth <= node.clientWidth), name);
@@ -727,8 +833,8 @@ test(
     });
     const { tls } = await loopbackCertificate(t);
     await page.getByText('服务运行中', { exact: true }).waitFor();
-    await tab('设置').click();
-    const form = page.getByRole('form', { name: '从另一台电脑连接（局域网）' });
+    await tab('局域网').click();
+    const form = page.getByRole('form', { name: '局域网' });
     const state = form.getByRole('status');
     assert.equal(await state.textContent(), '未开启');
     const status = () => ask({ action: 'status' });
@@ -796,8 +902,14 @@ test(
     await accessible();
     await tab('远程文件夹').click();
     await page.getByText(/^同一网络里的电脑都能连接/u).waitFor();
+    /* 两种只能开一个：不等点了开启才说，并带到能关掉它的那一页。 */
+    await tab('外网访问').click();
+    await page.getByText(/^局域网服务开着，两种只能开一个/u).waitFor();
+    await accessible();
+    await button('打开「局域网」').press('Enter');
+    await page.waitForFunction(() => document.activeElement.closest('ui-tabs-tab')?.getAttribute('value') === 'lan');
 
-    await tab('设置').click();
+    await tab('局域网').click();
     await button('关闭局域网服务', form).press('Enter');
     await form.getByText('未开启', { exact: true }).waitFor();
     await page.waitForFunction(() => document.activeElement === document.querySelector('#lan-on button'));
@@ -811,8 +923,8 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   const net = await tailnet(t);
   const { page, tab, button, ask, actions, accessible, errors } = await micaPage(t, { env: net.env });
   await page.getByText('服务运行中', { exact: true }).waitFor();
-  await tab('设置').click();
-  const form = page.getByRole('form', { name: '从外网连接' });
+  await tab('外网访问').click();
+  const form = page.getByRole('form', { name: '外网访问' });
   const status = () => ask({ action: 'status' });
   const { endpoint, code } = await status();
   net.state.port = Number(new URL(endpoint).port);
@@ -862,6 +974,11 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   ]);
   assert.ok(!actions().includes('stop'), '不重启服务');
   await accessible();
+  await tab('局域网').click();
+  await page.getByText(/^外网访问开着，两种只能开一个/u).waitFor();
+  await accessible();
+  await button('打开「外网访问」').press('Enter');
+  await form.waitFor();
   const { port } = net.state;
   net.state.port = 1;
   await button('重新检查', form).press('Enter');
@@ -894,7 +1011,7 @@ test('从外网连接：只用键盘读地址、确认、开启、检查和关�
   await page.getByText(/网络里知道配对码的人也能连接/u).waitFor();
   await accessible();
 
-  await tab('设置').click();
+  await tab('外网访问').click();
   await button('关闭外网访问', form).press('Enter');
   await form.getByText('未开启', { exact: true }).waitFor();
   await page.waitForFunction(() => document.activeElement === document.querySelector('#external-on button'));
@@ -909,8 +1026,8 @@ test('经 Cloudflare 连接：换一种方式，步骤、命令和代价跟着�
   const net = await tailnet(t, SITE);
   const { page, tab, button, ask, accessible, errors } = await micaPage(t, { env: net.env });
   await page.getByText('服务运行中', { exact: true }).waitFor();
-  await tab('设置').click();
-  const form = page.getByRole('form', { name: '从外网连接' });
+  await tab('外网访问').click();
+  const form = page.getByRole('form', { name: '外网访问' });
   const choice = form.getByRole('radiogroup', { name: '用哪一种' });
   const option = name => choice.getByRole('radio', { name, exact: true });
   const { endpoint } = await ask({ action: 'status' });
@@ -962,7 +1079,7 @@ test('经 Cloudflare 连接：换一种方式，步骤、命令和代价跟着�
   assert.ok(await page.getByText(/网络里知道配对码的人也能连接/u).isHidden());
   await accessible();
 
-  await tab('设置').click();
+  await tab('外网访问').click();
   await button('关闭外网访问', form).press('Enter');
   await form.getByText('未开启', { exact: true }).waitFor();
   assert.equal(await option('Cloudflare').getAttribute('aria-checked'), 'true', '记着上次用的方式');
@@ -1096,8 +1213,17 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await page.getByText('Service running', { exact: true }).waitFor();
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
   assert.deepEqual(await leftovers(page), []);
-  const names = ['Remote Folders', 'Remote Window', 'Remote Terminal', 'Pairing', 'Settings', 'Help'];
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), names);
+  const names = [
+    'Remote Folders',
+    'Remote Window',
+    'Remote Terminal',
+    'Pairing',
+    'LAN Access',
+    'Outside Access',
+    'Settings',
+    'Help'
+  ];
+  assert.deepEqual(await page.getByRole('tab').locator('span').allTextContents(), names);
   for (const name of names) {
     await tab(name).click();
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), name);
@@ -1146,8 +1272,8 @@ test('不是中文的系统上全部显示英文，窄窗口也放得下', { tim
   await accessible();
   await page.keyboard.press('Escape');
 
-  await tab('Settings').click();
-  const outside = page.getByRole('form', { name: 'Connect from outside your network' });
+  await tab('Outside Access').click();
+  const outside = page.getByRole('form', { name: 'Outside Access' });
   net.state.port = Number(new URL((await ask({ action: 'status' })).endpoint).port);
   await outside.getByLabel('Outside address', { exact: true }).fill(net.address);
   await button('Turn On Outside Access…', outside).press('Enter');
@@ -1173,11 +1299,13 @@ test('默认构建里没有 Claude 编码：不检测登录、不下载，外部
     answer: ({ action }) => (action === 'provider' ? 'https://models.example' : undefined)
   });
   await page.getByText('服务运行中', { exact: true }).waitFor();
-  assert.deepEqual(await page.getByRole('tab').allTextContents(), [
+  assert.deepEqual(await page.getByRole('tab').locator('span').allTextContents(), [
     '远程文件夹',
     '远程窗口',
     '远程终端',
     '配对',
+    '局域网',
+    '外网访问',
     '设置',
     '帮助'
   ]);

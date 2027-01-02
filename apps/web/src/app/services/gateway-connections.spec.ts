@@ -70,6 +70,7 @@ describe('同一网关共用一条连接', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
 
@@ -220,6 +221,50 @@ describe('同一网关共用一条连接', () => {
     expect(gateways.status()).toEqual([]);
   });
 
+  it('连续几次没有回音就当作断了，之后用旧凭据接回；偶尔一次不算，又通了就发点东西，看连接还在不在', async () => {
+    vi.useFakeTimers();
+    /* 假时钟管不到浏览器自己的时限。 */
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const limit = new AbortController();
+      setTimeout(() => limit.abort(), ms);
+      return limit.signal;
+    });
+    let online = true;
+    probe = async ({ signal }) =>
+      online ?
+        new Response()
+      : new Promise((_, reject) => signal!.addEventListener('abort', () => reject(signal!.reason)));
+    const terminal = listener();
+    const connection = gateways.join(origin, 'one', 'terminal', terminal)!;
+    await connection.opened;
+    const [socket] = Socket.opened;
+    socket.ready({ screen: true });
+    const watches = () => socket.send.mock.calls.filter(([data]) => data.includes('screen_watch')).length;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(watches()).toBe(1);
+
+    online = false;
+    await vi.advanceTimersByTimeAsync(8000 + 3000);
+    expect(gateways.status()[0]).toMatchObject({ state: 'connected', latency: null });
+    online = true;
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(gateways.status()[0]).toMatchObject({ state: 'connected', latency: expect.any(Number) });
+    expect(watches()).toBe(2);
+
+    online = false;
+    await vi.advanceTimersByTimeAsync(8000 + 3000 + 2000 + 8000 + 2000 + 7999);
+    expect(terminal.seen).toEqual(['ready']);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(terminal.seen).toEqual(['ready', 'lost:disconnected']);
+    expect([gateways.status()[0].state, socket.close.mock.calls.length]).toEqual(['disconnected', 1]);
+    expect(connection.reconnect()).toBe(true);
+    Socket.opened[1].ready();
+    expect(Socket.opened[1].token()).toBe('token-one');
+    expect(terminal.seen).toEqual(['ready', 'lost:disconnected', 'ready']);
+    expect(codes).toEqual(['one']);
+    connection.close();
+  });
+
   it('顶栏显示授权应用、复用缓存图标，撤回授权后忽略迟到的目录', async () => {
     const storage = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: storage.get.bind(storage), setItem: storage.set.bind(storage) });
@@ -348,6 +393,36 @@ describe('同一网关共用一条连接', () => {
       Socket.opened[2].ready();
       expect(Socket.opened[2].token()).toBe('token-2-fixed');
       expect(terminal.seen).toEqual(['ready', 'lost:disconnected', 'ready']);
+    });
+
+    it('应用自己配对的连接断了，桌面来接时也先用旧凭据，不顶替还在等着的终端', async () => {
+      answer = code => Response.json({ token: `token-${code}`, reusable: true });
+      const terminal = listener();
+      await gateways.join(origin, 'fixed', 'terminal', terminal)!.opened;
+      Socket.opened[0].ready();
+      Socket.opened[0].drop();
+      expect(gateways.connectDesktop(origin)).toBe(true);
+      Socket.opened[1].ready();
+      expect(Socket.opened[1].token()).toBe('token-fixed');
+      expect(codes).toEqual(['fixed']);
+      expect(terminal.seen).toEqual(['ready', 'lost:disconnected', 'ready']);
+    });
+
+    it('断着的时候被另一个桌面接手，回来时不用记住的码抢回去', async () => {
+      answer = code => Response.json({ token: `token-${code}`, reusable: true });
+      gateways.connectDesktop(origin, 'fixed');
+      await opened(1);
+      Socket.opened[0].ready();
+      Socket.opened[0].drop();
+      gateways.connectDesktop(origin);
+      Socket.opened[1].drop(1008, 'replaced');
+      await settle();
+      expect(gateways.status()[0].state).toBe('replaced');
+      expect(codes).toEqual(['fixed']);
+      /* 本人点了「在这里继续」。 */
+      expect(gateways.connectDesktop(origin)).toBe(true);
+      await opened(3);
+      expect(codes).toEqual(['fixed', 'fixed']);
     });
 
     it('桌面自己在后台重试失败，不打扰等着重连的应用', async () => {

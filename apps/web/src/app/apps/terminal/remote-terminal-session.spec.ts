@@ -138,6 +138,25 @@ describe('远程终端', () => {
     terminal.close();
   });
 
+  it('连接自己恢复时终端也自己接上；断得太久，那边已经结束，说明要重新打开，不说成配对码不对', async () => {
+    const { gateways, terminal } = fixture();
+    await terminal.connect(target, 'code', size);
+    const dropped = Socket.active;
+    dropped.receive(ready);
+    dropped.receive(start);
+    dropped.disconnect(1006);
+    expect(terminal.status()).toBe('disconnected');
+    /* 别的应用或桌面把连接恢复了。 */
+    gateways.join(target.address, 'code', 'folders', { receive: () => undefined, lost: () => undefined });
+    await vi.waitFor(() => expect(Socket.active).not.toBe(dropped));
+    const restored = Socket.active;
+    restored.receive(ready);
+    expect(terminal.status()).toBe('reconnecting');
+    expect(restored.frames().at(-1)).toEqual({ kind: 'shell_resume', sessionId: 'shell', sequence: 0 });
+    restored.receive({ kind: 'shell_error', reason: 'unknown_shell', sessionId: 'shell' });
+    expect(terminal.status()).toBe('expired');
+  });
+
   it('缺失输出时显示会话不可恢复，不把不完整记录交给 xterm', async () => {
     const { terminal, write } = fixture();
     await terminal.connect(target, 'code', size);

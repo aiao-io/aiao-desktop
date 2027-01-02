@@ -118,6 +118,8 @@ export class RemoteWindowStage {
   protected readonly phaseText = computed(() => {
     const view = this.view();
     if (!view) return this.i18n.t('apps.remoteWindow.phase.opening');
+    if (view.phase === 'ended' && this.retrying())
+      return this.i18n.t('apps.remoteWindow.phase.retrying', { target: this.targetName() });
     const reason = view.reason ? this.i18n.t(`apps.remoteWindow.reason.${view.reason}`) : '';
     return this.i18n.t(`apps.remoteWindow.phase.${view.phase}`, { target: this.targetName(), reason });
   });
@@ -128,6 +130,8 @@ export class RemoteWindowStage {
   /** 没有工具栏，画面就是整个窗口。 */
   readonly bare = input.required<boolean>();
   readonly reopenable = input.required<boolean>();
+  /** 和那台 Mac 断线了，桌面正在自己重试。 */
+  readonly retrying = input.required<boolean>();
   readonly reopen = output();
   /** 用户按了退出键，要把键盘交还桌面。 */
   readonly exit = output();

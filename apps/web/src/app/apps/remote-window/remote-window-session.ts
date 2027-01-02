@@ -79,6 +79,8 @@ export class RemoteWindowSession {
   private connection?: GatewayConnection;
   private readonly pending = new Map<string, PromiseWithResolvers<GatewayFrame>>();
   private viewer?: Viewer;
+  /** 这条连接连上过：之后断了就等着接回，连不上也不收掉。 */
+  private joined = false;
   readonly target = signal<RemoteTarget | null>(null);
   readonly status = signal<RemoteWindowStatus>('idle');
   readonly share = signal<ScreenShareState | null>(null);
@@ -132,6 +134,7 @@ export class RemoteWindowSession {
     this.view.set(null);
     this.connection?.close();
     this.connection = undefined;
+    this.joined = false;
     this.forget();
   }
 
@@ -237,6 +240,7 @@ export class RemoteWindowSession {
   private receive(frame: GatewayFrame): void {
     if (frame.kind === 'ready') {
       if (frame['screen'] !== true) return this.stop('unsupported');
+      this.joined = true;
       this.status.set('connected');
       this.connection?.send({ kind: 'screen_watch' });
       return;
@@ -281,7 +285,8 @@ export class RemoteWindowSession {
   private lost(reason: GatewayLoss): void {
     const share = this.share();
     if (reason === 'rejected' && share?.enabled === false && share.reason === 'shutdown') return this.stop('shutdown');
-    if (reason !== 'disconnected' || !this.connection) return this.stop(reason);
+    const waiting = reason === 'disconnected' || (reason === 'unreachable' && this.joined);
+    if (!waiting || !this.connection) return this.stop(reason);
     this.closeViewer();
     this.view.update(view => view && { ...view, phase: 'ended', reason: view.reason ?? 'disconnected' });
     this.forget();

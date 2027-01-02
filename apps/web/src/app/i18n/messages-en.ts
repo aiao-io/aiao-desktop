@@ -1877,7 +1877,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.gateway.select': 'Choose a target',
   'shell.gateway.code': 'Pairing code',
   'shell.gateway.codeHint':
-    'Find it in Mica → Pairing. Mica on this Mac pairs once, then connects on its own until you change the code.',
+    'Find it in Mica → Pairing. You pair once, then it connects on its own until you change the code. This browser keeps the code until you choose Forget Pairing Code.',
   'shell.gateway.connect': 'Connect',
   'shell.gateway.settings': 'Remote Target Settings…',
   'shell.gateway.empty':
@@ -1888,7 +1888,7 @@ export const DESKTOP_MESSAGES_EN: Readonly<Record<string, string>> = {
   'shell.gateway.downloadHint': 'Install or update it on the Mac you want to reach. About This Mac shows its chip.',
   'shell.gateway.state.connecting': 'Connecting…',
   'shell.gateway.state.unreachable':
-    'Gateway unavailable. Check that Mica is running and accepts this desktop address. If you connect from outside your network, run the check in Mica’s Settings on that Mac.',
+    'Gateway unavailable. Check that Mica is running and accepts this desktop address. If you connect from outside your network, run the check under Outside Access in Mica on that Mac.',
   'shell.gateway.state.blocked':
     'The browser doesn’t let this page reach your local network. Click the icon at the left of the address bar, allow local network access, then try again.',
   'shell.gateway.state.rejected': 'The pairing code is wrong, or it was changed in Mica.',

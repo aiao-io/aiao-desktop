@@ -29,18 +29,26 @@ function drawFolders(folders) {
 
 watch(({ terminal = { enabled: false, scope: 'folders', active: false }, endpoint, pairedOrigin, settings }) => {
   const { enabled, scope } = terminal;
+  const running = enabled && Boolean(endpoint);
   const usable = settings.folders.filter(({ state }) => state === 'ready' || !endpoint);
   active = scope;
   if (!field('terminal-allowing').open) field('terminal-scope').value = scope;
-  setText('terminal-state', t(enabled ? scopes[scope] : '未开启'));
+  setText(
+    'terminal-state',
+    t(
+      running ? scopes[scope]
+      : enabled ? '服务已停止'
+      : '未开启'
+    )
+  );
   setText(
     'terminal-user',
-    !enabled ? ''
+    !running ? ''
     : terminal.active ? t`${pairedOrigin} 正在使用终端。`
     : t('现在没有人在使用。')
   );
-  field('terminal').classList.toggle('on', enabled);
-  field('terminal-state').classList.toggle('online', enabled);
+  field('terminal').classList.toggle('on', running);
+  field('terminal-state').classList.toggle('online', running);
   field('terminal-on').hidden = enabled;
   field('terminal-off').hidden = !enabled;
   field('terminal-on').disabled = false;
@@ -56,7 +64,7 @@ async function turn(enabled) {
   const { error, settings } = await change('terminal_change', { enabled });
   /* 带着状态回来的错误是已经生效、只是没有记住。 */
   if (!settings) return;
-  if (!enabled && !error) showNotice(t(ENDED));
+  if (!enabled && !error) showNotice(t(ENDED), true);
   focusButton(enabled ? 'terminal-off' : 'terminal-on');
 }
 onAction('terminal-on', () => turn(true));
@@ -80,7 +88,4 @@ field('terminal-allowing').addEventListener('openchange', () =>
 onAction('terminal-allow', async () => {
   await change('terminal_change', { scope: 'mac' });
   field('terminal-allowing').open = false;
-});
-onAction('terminal-edit', () => {
-  field('pages').value = 'folders';
 });

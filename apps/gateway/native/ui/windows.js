@@ -124,6 +124,14 @@ watch(({ endpoint, screen, settings }) => {
     : control ? t`${viewer.origin} 正在查看并可操作「${viewer.app}」`
     : t`${viewer.origin} 正在查看「${viewer.app}」`
   );
+  /* 按钮点不了时，说明先要做什么。 */
+  setText(
+    'screen-hint',
+    enabled ? ''
+    : !endpoint ? t('先启动服务，才能开启。')
+    : !settings.apps.length ? t('先在下面添加应用，才能开启。')
+    : ''
+  );
   field('screen-on').hidden = enabled;
   field('screen-off').hidden = !enabled;
   field('screen-on').disabled = !endpoint || !screen || !settings.apps.length;

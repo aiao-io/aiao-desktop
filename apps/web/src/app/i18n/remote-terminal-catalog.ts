@@ -19,6 +19,8 @@ export const REMOTE_TERMINAL_EN = {
   'apps.terminal.remoteStatus.disabled':
     'This gateway doesn’t offer a terminal. If you use Mica, update it to the latest version.',
   'apps.terminal.remoteStatus.disconnected': 'Connection lost. Reconnect to recover the shell.',
+  'apps.terminal.remoteStatus.expired':
+    'The connection was lost for too long, so that shell has ended. Connect to start a new one.',
   'apps.terminal.remoteStatus.failed': 'The remote shell could not run. Check the gateway and try again.',
   'apps.terminal.remoteStatus.inputBlocked': 'Input could not be sent. Open a new shell.',
   'apps.terminal.remoteStatus.newPairing': 'This session is unavailable. Use a new pairing code to start a shell.',
@@ -52,6 +54,7 @@ export const REMOTE_TERMINAL_ZH = {
   'apps.terminal.remoteStatus.connecting': '正在连接网关…',
   'apps.terminal.remoteStatus.disabled': '这个网关不提供终端。用 Mica 时请更新到最新版本。',
   'apps.terminal.remoteStatus.disconnected': '连接已中断。重连可尝试恢复 shell。',
+  'apps.terminal.remoteStatus.expired': '断开的时间太长，原来的 shell 已经结束。点「连接」开启新的。',
   'apps.terminal.remoteStatus.failed': '远程 shell 运行失败。请检查网关并重试。',
   'apps.terminal.remoteStatus.inputBlocked': '输入发送失败。请开启新的 shell。',
   'apps.terminal.remoteStatus.newPairing': '该会话已不可用。请用新的配对码启动 shell。',

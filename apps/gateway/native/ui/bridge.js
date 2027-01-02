@@ -30,8 +30,12 @@ export function showError(message = '', retry = false) {
   if (message) field('problem').scrollIntoView({ block: 'nearest' });
 }
 
-export function showNotice(message = '') {
+let fading;
+/** 操作的结果浮在窗口下方，滚到哪里都看得到；够读完的时间就收起来，`stay` 为真时留到本人关掉、换页或做下一件事。 */
+export function showNotice(message = '', stay = false) {
+  clearTimeout(fading);
   setText('notice', message);
+  if (message && !stay) fading = setTimeout(showNotice, 5000 + message.length * 100);
 }
 
 /** 复制 `id` 里显示的内容；不让用剪贴板时选中它，请本人按键复制。 */

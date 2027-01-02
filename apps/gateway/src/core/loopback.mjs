@@ -112,6 +112,7 @@ export async function startGateway(origin, config, tls) {
       screen,
       hostTickets: tickets,
       authorizeHost: token => tickets.consume(token),
+      wasReplaced: pairing.wasReplaced,
       uploadLimit: outside.uploadLimit
     }
   );

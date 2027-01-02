@@ -229,19 +229,34 @@ function connect(socket, source, authorize, config, writer, terminal, uploadLimi
       channel.command(frame);
       return;
     }
-    lease = frame.kind === 'auth' && authorize(frame.token);
-    if (!lease) return stop();
+    if (frame.kind !== 'auth') return stop();
+    lease = authorize(frame.token);
+    if (!lease) return stop(1008, config.wasReplaced?.(frame.token) ? 'replaced' : '');
+    authenticating = true;
+    admit();
+  });
+  /** 说明配对为什么没了：到期可以自动重新配对，被另一个桌面顶替时不能，否则两边会来回抢。 */
+  function unpaired() {
+    if (lease.reason === UNREACHABLE) stop(1001);
+    else stop(1008, leaseLoss(lease));
+  }
+  /**
+   * 一次只接一个桌面，手里有同一份凭据的只会是它自己：断网后换了一条连接回来，旧的在这边还像连着。
+   * 直接接手，不等心跳发现；旧的先收好，终端才接得上。
+   */
+  function admit() {
+    if (lease.aborted) return unpaired();
+    if (socket.readyState !== WebSocket.OPEN) return;
     if (writer.socket) {
-      socket.send(JSON.stringify({ kind: 'error', reason: 'writer_busy' }));
-      return stop(1013);
+      writer.socket.once('close', admit);
+      return writer.socket.terminate();
     }
     writer.socket = socket;
-    /* 说明配对为什么没了：到期可以自动重新配对，被另一个桌面顶替时不能，否则两边会来回抢。 */
-    listener = addAbortListener(lease, () =>
-      lease.reason === UNREACHABLE ? stop(1001) : stop(1008, leaseLoss(lease))
-    );
-    if (!config.resolveScope) return ready();
-    authenticating = true;
+    listener = addAbortListener(lease, unpaired);
+    if (!config.resolveScope) {
+      authenticating = false;
+      return ready();
+    }
     void config.resolveScope(source).then(
       scope => {
         config = { ...config, ...scope };
@@ -250,7 +265,7 @@ function connect(socket, source, authorize, config, writer, terminal, uploadLimi
       },
       () => stop(1011)
     );
-  });
+  }
   socket.on('error', () => socket.terminate());
   return new Promise(resolve =>
     socket.once('close', async code => {

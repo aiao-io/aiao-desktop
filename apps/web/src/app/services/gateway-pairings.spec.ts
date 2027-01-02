@@ -102,9 +102,8 @@ describe('配对一次，以后一直能连', () => {
     vi.unstubAllGlobals();
   });
 
-  it('只记已登记的本机网关和像样的固定码；换了码以新的为准，网关不认旧码时不误删新码', async () => {
+  it('只记已登记的网关和像样的固定码；换了码以新的为准，网关不认旧码时不误删新码', async () => {
     const { service, preferences, row } = setup({ targets: [mac, lan] });
-    service.remember(lan.address, code);
     service.remember('http://127.0.0.1:9999', code);
     service.remember(origin, 'short');
     expect(preferences.update).not.toHaveBeenCalled();
@@ -182,7 +181,7 @@ describe('配对一次，以后一直能连', () => {
       await tick(1);
       expect(connects()).toBe(before + 1);
     };
-    for (const wait of [2, 4, 8, 16, 32, 60, 60]) await fails(wait * 1000);
+    for (const wait of [2, 4, 8, 15, 15]) await fails(wait * 1000);
 
     set(origin, 'connected');
     await tick(120_000);
@@ -221,6 +220,40 @@ describe('配对一次，以后一直能连', () => {
     set(origin, 'unreachable');
     await tick(2000);
     expect(connects()).toBe(4);
+  });
+
+  it('另一台电脑的配对码也长期记住：重新打开桌面就自动连接；登记删掉再加同一个地址，要重新配对', async () => {
+    const first = setup({ targets: [mac, lan] });
+    first.service.remember(lan.address, code);
+    await tick();
+    const kept = [{ targetId: 'lan', origin: lan.address, code }];
+    expect(first.row()).toEqual(kept);
+    TestBed.resetTestingModule();
+    const { service, gateways, entries, row } = setup({ stored: kept, targets: [mac, lan] });
+    await tick();
+    expect(gateways.connectDesktop.mock.calls).toEqual([[lan.address]]);
+    expect(service.presence(lan.address)).toBe('connecting');
+    entries.set([mac]);
+    await tick();
+    entries.set([mac, { ...lan, id: 'again' }]);
+    await tick();
+    expect([row(), service.recall(lan.address)]).toEqual([[], undefined]);
+  });
+
+  it('不负责自动连接的标签页，自己连过的断了也自己接上；没连过的不去抢', async () => {
+    /* 锁在另一个标签页手里。 */
+    vi.stubGlobal('navigator', { locks: { request: () => new Promise(() => undefined) } });
+    const stored = [...saved, { targetId: 'lan', origin: lan.address, code }];
+    const { service, set, gateways } = setup({ stored, targets: [mac, lan] });
+    await tick(60_000);
+    expect(gateways.connectDesktop).not.toHaveBeenCalled();
+    service.connect(lan.address);
+    set(lan.address, 'connected');
+    await tick();
+    set(lan.address, 'disconnected');
+    await tick();
+    expect(gateways.connectDesktop.mock.calls).toEqual([[lan.address, ''], [lan.address]]);
+    expect(service.presence(origin)).toBe('elsewhere');
   });
 
   it('同一个浏览器只有一个标签页自动连接；它关掉后由下一个接着连', async () => {

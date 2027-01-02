@@ -1,9 +1,17 @@
 import { change, copy, field, focusButton, onAction, setText, showNotice, watch } from './bridge.js';
 import { t } from './text.js';
 
-watch(({ webdav: { enabled, address, user, password } }) => {
-  setText('webdav-state', t(enabled ? '已开启' : '未开启'));
-  field('webdav-state').classList.toggle('online', enabled);
+watch(({ endpoint, webdav: { enabled, address, user, password } }) => {
+  const running = enabled && Boolean(endpoint);
+  setText(
+    'webdav-state',
+    t(
+      running ? '已开启'
+      : enabled ? '服务已停止'
+      : '未开启'
+    )
+  );
+  field('webdav-state').classList.toggle('online', running);
   field('webdav-login').hidden = field('webdav-off').hidden = field('webdav-replace').hidden = !enabled;
   field('webdav-on').hidden = enabled;
   setText('webdav-address', address);

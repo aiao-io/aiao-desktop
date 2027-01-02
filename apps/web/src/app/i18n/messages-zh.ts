@@ -1832,7 +1832,8 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.gateway.target': '远程目标',
   'shell.gateway.select': '选择目标',
   'shell.gateway.code': '配对码',
-  'shell.gateway.codeHint': '在 Mica 的「配对」里查看。本机的 Mica 配对一次后会自动连接，直到你更换配对码。',
+  'shell.gateway.codeHint':
+    '在 Mica 的「配对」里查看。配对一次后会自动连接，直到你更换配对码。这个浏览器会一直记住它，不再需要时点「忘记配对码」。',
   'shell.gateway.connect': '连接',
   'shell.gateway.settings': '远程目标设置…',
   'shell.gateway.empty': '还没有登记远程目标。先在要连接的 Mac 上安装并启动 Mica，再到「远程目标设置」登记。',
@@ -1842,7 +1843,7 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.gateway.downloadHint': '安装或更新到要连接的那台 Mac。芯片类型可在「关于本机」查看。',
   'shell.gateway.state.connecting': '正在连接…',
   'shell.gateway.state.unreachable':
-    '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。从外网连接时，到那台 Mac 的 Mica「设置」里检查。',
+    '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。从外网连接时，到那台 Mac 的 Mica「外网访问」里检查。',
   'shell.gateway.state.blocked': '浏览器不让这个网页访问本地网络。点地址栏左边的图标，允许「本地网络」，再重试。',
   'shell.gateway.state.rejected': '配对码不对，或已经在 Mica 里更换。',
   'shell.gateway.state.replaced': '另一个窗口或浏览器接着连了这个网关。',

@@ -227,6 +227,23 @@ describe('RemoteWindowSession', () => {
     expect(use.viewers[0].close).toHaveBeenCalled();
   });
 
+  it('连上过以后，重试时连不上仍留着连接和窗口的说明；一开始就连不上的直接说明', async () => {
+    await use.share();
+    const opening = use.session.open(row, hooks());
+    use.answer({ kind: 'screen_ticket', token: 'a' });
+    await opening;
+    use.lost('disconnected');
+    use.lost('unreachable');
+    expect(use.session.status()).toBe('disconnected');
+    expect(use.session.view()).toMatchObject({ window: row, phase: 'ended', reason: 'disconnected' });
+    expect(use.connection.close).not.toHaveBeenCalled();
+    use.receive({ kind: 'ready', screen: true });
+    expect(use.session.status()).toBe('connected');
+    await use.session.connect(target, 'code');
+    use.lost('unreachable');
+    expect([use.session.status(), use.session.view()]).toEqual(['unreachable', null]);
+  });
+
   it('目标上的服务停止时说清楚是停止了，不说成配对码被拒', async () => {
     await use.share();
     use.receive({ kind: 'screen_state', enabled: false, reason: 'shutdown' });

@@ -8,6 +8,7 @@ export const en = {
   取消: 'Cancel',
   移除: 'Remove',
   重试: 'Try Again',
+  关闭提示: 'Dismiss',
   完成: 'Done',
 
   /* 外框和准备 */
@@ -17,7 +18,11 @@ export const en = {
   远程终端: 'Remote Terminal',
   配对: 'Pairing',
   设置: 'Settings',
+  局域网: 'LAN Access',
+  外网访问: 'Outside Access',
   帮助: 'Help',
+  /* 导航上，开着的那一页旁边 */
+  开: 'On',
   正在准备: 'Getting ready',
   正在启动: 'Starting',
   服务运行中: 'Service running',
@@ -25,6 +30,7 @@ export const en = {
   启动服务: 'Start Service',
   停止服务: 'Stop Service',
   '{0} 已连接': '{0} connected',
+  没有桌面连接: 'No desktop connected',
   准备运行环境: 'Preparing Mica',
   '正在检查这台 Mac 上的 Node.js…': 'Looking for Node.js on this Mac…',
   运行环境下载进度: 'Download progress',
@@ -105,8 +111,9 @@ export const en = {
   '在访达里打开（WebDAV）': 'Open in Finder (WebDAV)',
   '不开网页桌面，也能把上面的文件夹挂载成一个磁盘，权限与上面设的相同。':
     'Mount the folders above as a disk without opening the web desktop. They keep the access you set above.',
-  '现在只能从这台 Mac 连接。要从另一台电脑连接，先到「设置」开启局域网服务。':
-    'For now you can connect only from this Mac. To connect from another computer, turn on LAN access in Settings first.',
+  '现在只能从这台 Mac 连接。要从另一台电脑连接，先开启局域网服务。':
+    'For now you can connect only from this Mac. To connect from another computer, turn on LAN access first.',
+  '打开「局域网」': 'Open LAN Access',
   '同一网络里的电脑都能连接，要先在那台电脑上信任你选的证书。':
     'Any computer on the same network can connect once it trusts the certificate you chose.',
   已开启: 'On',
@@ -169,6 +176,8 @@ export const en = {
   /* 远程窗口 */
   '在网页桌面里打开这台 Mac 上的应用。': 'Open apps on this Mac in the web desktop.',
   开启远程窗口: 'Turn On Remote Window',
+  '先启动服务，才能开启。': 'Start the service before you turn this on.',
+  '先在下面添加应用，才能开启。': 'Add an app below before you turn this on.',
   停止共享: 'Stop Sharing',
   未开启: 'Off',
   已停止: 'Stopped',
@@ -240,8 +249,6 @@ export const en = {
   /* 配对 */
   '每台桌面只需输入一次配对码，以后自动连接。':
     'Enter the pairing code once on each desktop. After that it connects on its own.',
-  '从另一台电脑连接时，每次打开桌面都要输入配对码。':
-    'From another computer, enter the pairing code each time you open the desktop.',
   配对码: 'Pairing code',
   复制配对码: 'Copy Pairing Code',
   '更换…': 'Change…',
@@ -253,6 +260,7 @@ export const en = {
   连接地址: 'Connection address',
   允许配对的桌面: 'Desktop allowed to pair',
   更改: 'Edit',
+  更改允许配对的桌面: 'Edit the desktop allowed to pair',
   怎样连接: 'How to connect',
   '在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。':
     'Open the web desktop in a browser on this Mac. The first time, go to Settings → Remote targets and add a target: enter the connection address above and select Files, Remote windows and Terminal.',
@@ -285,6 +293,8 @@ export const en = {
   '已更换配对码。请在桌面用新码重新配对一次。': 'Pairing code changed. Pair again on the desktop with the new code.',
 
   /* 设置 */
+  运行环境: 'Runtime',
+  后台服务: 'Background service',
   '关闭窗口后 Mica 继续运行；按 ⌘Q 退出时停止服务。':
     'Mica keeps running after you close this window. Press ⌘Q to quit and stop the service.',
   语言: 'Language',
@@ -314,7 +324,10 @@ export const en = {
   '当前状态不支持此操作。': 'That can’t be done right now.',
 
   /* 从另一台电脑连接 */
-  '从另一台电脑连接（局域网）': 'Connect from another computer (LAN)',
+  '让同一网络里的另一台电脑也能连接这台 Mac。': 'Let another computer on the same network connect to this Mac.',
+  '外网访问开着，两种只能开一个。要用局域网服务，先关闭外网访问。':
+    'Outside access is on, and only one of the two can be on. To use LAN access, turn off outside access first.',
+  '打开「外网访问」': 'Open Outside Access',
   '开启后，同一网络里知道配对码的人都能连接。Mica 改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。':
     'When this is on, anyone on the same network who knows the pairing code can connect. Mica switches to an encrypted LAN address, and browsers on this Mac need the new address too.',
   '这台 Mac 的地址': 'This Mac’s address',
@@ -328,8 +341,9 @@ export const en = {
   '选择私钥…': 'Choose private key…',
   选择证书: 'Choose a certificate',
   选择私钥: 'Choose a private key',
-  '都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它，做法见「帮助」。':
-    'Both are PEM files. The certificate must include the address chosen above, and the other computer must trust it. See Help for how.',
+  '都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它。':
+    'Both are PEM files. The certificate must include the address chosen above, and the other computer must trust it.',
+  怎样准备证书: 'How to get a certificate',
   复制连接地址: 'Copy connection address',
   '换了网络、地址或证书时，先关闭，改好再开启。':
     'If the network, address or certificate changes, turn this off, update it and turn it on again.',
@@ -367,7 +381,10 @@ export const en = {
   '私钥不是 PEM 格式，或已损坏。': 'The private key isn’t a PEM file or is damaged.',
 
   /* 从外网连接 */
-  从外网连接: 'Connect from outside your network',
+  '局域网服务开着，两种只能开一个。要从外网连接，先关闭局域网服务。':
+    'LAN access is on, and only one of the two can be on. To connect from outside, turn off LAN access first.',
+  设置步骤: 'Set it up',
+  转发的命令: 'Forwarding commands',
   '两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接，仍要输入配对码。':
     'When the two computers aren’t on the same network, connect through your own Tailscale or Cloudflare account. You still need the pairing code.',
   用哪一种: 'Connect through',
@@ -397,8 +414,8 @@ export const en = {
     'Mica doesn’t run these commands for you. After you turn off outside access, the tunnel keeps forwarding, but Mica no longer accepts it. “Stop the tunnel” stops every tunnel on this Mac. To stop just this one, delete it under Routes.',
   '互联网上任何人都能打开这个地址，只靠「允许配对的桌面」和配对码挡住。知道配对码就能使用你开放的文件夹、窗口和终端。Cloudflare 能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。':
     'Anyone on the internet can open this address. Only the desktop allowed to pair and the pairing code keep them out. Anyone with the pairing code can use the folders, windows and terminal you’ve opened up. Cloudflare can see everything that’s sent, including files, window images, what you type, terminal output and the pairing code.',
-  '外网访问开着：互联网上知道配对码的人都能连接。从外网连接时，每次打开桌面都要输入配对码。':
-    'Outside access is on: anyone on the internet who knows the pairing code can connect. From outside, you enter the pairing code each time you open the desktop.',
+  '外网访问开着：互联网上知道配对码的人都能连接。连接过的浏览器会一直记住它。':
+    'Outside access is on: anyone on the internet who knows the pairing code can connect. Browsers that have connected keep the code.',
   '已复制地址。': 'Address copied.',
   '已选中地址，请按 ⌘C 复制。': 'Address selected. Press ⌘C to copy it.',
   'Tailscale 的地址以 .ts.net 结尾，请核对。': 'Tailscale addresses end in .ts.net. Check the address.',
@@ -457,12 +474,12 @@ export const en = {
   '你 Tailscale 网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过 Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。':
     'Every device in your Tailscale network can open this address, and anyone with the pairing code can use the folders, windows and terminal you’ve opened up. When the two computers can’t connect directly, the encrypted data goes through Tailscale’s relays, which can’t read it. This Mac’s name in Tailscale and your network’s name go into the public certificate log and can’t be removed.',
   开启: 'Turn On',
-  '外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。从外网连接时，每次打开桌面都要输入配对码。':
-    'Outside access is on: anyone in your Tailscale network who knows the pairing code can connect too. From outside, you enter the pairing code each time you open the desktop.',
+  '外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。连接过的浏览器会一直记住它。':
+    'Outside access is on: anyone in your Tailscale network who knows the pairing code can connect too. Browsers that have connected keep the code.',
   '从另一台电脑连接时，在那台电脑的桌面用外网地址添加目标，其余步骤相同。':
     'To connect from another computer, add a target with the outside address on that computer’s desktop. The other steps are the same.',
-  '从外网连接时，先到「设置」里的「从外网连接」点「重新检查」，它会说明是哪一步不通。':
-    'If you connect from outside, click Check Again under “Connect from outside your network” in Settings. It tells you which step isn’t working.',
+  '从外网连接时，先到「外网访问」点「重新检查」，它会说明是哪一步不通。':
+    'If you connect from outside, click Check Again under Outside Access. It tells you which step isn’t working.',
   '{0} 已从外网连接': '{0} connected from outside',
   '{0}（从外网连接）': '{0} (from outside)',
   找得到地址: 'The address can be found',

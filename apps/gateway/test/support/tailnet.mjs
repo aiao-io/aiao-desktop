@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { chmod, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer } from 'node:https';
+import { connect, createServer as createLine } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loopbackCertificate } from './loopback-certificate.mjs';
@@ -61,7 +62,33 @@ export async function tailnet(t, name = MAC) {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => server.close());
-  const { port } = server.address();
+
+  /* 两台电脑之间的网络，可以从任一边断开。 */
+  const lines = new Map();
+  /* 一边关掉以后，另一边的半截连接还留着；测试结束时一起收掉。 */
+  const ends = new Set();
+  let off;
+  const network = createLine(line => {
+    line.on('error', () => undefined);
+    if (off === 'client') return void line.destroy();
+    const inner = off ? null : connect(server.address().port, '127.0.0.1');
+    lines.set(line, inner);
+    for (const end of inner ? [line, inner] : [line]) ends.add(end.once('close', () => ends.delete(end)));
+    line.once('close', () => {
+      lines.delete(line);
+      if (off !== 'client') inner?.destroy();
+    });
+    if (!inner) return void line.pause();
+    inner.on('error', () => undefined).once('close', () => off === 'mac' || line.destroy());
+    inner.pipe(line).pipe(inner);
+  });
+  network.listen(0, '127.0.0.1');
+  await once(network, 'listening');
+  t.after(() => {
+    network.close();
+    for (const end of ends) end.destroy();
+  });
+  const { port } = network.address();
 
   const cli = join(directory, 'tailscale');
   const [status, serve] = ['status', 'serve'].map(name => join(directory, `tailscale-${name}.json`));
@@ -78,6 +105,24 @@ export async function tailnet(t, name = MAC) {
     address: `https://${name}:${port}`,
     ca: pem.cert,
     publicKeyHash,
+    /**
+     * 关掉一边的 Tailscale，直到调用返回的函数。关的那一边马上知道断了，另一边什么也收不到：
+     * `mac` 是 Mica 这边，浏览器的请求没有回应；`client` 是开着桌面的那边，Mica 还以为连接在。
+     */
+    turnOff(side) {
+      off = side;
+      for (const [line, inner] of lines) {
+        line.unpipe();
+        line.pause();
+        if (side === 'client') line.destroy();
+        else inner?.destroy();
+      }
+      return () => {
+        off = undefined;
+        /* 这台 Mac 不记得以前的连接了，再收到它们的东西才说已经断开。 */
+        for (const line of lines.keys()) line.once('data', () => line.destroy()).resume();
+      };
+    },
     setStatus: value => report(status, value),
     setServe: value => report(serve, value),
     /** 让服务进程认得这些名字、信任这份证书，并用替身命令。 */

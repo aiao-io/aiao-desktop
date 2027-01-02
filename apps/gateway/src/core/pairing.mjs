@@ -47,6 +47,8 @@ function webOrigin(value) {
 /** 一分钟里最多分开记这么多个访问者；再多就先忘掉最早的，不让外面的人占满内存。 */
 const MAX_COUNTED = 1024;
 const LOCAL = { external: false };
+/** 记得最近这么多次被顶替的会话。 */
+const MAX_REPLACED = 8;
 
 /** 配对码没有换，只是这个地址不能用了；桌面按连不上处理，不说成配对码不对。 */
 export const UNREACHABLE = 'unreachable';
@@ -67,6 +69,7 @@ export function createPairing(origin, now = Date.now, fixedCode) {
   let windowEnd = 0;
   let pending = null;
   let session = null;
+  let replaced = [];
 
   function adopt(code) {
     if (!strongFixedCode(code))
@@ -80,6 +83,7 @@ export function createPairing(origin, now = Date.now, fixedCode) {
   function end(reason) {
     if (!session) return;
     clearTimeout(session.timer);
+    if (reason === 'replaced') replaced = [session.digest, ...replaced].slice(0, MAX_REPLACED);
     session.lifetime.abort(reason);
     session = null;
   }
@@ -180,6 +184,8 @@ export function createPairing(origin, now = Date.now, fixedCode) {
       watch(session);
       return session.lifetime.signal;
     },
+    /** 这个凭据是不是被另一次配对顶替的：断着网的桌面回来时才知道，免得它用记住的码抢回去。 */
+    wasReplaced: token => typeof token === 'string' && replaced.some(old => timingSafeEqual(old, digest(token))),
     revoke() {
       pending = null;
       end('revoked');

@@ -63,9 +63,9 @@ function createRow(path) {
   const name = element('strong');
   const problem = element('p', { className: 'problem' });
   const control = access(path);
-  const rename = button(t('改名…'), '', () => openRename(rows.get(path).folder));
+  const rename = button(t('改名…'), 'quiet', () => openRename(rows.get(path).folder));
   const settings = button(t('打开系统设置'), '', () => change('folder_permission'));
-  const remove = button(t('移除'), 'danger', async () => {
+  const remove = button(t('移除'), 'quiet danger', async () => {
     const { folder } = rows.get(path);
     const { error, settings } = await change('folder_remove', { path });
     if (!settings) return;
@@ -77,7 +77,7 @@ function createRow(path) {
     element('div', {}, name, element('small', { textContent: path, dir: 'ltr' })),
     element('div', { className: 'row' }, control, rename, remove)
   );
-  const node = element('li', { className: 'card' }, line, problem, element('div', { className: 'row' }, settings));
+  const node = element('li', {}, line, problem, element('div', { className: 'row' }, settings));
   return {
     node,
     control,
@@ -117,6 +117,7 @@ function draw(folders) {
 watch(({ settings }) => {
   field('folder-add').disabled = false;
   field('folders-empty').hidden = settings.folders.length > 0;
+  field('folders').hidden = !settings.folders.length;
   draw(settings.folders);
 });
 
