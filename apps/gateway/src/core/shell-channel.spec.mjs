@@ -242,6 +242,23 @@ test('意外断线后同一配对按序追赶，再继续交互', async t => {
   assert.deepEqual(fixture.received, ['\x03', 'closed']);
 });
 
+test('桌面断网后换一条连接回来，旧连接在这边还像连着，也接得回正在用的终端', async t => {
+  const fixture = fakeShell();
+  const gateway = await start(t, fixture.runtime);
+  const token = await pairToken(gateway);
+  const original = await open(t, gateway);
+  await authenticateToken(original, token);
+  original.send({ kind: 'shell_open', rows: 24, columns: 80 });
+  const { sessionId } = await original.read();
+  const recovered = await open(t, gateway);
+  assert.equal((await authenticateToken(recovered, token)).kind, 'ready');
+  recovered.send({ kind: 'shell_resume', sessionId, sequence: 0 });
+  assert.deepEqual(await recovered.read(), { kind: 'shell_resumed', sessionId });
+  fixture.output.write(Buffer.from('还在'));
+  assert.equal((await recovered.read()).sequence, 1);
+  assert.deepEqual(fixture.received, []);
+});
+
 test('超过追赶窗口时明确报告丢失，并回收旧会话', async t => {
   const fixture = fakeShell();
   const gateway = await start(t, fixture.runtime);

@@ -1,5 +1,7 @@
 import { addAbortListener } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
+import { connectionSlots } from './external-access.mjs';
+import { heartbeat } from './heartbeat.mjs';
 import { createHostTickets } from './host-tickets.mjs';
 import { leaseLoss } from './pairing.mjs';
 import { readArrangement, readInput } from './screen-input.mjs';
@@ -132,8 +134,9 @@ function connect(socket, tickets, share) {
 export function screenChannel(share, allowed) {
   const tickets = createHostTickets();
   /** 顶替时新旧连接会同时在，所以比能看的窗口多留几个。 */
-  const limit = MAX_VIEWS + 4;
+  const occupy = connectionSlots(MAX_VIEWS + 4);
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024, perMessageDeflate: false });
+  const watch = heartbeat(sockets);
 
   function commands(send, lease, origin) {
     let unwatch;
@@ -189,8 +192,14 @@ export function screenChannel(share, allowed) {
   return {
     commands,
     upgrade(req, socket, head) {
-      if (!allowed(req) || req.headers['sec-websocket-protocol'] || sockets.clients.size >= limit) return false;
-      sockets.handleUpgrade(req, socket, head, client => connect(client, tickets, share));
+      const from = req.headers['sec-websocket-protocol'] ? null : allowed(req);
+      const leave = from && occupy(from);
+      if (!leave) return false;
+      socket.once('close', leave);
+      sockets.handleUpgrade(req, socket, head, client => {
+        watch(client);
+        connect(client, tickets, share);
+      });
       return true;
     },
     close() {

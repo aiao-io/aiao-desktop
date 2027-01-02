@@ -39,7 +39,7 @@ const WORDS = {
 };
 
 /** 两个共享文件夹：Site 可读写，Archive 只读。 */
-async function sharedFolders(t) {
+export async function sharedFolders(t) {
   const root = await mkdtemp(join(tmpdir(), 'aiao-remote-folders-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   const site = join(root, 'Site');

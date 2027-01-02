@@ -24,6 +24,7 @@ import {
 } from './bridge.js';
 import { available, connect, readOffer } from './coding.js';
 import './drop.js';
+import './external.js';
 import { connectLan } from './lan.js';
 import './pairing.js';
 import './terminal.js';
@@ -39,8 +40,34 @@ const wide = matchMedia('(min-width: 720px)');
 const turn = () => pages.setAttribute('orientation', wide.matches ? 'vertical' : 'horizontal');
 wide.addEventListener('change', turn);
 turn();
-/* 结果只跟刚才那一页有关，换页就收起来；错误要留着。 */
-pages.addEventListener('valuechange', () => showNotice());
+/* 结果只跟刚才那一页有关，换页就收起来；错误要留着。新的一页从头看起。 */
+pages.addEventListener('valuechange', () => {
+  showNotice();
+  document.querySelector('main').scrollTop = 0;
+});
+field('notice-close').addEventListener('click', () => {
+  showNotice();
+  tabOf(pages.value).focus();
+});
+
+const tabOf = page => pages.querySelector(`ui-tabs-tab[value="${page}"] button`);
+/** 换到另一页，焦点跟着过去：`at` 是那一页里的输入框或一条帮助，没有就停在导航上。 */
+function visit(page, at) {
+  pages.value = page;
+  requestAnimationFrame(() => {
+    const target = at ? field(at) : tabOf(page);
+    if (target.localName === 'ui-collapsible') target.open = true;
+    (target.localName === 'ui-collapsible' ? target.querySelector('button') : target).focus();
+  });
+}
+for (const link of document.querySelectorAll('[data-go]'))
+  link.addEventListener('click', () => visit(link.dataset.go, link.dataset.at));
+/* 和其他 Mac 应用一样，⌘, 打开设置。 */
+window.addEventListener('keydown', event => {
+  if (!event.metaKey || event.key !== ',' || document.querySelector('ui-dialog-content:not([hidden])')) return;
+  event.preventDefault();
+  visit('settings');
+});
 
 const sources = { local: '本机', cache: '缓存', download: '已下载' };
 const using = {};
@@ -48,7 +75,7 @@ let ready = false;
 /** 正在启动或重启；期间不显示「已停止」，也不能再点一次。 */
 let busy = false;
 
-watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
+watch(({ endpoint, pairedOrigin, pairedExternally, settings, unsaved }) => {
   const online = Boolean(endpoint);
   field('state').classList.toggle('online', online);
   setText(
@@ -59,7 +86,14 @@ watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
       : '服务已停止'
     )
   );
-  setText('connected', pairedOrigin ? t`${new URL(pairedOrigin).host} 已连接` : '');
+  const desktop = pairedOrigin && new URL(pairedOrigin).host;
+  setText(
+    'connected',
+    !online ? ''
+    : !desktop ? t('没有桌面连接')
+    : pairedExternally ? t`${desktop} 已从外网连接`
+    : t`${desktop} 已连接`
+  );
   field('start').hidden = online || busy;
   field('stop').hidden = !online;
   field('unsaved').hidden = !unsaved;
@@ -67,6 +101,13 @@ watch(({ endpoint, pairedOrigin, settings, unsaved }) => {
   const claude = using.claude ? ` · Claude Code：${t(sources[using.claude])}` : '';
   setText('sources', t`Node.js：${t(sources[using.node])}${claude}`);
   if (field('settings-form').dataset.saved !== `${settings.origin} ${settings.port}`) fillSettings(settings);
+});
+
+/** 导航上写明现在开着什么，不用逐页去看；服务停了就都不算开着。 */
+watch(({ endpoint, settings, screen, terminal, lan, external }) => {
+  setText('on-folders', String(settings.folders.length || ''));
+  for (const [page, open] of Object.entries({ windows: screen, terminal, lan, external }))
+    setText(`on-${page}`, endpoint && open?.enabled ? t('开') : '');
 });
 
 function fillSettings({ origin, port }) {

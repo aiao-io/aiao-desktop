@@ -47,6 +47,8 @@ const SUCCESSOR_POLL_MS = 500;
 /** 请那边启动应用之后，最多等多久它的窗口。 */
 const LAUNCH_TIMEOUT_MS = 20_000;
 const LAUNCH_POLL_MS = 500;
+/** 只是画面那条连接断了：隔这么久再打开一次。 */
+const REOPEN_MS = 1000;
 const pause = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
@@ -83,6 +85,8 @@ export class RemoteAppWindow {
   private readonly only = this.window.remoteWindowRequest()?.window;
   /** 连上就直接打开应用的窗口，和打开本机应用一样；用户回到窗口列表后不再自动打开。 */
   private readonly direct = signal(true);
+  /** 正在看的是哪一个窗口：断线、那边重新开启后接着看它；用户回到列表，或它没有了，就不算了。 */
+  private watching?: number;
   /** 这一次打开已经请那边启动过应用，不反复请。 */
   private launched = false;
   /** 正在直接打开：还没到要用户做选择或看说明的时候，先不显示工具栏和列表。 */
@@ -140,6 +144,12 @@ export class RemoteAppWindow {
     const presence = this.pairings.presence(target.address);
     return presence === 'connected' ? null : presence;
   });
+  /** 断线了，桌面自己在重试：不用用户做什么。 */
+  protected readonly retrying = computed(() => {
+    const address = this.target()?.address ?? '';
+    const waiting = ['connecting', 'disconnected', 'unreachable'].includes(this.offline() ?? '');
+    return waiting && this.pairings.remembers(address) && !this.pairings.held(address);
+  });
   protected readonly targetName = computed(() => this.session.target()?.name ?? this.target()?.name ?? '');
   /** 窗口关了或应用退出就没有原来那个窗口了：能操作时可以请那边重新打开，只看时只能回列表。 */
   protected readonly reopenable = computed(() => {
@@ -196,6 +206,7 @@ export class RemoteAppWindow {
     this.settled.set(false);
     this.shape = null;
     this.asked = false;
+    this.watching = row.id;
     this.views.show(this.window.id, target.id, row.id);
     void this.session.open(row, {
       draw: (frame, width, height, scene) => this.stage().draw(frame, width, height, scene),
@@ -224,6 +235,7 @@ export class RemoteAppWindow {
   protected async stop(): Promise<void> {
     const id = this.session.view()?.window.id;
     this.direct.set(false);
+    this.watching = undefined;
     this.views.forget(this.window.id);
     const refreshed = this.session.closeView();
     const target = () =>
@@ -266,11 +278,13 @@ export class RemoteAppWindow {
       const share = this.session.share();
       const rows = this.visibleWindows();
       const listed = !this.session.listing() && !this.session.listError();
-      if (!this.direct() || !share?.enabled || this.session.view()) return;
+      if (!share?.enabled || this.session.view()) return;
       // 重新取列表时，旧列表里的窗口可能已经没有了；指定了是哪一个窗口的不用等。
       if (!listed && this.only === undefined) return;
+      const watched = rows.find(row => row.id === this.watching);
+      if (!this.direct() && !watched) return;
       untracked(() => {
-        const row = this.next(rows);
+        const row = watched ?? this.next(rows);
         if (row) this.open(row);
         else if (rows.length) this.surface(rows[0]);
         else if (share.control && !this.launched && !this.outdated()) void this.launch();
@@ -346,10 +360,19 @@ export class RemoteAppWindow {
   /** 远程窗口没有了。像本机应用一样用的窗口跟着关掉；只看的，或从列表里挑的，留着说明等用户决定。 */
   private departed(reason: string): void {
     this.views.forget(this.window.id);
+    if (this.gone(reason)) this.watching = undefined;
+    if (reason === 'disconnected' && this.settled() && this.session.connected()) void this.resume();
     const over = reason === 'closed' || (this.only !== undefined && reason === 'quit');
     if (!over || !this.direct() || !this.shape) return;
     if (this.only === undefined && !this.shape.resizable) void this.succeed();
     else this.wm.close(this.window.id);
+  }
+
+  /** 只有画面那条连接断了，网关还连着：自己再打开一次。这次还没出画面就又断，就留着说明等用户决定。 */
+  private async resume(): Promise<void> {
+    const ended = this.session.view();
+    await pause(REOPEN_MS);
+    if (!this.lifetime.signal.aborted && this.session.connected() && this.session.view() === ended) this.reopen();
   }
 
   /** 不能改大小的窗口多半是登录或扫码，关掉之后主窗口才出来：等一等，接着显示它。 */

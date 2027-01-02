@@ -8,6 +8,7 @@ export const en = {
   取消: 'Cancel',
   移除: 'Remove',
   重试: 'Try Again',
+  关闭提示: 'Dismiss',
   完成: 'Done',
 
   /* 外框和准备 */
@@ -17,7 +18,11 @@ export const en = {
   远程终端: 'Remote Terminal',
   配对: 'Pairing',
   设置: 'Settings',
+  局域网: 'LAN Access',
+  外网访问: 'Outside Access',
   帮助: 'Help',
+  /* 导航上，开着的那一页旁边 */
+  开: 'On',
   正在准备: 'Getting ready',
   正在启动: 'Starting',
   服务运行中: 'Service running',
@@ -25,6 +30,7 @@ export const en = {
   启动服务: 'Start Service',
   停止服务: 'Stop Service',
   '{0} 已连接': '{0} connected',
+  没有桌面连接: 'No desktop connected',
   准备运行环境: 'Preparing Mica',
   '正在检查这台 Mac 上的 Node.js…': 'Looking for Node.js on this Mac…',
   运行环境下载进度: 'Download progress',
@@ -105,8 +111,9 @@ export const en = {
   '在访达里打开（WebDAV）': 'Open in Finder (WebDAV)',
   '不开网页桌面，也能把上面的文件夹挂载成一个磁盘，权限与上面设的相同。':
     'Mount the folders above as a disk without opening the web desktop. They keep the access you set above.',
-  '现在只能从这台 Mac 连接。要从另一台电脑连接，先到「设置」开启局域网服务。':
-    'For now you can connect only from this Mac. To connect from another computer, turn on LAN access in Settings first.',
+  '现在只能从这台 Mac 连接。要从另一台电脑连接，先开启局域网服务。':
+    'For now you can connect only from this Mac. To connect from another computer, turn on LAN access first.',
+  '打开「局域网」': 'Open LAN Access',
   '同一网络里的电脑都能连接，要先在那台电脑上信任你选的证书。':
     'Any computer on the same network can connect once it trusts the certificate you chose.',
   已开启: 'On',
@@ -169,6 +176,8 @@ export const en = {
   /* 远程窗口 */
   '在网页桌面里打开这台 Mac 上的应用。': 'Open apps on this Mac in the web desktop.',
   开启远程窗口: 'Turn On Remote Window',
+  '先启动服务，才能开启。': 'Start the service before you turn this on.',
+  '先在下面添加应用，才能开启。': 'Add an app below before you turn this on.',
   停止共享: 'Stop Sharing',
   未开启: 'Off',
   已停止: 'Stopped',
@@ -240,8 +249,6 @@ export const en = {
   /* 配对 */
   '每台桌面只需输入一次配对码，以后自动连接。':
     'Enter the pairing code once on each desktop. After that it connects on its own.',
-  '从另一台电脑连接时，每次打开桌面都要输入配对码。':
-    'From another computer, enter the pairing code each time you open the desktop.',
   配对码: 'Pairing code',
   复制配对码: 'Copy Pairing Code',
   '更换…': 'Change…',
@@ -253,6 +260,7 @@ export const en = {
   连接地址: 'Connection address',
   允许配对的桌面: 'Desktop allowed to pair',
   更改: 'Edit',
+  更改允许配对的桌面: 'Edit the desktop allowed to pair',
   怎样连接: 'How to connect',
   '在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 → 远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。':
     'Open the web desktop in a browser on this Mac. The first time, go to Settings → Remote targets and add a target: enter the connection address above and select Files, Remote windows and Terminal.',
@@ -285,6 +293,8 @@ export const en = {
   '已更换配对码。请在桌面用新码重新配对一次。': 'Pairing code changed. Pair again on the desktop with the new code.',
 
   /* 设置 */
+  运行环境: 'Runtime',
+  后台服务: 'Background service',
   '关闭窗口后 Mica 继续运行；按 ⌘Q 退出时停止服务。':
     'Mica keeps running after you close this window. Press ⌘Q to quit and stop the service.',
   语言: 'Language',
@@ -314,9 +324,12 @@ export const en = {
   '当前状态不支持此操作。': 'That can’t be done right now.',
 
   /* 从另一台电脑连接 */
-  '从另一台电脑连接（局域网）': 'Connect from another computer (LAN)',
-  '现在只有这台 Mac 上的浏览器能连接。开启后改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。同一网络里知道配对码的人都能连接。':
-    'For now only browsers on this Mac can connect. Turning this on switches to an encrypted LAN address, which browsers on this Mac must use too. Anyone on the same network who knows the pairing code can connect.',
+  '让同一网络里的另一台电脑也能连接这台 Mac。': 'Let another computer on the same network connect to this Mac.',
+  '外网访问开着，两种只能开一个。要用局域网服务，先关闭外网访问。':
+    'Outside access is on, and only one of the two can be on. To use LAN access, turn off outside access first.',
+  '打开「外网访问」': 'Open Outside Access',
+  '开启后，同一网络里知道配对码的人都能连接。Mica 改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。':
+    'When this is on, anyone on the same network who knows the pairing code can connect. Mica switches to an encrypted LAN address, and browsers on this Mac need the new address too.',
   '这台 Mac 的地址': 'This Mac’s address',
   '这台 Mac 现在没有局域网地址。请先连上 Wi-Fi 或网线。':
     'This Mac has no LAN address now. Connect to Wi-Fi or a wired network first.',
@@ -328,8 +341,9 @@ export const en = {
   '选择私钥…': 'Choose private key…',
   选择证书: 'Choose a certificate',
   选择私钥: 'Choose a private key',
-  '都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它，做法见「帮助」。':
-    'Both are PEM files. The certificate must include the address chosen above, and the other computer must trust it. See Help for how.',
+  '都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它。':
+    'Both are PEM files. The certificate must include the address chosen above, and the other computer must trust it.',
+  怎样准备证书: 'How to get a certificate',
   复制连接地址: 'Copy connection address',
   '换了网络、地址或证书时，先关闭，改好再开启。':
     'If the network, address or certificate changes, turn this off, update it and turn it on again.',
@@ -366,6 +380,157 @@ export const en = {
     'The private key has a password, so Mica can’t open it. Use a private key without one.',
   '私钥不是 PEM 格式，或已损坏。': 'The private key isn’t a PEM file or is damaged.',
 
+  /* 从外网连接 */
+  '局域网服务开着，两种只能开一个。要从外网连接，先关闭局域网服务。':
+    'LAN access is on, and only one of the two can be on. To connect from outside, turn off LAN access first.',
+  设置步骤: 'Set it up',
+  转发的命令: 'Forwarding commands',
+  '两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接，仍要输入配对码。':
+    'When the two computers aren’t on the same network, connect through your own Tailscale or Cloudflare account. You still need the pairing code.',
+  用哪一种: 'Connect through',
+  '推荐。只有你 Tailscale 网络里的设备能打开，中间的服务器看不到内容。两台电脑都要装 Tailscale。':
+    'Recommended. Only devices in your Tailscale network can open the address, and no server in between can read the content. Both computers need Tailscale.',
+  '另一台电脑不用装软件，但要有自己的域名。互联网上任何人都能打开这个地址，Cloudflare 能看到传输的全部内容。':
+    'The other computer needs no software, but you need your own domain. Anyone on the internet can open the address, and Cloudflare can see everything that’s sent.',
+  '准备一个 Cloudflare 账号，和一个已经托管在 Cloudflare 的域名。':
+    'Have a Cloudflare account and a domain that Cloudflare already manages.',
+  '在这台 Mac 的「终端」运行下面「安装」的命令。没有 Homebrew 时，从 Cloudflare 的网站下载 cloudflared。':
+    'In Terminal on this Mac, run the “Install” command below. If you don’t have Homebrew, download cloudflared from Cloudflare’s website.',
+  '在 Cloudflare 后台打开 Networking → Tunnels，新建隧道，选 macOS，再到这台 Mac 的「终端」运行它给出的命令。后台显示已连接，就做好了。命令里的令牌等同密码，不要发给别人。':
+    'In the Cloudflare dashboard, open Networking → Tunnels, create a tunnel and choose macOS. Then run the command it gives you in Terminal on this Mac. You’re done when the dashboard shows the tunnel as connected. The token in the command works like a password, so don’t share it.',
+  '在隧道的 Routes 里添加 Published application：选你的域名，只填一级子域名，Service URL 填下面「转发到」的地址。HTTP Host Header 留空，也不要给它加 Access 登录。':
+    'Under the tunnel’s Routes, add a published application: choose your domain, enter a single-level subdomain, and set Service URL to the “Forward to” address below. Leave HTTP Host Header empty, and don’t put an Access login in front of it.',
+  '在下面填写这个地址，例如 https://mica.example.com，再开启外网访问。':
+    'Enter the address below, for example https://mica.example.com, then turn on outside access.',
+  '在另一台电脑上打开网页桌面，用这个地址添加目标，不用装别的软件。免费和 Pro 套餐一次最多上传 100 MB，更大的文件传不上去。':
+    'On the other computer, open the web desktop and add a target with this address. It needs no other software. The Free and Pro plans allow uploads of up to 100 MB each, so larger files won’t go through.',
+  安装: 'Install',
+  转发到: 'Forward to',
+  停止隧道: 'Stop the tunnel',
+  复制安装的命令: 'Copy the install command',
+  复制转发到的地址: 'Copy the address to forward to',
+  复制停止隧道的命令: 'Copy the command that stops the tunnel',
+  'Mica 不会替你运行这些命令。关闭外网访问后，隧道还在转发，只是 Mica 不再接受。「停止隧道」会停掉这台 Mac 上的全部隧道；只想停这一个，就在 Routes 里删掉它。':
+    'Mica doesn’t run these commands for you. After you turn off outside access, the tunnel keeps forwarding, but Mica no longer accepts it. “Stop the tunnel” stops every tunnel on this Mac. To stop just this one, delete it under Routes.',
+  '互联网上任何人都能打开这个地址，只靠「允许配对的桌面」和配对码挡住。知道配对码就能使用你开放的文件夹、窗口和终端。Cloudflare 能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。':
+    'Anyone on the internet can open this address. Only the desktop allowed to pair and the pairing code keep them out. Anyone with the pairing code can use the folders, windows and terminal you’ve opened up. Cloudflare can see everything that’s sent, including files, window images, what you type, terminal output and the pairing code.',
+  '外网访问开着：互联网上知道配对码的人都能连接。连接过的浏览器会一直记住它。':
+    'Outside access is on: anyone on the internet who knows the pairing code can connect. Browsers that have connected keep the code.',
+  '已复制地址。': 'Address copied.',
+  '已选中地址，请按 ⌘C 复制。': 'Address selected. Press ⌘C to copy it.',
+  'Tailscale 的地址以 .ts.net 结尾，请核对。': 'Tailscale addresses end in .ts.net. Check the address.',
+  '这是 Tailscale 的地址，请在上面改选 Tailscale。': 'This is a Tailscale address. Choose Tailscale above.',
+  '临时隧道的地址每次都会变，请用你自己的域名。': 'Quick tunnel addresses change every time. Use your own domain.',
+  '请填写你自己的域名，例如 https://mica.example.com。': 'Enter your own domain, for example https://mica.example.com.',
+  '连不上这个地址。请确认 Tailscale 已连接、后台启用了 HTTPS Certificates，再重新运行「开始转发」的命令。':
+    'Couldn’t connect to this address. Make sure Tailscale is connected and HTTPS Certificates is enabled in the admin console, then run the “Start forwarding” command again.',
+  '找不到这个地址。请核对有没有写错，以及隧道的 Routes 里有没有它。':
+    'This address can’t be found. Check it for typos, and make sure it’s listed under the tunnel’s Routes.',
+  '这个地址没有有效的证书。请用一级子域名，例如 mica.example.com；再多一级就没有证书。':
+    'This address has no valid certificate. Use a single-level subdomain such as mica.example.com. Deeper subdomains don’t get a certificate.',
+  '连不上这个地址。请核对有没有写错，并检查这台 Mac 的网络。':
+    'Couldn’t connect to this address. Check it for typos, and check this Mac’s network.',
+  '隧道开着，但没有连到 Mica。请把 Routes 里的 Service URL 改成下面「转发到」的地址。':
+    'The tunnel is running but doesn’t reach Mica. Under Routes, set Service URL to the “Forward to” address below.',
+  '这个地址前面有登录页，桌面过不去。请在 Cloudflare 后台去掉给它加的 Access 应用。':
+    'There’s a sign-in page in front of this address, and the desktop can’t get past it. Remove its Access application in the Cloudflare dashboard.',
+  '这个地址没有转到这个 Mica。请核对 Routes 里的域名和 Service URL。':
+    'This address doesn’t reach this Mica. Check the domain and Service URL under Routes.',
+  '到了这台 Mac，但主机名被改掉了。请在 Routes 里把 HTTP Host Header 留空。':
+    'It reached this Mac, but the host name was changed. Under Routes, leave HTTP Host Header empty.',
+  '隧道没有运行。请到 Cloudflare 后台查看，没有连接就重新运行后台给出的安装命令。':
+    'The tunnel isn’t running. Check it in the Cloudflare dashboard. If it isn’t connected, run the install command from the dashboard again.',
+  'Cloudflare 把请求拦下了。请在它的安全设置里，不要对这个地址做人机验证。':
+    'Cloudflare blocked the request. In its security settings, turn off bot challenges for this address.',
+  '在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale 显示已连接，就做好了。':
+    'On this Mac, download Tailscale from tailscale.com/download, install it, open it and sign in. You’re done when Tailscale in the menu bar shows Connected.',
+  '在 Tailscale 后台的 Machines 页，把这台 Mac 改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开。':
+    'On the Machines page of the Tailscale admin console, give this Mac a name with no personal information. Once you enable certificates in the next step, the name becomes public for good.',
+  '在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。':
+    'On the console’s DNS page, turn on MagicDNS, then enable HTTPS Certificates.',
+  '在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行下面「开始转发」的命令。显示 https:// 开头的地址，就做好了。':
+    'In Tailscale’s settings, install the command line tool (CLI integration). Then run the “Start forwarding” command below in Terminal. You’re done when it shows an address starting with https://.',
+  '点「读取地址」，或自己填写刚才显示的地址，再开启外网访问。':
+    'Click Get Address, or enter the address you just saw, then turn on outside access.',
+  外网地址: 'Outside address',
+  读取地址: 'Get Address',
+  复制外网地址: 'Copy outside address',
+  '在另一台电脑上也安装 Tailscale，登录同一个账号，再打开网页桌面，用这个地址添加目标。浏览器询问时，允许访问本地网络。开着代理软件时，让 *.ts.net 不走代理。':
+    'On the other computer, install Tailscale too and sign in to the same account. Then open the web desktop and add a target with this address. If the browser asks, allow access to the local network. If you use a proxy app, let *.ts.net bypass it.',
+  检查连接: 'Check the connection',
+  重新检查: 'Check Again',
+  检查结果: 'Check results',
+  '从这台 Mac 检查通过，不代表另一台电脑的网络也通。':
+    'Passing the check from this Mac doesn’t prove that the other computer’s network works too.',
+  开始转发: 'Start forwarding',
+  停止转发: 'Stop forwarding',
+  复制开始转发的命令: 'Copy the command that starts forwarding',
+  复制停止转发的命令: 'Copy the command that stops forwarding',
+  'Mica 不会替你运行这些命令。关闭外网访问后，Tailscale 还在转发，只是 Mica 不再接受。':
+    'Mica doesn’t run these commands for you. After you turn off outside access, Tailscale keeps forwarding, but Mica no longer accepts it.',
+  '开启外网访问…': 'Turn On Outside Access…',
+  关闭外网访问: 'Turn Off Outside Access',
+  '开启外网访问？': 'Turn on outside access?',
+  '你 Tailscale 网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过 Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。':
+    'Every device in your Tailscale network can open this address, and anyone with the pairing code can use the folders, windows and terminal you’ve opened up. When the two computers can’t connect directly, the encrypted data goes through Tailscale’s relays, which can’t read it. This Mac’s name in Tailscale and your network’s name go into the public certificate log and can’t be removed.',
+  开启: 'Turn On',
+  '外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。连接过的浏览器会一直记住它。':
+    'Outside access is on: anyone in your Tailscale network who knows the pairing code can connect too. Browsers that have connected keep the code.',
+  '从另一台电脑连接时，在那台电脑的桌面用外网地址添加目标，其余步骤相同。':
+    'To connect from another computer, add a target with the outside address on that computer’s desktop. The other steps are the same.',
+  '从外网连接时，先到「外网访问」点「重新检查」，它会说明是哪一步不通。':
+    'If you connect from outside, click Check Again under Outside Access. It tells you which step isn’t working.',
+  '{0} 已从外网连接': '{0} connected from outside',
+  '{0}（从外网连接）': '{0} (from outside)',
+  找得到地址: 'The address can be found',
+  能建立加密连接: 'The encrypted connection works',
+  '到达的是这台 Mac': 'It reaches this Mac',
+  允许配对的桌面能连接: 'The allowed desktop can connect',
+  实时连接可用: 'Live connections work',
+  通过: 'Passed',
+  没有通过: 'Failed',
+  没有检查: 'Not checked',
+  '正在检查…': 'Checking…',
+  '{0} 检查没有通过。{1}': 'Check failed at {0}. {1}',
+  '{0} 检查全部通过。': 'All checks passed at {0}.',
+  '已关闭外网访问，从外网连着的桌面已经断开。':
+    'Outside access is off. Any desktop connected from outside has been disconnected.',
+  '已填入这台 Mac 在 Tailscale 里的地址。': 'Filled in this Mac’s Tailscale address.',
+  '已复制外网地址。': 'Outside address copied.',
+  '已选中外网地址，请按 ⌘C 复制。': 'Outside address selected. Press ⌘C to copy it.',
+  '已复制命令。': 'Command copied.',
+  '已选中命令，请按 ⌘C 复制。': 'Command selected. Press ⌘C to copy it.',
+  '外网访问和局域网服务只能开一个。请先关闭另一个。':
+    'Outside access and LAN access can’t both be on. Turn the other one off first.',
+  '从外网连接时，不能不限来源。请先填写允许配对的桌面。':
+    'Outside access doesn’t work with any desktop allowed. Enter the desktop allowed to pair first.',
+  '从外网连接时，允许配对的桌面要用 https:// 开头的地址。':
+    'For outside access, the desktop allowed to pair must have an address starting with https://.',
+  '请填写外网地址。': 'Enter the outside address.',
+  '外网地址要用 https:// 开头，只填到域名，后面不要有别的内容。':
+    'The outside address must start with https:// and end at the domain, with nothing after it.',
+  '找不到这个地址。请核对有没有写错，以及 Tailscale 是不是已经登录并连接。':
+    'This address can’t be found. Check it for typos, and make sure Tailscale is signed in and connected.',
+  '这个地址的证书无效。请核对地址，并在 Tailscale 后台启用 HTTPS Certificates。':
+    'This address doesn’t have a valid certificate. Check the address, and enable HTTPS Certificates in the Tailscale admin console.',
+  '这个地址开着 Funnel，整个互联网都能打开。请重新运行「开始转发」的命令，它会关掉 Funnel。':
+    'Funnel is on for this address, so the whole internet can open it. Run the “Start forwarding” command again to turn Funnel off.',
+  '到了这台 Mac，但主机名被转发程序改掉了。请去掉改写主机名的设置。':
+    'It reached this Mac, but the forwarding app changed the host name. Remove the setting that rewrites it.',
+  '转发开着，但没有连到 Mica，可能是端口不对。请重新运行「开始转发」的命令。':
+    'Forwarding is on but doesn’t reach Mica, possibly because of the wrong port. Run the “Start forwarding” command again.',
+  '这个地址先跳到了别的页面，例如登录页。请去掉它，只转发到 Mica。':
+    'This address redirects to another page first, such as a sign-in page. Remove it so the address goes straight to Mica.',
+  '这个地址到了别的程序或另一台电脑，不是这个 Mica。请重新运行「开始转发」的命令。':
+    'This address reaches another app or computer, not this Mica. Run the “Start forwarding” command again.',
+  '允许配对的桌面从这个地址连不上。请关闭外网访问，再重新开启。':
+    'The allowed desktop can’t connect at this address. Turn outside access off, then on again.',
+  '实时连接没有建立，文件夹、窗口和终端都用不了。请确认转发程序支持 WebSocket。':
+    'The live connection didn’t open, so folders, windows and the terminal won’t work. Make sure the forwarding app supports WebSocket.',
+  '没有读到 Tailscale 的地址。请确认已经安装并打开，或者自己填写。':
+    'Couldn’t get the address from Tailscale. Make sure it’s installed and open, or enter the address yourself.',
+  'Tailscale 还没有连接。请打开它并登录，再试一次。': 'Tailscale isn’t connected. Open it, sign in and try again.',
+
   /* 帮助 */
   '连接不上怎么办？': 'What if the desktop can’t connect?',
   '先看左侧是不是「服务运行中」。「配对」页里允许配对的桌面，要与浏览器地址栏的协议、域名和端口完全一致。浏览器询问时，允许桌面访问本地网络。':
@@ -374,6 +539,18 @@ export const en = {
     'If the port is in use, choose another one in Settings and enter the same port on the desktop.',
   '从另一台电脑连接时，两台电脑要在同一网络，那台电脑要信任你选的证书。这台 Mac 开着防火墙时，要允许传入连接。':
     'To connect from another computer, both must be on the same network, and the other computer must trust the certificate you chose. If the firewall on this Mac is on, allow incoming connections.',
+  '开着 Clash Verge 时连不上怎么办？': 'What if I can’t connect while Clash Verge is on?',
+  '用 Tailscale 的地址连接时，浏览器会把请求交给代理，所以打不开。两台电脑只要开着代理软件，都要让这个地址不走代理。局域网和 Cloudflare 的地址一般不用改。':
+    'With a Tailscale address, the browser hands the request to the proxy, so it doesn’t open. On each computer that runs a proxy app, let this address bypass the proxy. LAN and Cloudflare addresses usually need no change.',
+  '在 Clash Verge 的「设置」里，点「系统代理」旁边的齿轮。':
+    'In Clash Verge’s Settings, click the gear next to System Proxy.',
+  '关掉「始终使用默认绕过」。下面会出现「代理绕过设置」，原来的内容已经填好。':
+    'Turn off Always use Default Bypass. Proxy Bypass Settings appears below, already filled in with the defaults.',
+  加上: 'Add',
+  复制要绕过的地址: 'Copy the address to bypass',
+  '保存，再刷新桌面的网页。': 'Save, then reload the desktop’s web page.',
+  '用浏览器直接打开外网地址，显示 403 就说明通了。这里的名称以 Clash Verge 2.6.0 为准，其他代理软件也要加上同一项。':
+    'Open the outside address directly in the browser. If it shows 403, it’s working. The names here are from Clash Verge 2.6.0. In other proxy apps, add the same entry.',
   '怎样准备局域网的证书？': 'How do I get a certificate for LAN access?',
   '可以用 mkcert 这个工具。在这台 Mac 的终端里运行 mkcert 加这台 Mac 的地址，例如 mkcert 192.168.1.20，会得到证书和私钥两个文件。':
     'You can use a tool called mkcert. In Terminal on this Mac, run mkcert followed by this Mac’s address, for example mkcert 192.168.1.20. You get two files: the certificate and the private key.',

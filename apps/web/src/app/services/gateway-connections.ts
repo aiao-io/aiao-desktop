@@ -1,11 +1,15 @@
 import { Injectable, computed, signal } from '@angular/core';
 
 import { type ScreenShareState, readShare } from './gateway-screen';
+import { localNetworkDenied } from './local-network';
 
 export type GatewayFrame = Record<string, unknown> & { kind: string };
 export type GatewayLoss = 'rejected' | 'unreachable' | 'disconnected' | 'failed';
-/** `replaced`：另一个桌面用同一个配对码接手了。它不能自动重连，否则两边会来回抢。 */
-export type GatewayState = 'connecting' | 'connected' | 'replaced' | GatewayLoss;
+/**
+ * `replaced`：另一个桌面用同一个配对码接手了。它不能自动重连，否则两边会来回抢。
+ * `blocked`：本人拒绝过让浏览器访问本地网络，要先到浏览器里允许。
+ */
+export type GatewayState = 'connecting' | 'connected' | 'replaced' | 'blocked' | GatewayLoss;
 type Channel = 'coding' | 'terminal' | 'folders' | 'screen' | 'desktop';
 export interface GatewayApp {
   readonly id: string;
@@ -42,6 +46,15 @@ export function channelOf(kind: string): Channel {
 function readFrame(value: unknown): value is GatewayFrame {
   return value !== null && typeof value === 'object' && 'kind' in value && typeof value.kind === 'string';
 }
+
+/** 隔多久探测一次；有一次没有回音，就很快再问。 */
+const PROBE_MS = 8000;
+const PROBE_AGAIN_MS = 2000;
+/** 第一次只等这么久，好说明量不到延迟；再问时多等一会儿，网络慢不等于断了。 */
+const PROBE_WAIT_MS = 3000;
+const PROBE_LONG_WAIT_MS = 8000;
+/** 连续这么多次没有回音，就当作断了：对方关掉 Tailscale 时来不及说，浏览器自己要很久才发现。 */
+const MAX_MISSED = 3;
 
 const MAX_CACHED_ICON = 22_000;
 /** 128 像素的图标只留在内存里，不占本地储存。 */
@@ -105,9 +118,16 @@ class GatewayTransport {
   /**
    * 加入这条连接；同一种通道已有人用时返回 undefined。远程窗口每个窗口各用各的画面连接，这里可以同时有几个。
    * 已就绪的直接沿用，正在连接的等同一次结果，已断开的用 `code` 重新配对。
+   * `recalled` 表示 `code` 是记住的，不是本人刚输入的：断开的先用旧凭据接上，不顶替还在等着的会话。
    * `reuse` 为 false 时就绪必须证明 `code` 有效：只接受首次配对、重新配对，以及正是用它配对的连接。
    */
-  add(channel: Channel, listener: Listener, code: string, reuse: boolean): GatewayConnection | undefined {
+  add(
+    channel: Channel,
+    listener: Listener,
+    code: string,
+    recalled: boolean,
+    reuse: boolean
+  ): GatewayConnection | undefined {
     if (channel !== 'screen' && [...this.listeners.values()].includes(channel)) return;
     const existing = this.listeners.size > 0;
     const lost = existing && !this.lifetime;
@@ -115,7 +135,10 @@ class GatewayTransport {
     this.listeners.set(listener, channel);
     if (lost) this.trial = new Set([listener]);
     else this.trial?.add(listener);
-    const opened = existing && !lost ? this.replay(listener) : this.pair(code);
+    const opened =
+      existing && !lost ? this.replay(listener)
+      : recalled && this.resume() ? Promise.resolve()
+      : this.pair(code);
     return {
       opened,
       send: frame => this.listeners.has(listener) && this.send(frame),
@@ -193,8 +216,9 @@ class GatewayTransport {
     return lifetime.signal;
   }
 
-  private async probe(token: string, lifetime: AbortSignal): Promise<void> {
+  private async probe(token: string, lifetime: AbortSignal, missed = 0): Promise<void> {
     const started = performance.now();
+    let answered = false;
     try {
       const response = await fetch(`${this.origin}/session`, {
         headers: { Authorization: `Bearer ${token}` },
@@ -202,13 +226,19 @@ class GatewayTransport {
         redirect: 'error',
         cache: 'no-store',
         referrerPolicy: 'no-referrer',
-        signal: AbortSignal.any([lifetime, AbortSignal.timeout(3000)])
+        signal: AbortSignal.any([lifetime, AbortSignal.timeout(missed ? PROBE_LONG_WAIT_MS : PROBE_WAIT_MS)])
       });
-      if (!lifetime.aborted) this.latency.set(response.ok ? Math.round(performance.now() - started) : null);
+      answered = response.ok;
     } catch {
-      if (!lifetime.aborted) this.latency.set(null);
+      // 没有回音，下面计数。
     }
-    if (!lifetime.aborted) this.probeTimer = setTimeout(() => void this.probe(token, lifetime), 8000);
+    if (lifetime.aborted) return;
+    this.latency.set(answered ? Math.round(performance.now() - started) : null);
+    const misses = answered ? 0 : missed + 1;
+    if (misses === MAX_MISSED) return this.stop('disconnected');
+    // 又通了，但这条连接可能已经在对方那边没有了：发一点东西，浏览器才会发现。
+    if (answered && missed && this.ready()?.['screen'] === true) this.send({ kind: 'screen_watch' });
+    this.probeTimer = setTimeout(() => void this.probe(token, lifetime, misses), answered ? PROBE_MS : PROBE_AGAIN_MS);
   }
 
   private updateCatalog(frame: GatewayFrame): void {
@@ -274,12 +304,24 @@ class GatewayTransport {
       if (payload.reusable === true) this.memory()?.remember(this.origin, code);
       this.openSocket(payload.token, signal);
     } catch {
-      await Promise.resolve();
-      if (!signal.aborted) this.stop('unreachable');
+      const blocked = await localNetworkDenied(this.origin);
+      if (!signal.aborted) this.stop('unreachable', blocked ? 'blocked' : 'unreachable');
     }
   }
 
-  /** 先用旧凭据，终端里的会话还能接上；旧凭据没有了或不再有效，就用记住的配对码重新配对。 */
+  /** 用旧凭据接上，终端里的会话还在；没有旧凭据时返回 false。 */
+  private resume(): boolean {
+    if (!this.token) return false;
+    try {
+      this.openSocket(this.token, this.begin(), true);
+      return true;
+    } catch {
+      this.stop('unreachable');
+      return false;
+    }
+  }
+
+  /** 先用旧凭据；旧凭据没有了或不再有效，就用记住的配对码重新配对。 */
   private reconnect(listener: Listener): boolean {
     // 别的应用已经把连接恢复了。
     if (this.ready()) {
@@ -291,22 +333,14 @@ class GatewayTransport {
     if (!this.token && !code) return false;
     // 桌面自己在后台反复重试，连不上不打扰正等着重连的应用。
     if (this.listeners.get(listener) === 'desktop') this.trial = new Set([listener]);
-    if (!this.token) {
-      void this.pair(code!);
-      return true;
-    }
-    try {
-      this.openSocket(this.token, this.begin(), true);
-      return true;
-    } catch {
-      this.stop('unreachable');
-      return false;
-    }
+    if (this.token) return this.resume();
+    void this.pair(code!);
+    return true;
   }
 
-  /** 网关不认这次的凭据，或收回了配对。 */
+  /** 网关不认这次的凭据，或收回了配对。断着的时候被别的桌面接手了，也不自己抢回来。 */
   private refused(reason: string, resumed: boolean): void {
-    const code = resumed && !this.ready() && this.memory()?.recall(this.origin);
+    const code = resumed && reason !== 'replaced' && !this.ready() && this.memory()?.recall(this.origin);
     this.token = undefined;
     if (!code) return this.stop('rejected', reason === 'replaced' ? 'replaced' : 'rejected');
     this.drop();
@@ -409,7 +443,7 @@ export class GatewayConnections {
   ): GatewayConnection | undefined {
     const credential = code || this.memory?.recall(origin) || '';
     const existing = this.transports().get(origin);
-    if (existing) return existing.add(channel, listener, credential, reuse);
+    if (existing) return existing.add(channel, listener, credential, !code, reuse);
     if (!credential) return;
     const transport = new GatewayTransport(
       origin,
@@ -422,6 +456,6 @@ export class GatewayConnections {
         })
     );
     this.transports.update(previous => new Map(previous).set(origin, transport));
-    return transport.add(channel, listener, credential, reuse);
+    return transport.add(channel, listener, credential, !code, reuse);
   }
 }

@@ -1,5 +1,13 @@
 # Aiao Desktop 验收台账
 
+## 2027-01-02 Mica 界面与交互整理
+
+在 `01a799f` 之上未提交的工作区，Intel Mac，macOS 15.7.9，Node 26.13.0。
+
+- **分页与导航**（[US-227](stories/application/ADESK-US-227-pair-once-app-launcher.md) AC#16～AC#18）：局域网服务和外网访问从「设置」分成两页；导航写明共享了几个文件夹、哪些开着；操作的结果浮在窗口下方；开不了时说明先做什么。
+- **命令**：`aiao-desktop-gateway:browser-test` 的全部用例（按用例分开同时跑）、`text.spec.mjs`、`aiao-desktop-gateway:lint`。
+- **没有验**：安装好的 Mica 和真实 VoiceOver。没有打包。
+
 ## 2027-01-02 网页版发布 `v0.0.5`
 
 推送 tag `v0.0.5`（`a4c81d4`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后北京时间 15:39 上线。数据版本不变。部署 `9b60c8cb-290d-4abe-9829-ab1f13bfa3f0`，完整产物摘要 `7214d6ed…`，入口摘要 `d7786899…`。回滚点 `fabc6009`（`123093e`）。

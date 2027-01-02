@@ -37,7 +37,7 @@ if (import.meta.main) {
           '--test-coverage-functions=80',
           '--test-coverage-branches=80'
         ];
-    const specs = browser ? ['browser'] : ['service', 'native', 'lan', 'publish', 'text'];
+    const specs = browser ? ['browser'] : ['service', 'native', 'lan', 'external', 'publish', 'text'];
     const result = spawnSync(
       process.execPath,
       ['--test', ...coverage, ...specs.map(name => fileURLToPath(new URL(`./${name}.spec.mjs`, import.meta.url)))],

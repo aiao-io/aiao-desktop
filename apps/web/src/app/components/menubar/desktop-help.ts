@@ -5,7 +5,7 @@ import { useHelpI18n } from '../../i18n/help-catalog';
 import { PopoverService } from '../../services/popover';
 import { ExternalContentPage } from './external-content-page';
 
-const TOPICS = ['local', 'erase', 'remote', 'permissions', 'shortcuts'] as const;
+const TOPICS = ['local', 'erase', 'remote', 'proxy', 'permissions', 'shortcuts'] as const;
 /** 安装版另有说法的主题；其余主题两边通用。 */
 const NATIVE_TOPICS: ReadonlySet<(typeof TOPICS)[number]> = new Set(['local', 'erase', 'permissions', 'shortcuts']);
 

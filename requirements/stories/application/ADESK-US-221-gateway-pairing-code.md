@@ -5,7 +5,7 @@ status: Backlog
 priority: High
 epic: ADESK-EPIC-006
 created: 2026-12-28
-updated: 2026-12-30
+updated: 2027-01-02
 tags: [application, remote, gateway, pairing, security]
 dependsOn: [ADESK-US-210]
 capabilities: []
@@ -62,7 +62,7 @@ capabilities: []
 - **按码计数，不按来源或 IP**：换连接不能重新得到次数。代价是同一局域网里的人可以故意输错让码作废，本人重新签发即可。
 - **长度校验写在两处**：[pairing.mjs](../../../apps/gateway/src/core/pairing.mjs) 与 [loopback.mjs](../../../apps/gateway/src/core/loopback.mjs) 的请求头格式，要一起改。桌面输入框要在发送前统一大小写、去掉分隔符并纠正易混字符，不能改动固定码和长码。
 - **与 [#40](https://github.com/aiao-io/aiao-desktop/pull/40) 的关系**：它让本机 Mica 可以留空桌面来源。默认值在合并前改回了正式桌面；AC#5 仍按验收标准取证后再标记。
-- **以后如果经 Tailscale 等工具转发**：请求会从本机回环进来，绕过「局域网必须指定来源」的检查。那时必须先强制指定来源，见[后续方向](../../future-requirements.md#候选方向)。
+- **经 Tailscale 或 Cloudflare 转发**：请求会从本机回环进来，绕过「局域网必须指定来源」的检查，由 [ADESK-US-230](ADESK-US-230-mica-external-access.md) 强制指定来源。它沿用 Mica 的长期配对码，不等本故事的短码。
 - **参考 TailRemote**（AGPL-3.0，只读过、未运行）：借鉴它去掉易混字符和自动纠正的做法。它用 6 位码并长期有效，登录后一年内免密，这些不采用。
 
 ## 实现文件

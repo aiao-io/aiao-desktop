@@ -270,6 +270,8 @@ async fn dispatch(
                 | "webdav_change"
                 | "terminal_change"
                 | "lan_check"
+                | "external_change"
+                | "external_address"
                 | "app_add"
                 | "app_remove"
                 | "app_choices"
@@ -289,9 +291,10 @@ async fn dispatch(
         _ if temporary || action == "start" => *slot = Some(Server::launch(runtime, tools)?),
         "status" | "settings" | "models" | "test_model" | "model_result" | "replace_code"
         | "language" | "folder_add" | "folder_change" | "folder_remove" | "folder_check"
-        | "folder_permission" | "webdav_change" | "terminal_change" | "lan_check" | "app_add"
-        | "app_remove" | "app_choices" | "app_icons" | "screen_check" | "screen_permission"
-        | "screen_on" | "screen_off" => (),
+        | "folder_permission" | "webdav_change" | "terminal_change" | "lan_check"
+        | "external_change" | "external_address" | "external_check" | "app_add" | "app_remove"
+        | "app_choices" | "app_icons" | "screen_check" | "screen_permission" | "screen_on"
+        | "screen_off" => (),
         _ => return Err("无效操作。"),
     }
     let server = slot.as_mut().ok_or("请先启动服务。")?;
@@ -728,6 +731,8 @@ mod tests {
             "webdav_change",
             "terminal_change",
             "lan_check",
+            "external_change",
+            "external_address",
             "app_add",
             "app_choices",
             "screen_check",
@@ -737,6 +742,7 @@ mod tests {
         }
         assert!(call("model_result").is_err());
         assert!(call("screen_on").is_err());
+        assert!(call("external_check").is_err());
         assert!(call("unexpected").is_err());
         assert_eq!(call("status").unwrap(), json!({}));
         assert_eq!(call("start").unwrap(), json!({"paired":false}));

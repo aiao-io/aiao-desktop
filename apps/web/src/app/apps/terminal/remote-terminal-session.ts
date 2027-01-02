@@ -22,6 +22,7 @@ type Status =
   | 'closed'
   | 'stopped'
   | 'newPairing'
+  | 'expired'
   | 'disabled'
   | 'turnedOff'
   | 'busy'
@@ -35,7 +36,7 @@ type Reach = 'isolated' | 'folders' | 'mac';
 const errors: Readonly<Record<string, Status>> = {
   disabled: 'disabled',
   shell_active: 'busy',
-  unknown_shell: 'newPairing',
+  unknown_shell: 'expired',
   output_lost: 'outputLost',
   input_backpressure: 'inputBlocked'
 };
@@ -127,7 +128,9 @@ export class RemoteTerminalSession {
   private ready(frame: GatewayFrame): void {
     this.host = frame['hostShell'] === true;
     if (!this.host && frame['isolatedShell'] !== true) return this.stop('disabled');
-    if (this.status() === 'reconnecting') {
+    // 断线后连接自己恢复了，不用等本人点「重连」。
+    if (this.sessionId && ['disconnected', 'reconnecting'].includes(this.status())) {
+      this.status.set('reconnecting');
       if (!this.connection?.send({ kind: 'shell_resume', sessionId: this.sessionId, sequence: this.sequence })) {
         this.stop('unreachable');
       }

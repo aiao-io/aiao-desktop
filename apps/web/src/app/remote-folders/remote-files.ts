@@ -389,6 +389,8 @@ export class RemoteFiles implements AppContextFiles {
         } catch (error) {
           const problem = problemOf(error);
           if (!problem || problem === 'offline' || problem === 'unavailable') break;
+          /* 换一条路连上时也许能传，先留着，不挡着后面的。 */
+          if (problem === 'upload_limit') continue;
           await store.keep({ ...content, state: 'conflict' });
           conflicts++;
         }

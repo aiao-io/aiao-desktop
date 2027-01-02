@@ -12,6 +12,16 @@ import { screenHost } from './core/screen-host.mjs';
 import { createScreenShare, type ScreenShare } from './core/screen-share.mjs';
 import { DAV_ROOT, DAV_USER } from './core/shared-dav.mjs';
 import { createShellShare } from './core/shell-share.mjs';
+import {
+  checkExternal,
+  externalOrigin,
+  externalProblem,
+  funnelOn,
+  isVia,
+  tailscaleAddress,
+  UPLOAD_LIMIT,
+  type CheckReport
+} from './external.mjs';
 import { CODING } from './features.mjs';
 import { folderDesk } from './folders.mjs';
 import { lanAddresses, lanProblem, type Lan } from './lan.mjs';
@@ -33,6 +43,8 @@ const profile = join(homedir(), '.config/anthropic');
 const claude = process.env.MICA_CLAUDE_PATH;
 const screenHelper = process.env.MICA_SCREEN_PATH;
 const shellHelper = process.env.MICA_SHELL_PATH;
+/** 只有测试传入替身；平时到固定的位置找。 */
+const tailscalePath = process.env.MICA_TAILSCALE_PATH;
 /** 没有启动服务时也要能列应用、改名单，所以共享不随网关创建；网关停止时把它一起关掉。 */
 const screen = screenHelper ? createScreenShare(screenHost(screenHelper)) : undefined;
 const directory = stateDirectory(process.env);
@@ -136,6 +148,14 @@ function wantedLan(request: Request): Lan {
   return { ...readLan(wanted), port: Number(wanted.port) };
 }
 
+const ONE_WAY = '外网访问和局域网服务只能开一个。请先关闭另一个。';
+
+/** 开着的外网访问和这次要用的来源、监听方式配不配得上；缺一项时不悄悄关掉它，说明原因。 */
+function externalConflict(origin: string, lan: boolean): string | undefined {
+  if (!settings.external.enabled) return undefined;
+  return lan ? ONE_WAY : externalProblem(settings.external, origin);
+}
+
 /** 没有给出的设置沿用上次的。`coding` 为假只是这次不启用编码，不改变记住的认证方式。 */
 async function start(request: Request) {
   const { origin = settings.origin, port = settings.port, projectsRoot = settings.projectsRoot } = request;
@@ -147,7 +167,7 @@ async function start(request: Request) {
   if (provider && 'error' in provider) return provider;
   if (typeof port !== 'number' || !Number.isInteger(port) || port < 0 || port > 65535) return { error: '端口无效。' };
   const lan = wantedLan(request);
-  const problem = lan.enabled && (await lanProblem(lan, origin));
+  const problem = externalConflict(origin, lan.enabled) ?? (lan.enabled && (await lanProblem(lan, origin)));
   if (problem) return { error: problem };
   let config;
   try {
@@ -176,6 +196,7 @@ async function start(request: Request) {
       ...(CODING && codingHistoryOptions({}))
     });
     service.issue();
+    openExternal(service);
     await folders.check();
     await remember({
       origin,
@@ -381,6 +402,61 @@ async function changeTerminal({ enabled, scope }: Request): Promise<Failure | un
   openTerminal();
 }
 
+/** 按现在的设置多接受外网地址，或不再接受。 */
+function openExternal(service = gateway) {
+  const { enabled, via, address } = settings.external;
+  service?.setExternal(enabled ? address : null, UPLOAD_LIMIT[via]);
+}
+
+let reaching: AbortController | undefined;
+let reached: CheckReport | undefined;
+
+/** 关掉或换了地址，正在做的检查和上一次的结果都不作数。 */
+function forgetReach() {
+  reaching?.abort();
+  reaching = undefined;
+  reached = undefined;
+}
+
+/** 从外网地址绕回来要几秒，结果随状态给出，期间不耽误别的操作。 */
+function checkReach() {
+  const { enabled, via, address } = settings.external;
+  if (!gateway || !enabled || reaching) return;
+  const { probe } = gateway;
+  const run = new AbortController();
+  reaching = run;
+  reached = undefined;
+  const done = (report?: CheckReport) => {
+    if (reaching !== run) return;
+    reaching = undefined;
+    reached = report;
+  };
+  void checkExternal({
+    via,
+    address,
+    origin: settings.origin,
+    probe,
+    funnel: async () => via === 'tailscale' && (await funnelOn(address, tailscalePath)),
+    signal: AbortSignal.any([lifetime.signal, run.signal])
+  }).then(done, () => done());
+}
+
+/** 开关外网访问（D-41）：当场生效，不重启服务，本机的连接不受影响。 */
+async function changeExternal({ enabled, ...request }: Request): Promise<Failure | undefined> {
+  const { via, address } = { ...settings.external, ...request };
+  if (typeof enabled !== 'boolean' || !isVia(via) || typeof address !== 'string') return { error: '无效操作。' };
+  const apply = () => {
+    forgetReach();
+    openExternal();
+  };
+  if (!enabled) return revoke({ external: { ...settings.external, enabled } }, apply);
+  const problem = settings.lan.enabled ? ONE_WAY : externalProblem({ enabled, via, address }, settings.origin);
+  if (problem) return { error: problem };
+  await remember({ external: { enabled, via, address: externalOrigin(address) ?? '' } });
+  apply();
+  checkReach();
+}
+
 const PRIVACY = 'x-apple.systempreferences:com.apple.preference.security?Privacy_FilesAndFolders';
 
 /** 文件夹只在这里共享、取消和开放挂载：网络侧没有对应的接口。返回空表示照常回服务状态。 */
@@ -423,7 +499,7 @@ async function changeLanguage({ language }: Request): Promise<Failure | undefine
 
 /** 设置和服务状态一起给：界面只认这一份，不自己另存。 */
 function status() {
-  const { code, lan, webdav, webdavPassword, terminal: enabled, terminalScope, ...saved } = settings;
+  const { code, lan, external, webdav, webdavPassword, terminal: enabled, terminalScope, ...saved } = settings;
   const configured = lan.enabled ? `https://${lan.host}:${lan.port}` : `http://127.0.0.1:${settings.port}`;
   const address = gateway?.url ?? configured;
   return {
@@ -431,6 +507,7 @@ function status() {
     /** 桌面要填的连接地址；服务没有启动时是启动以后的地址。 */
     address,
     lan: { ...lan, addresses: lanAddresses() },
+    external: { ...external, ...(reaching && { checking: true }), ...(reached && { check: reached }) },
     webdav: { enabled: webdav, address: `${address}${DAV_ROOT}/`, user: DAV_USER, password: webdavPassword },
     settings: { ...saved, folders: folders.view() },
     coding: CODING,
@@ -438,6 +515,7 @@ function status() {
     ...(gateway && {
       endpoint: gateway.url,
       pairedOrigin: gateway.pairedOrigin(),
+      pairedExternally: gateway.pairedExternally(),
       auth:
         gateway.provider ?
           gateway.provider.consoleProfile ?
@@ -467,8 +545,14 @@ async function handle(request: Request): Promise<object> {
   }
   /* 先核对再重启：填错时不打断正在用的服务。 */
   if (action === 'lan_check') {
-    const error = await lanProblem(wantedLan(request), settings.origin);
+    const error = settings.external.enabled ? ONE_WAY : await lanProblem(wantedLan(request), settings.origin);
     return error ? { error } : {};
+  }
+  if (action === 'external_change') return (await changeExternal(request)) ?? status();
+  if (action === 'external_address') return tailscaleAddress(tailscalePath);
+  if (action === 'external_check') {
+    checkReach();
+    return status();
   }
   if (action === 'replace_code') return (await replaceCode(request)) ?? status();
   if (action === 'terminal_change') return (await changeTerminal(request)) ?? status();

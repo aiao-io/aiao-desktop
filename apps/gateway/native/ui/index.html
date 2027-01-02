@@ -12,19 +12,95 @@
     <ui-tabs id="pages" default-value="folders" orientation="vertical">
       <header>
         <h1>
-          <img alt="" height="34" src="mark.svg" width="34" />
+          <img alt="" height="30" src="mark.svg" width="30" />
           Mica
         </h1>
         <ui-tabs-list aria-label="Mica 的页面">
-          <ui-tabs-tab value="folders"><button tabindex="0" type="button">远程文件夹</button></ui-tabs-tab>
-          <ui-tabs-tab value="windows"><button type="button">远程窗口</button></ui-tabs-tab>
-          <ui-tabs-tab value="terminal"><button type="button">远程终端</button></ui-tabs-tab>
-          <ui-tabs-tab value="pairing"><button type="button">配对</button></ui-tabs-tab>
+          <ui-tabs-tab value="folders">
+            <button aria-describedby="on-folders" tabindex="0" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 7.5a2 2 0 0 1 2-2h4l2.2 2.5H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+              </svg>
+              <span>远程文件夹</span>
+              <small id="on-folders" aria-hidden="true"></small>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab value="windows">
+            <button aria-describedby="on-windows" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect height="15" rx="2.5" width="18" x="3" y="4.5" />
+                <path d="M3 9.5h18" />
+              </svg>
+              <span>远程窗口</span>
+              <small id="on-windows" aria-hidden="true"></small>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab value="terminal">
+            <button aria-describedby="on-terminal" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <rect height="15" rx="2.5" width="18" x="3" y="4.5" />
+                <path d="m7 9.5 3 2.5-3 2.5M12.5 15H17" />
+              </svg>
+              <span>远程终端</span>
+              <small id="on-terminal" aria-hidden="true"></small>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab class="apart" value="pairing">
+            <button type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="8" cy="15.5" r="4.5" />
+                <path d="M11.2 12.3 20 3.5M16 7.5l3 3" />
+              </svg>
+              <span>配对</span>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab value="lan">
+            <button aria-describedby="on-lan" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M2.5 9.5a14 14 0 0 1 19 0M6 13.2a9 9 0 0 1 12 0M9.4 16.8a4 4 0 0 1 5.2 0M12 20v.01" />
+              </svg>
+              <span>局域网</span>
+              <small id="on-lan" aria-hidden="true"></small>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab value="external">
+            <button aria-describedby="on-external" type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <ellipse cx="12" cy="12" rx="3.8" ry="9" />
+                <path d="M3 12h18" />
+              </svg>
+              <span>外网访问</span>
+              <small id="on-external" aria-hidden="true"></small>
+            </button>
+          </ui-tabs-tab>
           <!-- coding -->
-          <ui-tabs-tab value="coding"><button type="button">Claude 编码</button></ui-tabs-tab>
+          <ui-tabs-tab class="apart" value="coding">
+            <button type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5" /></svg>
+              <span>Claude 编码</span>
+            </button>
+          </ui-tabs-tab>
           <!-- /coding -->
-          <ui-tabs-tab value="settings"><button type="button">设置</button></ui-tabs-tab>
-          <ui-tabs-tab value="help"><button type="button">帮助</button></ui-tabs-tab>
+          <ui-tabs-tab class="apart" value="settings">
+            <button type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3.5 7.5h9M17.5 7.5h3M3.5 16.5h3M11.5 16.5h9" />
+                <circle cx="15" cy="7.5" r="2.5" />
+                <circle cx="9" cy="16.5" r="2.5" />
+              </svg>
+              <span>设置</span>
+            </button>
+          </ui-tabs-tab>
+          <ui-tabs-tab value="help">
+            <button type="button">
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" />
+                <path d="M9.4 9.6a2.6 2.6 0 1 1 3.9 2.3c-.8.5-1.3 1-1.3 2M12 16.8v.01" />
+              </svg>
+              <span>帮助</span>
+            </button>
+          </ui-tabs-tab>
         </ui-tabs-list>
         <div id="service">
           <strong id="state" role="status">正在准备</strong>
@@ -37,7 +113,6 @@
           <p id="error" role="alert"></p>
           <ui-button id="retry" hidden><button tabindex="0" type="button">重试</button></ui-button>
         </div>
-        <p id="notice" role="status"></p>
         <section class="card" id="preparing" aria-labelledby="preparing-title">
           <h2 id="preparing-title">准备运行环境</h2>
           <p id="stage" role="status">正在检查这台 Mac 上的 Node.js…</p>
@@ -61,19 +136,34 @@
               <button class="primary" tabindex="0" type="button">添加文件夹…</button>
             </ui-button>
           </div>
-          <div class="card" id="folders-empty" hidden>
+          <div id="folders-empty" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <path d="M3 7.5a2 2 0 0 1 2-2h4l2.2 2.5H19a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            </svg>
             <strong>还没有共享文件夹</strong>
             <p>配对过的桌面只看得到你添加在这里的文件夹。新添加的都是只读，需要时再改。</p>
           </div>
-          <ul id="folders" aria-label="共享的文件夹"></ul>
-          <p id="folders-hint">把文件夹从「访达」拖进这个窗口，也能添加。</p>
+          <ul class="card rows" id="folders" aria-label="共享的文件夹" hidden></ul>
+          <p class="hint">把文件夹从「访达」拖进这个窗口，也能添加。</p>
           <section class="card" id="webdav" aria-labelledby="webdav-title">
             <div class="line">
-              <h3 id="webdav-title">在访达里打开（WebDAV）</h3>
-              <strong id="webdav-state" role="status">未开启</strong>
+              <div>
+                <h3 id="webdav-title">在访达里打开（WebDAV）</h3>
+                <strong id="webdav-state" role="status">未开启</strong>
+              </div>
+              <div class="row">
+                <ui-button id="webdav-on"><button tabindex="0" type="button">开启挂载</button></ui-button>
+                <ui-button id="webdav-replace" hidden><button tabindex="0" type="button">更换密码</button></ui-button>
+                <ui-button id="webdav-off" hidden>
+                  <button class="danger" tabindex="0" type="button">关闭挂载</button>
+                </ui-button>
+              </div>
             </div>
             <p>不开网页桌面，也能把上面的文件夹挂载成一个磁盘，权限与上面设的相同。</p>
-            <p data-lan="off">现在只能从这台 Mac 连接。要从另一台电脑连接，先到「设置」开启局域网服务。</p>
+            <p data-lan="off">
+              <span>现在只能从这台 Mac 连接。要从另一台电脑连接，先开启局域网服务。</span>
+              <button class="link" data-go="lan" tabindex="0" type="button">打开「局域网」</button>
+            </p>
             <p data-lan="on" hidden>同一网络里的电脑都能连接，要先在那台电脑上信任你选的证书。</p>
             <div id="webdav-login" hidden>
               <dl>
@@ -105,13 +195,6 @@
                 连接服务器」，填服务器地址，再以注册用户的身份输入名称和密码。知道这些的人不用配对就能访问，请不要发给别人。
               </p>
             </div>
-            <div class="row">
-              <ui-button id="webdav-on"><button tabindex="0" type="button">开启挂载</button></ui-button>
-              <ui-button id="webdav-replace" hidden><button tabindex="0" type="button">更换密码</button></ui-button>
-              <ui-button id="webdav-off" hidden>
-                <button class="danger" tabindex="0" type="button">关闭挂载</button>
-              </ui-button>
-            </div>
           </section>
           <ui-collapsible>
             <ui-collapsible-trigger>
@@ -136,27 +219,30 @@
               <h2>远程窗口</h2>
               <p>在网页桌面里打开这台 Mac 上的应用。</p>
             </div>
-            <ui-button id="screen-on" disabled>
-              <button class="primary" aria-describedby="screen-scope" tabindex="0" type="button">开启远程窗口</button>
-            </ui-button>
-            <ui-button id="screen-off" hidden>
-              <button class="danger" tabindex="0" type="button">停止共享</button>
-            </ui-button>
           </div>
 
           <div class="card" id="sharing">
             <div class="line">
-              <strong id="screen-state" role="status">未开启</strong>
-            </div>
-            <p id="screen-viewer" role="status"></p>
-            <div class="choices">
               <div>
-                <span id="mode-label">对方可以</span>
-                <ui-segmented-control id="screen-mode" aria-labelledby="mode-label" default-value="view">
-                  <ui-segmented-control-item tabindex="0" value="view">只看</ui-segmented-control-item>
-                  <ui-segmented-control-item value="control">查看和操作</ui-segmented-control-item>
-                </ui-segmented-control>
+                <strong id="screen-state" role="status">未开启</strong>
+                <p id="screen-viewer" role="status"></p>
+                <p id="screen-hint"></p>
               </div>
+              <ui-button id="screen-on" disabled>
+                <button class="primary" aria-describedby="screen-hint screen-scope" tabindex="0" type="button">
+                  开启远程窗口
+                </button>
+              </ui-button>
+              <ui-button id="screen-off" hidden>
+                <button class="danger" tabindex="0" type="button">停止共享</button>
+              </ui-button>
+            </div>
+            <div class="choice">
+              <span id="mode-label">对方可以</span>
+              <ui-segmented-control id="screen-mode" aria-labelledby="mode-label" default-value="view">
+                <ui-segmented-control-item tabindex="0" value="view">只看</ui-segmented-control-item>
+                <ui-segmented-control-item value="control">查看和操作</ui-segmented-control-item>
+              </ui-segmented-control>
             </div>
             <p id="screen-scope">
               对方能看到所选应用的全部窗口，包括消息、文件和密码；选「查看和操作」时，对方能像坐在这台 Mac
@@ -185,8 +271,8 @@
             <h3 id="apps-title">可以打开的应用</h3>
             <span id="apps-count"></span>
           </div>
-          <ul id="apps" aria-labelledby="apps-title"></ul>
-          <p id="apps-hint">把应用从「访达」拖进这个窗口，也能添加。</p>
+          <ul class="card" id="apps" aria-labelledby="apps-title"></ul>
+          <p class="hint">把应用从「访达」拖进这个窗口，也能添加。</p>
           <ui-collapsible>
             <ui-collapsible-trigger>
               <button aria-expanded="false" tabindex="0" type="button">共享时要注意什么？</button>
@@ -211,27 +297,29 @@
               <h2>远程终端</h2>
               <p>在网页桌面的终端里，对这台 Mac 运行命令。</p>
             </div>
-            <ui-button id="terminal-on" disabled>
-              <button class="primary" aria-describedby="terminal-reach" tabindex="0" type="button">开启远程终端</button>
-            </ui-button>
-            <ui-button id="terminal-off" hidden>
-              <button class="danger" tabindex="0" type="button">关闭远程终端</button>
-            </ui-button>
           </div>
 
           <div class="card" id="terminal">
             <div class="line">
-              <strong id="terminal-state" role="status">未开启</strong>
-            </div>
-            <p id="terminal-user" role="status"></p>
-            <div class="choices">
               <div>
-                <span id="reach-label">对方可以用</span>
-                <ui-segmented-control id="terminal-scope" aria-labelledby="reach-label" default-value="folders">
-                  <ui-segmented-control-item tabindex="0" value="folders">共享的文件夹</ui-segmented-control-item>
-                  <ui-segmented-control-item value="mac">整台 Mac</ui-segmented-control-item>
-                </ui-segmented-control>
+                <strong id="terminal-state" role="status">未开启</strong>
+                <p id="terminal-user" role="status"></p>
               </div>
+              <ui-button id="terminal-on" disabled>
+                <button class="primary" aria-describedby="terminal-reach" tabindex="0" type="button">
+                  开启远程终端
+                </button>
+              </ui-button>
+              <ui-button id="terminal-off" hidden>
+                <button class="danger" tabindex="0" type="button">关闭远程终端</button>
+              </ui-button>
+            </div>
+            <div class="choice">
+              <span id="reach-label">对方可以用</span>
+              <ui-segmented-control id="terminal-scope" aria-labelledby="reach-label" default-value="folders">
+                <ui-segmented-control-item tabindex="0" value="folders">共享的文件夹</ui-segmented-control-item>
+                <ui-segmented-control-item value="mac">整台 Mac</ui-segmented-control-item>
+              </ui-segmented-control>
             </div>
             <div id="terminal-reach">
               <p id="terminal-shared">
@@ -247,11 +335,11 @@
           <div id="terminal-files">
             <div class="title small">
               <h3 id="terminal-folders-title">终端里能用的文件夹</h3>
-              <ui-button id="terminal-edit">
-                <button class="link" aria-label="更改共享的文件夹" tabindex="0" type="button">更改</button>
-              </ui-button>
+              <button class="link" aria-label="更改共享的文件夹" data-go="folders" tabindex="0" type="button">
+                更改
+              </button>
             </div>
-            <ul class="card" id="terminal-folders" aria-labelledby="terminal-folders-title"></ul>
+            <ul class="card rows" id="terminal-folders" aria-labelledby="terminal-folders-title"></ul>
             <p id="terminal-none">还没有共享文件夹，终端里看不到你的文件。到「远程文件夹」里添加，再选只读或可读写。</p>
           </div>
           <ui-collapsible>
@@ -285,16 +373,19 @@
           <div class="title">
             <div>
               <h2>配对</h2>
-              <p data-lan="off">每台桌面只需输入一次配对码，以后自动连接。</p>
-              <p data-lan="on" hidden>从另一台电脑连接时，每次打开桌面都要输入配对码。</p>
+              <p>每台桌面只需输入一次配对码，以后自动连接。</p>
             </div>
           </div>
           <div class="card">
-            <span id="code-label">配对码</span>
-            <output id="code" aria-labelledby="code-label"></output>
-            <div class="row">
-              <ui-button id="copy"><button class="primary" tabindex="0" type="button">复制配对码</button></ui-button>
-              <ui-button id="replace"><button tabindex="0" type="button">更换…</button></ui-button>
+            <div class="line">
+              <div>
+                <span id="code-label">配对码</span>
+                <output id="code" aria-labelledby="code-label"></output>
+              </div>
+              <div class="row">
+                <ui-button id="copy"><button class="primary" tabindex="0" type="button">复制配对码</button></ui-button>
+                <ui-button id="replace"><button tabindex="0" type="button">更换…</button></ui-button>
+              </div>
             </div>
             <p data-lan="off">
               它一直有效，直到你更换。知道配对码的人可以从这台 Mac 的浏览器连接 Mica，请不要发给别人。
@@ -302,39 +393,348 @@
             <p data-lan="on" hidden>
               它一直有效，直到你更换。同一网络里知道配对码的人都可以连接 Mica，请不要发给别人。
             </p>
+            <div data-external="on" hidden>
+              <p data-via="tailscale">
+                外网访问开着：你 Tailscale 网络里知道配对码的人也能连接。连接过的浏览器会一直记住它。
+              </p>
+              <p data-via="cloudflare" hidden>
+                外网访问开着：互联网上知道配对码的人都能连接。连接过的浏览器会一直记住它。
+              </p>
+            </div>
           </div>
-          <dl class="card">
+          <dl class="card rows">
             <div>
               <dt>已连接的桌面</dt>
               <dd id="paired"></dd>
             </div>
             <div>
               <dt>连接地址</dt>
-              <dd id="address" dir="ltr"></dd>
+              <dd>
+                <span id="address" dir="ltr"></span>
+                <ui-button id="address-copy">
+                  <button class="link" aria-label="复制连接地址" tabindex="0" type="button">复制</button>
+                </ui-button>
+              </dd>
+            </div>
+            <div data-external="on" hidden>
+              <dt>外网地址</dt>
+              <dd>
+                <span id="paired-external" dir="ltr"></span>
+                <ui-button id="paired-external-copy">
+                  <button class="link" aria-label="复制外网地址" tabindex="0" type="button">复制</button>
+                </ui-button>
+              </dd>
             </div>
             <div>
               <dt>允许配对的桌面</dt>
               <dd>
                 <span id="active-origin"></span>
-                <ui-button id="edit-origin"><button class="link" tabindex="0" type="button">更改</button></ui-button>
+                <button
+                  class="link"
+                  aria-label="更改允许配对的桌面"
+                  data-at="origin"
+                  data-go="settings"
+                  tabindex="0"
+                  type="button"
+                >
+                  更改
+                </button>
               </dd>
             </div>
           </dl>
-          <h3>怎样连接</h3>
-          <ol>
-            <li data-lan="on" hidden>在另一台电脑上信任你选的证书，再用浏览器打开网页桌面。</li>
-            <li data-lan="on" hidden>
-              第一次用时，先到桌面的「设置 →
-              远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
-            </li>
-            <li data-lan="off">
-              在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 →
-              远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
-            </li>
-            <li>从顶栏的「网关」进入配对。在「访达」的「网络」或「远程窗口」里也可以。</li>
-            <li data-lan="off">选刚添加的目标，填入配对码，点「连接」。以后打开桌面就会自动连上。</li>
-            <li data-lan="on" hidden>选刚添加的目标，填入配对码，点「连接」。</li>
-          </ol>
+          <section class="card" aria-labelledby="how-title">
+            <h3 id="how-title">怎样连接</h3>
+            <ol>
+              <li data-lan="on" hidden>在另一台电脑上信任你选的证书，再用浏览器打开网页桌面。</li>
+              <li data-lan="on" hidden>
+                第一次用时，先到桌面的「设置 →
+                远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
+              </li>
+              <li data-lan="off">
+                在这台 Mac 的浏览器里打开网页桌面。第一次用时，先到「设置 →
+                远程目标」添加目标：填上面的连接地址，勾选「文件管理」「远程窗口」和「终端」。
+              </li>
+              <li>从顶栏的「网关」进入配对。在「访达」的「网络」或「远程窗口」里也可以。</li>
+              <li data-lan="off">选刚添加的目标，填入配对码，点「连接」。以后打开桌面就会自动连上。</li>
+              <li data-lan="on" hidden>选刚添加的目标，填入配对码，点「连接」。</li>
+              <li data-external="on" hidden>从另一台电脑连接时，在那台电脑的桌面用外网地址添加目标，其余步骤相同。</li>
+            </ol>
+          </section>
+        </ui-tabs-panel>
+
+        <ui-tabs-panel value="lan">
+          <form id="lan-form" aria-labelledby="lan-title" autocomplete="off" novalidate>
+            <div class="title">
+              <div>
+                <h2 id="lan-title">局域网</h2>
+                <p>让同一网络里的另一台电脑也能连接这台 Mac。</p>
+              </div>
+            </div>
+            <div class="notice warn" data-external="on" hidden>
+              <p>外网访问开着，两种只能开一个。要用局域网服务，先关闭外网访问。</p>
+              <button data-go="external" tabindex="0" type="button">打开「外网访问」</button>
+            </div>
+            <div class="card">
+              <div class="line">
+                <strong id="lan-state" role="status">未开启</strong>
+                <ui-button id="lan-off" data-lan="on" hidden>
+                  <button class="danger" aria-describedby="lan-restarts" tabindex="0" type="button">
+                    关闭局域网服务
+                  </button>
+                </ui-button>
+              </div>
+              <p data-lan="off">
+                开启后，同一网络里知道配对码的人都能连接。Mica 改用加密的局域网地址，这台 Mac 上的浏览器也要用新地址。
+              </p>
+              <dl data-lan="on" hidden>
+                <div>
+                  <dt>连接地址</dt>
+                  <dd>
+                    <span id="lan-address" dir="ltr"></span>
+                    <ui-button id="lan-copy">
+                      <button class="link" aria-label="复制连接地址" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+                <div>
+                  <dt>证书</dt>
+                  <dd id="lan-using" dir="ltr"></dd>
+                </div>
+              </dl>
+              <p data-lan="on" hidden>换了网络、地址或证书时，先关闭，改好再开启。</p>
+              <p id="lan-restarts">开启和关闭都会重启服务，正在开启的远程窗口和正在用的终端会关闭。</p>
+            </div>
+            <div class="card" data-lan="off">
+              <div class="setting">
+                <label for="lan-host">这台 Mac 的地址</label>
+                <div>
+                  <select id="lan-host" tabindex="0"></select>
+                  <p id="lan-offline" hidden>这台 Mac 现在没有局域网地址。请先连上 Wi-Fi 或网线。</p>
+                </div>
+              </div>
+              <div class="setting">
+                <label for="lan-port">局域网端口</label>
+                <input id="lan-port" max="65535" min="1024" tabindex="0" type="number" />
+              </div>
+              <div class="setting">
+                <label for="lan-cert">证书</label>
+                <div class="row">
+                  <input id="lan-cert" aria-describedby="lan-files" spellcheck="false" tabindex="0" />
+                  <ui-button id="lan-choose-cert">
+                    <button aria-label="选择证书…" tabindex="0" type="button">选择…</button>
+                  </ui-button>
+                </div>
+              </div>
+              <div class="setting">
+                <label for="lan-key">私钥</label>
+                <div>
+                  <div class="row">
+                    <input id="lan-key" aria-describedby="lan-files" spellcheck="false" tabindex="0" />
+                    <ui-button id="lan-choose-key">
+                      <button aria-label="选择私钥…" tabindex="0" type="button">选择…</button>
+                    </ui-button>
+                  </div>
+                  <p>
+                    <span id="lan-files">都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它。</span>
+                    <button class="link" data-at="help-certificate" data-go="help" tabindex="0" type="button">
+                      怎样准备证书
+                    </button>
+                  </p>
+                </div>
+              </div>
+              <p class="bad" id="lan-error" role="alert"></p>
+              <div class="row end">
+                <ui-button id="lan-on">
+                  <button class="primary" aria-describedby="lan-restarts" tabindex="0" type="submit">
+                    开启局域网服务
+                  </button>
+                </ui-button>
+              </div>
+            </div>
+          </form>
+        </ui-tabs-panel>
+
+        <ui-tabs-panel value="external">
+          <form id="external-form" aria-labelledby="external-title" autocomplete="off" novalidate>
+            <div class="title">
+              <div>
+                <h2 id="external-title">外网访问</h2>
+                <p>两台电脑不在同一个网络时，经你自己的 Tailscale 或 Cloudflare 账号连接，仍要输入配对码。</p>
+              </div>
+            </div>
+            <div class="notice warn" data-lan="on" hidden>
+              <p>局域网服务开着，两种只能开一个。要从外网连接，先关闭局域网服务。</p>
+              <button data-go="lan" tabindex="0" type="button">打开「局域网」</button>
+            </div>
+            <div class="card">
+              <div class="line">
+                <strong id="external-state" role="status">未开启</strong>
+                <ui-button id="external-off" data-external="on" hidden>
+                  <button class="danger" tabindex="0" type="button">关闭外网访问</button>
+                </ui-button>
+              </div>
+              <div data-external="off">
+                <div class="choice">
+                  <span id="via-label">用哪一种</span>
+                  <ui-segmented-control id="external-via" aria-labelledby="via-label" default-value="tailscale">
+                    <ui-segmented-control-item tabindex="0" value="tailscale">Tailscale</ui-segmented-control-item>
+                    <ui-segmented-control-item value="cloudflare">Cloudflare</ui-segmented-control-item>
+                  </ui-segmented-control>
+                </div>
+                <p data-via="tailscale">
+                  推荐。只有你 Tailscale 网络里的设备能打开，中间的服务器看不到内容。两台电脑都要装 Tailscale。
+                </p>
+                <p data-via="cloudflare" hidden>
+                  另一台电脑不用装软件，但要有自己的域名。互联网上任何人都能打开这个地址，Cloudflare
+                  能看到传输的全部内容。
+                </p>
+              </div>
+              <div data-external="on" hidden>
+                <dl>
+                  <div>
+                    <dt>外网地址</dt>
+                    <dd>
+                      <span id="external-address" dir="ltr"></span>
+                      <ui-button id="external-copy">
+                        <button class="link" aria-label="复制外网地址" tabindex="0" type="button">复制</button>
+                      </ui-button>
+                    </dd>
+                  </div>
+                </dl>
+                <p data-via="tailscale">
+                  在另一台电脑上也安装
+                  Tailscale，登录同一个账号，再打开网页桌面，用这个地址添加目标。浏览器询问时，允许访问本地网络。开着代理软件时，让
+                  *.ts.net 不走代理。
+                </p>
+                <p data-via="cloudflare" hidden>
+                  在另一台电脑上打开网页桌面，用这个地址添加目标，不用装别的软件。免费和 Pro 套餐一次最多上传 100
+                  MB，更大的文件传不上去。
+                </p>
+              </div>
+            </div>
+            <div class="card" data-external="on" hidden>
+              <div class="line">
+                <h3>检查连接</h3>
+                <ui-button id="external-check">
+                  <button aria-describedby="external-checking" tabindex="0" type="button">重新检查</button>
+                </ui-button>
+              </div>
+              <p id="external-checking" role="status"></p>
+              <ul id="external-steps" aria-label="检查结果"></ul>
+              <p>从这台 Mac 检查通过，不代表另一台电脑的网络也通。</p>
+            </div>
+            <div class="card">
+              <div data-external="off">
+                <h3>设置步骤</h3>
+                <ol data-via="tailscale">
+                  <li>
+                    在这台 Mac 上从 tailscale.com/download 下载并安装 Tailscale，打开它并登录。菜单栏里的 Tailscale
+                    显示已连接，就做好了。
+                  </li>
+                  <li>
+                    在 Tailscale 后台的 Machines 页，把这台 Mac
+                    改成不含个人信息的名字。下一步启用证书后，这个名字会永久公开。
+                  </li>
+                  <li>在后台的 DNS 页打开 MagicDNS，再启用 HTTPS Certificates。</li>
+                  <li>
+                    在 Tailscale 的设置里安装命令行工具（CLI integration），再到「终端」运行下面「开始转发」的命令。显示
+                    https:// 开头的地址，就做好了。
+                  </li>
+                  <li>点「读取地址」，或自己填写刚才显示的地址，再开启外网访问。</li>
+                </ol>
+                <ol data-via="cloudflare" hidden>
+                  <li>准备一个 Cloudflare 账号，和一个已经托管在 Cloudflare 的域名。</li>
+                  <li>
+                    在这台 Mac 的「终端」运行下面「安装」的命令。没有 Homebrew 时，从 Cloudflare 的网站下载
+                    cloudflared。
+                  </li>
+                  <li>
+                    在 Cloudflare 后台打开 Networking → Tunnels，新建隧道，选 macOS，再到这台 Mac
+                    的「终端」运行它给出的命令。后台显示已连接，就做好了。命令里的令牌等同密码，不要发给别人。
+                  </li>
+                  <li>
+                    在隧道的 Routes 里添加 Published application：选你的域名，只填一级子域名，Service URL
+                    填下面「转发到」的地址。HTTP Host Header 留空，也不要给它加 Access 登录。
+                  </li>
+                  <li>在下面填写这个地址，例如 https://mica.example.com，再开启外网访问。</li>
+                </ol>
+              </div>
+              <h3 data-external="on" hidden>转发的命令</h3>
+              <dl class="commands" data-via="tailscale">
+                <div>
+                  <dt>开始转发</dt>
+                  <dd>
+                    <code id="external-serve" dir="ltr"></code>
+                    <ui-button id="external-copy-serve">
+                      <button class="link" aria-label="复制开始转发的命令" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+                <div>
+                  <dt>停止转发</dt>
+                  <dd>
+                    <code id="external-unserve" dir="ltr">tailscale serve --https=443 off</code>
+                    <ui-button id="external-copy-unserve">
+                      <button class="link" aria-label="复制停止转发的命令" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+              </dl>
+              <dl class="commands" data-via="cloudflare" hidden>
+                <div>
+                  <dt>安装</dt>
+                  <dd>
+                    <code id="external-install" dir="ltr">brew install cloudflared</code>
+                    <ui-button id="external-copy-install">
+                      <button class="link" aria-label="复制安装的命令" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+                <div>
+                  <dt>转发到</dt>
+                  <dd>
+                    <code id="external-target" dir="ltr"></code>
+                    <ui-button id="external-copy-target">
+                      <button class="link" aria-label="复制转发到的地址" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+                <div>
+                  <dt>停止隧道</dt>
+                  <dd>
+                    <code id="external-uninstall" dir="ltr">sudo cloudflared service uninstall</code>
+                    <ui-button id="external-copy-uninstall">
+                      <button class="link" aria-label="复制停止隧道的命令" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </dd>
+                </div>
+              </dl>
+              <p data-via="tailscale">
+                Mica 不会替你运行这些命令。关闭外网访问后，Tailscale 还在转发，只是 Mica 不再接受。
+              </p>
+              <p data-via="cloudflare" hidden>
+                Mica 不会替你运行这些命令。关闭外网访问后，隧道还在转发，只是 Mica 不再接受。「停止隧道」会停掉这台 Mac
+                上的全部隧道；只想停这一个，就在 Routes 里删掉它。
+              </p>
+            </div>
+            <div class="card" data-external="off">
+              <div class="setting">
+                <label for="external-wanted">外网地址</label>
+                <div class="row">
+                  <input id="external-wanted" placeholder="https://" spellcheck="false" tabindex="0" type="url" />
+                  <ui-button id="external-read" data-via="tailscale">
+                    <button tabindex="0" type="button">读取地址</button>
+                  </ui-button>
+                </div>
+              </div>
+              <p class="bad" id="external-error" role="alert"></p>
+              <div class="row end">
+                <ui-button id="external-on">
+                  <button class="primary" tabindex="0" type="submit">开启外网访问…</button>
+                </ui-button>
+              </div>
+            </div>
+          </form>
         </ui-tabs-panel>
 
         <!-- coding -->
@@ -465,13 +865,7 @@
         <!-- /coding -->
 
         <ui-tabs-panel value="settings">
-          <div class="title">
-            <div>
-              <h2>设置</h2>
-              <p>关闭窗口后 Mica 继续运行；按 ⌘Q 退出时停止服务。</p>
-            </div>
-            <ui-button id="stop" hidden><button class="danger" tabindex="0" type="button">停止服务</button></ui-button>
-          </div>
+          <div class="title"><h2>设置</h2></div>
           <div class="notice warn" id="unsaved" hidden>
             <p>
               <strong>设置没有保存</strong>
@@ -480,111 +874,83 @@
             </p>
           </div>
           <div class="card">
-            <label for="language">语言</label>
-            <select id="language" disabled tabindex="0">
-              <option value="system">跟随系统</option>
-              <option lang="zh-CN" value="zh">中文</option>
-              <option lang="en" value="en">English</option>
-            </select>
+            <div class="setting">
+              <label for="language">语言</label>
+              <select id="language" disabled tabindex="0">
+                <option value="system">跟随系统</option>
+                <option lang="zh-CN" value="zh">中文</option>
+                <option lang="en" value="en">English</option>
+              </select>
+            </div>
             <dl>
               <div>
                 <dt>版本</dt>
                 <dd id="version"></dd>
               </div>
+              <div>
+                <dt>运行环境</dt>
+                <dd id="sources"></dd>
+              </div>
             </dl>
           </div>
           <form class="card" id="settings-form" autocomplete="off">
-            <label for="origin">允许配对的桌面</label>
-            <input
-              id="origin"
-              aria-describedby="origin-hint"
-              placeholder="不限，只凭配对码"
-              spellcheck="false"
-              tabindex="0"
-              type="url"
-            />
-            <p id="origin-hint">
-              填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或
-              http://localhost:4410。留空时不限来源，只凭配对码连接。
-            </p>
-            <label for="port">本机端口</label>
-            <input id="port" aria-describedby="port-hint" max="65535" min="1024" required tabindex="0" type="number" />
-            <div id="port-hint">
-              <p data-lan="off">换了端口，桌面「设置 → 远程目标」里的目标也要改成同一个。</p>
-              <p data-lan="on" hidden>开启局域网服务期间不用这个端口。</p>
+            <div class="setting">
+              <label for="origin">允许配对的桌面</label>
+              <div>
+                <input
+                  id="origin"
+                  aria-describedby="origin-hint"
+                  placeholder="不限，只凭配对码"
+                  spellcheck="false"
+                  tabindex="0"
+                  type="url"
+                />
+                <p id="origin-hint">
+                  填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或
+                  http://localhost:4410。留空时不限来源，只凭配对码连接。
+                </p>
+              </div>
             </div>
-            <ui-button id="save" disabled>
-              <button class="primary" tabindex="0" type="submit">保存并重启服务</button>
-            </ui-button>
+            <div class="setting">
+              <label for="port">本机端口</label>
+              <div>
+                <input
+                  id="port"
+                  aria-describedby="port-hint"
+                  max="65535"
+                  min="1024"
+                  required
+                  tabindex="0"
+                  type="number"
+                />
+                <div id="port-hint">
+                  <p data-lan="off">换了端口，桌面「设置 → 远程目标」里的目标也要改成同一个。</p>
+                  <p data-lan="on" hidden>开启局域网服务期间不用这个端口。</p>
+                </div>
+              </div>
+            </div>
+            <div class="row end">
+              <ui-button id="save" disabled>
+                <button class="primary" tabindex="0" type="submit">保存并重启服务</button>
+              </ui-button>
+            </div>
           </form>
-          <form class="card" id="lan-form" aria-labelledby="lan-title" autocomplete="off" novalidate>
+          <section class="card" aria-labelledby="service-title">
             <div class="line">
-              <h3 id="lan-title">从另一台电脑连接（局域网）</h3>
-              <strong id="lan-state" role="status">未开启</strong>
-            </div>
-            <div data-lan="off">
-              <p>
-                现在只有这台 Mac 上的浏览器能连接。开启后改用加密的局域网地址，这台 Mac
-                上的浏览器也要用新地址。同一网络里知道配对码的人都能连接。
-              </p>
-              <label for="lan-host">这台 Mac 的地址</label>
-              <select id="lan-host" tabindex="0"></select>
-              <p id="lan-offline" hidden>这台 Mac 现在没有局域网地址。请先连上 Wi-Fi 或网线。</p>
-              <label for="lan-port">局域网端口</label>
-              <input id="lan-port" max="65535" min="1024" tabindex="0" type="number" />
-              <label for="lan-cert">证书</label>
-              <div class="row">
-                <input id="lan-cert" aria-describedby="lan-files" spellcheck="false" tabindex="0" />
-                <ui-button id="lan-choose-cert">
-                  <button aria-label="选择证书…" tabindex="0" type="button">选择…</button>
-                </ui-button>
+              <div>
+                <h3 id="service-title">后台服务</h3>
+                <p>关闭窗口后 Mica 继续运行；按 ⌘Q 退出时停止服务。</p>
               </div>
-              <label for="lan-key">私钥</label>
-              <div class="row">
-                <input id="lan-key" aria-describedby="lan-files" spellcheck="false" tabindex="0" />
-                <ui-button id="lan-choose-key">
-                  <button aria-label="选择私钥…" tabindex="0" type="button">选择…</button>
-                </ui-button>
-              </div>
-              <p id="lan-files">都是 PEM 文件。证书里要写着上面选的地址，另一台电脑也要信任它，做法见「帮助」。</p>
-            </div>
-            <div data-lan="on" hidden>
-              <dl>
-                <div>
-                  <dt>连接地址</dt>
-                  <dd>
-                    <span id="lan-address" dir="ltr"></span>
-                    <ui-button id="lan-copy">
-                      <button class="link" aria-label="复制连接地址" tabindex="0" type="button">复制</button>
-                    </ui-button>
-                  </dd>
-                </div>
-                <div>
-                  <dt>证书</dt>
-                  <dd id="lan-using" dir="ltr"></dd>
-                </div>
-              </dl>
-              <p>换了网络、地址或证书时，先关闭，改好再开启。</p>
-            </div>
-            <p id="lan-restarts">开启和关闭都会重启服务，正在开启的远程窗口和正在用的终端会关闭。</p>
-            <p class="bad" id="lan-error" role="alert"></p>
-            <div class="row">
-              <ui-button id="lan-on" data-lan="off">
-                <button aria-describedby="lan-restarts" tabindex="0" type="submit">开启局域网服务</button>
-              </ui-button>
-              <ui-button id="lan-off" data-lan="on" hidden>
-                <button class="danger" aria-describedby="lan-restarts" tabindex="0" type="button">
-                  关闭局域网服务
-                </button>
+              <ui-button id="stop" hidden>
+                <button class="danger" tabindex="0" type="button">停止服务</button>
               </ui-button>
             </div>
-          </form>
-          <p id="sources"></p>
+          </section>
         </ui-tabs-panel>
 
         <ui-tabs-panel value="help">
           <div class="title"><h2>帮助</h2></div>
-          <div class="card">
+          <div class="card rows">
             <ui-collapsible>
               <ui-collapsible-trigger>
                 <button aria-expanded="false" tabindex="0" type="button">连接不上怎么办？</button>
@@ -598,9 +964,38 @@
                   从另一台电脑连接时，两台电脑要在同一网络，那台电脑要信任你选的证书。这台 Mac
                   开着防火墙时，要允许传入连接。
                 </p>
+                <p>从外网连接时，先到「外网访问」点「重新检查」，它会说明是哪一步不通。</p>
               </ui-collapsible-panel>
             </ui-collapsible>
             <ui-collapsible>
+              <ui-collapsible-trigger>
+                <button aria-expanded="false" tabindex="0" type="button">开着 Clash Verge 时连不上怎么办？</button>
+              </ui-collapsible-trigger>
+              <ui-collapsible-panel hidden keep-mounted>
+                <p>
+                  用 Tailscale
+                  的地址连接时，浏览器会把请求交给代理，所以打不开。两台电脑只要开着代理软件，都要让这个地址不走代理。局域网和
+                  Cloudflare 的地址一般不用改。
+                </p>
+                <ol>
+                  <li>在 Clash Verge 的「设置」里，点「系统代理」旁边的齿轮。</li>
+                  <li>关掉「始终使用默认绕过」。下面会出现「代理绕过设置」，原来的内容已经填好。</li>
+                  <li>
+                    加上
+                    <code id="bypass" dir="ltr">*.ts.net</code>
+                    <ui-button id="bypass-copy">
+                      <button class="link" aria-label="复制要绕过的地址" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </li>
+                  <li>保存，再刷新桌面的网页。</li>
+                </ol>
+                <p>
+                  用浏览器直接打开外网地址，显示 403 就说明通了。这里的名称以 Clash Verge 2.6.0
+                  为准，其他代理软件也要加上同一项。
+                </p>
+              </ui-collapsible-panel>
+            </ui-collapsible>
+            <ui-collapsible id="help-certificate">
               <ui-collapsible-trigger>
                 <button aria-expanded="false" tabindex="0" type="button">怎样准备局域网的证书？</button>
               </ui-collapsible-trigger>
@@ -678,6 +1073,11 @@
             </ui-collapsible>
           </div>
         </ui-tabs-panel>
+
+        <div id="toast">
+          <p id="notice" role="status"></p>
+          <button id="notice-close" aria-label="关闭提示" tabindex="0" type="button">×</button>
+        </div>
       </main>
     </ui-tabs>
 
@@ -747,6 +1147,30 @@
           <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>
           <ui-button id="terminal-allow">
             <button class="danger" tabindex="0" type="button">允许使用整台 Mac</button>
+          </ui-button>
+        </div>
+      </ui-dialog-content>
+    </ui-dialog>
+
+    <ui-dialog id="external-allowing">
+      <ui-dialog-backdrop hidden></ui-dialog-backdrop>
+      <ui-dialog-content class="dialog" hidden>
+        <ui-dialog-title>开启外网访问？</ui-dialog-title>
+        <ui-dialog-description>
+          <span data-via="tailscale">
+            你 Tailscale
+            网络里的设备都能打开这个地址，知道配对码就能使用你开放的文件夹、窗口和终端。两台电脑无法直连时，加密的数据会经过
+            Tailscale 的中继，中继看不到内容。这台 Mac 在 Tailscale 里的名字和网络名会写进公开的证书日志，删不掉。
+          </span>
+          <span data-via="cloudflare" hidden>
+            互联网上任何人都能打开这个地址，只靠「允许配对的桌面」和配对码挡住。知道配对码就能使用你开放的文件夹、窗口和终端。Cloudflare
+            能看到传输的全部内容，包括文件、窗口画面、键盘输入、终端输出和配对码。
+          </span>
+        </ui-dialog-description>
+        <div class="row end">
+          <ui-dialog-close><button tabindex="0" type="button">取消</button></ui-dialog-close>
+          <ui-button id="external-allow">
+            <button class="danger" tabindex="0" type="button">开启</button>
           </ui-button>
         </div>
       </ui-dialog-content>

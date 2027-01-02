@@ -37,6 +37,7 @@ owner: jimmy
 
 - [ ] 登记和删除授权远程目标、声明能力，图形版 Mica 能在局域网里提供服务并恢复连接（[ADESK-US-210](../stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)）。
 - [ ] 两台电脑之间能手动输入短配对码完成配对，桌面来源默认受限（[ADESK-US-221](../stories/application/ADESK-US-221-gateway-pairing-code.md)）。
+- [ ] 两台电脑不在同一个网络时，用本人自己的 Tailscale 或 Cloudflare 连接，Mica 里有教学和检查（[ADESK-US-230](../stories/application/ADESK-US-230-mica-external-access.md)）。
 - [ ] 在桌面 Terminal 里连接远程目标执行命令（[ADESK-US-215](../stories/application/ADESK-US-215-remote-terminal.md)）。
 - [ ] 经被控端本人开启后，在桌面 Terminal 里使用那台 Mac 自己的终端，范围是整台 Mac 或选定的文件夹（[ADESK-US-229](../stories/application/ADESK-US-229-mica-terminal.md)）。
 - [ ] 正式产品 1.0 起，提供给用户的 Mica 安装包都经过正式签名与公证，不合格的包发不出来（[ADESK-US-014](../stories/platform/ADESK-US-014-mica-signed-release.md)）。
@@ -66,6 +67,7 @@ owner: jimmy
 - [ADESK-US-227 一次配对、远程应用列表与 Mica 新界面](../stories/application/ADESK-US-227-pair-once-app-launcher.md) (High)
 - [ADESK-US-228 用 WebDAV 挂载共享文件夹](../stories/application/ADESK-US-228-webdav-mount.md) (Medium)
 - [ADESK-US-229 Mica 的远程终端：使用那台 Mac 自己的终端](../stories/application/ADESK-US-229-mica-terminal.md) (High)
+- [ADESK-US-230 从外网连接 Mica：用自己的 Tailscale 或 Cloudflare](../stories/application/ADESK-US-230-mica-external-access.md) (High)
 - [ADESK-US-014 Mica 安装包的正式签名与发布检查](../stories/platform/ADESK-US-014-mica-signed-release.md) (Low)
 
 ## 非目标
@@ -73,7 +75,7 @@ owner: jimmy
 - 当前浏览器版或 PWA 自动获得远程执行能力。
 - 把任意公网地址或未知机器变成无需授权的远程代理。
 - 复制整台远程操作系统桌面，以及音频、摄像头、USB 和操作系统级设备转发。单个应用窗口的画面与操作由 [ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md) 承接，边界见 [D-36](../decisions.md#d-36远程窗口的范围与授权边界)。
-- 长期无人值守的远程控制，以及经公网中继的远程窗口。
+- 长期无人值守的远程控制，以及由 Aiao 提供的公网中继。从外网连接只用本人自己的服务（[D-41](../decisions.md#d-41从外网连接只用本人自己的-tailscale-或-cloudflare)）。
 - 把远程文件夹整个复制到本地磁盘，或收进桌面备份。远程文件夹在 Finder 里以 `/Volumes` 下的磁盘出现，本地只有可清除的缓存和待上传的内容；只有用户拖到本地的才是普通本地文件。
 - 用 WebDAV 代替网页里的「网络」。它只是同一份共享的另一个入口，没有增量同步、离线保存和 Git（[D-39](../decisions.md#d-39webdav-入口的范围与授权边界)）。
 - 为远程机器提供 root、管理员或超出应用授权范围的隐式权限。

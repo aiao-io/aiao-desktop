@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-export async function loopbackCertificate(t) {
+export async function loopbackCertificate(t, names = 'IP:127.0.0.1,DNS:localhost') {
   const dir = await mkdtemp(join(tmpdir(), 'adesk-test-tls-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const cert = join(dir, 'cert.pem');
@@ -26,7 +26,7 @@ export async function loopbackCertificate(t) {
       '-subj',
       '/CN=localhost',
       '-addext',
-      'subjectAltName=IP:127.0.0.1,DNS:localhost'
+      `subjectAltName=${names}`
     ],
     { stdio: 'ignore' }
   );

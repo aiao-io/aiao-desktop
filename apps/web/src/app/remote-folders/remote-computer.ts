@@ -47,6 +47,7 @@ export class RemoteComputer implements RemoteFolderAccess {
   private refreshedAt = 0;
   private retryTimer?: ReturnType<typeof setTimeout>;
   private retries = 0;
+  private limit?: number;
   private readonly watched = new Map<string, WatchedFolder>();
   readonly client = new RemoteFolderClient(this);
   readonly state = signal<RemoteComputerState>('offline');
@@ -60,6 +61,10 @@ export class RemoteComputer implements RemoteFolderAccess {
 
   headers(): Record<string, string> | undefined {
     return this.connection?.headers();
+  }
+
+  uploadLimit(): number | undefined {
+    return this.limit;
   }
 
   /** 网关已经连上时调用；重复调用没有影响。 */
@@ -151,6 +156,8 @@ export class RemoteComputer implements RemoteFolderAccess {
     if (frame.kind === 'ready') {
       clearTimeout(this.retryTimer);
       this.retries = 0;
+      const limit = frame['uploadLimit'];
+      this.limit = typeof limit === 'number' && limit > 0 ? limit : undefined;
       if (frame['folders'] === true) void this.begin();
       else this.state.set('unsupported');
     } else if (frame.kind === 'folders_changed') this.refresh();

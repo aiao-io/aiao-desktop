@@ -1383,6 +1383,8 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'error.remoteFolder.too_large': '这个文件太大，不能在这里打开。请先拷贝到本地文件夹，或下载它。',
   'error.remoteFolder.trash': '远程电脑上的文件不能放进废纸篓，只能直接删除。',
   'error.remoteFolder.unavailable': '远程电脑没能完成这个操作，请重试。',
+  'error.remoteFolder.upload_limit':
+    '这个文件没有传上去。经 Cloudflare 连接时，免费和 Pro 套餐一次最多上传 100 MB。请换用 Tailscale，或到同一个网络里再传。',
   'error.remoteFolder.unsent': '这个文件有没上传的更改。请等上传完成，或者先处理冲突。',
   'error.remoteFolder.unsupported': '远程文件夹里不能这样做。',
   'error.safari.addressNotAFile': '该地址不是 Macintosh HD 上的文件。',
@@ -1830,7 +1832,8 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.gateway.target': '远程目标',
   'shell.gateway.select': '选择目标',
   'shell.gateway.code': '配对码',
-  'shell.gateway.codeHint': '在 Mica 的「配对」里查看。本机的 Mica 配对一次后会自动连接，直到你更换配对码。',
+  'shell.gateway.codeHint':
+    '在 Mica 的「配对」里查看。配对一次后会自动连接，直到你更换配对码。这个浏览器会一直记住它，不再需要时点「忘记配对码」。',
   'shell.gateway.connect': '连接',
   'shell.gateway.settings': '远程目标设置…',
   'shell.gateway.empty': '还没有登记远程目标。先在要连接的 Mac 上安装并启动 Mica，再到「远程目标设置」登记。',
@@ -1839,7 +1842,9 @@ export const DESKTOP_MESSAGES_ZH: Readonly<Record<string, string>> = {
   'shell.gateway.intel': 'Intel',
   'shell.gateway.downloadHint': '安装或更新到要连接的那台 Mac。芯片类型可在「关于本机」查看。',
   'shell.gateway.state.connecting': '正在连接…',
-  'shell.gateway.state.unreachable': '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。',
+  'shell.gateway.state.unreachable':
+    '无法连接网关。请确认 Mica 已启动，并允许当前桌面地址。从外网连接时，到那台 Mac 的 Mica「外网访问」里检查。',
+  'shell.gateway.state.blocked': '浏览器不让这个网页访问本地网络。点地址栏左边的图标，允许「本地网络」，再重试。',
   'shell.gateway.state.rejected': '配对码不对，或已经在 Mica 里更换。',
   'shell.gateway.state.replaced': '另一个窗口或浏览器接着连了这个网关。',
   'shell.gateway.state.elsewhere': '桌面的另一个标签页正连着这个网关。',

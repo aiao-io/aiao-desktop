@@ -8,6 +8,7 @@ import { configureServices } from '../testing/angular';
 import { stubLocks } from '../testing/browser';
 import { REMOTE_TARGET, fakePreferences, useFakeRemote } from '../testing/fake-remote-folder';
 import { RemoteFiles, type TransferProgress } from './remote-files';
+import { RemoteFolderError } from './remote-folder-client';
 import { REMOTE_VOLUMES_KEY, RemoteVolumes } from './remote-volumes';
 
 vi.mock('./remote-folder-store', () => import('../testing/fake-remote-folder'));
@@ -198,6 +199,22 @@ describe('断线时保存', () => {
     const { stamp } = await readonly.open();
     readonly.remote.cut();
     expect(await problem(readonly.files.replace(NOTES, bytes('x'), stamp))).toBe('offline');
+  });
+
+  it('有一个太大传不上去时先留着，后面的照常传', async () => {
+    const { remote, files, volumes, toast, open } = await setup();
+    const { stamp } = await open();
+    const main = [...SRC, 'main.ts'];
+    const other = await open(main);
+    remote.cut();
+    await files.replace(NOTES, bytes('large'), stamp);
+    await files.replace(main, bytes('small'), other.stamp);
+    const { client } = volumes.machine(REMOTE_TARGET.id)!;
+    vi.spyOn(client, 'write').mockRejectedValueOnce(new RemoteFolderError('upload_limit'));
+    remote.mend();
+    await settle();
+    expect(volumes.unsentIn('web')).toMatchObject([{ state: 'pending' }]);
+    expect(toast.show).toHaveBeenCalledWith('apps.finder.remote.uploaded', { count: 1 });
   });
 
   it('重连后又断了就停下，剩下的下次再传', async () => {

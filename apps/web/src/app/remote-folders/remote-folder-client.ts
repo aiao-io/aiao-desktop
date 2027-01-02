@@ -30,7 +30,10 @@ export const GIT_PROBLEMS = [
   'too_large'
 ] as const;
 
-/** 网关的原因码；`offline`、`cancelled` 与 `storage`（这台设备的空间不够）是桌面自己补的。 */
+/**
+ * 网关的原因码；`offline`、`cancelled`、`storage`（这台设备的空间不够）与 `upload_limit`（中间的服务不让传这么大）
+ * 是桌面自己补的。
+ */
 export type RemoteFolderProblem =
   | (typeof GIT_PROBLEMS)[number]
   | 'invalid'
@@ -49,6 +52,7 @@ export type RemoteFolderProblem =
   | 'offline'
   | 'cancelled'
   | 'storage'
+  | 'upload_limit'
   | 'unavailable';
 
 const REASONS: ReadonlySet<string> = new Set<RemoteFolderProblem>([
@@ -122,6 +126,8 @@ export interface RemoteFolderAccess {
   readonly origin: string;
   /** 现在能用的会话凭据；断开时返回空。 */
   headers(): Record<string, string> | undefined;
+  /** 这条路一次最多能传的字节数，没有上限或不知道时为空。 */
+  uploadLimit?(): number | undefined;
 }
 
 type Changed = RemoteEntry & { readonly updatedAt: string };
@@ -209,6 +215,8 @@ export class RemoteFolderClient {
   ): Promise<Changed> {
     const headers = this.access.headers();
     if (!headers) return Promise.reject(new RemoteFolderError('offline'));
+    /* 中间的服务拒绝太大的内容时不带跨源响应头，浏览器只说网络错误；套餐的上限可能更高，所以传失败了才这么说。 */
+    const oversized = data.size > (this.access.uploadLimit?.() ?? Infinity);
     /* fetch 不报上传进度，这里用 XMLHttpRequest。 */
     const request = new XMLHttpRequest();
     return new Promise<Changed>((resolve, reject) => {
@@ -218,7 +226,7 @@ export class RemoteFolderClient {
       signal?.addEventListener('abort', abort, { once: true });
       request.onloadend = () => signal?.removeEventListener('abort', abort);
       request.onabort = () => fail('cancelled');
-      request.onerror = () => fail('offline');
+      request.onerror = () => fail(oversized ? 'upload_limit' : 'offline');
       request.upload.onprogress = event => progress?.(event.loaded);
       request.onload = () => {
         const body: unknown = request.response;

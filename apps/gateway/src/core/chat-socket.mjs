@@ -2,8 +2,10 @@ import { channel as diagnosticChannel } from 'node:diagnostics_channel';
 import { addAbortListener } from 'node:events';
 import { WebSocket, WebSocketServer } from 'ws';
 import { codingModelSettings } from './coding-models.mjs';
+import { connectionSlots } from './external-access.mjs';
+import { heartbeat } from './heartbeat.mjs';
 import { overlayChannel } from './overlay-channel.mjs';
-import { leaseLoss } from './pairing.mjs';
+import { leaseLoss, UNREACHABLE } from './pairing.mjs';
 import { SCREEN_PATH } from './screen-socket.mjs';
 import { shellChannel } from './shell-channel.mjs';
 import { turnChannel } from './turn-channel.mjs';
@@ -35,7 +37,7 @@ function codingCapabilities(config) {
  * 接受一次认证帧；失去配对、关闭窗口或撤销后，挂起的问题与模型请求一起终止。
  * 宿主页连接走独立的 `auth_host` 票据：只被允许 overlay 帧，不占用桌面单写者席位，也不受回合生命周期影响。
  */
-function connect(socket, source, authorize, config, writer, terminal) {
+function connect(socket, source, authorize, config, writer, terminal, uploadLimit) {
   let lease;
   let shell;
   let folders;
@@ -180,7 +182,7 @@ function connect(socket, source, authorize, config, writer, terminal) {
         ...(config.historyRetained && { historyRetained: true }),
         /* 本机终端关着也声明：连接一直开着，本人随后开启时桌面不用重连。 */
         ...(config.shellRuntime && { [config.shellRuntime.available ? 'hostShell' : 'isolatedShell']: true }),
-        ...(config.folders && { folders: true }),
+        ...(config.folders && { folders: true, ...(uploadLimit && { uploadLimit }) }),
         ...(config.screen && { screen: true }),
         ...(config.codingDisabled && { codingDisabled: true }),
         settings: channel?.settings() ?? pendingModels?.settings(),
@@ -227,17 +229,34 @@ function connect(socket, source, authorize, config, writer, terminal) {
       channel.command(frame);
       return;
     }
-    lease = frame.kind === 'auth' && authorize(source, frame.token);
-    if (!lease) return stop();
+    if (frame.kind !== 'auth') return stop();
+    lease = authorize(frame.token);
+    if (!lease) return stop(1008, config.wasReplaced?.(frame.token) ? 'replaced' : '');
+    authenticating = true;
+    admit();
+  });
+  /** 说明配对为什么没了：到期可以自动重新配对，被另一个桌面顶替时不能，否则两边会来回抢。 */
+  function unpaired() {
+    if (lease.reason === UNREACHABLE) stop(1001);
+    else stop(1008, leaseLoss(lease));
+  }
+  /**
+   * 一次只接一个桌面，手里有同一份凭据的只会是它自己：断网后换了一条连接回来，旧的在这边还像连着。
+   * 直接接手，不等心跳发现；旧的先收好，终端才接得上。
+   */
+  function admit() {
+    if (lease.aborted) return unpaired();
+    if (socket.readyState !== WebSocket.OPEN) return;
     if (writer.socket) {
-      socket.send(JSON.stringify({ kind: 'error', reason: 'writer_busy' }));
-      return stop(1013);
+      writer.socket.once('close', admit);
+      return writer.socket.terminate();
     }
     writer.socket = socket;
-    /* 说明配对为什么没了：到期可以自动重新配对，被另一个桌面顶替时不能，否则两边会来回抢。 */
-    listener = addAbortListener(lease, () => stop(1008, leaseLoss(lease)));
-    if (!config.resolveScope) return ready();
-    authenticating = true;
+    listener = addAbortListener(lease, unpaired);
+    if (!config.resolveScope) {
+      authenticating = false;
+      return ready();
+    }
     void config.resolveScope(source).then(
       scope => {
         config = { ...config, ...scope };
@@ -246,7 +265,7 @@ function connect(socket, source, authorize, config, writer, terminal) {
       },
       () => stop(1011)
     );
-  });
+  }
   socket.on('error', () => socket.terminate());
   return new Promise(resolve =>
     socket.once('close', async code => {
@@ -268,20 +287,21 @@ export function attachChat(server, allowed, authorize, config) {
   const writer = { socket: null };
   const shell = shellChannel(config?.shellRuntime);
   const clients = new Set();
+  const occupy = connectionSlots(8);
+  const watch = heartbeat(sockets);
   server.on('upgrade', (req, socket, head) => {
     if (req.url === SCREEN_PATH && config?.screen?.upgrade(req, socket, head)) return;
-    if (
-      !config ||
-      req.url !== '/chat' ||
-      !allowed(req) ||
-      req.headers['sec-websocket-protocol'] ||
-      sockets.clients.size >= 8
-    ) {
+    const from = config && req.url === '/chat' && !req.headers['sec-websocket-protocol'] ? allowed(req) : null;
+    const leave = from && occupy(from);
+    if (!leave) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
+    socket.once('close', leave);
     sockets.handleUpgrade(req, socket, head, client => {
-      const closed = connect(client, req.headers.origin, authorize, config, writer, shell);
+      watch(client);
+      const limit = from.external ? config.uploadLimit?.() : undefined;
+      const closed = connect(client, req.headers.origin, token => authorize(req, token), config, writer, shell, limit);
       clients.add(closed);
       void closed.finally(() => clients.delete(closed));
     });

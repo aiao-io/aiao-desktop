@@ -193,6 +193,17 @@ test('配对结束的原因分得清：被另一次配对顶替，或被操作�
   assert.equal(leaseLoss(second), 'revoked');
 });
 
+test('断着网的桌面回来时，认得出它的凭据是被另一次配对顶替的；撤销的、乱写的不算，也只记最近几个', () => {
+  const gateway = createPairing(origin, Date.now, randomFixedCode());
+  const pair = () => gateway.exchange(origin, gateway.issue());
+  const [first, second] = [pair(), pair()];
+  assert.deepEqual([first, second, 'made-up-token', undefined].map(gateway.wasReplaced), [true, false, false, false]);
+  gateway.revoke();
+  assert.equal(gateway.wasReplaced(second), false);
+  for (let count = 0; count < 10; count++) pair();
+  assert.equal(gateway.wasReplaced(first), false);
+});
+
 test('一个来源乱试固定码，不占用别的来源的次数', () => {
   const code = randomFixedCode();
   const gateway = createPairing(null, () => 0, code);

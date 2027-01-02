@@ -2,6 +2,7 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { attachChat } from './chat-socket.mjs';
+import { externalAccess } from './external-access.mjs';
 import { createHostTickets } from './host-tickets.mjs';
 import { createPairing } from './pairing.mjs';
 import { screenChannel } from './screen-socket.mjs';
@@ -36,11 +37,23 @@ export async function startGateway(origin, config, tls) {
   /* 监听后记下：关闭途中仍会收到发到一半的请求，那时 server.address() 已是 null。 */
   let port = 0;
   const endpoint = () => new URL(`${tls ? 'https' : 'http'}://${host}:${port}`);
-  const hostMatches = req => req.headers.host === endpoint().host;
-  const allowed = req => hostMatches(req) && req.headers.origin === (origin ?? pairing.pairedOrigin());
+  const outside = externalAccess();
+  const reach = req => outside.reach(req, endpoint().host);
+  /* 宿主页、脚本和挂载只给本机和局域网，不经外网提供。 */
+  const hostMatches = req => reach(req)?.external === false;
+  const allowed = req => {
+    const from = reach(req);
+    return from && req.headers.origin === (origin ?? pairing.pairedOrigin()) ? from : null;
+  };
+  const lease = (req, token) => {
+    const from = reach(req);
+    return from && pairing.lease(req.headers.origin, token, from.external);
+  };
   const handler = (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('Vary', 'Origin');
+    const probed = outside.answer(req, endpoint().host);
+    if (probed) return respond(res, 200, probed);
     /* 宿主页与脚本只按 Host 放行：iframe 导航不带 Origin，脚本加载不带 CORS。内容不含凭据。 */
     if (req.url === '/overlay-host.html' || hostModules.has(req.url)) {
       if (!hostMatches(req)) return respond(res, 403);
@@ -56,11 +69,12 @@ export async function startGateway(origin, config, tls) {
     if (config?.folders?.dav.serves(req.url) && hostMatches(req))
       return void config.folders.dav.http(req, res, closing.signal);
     const source = req.headers.origin;
-    if (!hostMatches(req) || !pairing.allows(source)) return respond(res, 403);
+    const from = reach(req);
+    if (!from || !pairing.allows(source)) return respond(res, 403);
     res.setHeader('Access-Control-Allow-Origin', source);
     if (config?.folders && req.url.startsWith(SHARED_PREFIX)) {
       const token = /^Bearer ([\w-]{43})$/u.exec(req.headers.authorization ?? '')?.[1];
-      return void config.folders.http(req, res, () => pairing.lease(source, token));
+      return void config.folders.http(req, res, () => lease(req, token));
     }
     if (req.url !== '/pair' && req.url !== '/session') return respond(res, 404);
     const method = req.url === '/pair' ? 'POST' : 'GET';
@@ -73,12 +87,12 @@ export async function startGateway(origin, config, tls) {
     const length = req.url === '/pair' && pairing.reusable() ? /^Bearer ([\w-]{8,64})$/u : /^Bearer ([\w-]{43})$/u;
     const bearer = length.exec(req.headers.authorization ?? '')?.[1];
     if (req.url === '/session') {
-      if (!pairing.renew(source, bearer)) return respond(res, 401);
+      if (!pairing.renew(source, bearer, from.external)) return respond(res, 401);
       res.setHeader('Aiao-Gateway-Time', Date.now());
       res.setHeader('Access-Control-Expose-Headers', 'Aiao-Gateway-Time');
       return respond(res, 200);
     }
-    const token = pairing.exchange(source, bearer);
+    const token = pairing.exchange(source, bearer, from);
     return token ? respond(res, 200, { token, ...(pairing.reusable() && { reusable: true }) }) : respond(res, 401);
   };
   /* 共享文件夹的路径写在网址里，中文名编码后很长；上传可能超过整个请求的时限，它自己按空档计时。 */
@@ -91,9 +105,16 @@ export async function startGateway(origin, config, tls) {
   const screen = config?.screen && screenChannel(config.screen, allowed);
   const closeChat = attachChat(
     server,
-    req => allowed(req) || (hostMatches(req) && req.headers.origin === endpoint().origin),
-    (source, token) => pairing.lease(source, token),
-    config && { ...config, screen, hostTickets: tickets, authorizeHost: token => tickets.consume(token) }
+    req => allowed(req) ?? (hostMatches(req) && req.headers.origin === endpoint().origin ? reach(req) : null),
+    lease,
+    config && {
+      ...config,
+      screen,
+      hostTickets: tickets,
+      authorizeHost: token => tickets.consume(token),
+      wasReplaced: pairing.wasReplaced,
+      uploadLimit: outside.uploadLimit
+    }
   );
   server.listen(tls?.port ?? config?.loopbackPort ?? 0, host);
   await once(server, 'listening');
@@ -101,6 +122,17 @@ export async function startGateway(origin, config, tls) {
   return {
     url: endpoint().origin,
     pairedOrigin: pairing.pairedOrigin,
+    pairedExternally: pairing.pairedExternally,
+    /**
+     * 多接受一个外网地址，或用 `null` 关闭；正从外网连着的当场断开，本机的不受影响。
+     * `uploadLimit` 是这条路一次最多能传的字节数，超过时桌面据此说明原因。
+     */
+    setExternal(address, uploadLimit) {
+      if (address !== null && (tls || !origin?.startsWith('https:')))
+        throw new Error('External access requires an HTTPS desktop origin and the loopback listener');
+      if (outside.set(address, uploadLimit)) pairing.endExternal();
+    },
+    probe: outside.probe,
     pairingStatus: pairing.status,
     issue: pairing.issue,
     /** 换固定配对码：旧码配对的桌面立即断开，远程窗口也关闭，要用新码重新配对。 */

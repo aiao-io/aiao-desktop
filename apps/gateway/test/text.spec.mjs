@@ -25,20 +25,20 @@ function sentences(source, limits) {
 }
 
 test('Mica 的界面、宿主和服务里，每句中文都有英文，占位对得上', async () => {
-  const [settings, folders, native, lan] = await Promise.all(
-    ['settings', 'folders', 'native', 'lan'].map(name => read(`src/${name}.mts`))
+  const [settings, folders, native, lan, external] = await Promise.all(
+    ['settings', 'folders', 'native', 'lan', 'external'].map(name => read(`src/${name}.mts`))
   );
   const limits = Object.fromEntries(
     [...(settings + folders).matchAll(/const (MAX_\w+) = (\d+)/gu)].map(([, name, value]) => [name, value])
   );
   assert.deepEqual(limits, { MAX_APPS: '64', MAX_FOLDERS: '32' });
   const scripts = await Promise.all(
-    ['app', 'bridge', 'drop', 'folders', 'lan', 'pairing', 'terminal', 'webdav', 'windows'].map(name =>
+    ['app', 'bridge', 'drop', 'external', 'folders', 'lan', 'pairing', 'terminal', 'webdav', 'windows'].map(name =>
       read(`native/ui/${name}.js`)
     )
   );
   const rust = await Promise.all(['main', 'runtime'].map(name => read(`native/src-tauri/src/${name}.rs`)));
-  const used = [...scripts, folders, native, lan].flatMap(source => sentences(source, limits));
+  const used = [...scripts, folders, native, lan, external].flatMap(source => sentences(source, limits));
   /* 菜单栏的两种语言都在 main.rs 里，不经过这份对照表。 */
   const host = rust
     .flatMap(source => [...source.split('#[cfg(test)]')[0].matchAll(/"([^"\n]*。)"/gu)].map(([, text]) => text))

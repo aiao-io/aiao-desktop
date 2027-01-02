@@ -22,17 +22,8 @@ final class Encoder {
   private var refining = false
 
   init?(width: Int, height: Int) {
-    // 低延迟码控必须开：否则码流不声明「不重排」，Chrome 会攒十几帧才显示（US-220 原型测量）。
-    let specification = [
-      kVTVideoEncoderSpecification_EnableLowLatencyRateControl: true,
-      kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true,
-    ] as CFDictionary
-    var created: VTCompressionSession?
-    let status = VTCompressionSessionCreate(
-      allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
-      encoderSpecification: specification, imageBufferAttributes: nil, compressedDataAllocator: nil,
-      outputCallback: nil, refcon: nil, compressionSessionOut: &created)
-    guard status == noErr, let created else { return nil }
+    guard let created = Self.open(width, height, lowLatency: true) ?? Self.open(width, height, lowLatency: false)
+    else { return nil }
     self.width = width
     self.height = height
     session = created
@@ -51,6 +42,19 @@ final class Encoder {
       VTSessionSetProperty(session, key: key, value: value)
     }
     prime()
+  }
+
+  /// 低延迟码控能用就开：Apple 芯片上不开它，码流不声明「不重排」，Chrome 会攒十几帧才显示（US-220 原型测量）。
+  /// Intel Mac 没有这种模式，直接报参数错误；它的硬件编码器本来就声明不重排，退回普通模式即可。
+  private static func open(_ width: Int, _ height: Int, lowLatency: Bool) -> VTCompressionSession? {
+    var specification = [kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder: true]
+    if lowLatency { specification[kVTVideoEncoderSpecification_EnableLowLatencyRateControl] = true }
+    var created: VTCompressionSession?
+    let status = VTCompressionSessionCreate(
+      allocator: nil, width: Int32(width), height: Int32(height), codecType: kCMVideoCodecType_H264,
+      encoderSpecification: specification as CFDictionary, imageBufferAttributes: nil, compressedDataAllocator: nil,
+      outputCallback: nil, refcon: nil, compressionSessionOut: &created)
+    return status == noErr ? created : nil
   }
 
   /// 每个编码器的第一帧要多花一两百毫秒。先编一帧空画面并丢掉，真正的第一帧就不用等。

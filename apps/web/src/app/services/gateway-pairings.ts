@@ -2,14 +2,15 @@ import { DOCUMENT, DestroyRef, Service, computed, effect, inject, signal, untrac
 
 import { Preferences } from '../data/preferences';
 import { GatewayConnections, type GatewayState, type PairingMemory } from './gateway-connections';
-import { RemoteTargets, isLoopbackGatewayOrigin } from './remote-targets';
+import { RemoteTargets } from './remote-targets';
 
 /** 只有这台桌面能用的配对码；和 `cladue.pairing.v1` 一样不进桌面备份（见 `DesktopBackup.export`）。 */
 export const GATEWAY_PAIRINGS_KEY = 'gateway.pairings.v1';
 
 /** 同一个浏览器里只有一个标签页自动连接：网关一次只接一个桌面，几个标签页会互相顶替。 */
 const AUTO_CONNECT_LOCK = 'aiao-desktop-gateways';
-const MAX_RETRY_MS = 60_000;
+/** 网络恢复后最多再等这么久；只在页面看得见时重试，一次只有一个请求。 */
+const MAX_RETRY_MS = 15_000;
 const CODE = /^[A-Za-z0-9_-]{16,64}$/u;
 /** 连着、正在连，或被别的桌面接手时，都不自动去连。 */
 const SETTLED: readonly (GatewayState | undefined)[] = ['connecting', 'connected', 'replaced'];
@@ -28,6 +29,7 @@ export const GATEWAY_RESUME: Partial<Record<GatewayPresence, string>> = {
   replaced: 'shell.gateway.takeOver',
   elsewhere: 'shell.gateway.takeOver',
   unreachable: 'shell.gateway.retry',
+  blocked: 'shell.gateway.retry',
   failed: 'shell.gateway.retry',
   rejected: 'shell.gateway.retry',
   disconnected: 'shell.gateway.connect'
@@ -36,13 +38,7 @@ export const GATEWAY_RESUME: Partial<Record<GatewayPresence, string>> = {
 function pairing(value: unknown): value is GatewayPairing {
   if (!value || typeof value !== 'object') return false;
   const { targetId, origin, code } = value as Partial<GatewayPairing>;
-  return (
-    typeof targetId === 'string' &&
-    typeof origin === 'string' &&
-    isLoopbackGatewayOrigin(origin) &&
-    typeof code === 'string' &&
-    CODE.test(code)
-  );
+  return typeof targetId === 'string' && typeof origin === 'string' && typeof code === 'string' && CODE.test(code);
 }
 type Update = (rows: readonly GatewayPairing[]) => readonly GatewayPairing[];
 const present = (value: unknown): value is unknown => value !== undefined;
@@ -51,7 +47,7 @@ const readRows = (value: unknown): readonly GatewayPairing[] => (Array.isArray(v
 
 /**
  * 配对一次，以后一直能连（ADESK-US-227，D-38）：网关说明配对码可以重复使用时记住它，桌面打开就自动连接，
- * 断线后自动重试。只记已登记的本机网关；目标删除、网关换了配对码，或本人选择忘记时清掉。
+ * 断线后自动重试。只记已登记的网关，本机的和另一台电脑的一样；目标删除、网关换了配对码，或本人选择忘记时清掉。
  */
 @Service({ autoProvided: false })
 export class GatewayPairings implements PairingMemory {
@@ -110,8 +106,7 @@ export class GatewayPairings implements PairingMemory {
     void this.lead(lifetime.signal).catch(() => undefined);
     effect(() => {
       const connected = this.gateways.status().filter(({ state }) => state === 'connected');
-      const wanted =
-        this.leading() && this.visible() ? [...this.codes().keys()].filter(origin => this.idle(origin)) : [];
+      const wanted = this.visible() ? [...this.codes().keys()].filter(origin => this.idle(origin)) : [];
       untracked(() => this.follow(new Set(wanted), connected));
     });
     this.forgetRemoved();
@@ -141,7 +136,7 @@ export class GatewayPairings implements PairingMemory {
 
   remember(origin: string, code: string): void {
     const target = untracked(this.registered).find(({ address }) => address === origin);
-    if (!target || !isLoopbackGatewayOrigin(origin) || !CODE.test(code) || this.recall(origin) === code) return;
+    if (!target || !CODE.test(code) || this.recall(origin) === code) return;
     void this.save(origin, code, rows => [
       { targetId: target.id, origin, code },
       ...rows.filter(row => row.origin !== origin)
@@ -200,9 +195,10 @@ export class GatewayPairings implements PairingMemory {
     });
   }
 
+  /** 该由这个标签页去连：没有连过的只让一个标签页去，自己连过又断了的由自己接上。 */
   private idle(origin: string): boolean {
     const state = this.gateways.status().find(({ address }) => address === origin)?.state;
-    return !this.paused().has(origin) && !SETTLED.includes(state);
+    return (this.leading() || !!state) && !this.paused().has(origin) && !SETTLED.includes(state);
   }
 
   /** 第一次马上连，之后越隔越久；连上就从头算。 */

@@ -421,23 +421,33 @@ test('control frames are scoped to the active turn and prompt; bad frames never 
   assert.equal((await closed)[0], 1008);
 });
 
-test('写者席位被占用时第二连接收到 writer_busy 并以 1013 关闭', async t => {
+test('同一个桌面断网后换一条连接回来，直接接手，不等旧连接超时；被别的桌面顶替的说明原因', async t => {
   const { gateway } = await modelGateway(t, origin, textReply);
   const token = await pair(gateway);
-  const first = await open(t, gateway);
-  first.send({ kind: 'auth', token });
-  assert.deepEqual(await first.read(), {
-    kind: 'ready',
-    sessionRename: true,
-    sessionSearch: true,
-    sessionHistoryTail: true,
-    settings: { models: [], efforts: CODING_EFFORT_LEVELS, model: null, effort: null, modelCatalog: 'idle' }
-  });
-  const second = await open(t, gateway);
-  const closed = once(second.socket, 'close', { signal: AbortSignal.timeout(5000) });
-  second.send({ kind: 'auth', token });
-  assert.deepEqual(await second.read(), { kind: 'error', reason: 'writer_busy' });
-  assert.equal((await closed)[0], 1013);
+  const connect = async () => {
+    const client = await open(t, gateway);
+    const closed = once(client.socket, 'close', { signal: AbortSignal.timeout(5000) });
+    client.send({ kind: 'auth', token });
+    return { ...client, closed };
+  };
+  const first = await connect();
+  assert.equal((await first.read()).kind, 'ready');
+  const second = await connect();
+  assert.equal((await second.read()).kind, 'ready');
+  assert.equal((await first.closed)[0], 1006);
+  /* 两条一起来的，后来的留下。 */
+  const [third, fourth] = await Promise.all([connect(), connect()]);
+  await second.closed;
+  const left = await Promise.race([third.closed.then(() => fourth), fourth.closed.then(() => third)]);
+  let frame;
+  do frame = await left.read();
+  while (frame.kind !== 'ready');
+  assert.equal(left.socket.readyState, WebSocket.OPEN);
+
+  await pair(gateway);
+  assert.deepEqual((await left.closed).map(String), ['1008', 'replaced']);
+  const late = await connect();
+  assert.deepEqual((await late.closed).map(String), ['1008', 'replaced']);
 });
 
 test('客户端停顿导致出站缓冲超限时以 1013 关闭，会话凭据仍可重新使用', async t => {
