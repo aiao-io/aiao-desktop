@@ -153,6 +153,11 @@ test('隔离候选可以用单独的应用身份，不覆盖正式安装的工�
   assert.throws(() => tauriBuildArgs('darwin', 'candidate', '--unknown'), /Unknown package option/u);
 });
 
+test('macOS 安装包说明为什么要访问本地网络（ADESK-US-231）', async () => {
+  const usage = await readFile(resolve(configDir, 'Info.plist'), 'utf8');
+  assert.match(usage, /<key>NSLocalNetworkUsageDescription<\/key>\s*<string>[^<]*Mica[^<]*<\/string>/u);
+});
+
 test('macOS 安装包声明录音用途并在签名时授予麦克风权限', async () => {
   const { bundle } = await readJson(resolve(configDir, 'tauri.conf.json'));
   const usage = await readFile(resolve(configDir, 'Info.plist'), 'utf8');
@@ -359,6 +364,18 @@ test('宿主只给本地桌面窗口最小的 SQLite、文件和事件权限', a
   assert.match(app.security.csp, /(?:^|; )style-src 'self'(?:;|$)/u);
   assert.match(app.security.csp, /(?:^|; )style-src-attr 'unsafe-inline'(?:;|$)/u);
   assert.match(app.security.csp, /(?:^|; )script-src 'self' 'wasm-unsafe-eval'(?:;|$)/u);
+});
+
+test('安装版只对本机的 Mica 放开明文连接，其他机器仍要加密（ADESK-US-231）', async () => {
+  const { app } = await readJson(resolve(configDir, 'tauri.conf.json'));
+  const [, connect] = app.security.csp.match(/(?:^|; )connect-src ([^;]+)/u);
+  const sources = connect.split(' ');
+  // 网关只在 127.0.0.1 上应答，localhost 与 [::1] 不用放开
+  assert.ok(sources.includes('http://127.0.0.1:*') && sources.includes('ws://127.0.0.1:*'));
+  assert.deepEqual(
+    sources.filter(source => /^(?:http|ws):/u.test(source)),
+    ['http://ipc.localhost', 'http://127.0.0.1:*', 'ws://127.0.0.1:*']
+  );
 });
 
 test('主窗口由宿主从同一份配置建出，并装上外链与下载处理（US-010 AC#6、AC#8）', async () => {

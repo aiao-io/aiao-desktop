@@ -36,6 +36,7 @@ name: CI
 #   按产品决策不作门禁：
 #     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19（requirements/decisions.md）决定只验收桌面 Chrome，
 #     这两个是可选诊断，已知限制登记在 apps/e2e/src/baseline/limitations-*.json；runner 只装 chromium。
+#     aiao-desktop:gateway-window-webkit-test：Mac 安装版同类引擎上的远程窗口用例，同样因为 runner 只装 chromium。
 #   不是检查，或已被别的目标覆盖：
 #     dev / dev-dashboard / dev-ports、aiao-desktop-web:serve / serve-static、aiao-desktop-site:serve（开发与预览服务器）；
 #     aiao-desktop-web:pwa-icons、generate-initial-workspace、stage-native-browser-backup、prepare-migration-fixtures、

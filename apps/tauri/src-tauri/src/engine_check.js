@@ -47,6 +47,82 @@
   }
 
   /**
+   * 与桌面相同的步骤连一个真实网关：配对、等就绪、换票据、收一帧画面、解码，核对左红右蓝（ADESK-US-231）。
+   * 走不通时写明走到哪一步，以及是不是被安全策略挡下。`given` 是「地址#配对码」，没有网关就不跑。
+   */
+  async function remoteWindow(given) {
+    if (!given) return { status: 'not-run', detail: { reason: 'no gateway was provided' } };
+    const [address, code] = given.split('#');
+    const detail = { step: 'pair', blocked: [] };
+    const sockets = [];
+    const blocked = event => detail.blocked.push(event.effectiveDirective);
+    /** 开一条连接；`until` 返回要等的那条消息。 */
+    const connect = (path, first, until) =>
+      new Promise((resolve, reject) => {
+        const socket = new WebSocket(address.replace(/^http/, 'ws') + path);
+        sockets.push(socket);
+        socket.binaryType = 'arraybuffer';
+        socket.onopen = () => socket.send(JSON.stringify(first));
+        socket.onmessage = ({ data }) => {
+          const message = data instanceof ArrayBuffer ? data : JSON.parse(data);
+          if (until(message)) resolve({ socket, message });
+        };
+        socket.onerror = () => reject(new Error(`${path} failed`));
+        socket.onclose = ({ code: reason }) => reject(new Error(`${path} closed ${reason}`));
+      });
+    document.addEventListener('securitypolicyviolation', blocked);
+    try {
+      const run = async () => {
+        const paired = await fetch(`${address}/pair`, { method: 'POST', headers: { Authorization: `Bearer ${code}` } });
+        const { token } = await paired.json();
+        detail.step = 'session';
+        const chat = await connect('/chat', { kind: 'auth', token }, ({ kind }) => kind === 'ready');
+        detail.step = 'ticket';
+        const ticket = new Promise(resolve => {
+          chat.socket.onmessage = ({ data }) => resolve(JSON.parse(data));
+        });
+        chat.socket.send(JSON.stringify({ kind: 'screen_open', window: 11, requestId: 'check' }));
+        const granted = await ticket;
+        if (!granted.token) throw new Error(`no ticket: ${granted.error}`);
+        detail.step = 'picture';
+        const { message } = await connect(
+          '/screen',
+          { kind: 'auth_screen', token: granted.token },
+          data => data instanceof ArrayBuffer
+        );
+        detail.step = 'decode';
+        const started = performance.now();
+        const frame = await decodeKeyFrame(new Uint8Array(message, 20));
+        detail.decodeMs = Math.round(performance.now() - started);
+        const canvas = new OffscreenCanvas(frame.displayWidth, frame.displayHeight);
+        const context = canvas.getContext('2d');
+        context.drawImage(frame, 0, 0);
+        frame.close();
+        detail.size = [canvas.width, canvas.height];
+        detail.colors = [80, 240].map(x => [...context.getImageData(x, 120, 1, 1).data.slice(0, 3)]);
+        const [[leftRed, , leftBlue], [rightRed, , rightBlue]] = detail.colors;
+        detail.step = 'done';
+        return leftRed > 200 && leftBlue < 60 && rightBlue > 200 && rightRed < 60;
+      };
+      const limit = sleep(8000).then(() => Promise.reject(new Error('timed out')));
+      return { status: (await Promise.race([run(), limit])) ? 'supported' : 'partial', detail };
+    } catch (error) {
+      return { status: 'unsupported', detail: { ...detail, error: describe(error) } };
+    } finally {
+      document.removeEventListener('securitypolicyviolation', blocked);
+      for (const socket of sockets) socket.close();
+    }
+  }
+
+  const decodeKeyFrame = data =>
+    new Promise((resolve, reject) => {
+      const decoder = new VideoDecoder({ output: resolve, error: reject });
+      const codec = [...data.subarray(5, 8)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+      decoder.configure({ codec: `avc1.${codec}`, optimizeForLatency: true });
+      decoder.decode(new EncodedVideoChunk({ type: 'key', timestamp: 0, data }));
+    });
+
+  /**
    * 每项开始前交一次进度：页面卡住时，看门狗的超时报告能指出卡在哪一项。
    * `guard` 标出可能把页面主线程整个卡住的一项（WebKit 的系统粘贴确认）：到时没有新进度，宿主替页面收尾。
    */
@@ -580,6 +656,14 @@
       status: typeof navigator.mediaDevices?.getUserMedia === 'function' ? 'supported' : 'unsupported',
       detail: { api: typeof navigator.mediaDevices?.getUserMedia === 'function', requested: false }
     }));
+
+    await probe('media.webCodecs', async () => {
+      if (typeof VideoDecoder !== 'function') return { status: 'unsupported', detail: { api: false } };
+      const { supported } = await VideoDecoder.isConfigSupported({ codec: 'avc1.640028', optimizeForLatency: true });
+      return { status: supported ? 'supported' : 'unsupported', detail: { h264High: supported } };
+    });
+
+    await probe('network.remoteWindow', () => remoteWindow(window.__aiaoEngineCheckGateway), 10000);
 
     await probe('graphics.webgl2', () => {
       const gl = document.createElement('canvas').getContext('webgl2');

@@ -38,11 +38,19 @@ export function randomFixedCode() {
   }
 }
 
-/** 本机单用户配对；配对码只由本机操作者签发，不经网络提供。 */
 function webOrigin(value) {
   const url = typeof value === 'string' && URL.parse(value);
   return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
 }
+
+/**
+ * Mac 安装版的来源（D-43）。不用本人另外填写就能配对：浏览器里的网页拿不到这个来源，
+ * 能伪造它的本机程序本来就能伪造任何来源，挡住它们的一直是配对码。
+ */
+export const INSTALLED_DESKTOP = 'tauri://localhost';
+
+/** 桌面可能有的来源：精确的 HTTP(S) 来源，或 Mac 安装版。 */
+export const desktopOrigin = value => value === INSTALLED_DESKTOP || webOrigin(value);
 
 /** 一分钟里最多分开记这么多个访问者；再多就先忘掉最早的，不让外面的人占满内存。 */
 const MAX_COUNTED = 1024;
@@ -59,6 +67,7 @@ const REASONS = ['replaced', 'revoked', 'expired'];
 export const leaseLoss = lease => (REASONS.includes(lease.reason) ? lease.reason : 'revoked');
 
 /**
+ * 本机单用户配对；配对码只由本机操作者签发，不经网络提供。`origin` 是本人允许的网页桌面，空就是不限。
  * 没有固定码时，每次签发一个 60 秒内有效的一次性码，会话一小时后到期。
  * 有固定码时，它一直有效，只有 `replace` 才换掉；会话由持有凭据的桌面探测 `renew` 续期，一小时没有探测才到期。
  */
@@ -102,7 +111,7 @@ export function createPairing(origin, now = Date.now, fixedCode) {
     current.timer.unref();
   }
 
-  const allows = source => (origin === null ? webOrigin(source) : source === origin);
+  const allows = source => (origin === null ? desktopOrigin(source) : [origin, INSTALLED_DESKTOP].includes(source));
   const pairedOrigin = () => (session && now() < session.expires ? session.source : null);
   /** 本机和外网的会话不通用：关闭外网访问时，才知道该断开哪一个。 */
   const accepts = (source, token, external = false) =>

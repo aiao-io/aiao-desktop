@@ -14,7 +14,7 @@
     ],
     "security": {
       "capabilities": ["workspace"],
-      "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' https: wss: ipc: http://ipc.localhost; frame-src 'self' https: blob:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; font-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:",
+      "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; connect-src 'self' https: wss: ipc: http://ipc.localhost http://127.0.0.1:* ws://127.0.0.1:*; frame-src 'self' https: blob:; img-src 'self' https: data: blob:; media-src 'self' https: blob: data:; font-src 'self' data:; style-src 'self'; style-src-attr 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:",
       "headers": {
         "Cross-Origin-Opener-Policy": "same-origin",
         "Cross-Origin-Embedder-Policy": "require-corp"

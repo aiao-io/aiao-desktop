@@ -2,6 +2,7 @@ import {
   ask,
   change,
   current,
+  desktopName,
   element,
   field,
   focusButton,
@@ -121,8 +122,8 @@ watch(({ endpoint, screen, settings }) => {
     'screen-viewer',
     !enabled ? ''
     : !viewer ? t('现在没有人在查看。')
-    : control ? t`${viewer.origin} 正在查看并可操作「${viewer.app}」`
-    : t`${viewer.origin} 正在查看「${viewer.app}」`
+    : control ? t`${desktopName(viewer.origin)} 正在查看并可操作「${viewer.app}」`
+    : t`${desktopName(viewer.origin)} 正在查看「${viewer.app}」`
   );
   /* 按钮点不了时，说明先要做什么。 */
   setText(

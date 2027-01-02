@@ -788,6 +788,11 @@ test('远程终端：只用键盘开启、换范围和关闭；整台 Mac 要确
   const status = await ask({ action: 'status' });
   override = { ...status, pairedOrigin: 'https://desktop.aiao.io', terminal: { ...status.terminal, active: true } };
   await panel.getByText('https://desktop.aiao.io 正在使用终端。', { exact: true }).waitFor();
+  /* 安装版没有网址，显示名字。 */
+  override = { ...override, pairedOrigin: 'tauri://localhost' };
+  await panel.getByText('Aiao Desktop 安装版 正在使用终端。', { exact: true }).waitFor();
+  await page.locator('#connected').getByText('Aiao Desktop 安装版 已连接', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('#paired').textContent === 'Aiao Desktop 安装版');
   override = undefined;
 
   await option('整台 Mac').press('ArrowLeft');

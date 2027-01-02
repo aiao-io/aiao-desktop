@@ -12,7 +12,9 @@
 
 [远程文件夹与远程应用](epics/ADESK-EPIC-006.md) 已从候选方向立项，是当前的核心（[D-37](decisions.md#d-37远程文件夹与远程应用是核心功能)）。远程文件夹由 [US-219](stories/application/ADESK-US-219-remote-files.md)、[US-223](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)～[US-225](stories/application/ADESK-US-225-remote-folder-git.md) 承接，待开发。查看和操作另一台 Mac 上的应用窗口由 [US-220](stories/application/ADESK-US-220-remote-window.md) 承接：本机「只看」已随 Mica 0.4.2 发布，本机鼠标键盘操作已随 Mica 0.7.0 发布，局域网未开工。目标登记与连接由 [US-210](stories/application/ADESK-US-210-remote-app-simulation-and-scheduling.md)、远程终端由 [US-215](stories/application/ADESK-US-215-remote-terminal.md) 承接，已在本机档验收，跨机未验收。从外网连接 Mica 由 [US-230](stories/application/ADESK-US-230-mica-external-access.md) 承接，2027-01-02 立项，代码已完成，差验收。Claude 编码（[US-213](stories/application/ADESK-US-213-remote-coding-client.md)、[US-214](stories/application/ADESK-US-214-working-tree-overlay-sync.md)）暂停。
 
-以下没有立项，完成范围评审前不进入交付承诺：整台桌面、由 Aiao 提供的公网中继、Windows 被控端、剪贴板和声音；使用远程机器的网络出口；跨会话调度。
+让远程应用的窗口像本机应用一样摆在系统里，由 [US-231](stories/application/ADESK-US-231-coherence-mode.md) 承接，2027-01-02 立项，只在安装版里做，先做 Mac（[D-43](decisions.md#d-43融合模式只在安装版里做先做-mac)）；剪贴板随它的阶段 2 做。
+
+以下没有立项，完成范围评审前不进入交付承诺：整台桌面、由 Aiao 提供的公网中继、Windows 被控端和声音；使用远程机器的网络出口；跨会话调度。
 
 ## 候选方向
 
@@ -23,6 +25,10 @@
 - **远程文件夹的后续**：先把 [D-37](decisions.md#d-37远程文件夹与远程应用是核心功能) 的首版做完，再按实际需要逐条立项。
   - 把选中的文件夹整个留在本地离线使用；删除时移到远程电脑的废纸篓；两台远程电脑之间直接传文件。
   - 用 GitHub Desktop 应用打开远程仓库；在 Git 面板里处理合并冲突。
+- **安装版与 Mica 之间自建 P2P 直连**（2027-01-02 负责人提出可以考虑）：两台电脑不在同一个网络时，不装 Tailscale 也能连接。
+  - 场景：不想或不能在两台电脑上安装和登录 Tailscale 的人，用安装版操作外面的那台 Mac。网页版不在范围内。
+  - 现在的判断：可行，建议用 iroh；换来的是省事，不是更快；仍要有人运行中继。比较和做法见[评估](plans/2027-01-02-p2p-transport-research.md)。
+  - 解锁条件：①经 Tailscale 直连的操作延迟已经测出来（[US-231](stories/application/ADESK-US-231-coherence-mode.md) 的 AC#6），并且画面通道本身够快；②两台电脑、两个网络的原型给出直连比例和延迟；③负责人决定中继由谁运行和付费，并改定 [D-41](decisions.md#d-41从外网连接只用本人自己的-tailscale-或-cloudflare)。
 - **用户安装任意 Web 应用**：用户输入网址安装、应用商店、代码签名和批准流程。批准边界仍是 [D-10](decisions.md#d-10应用分三类登记在同一张表里)；这需要独立的安全模型，不是上一条的扩展。
 - **Aiao Code 显式复制已毕业**：[US-208](stories/application/ADESK-US-208-aiao-code-file-copy.md) 使用现有 Orbit 文件面板完成单文件/项目 ZIP 复制，单次 512 KiB，两个存储域独立；嵌入本机文件夹输入与取消失败路径已验收。通用弹窗、持续目录句柄、多选和拖放等仍是候选；GitHub 授权另走 [US-203 #7](stories/application/ADESK-US-203-aiao-code.md#验收标准) 的专用回跳，不扩大 sandbox。
 - **外网内容本地化已毕业**：[US-113](stories/desktop/ADESK-US-113-offline-resources.md) 已完成本地壁纸预缓存、实际断网切换及天气地图真实失败、陈旧状态与重试。远程应用与离线世界地图不在本次范围。

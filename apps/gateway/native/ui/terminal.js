@@ -1,4 +1,4 @@
-import { change, element, field, focusButton, onAction, setText, showNotice, watch } from './bridge.js';
+import { change, desktopName, element, field, focusButton, onAction, setText, showNotice, watch } from './bridge.js';
 import { english, t } from './text.js';
 
 const scopes = { folders: '已开启 · 只限共享的文件夹', mac: '已开启 · 整台 Mac' };
@@ -44,7 +44,7 @@ watch(({ terminal = { enabled: false, scope: 'folders', active: false }, endpoin
   setText(
     'terminal-user',
     !running ? ''
-    : terminal.active ? t`${pairedOrigin} 正在使用终端。`
+    : terminal.active ? t`${desktopName(pairedOrigin)} 正在使用终端。`
     : t('现在没有人在使用。')
   );
   field('terminal').classList.toggle('on', running);

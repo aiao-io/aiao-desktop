@@ -12,6 +12,8 @@ export function element(tag, props = {}, ...children) {
   node.append(...children);
   return node;
 }
+/** 连着的是哪个桌面：网页版显示它的来源，Mac 安装版没有网址，显示名字。 */
+export const desktopName = origin => (origin === 'tauri://localhost' ? t('Aiao Desktop 安装版') : origin);
 /** 点按钮；返回的任务完成前，按钮保持忙碌。 */
 export const onAction = (id, run) =>
   field(id).addEventListener('action', action => {

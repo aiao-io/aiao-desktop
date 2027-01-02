@@ -206,6 +206,21 @@
       "sources": ["apps/web/src/app/apps/voice-memos/voice-capture.ts"]
     },
     {
+      "id": "media.webCodecs",
+      "area": "media",
+      "productUse": "远程窗口的画面解码（H.264 High，低延迟）",
+      "sources": ["apps/web/src/app/apps/remote-window/remote-window-viewer.ts"]
+    },
+    {
+      "id": "network.remoteWindow",
+      "area": "platform",
+      "productUse": "安装版按桌面的步骤连接本机网关：配对、换票据、收一帧画面并解码；要由 engine-check.mjs 提供网关",
+      "sources": [
+        "apps/web/src/app/services/gateway-connections.ts",
+        "apps/web/src/app/apps/remote-window/remote-window-viewer.ts"
+      ]
+    },
+    {
       "id": "graphics.webgl2",
       "area": "graphics",
       "productUse": "游戏的 WebGL2 渲染",

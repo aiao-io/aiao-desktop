@@ -29,6 +29,7 @@ export const en = {
   服务已停止: 'Service stopped',
   启动服务: 'Start Service',
   停止服务: 'Stop Service',
+  'Aiao Desktop 安装版': 'Aiao Desktop app',
   '{0} 已连接': '{0} connected',
   没有桌面连接: 'No desktop connected',
   准备运行环境: 'Preparing Mica',
@@ -303,8 +304,8 @@ export const en = {
   设置没有保存: 'Settings weren’t saved',
   '现在的设置这次有效，但重新启动服务或重新打开 Mica 后会回到原来的，配对码也可能变。请检查主目录下 .aiao-gateway 文件夹的权限和磁盘空间。':
     'These settings work for now, but Mica goes back to the earlier ones when you restart the service or reopen Mica, and the pairing code may change. Check disk space and the permissions of the .aiao-gateway folder in your home folder.',
-  '填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或 http://localhost:4410。留空时不限来源，只凭配对码连接。':
-    'Enter the scheme, domain and port from the browser’s address bar, such as https://desktop.aiao.io or http://localhost:4410. Leave it blank to accept any desktop that has the pairing code.',
+  '填浏览器地址栏里的协议、域名和端口，例如 https://desktop.aiao.io 或 http://localhost:4410。留空时不限来源，只凭配对码连接。Mac 上的 Aiao Desktop 安装版不用填，凭配对码就能连接。':
+    'Enter the scheme, domain and port from the browser’s address bar, such as https://desktop.aiao.io or http://localhost:4410. Leave it blank to accept any desktop that has the pairing code. The Aiao Desktop app for Mac does not need to be listed; the pairing code is enough.',
   本机端口: 'Port on this Mac',
   '换了端口，桌面「设置 → 远程目标」里的目标也要改成同一个。':
     'If you change the port, change it for the target in the desktop’s Settings → Remote targets too.',

@@ -119,6 +119,8 @@ pnpm nx run aiao-desktop-tauri:windows-recovery-acceptance -- `
 
 [US-010 AC#8](../../requirements/stories/platform/ADESK-US-010-tauri-install-and-launch.md) 要求在 macOS 的 WKWebView 与 Windows 的 WebView2 上逐项取得引擎能力证据。安装包自带自检模式：设置 `AIAO_DESKTOP_ENGINE_CHECK_REPORT`（尚不存在的报告文件绝对路径）启动应用后，宿主在主窗口加载完成时注入探针，逐项探测并写出 JSON 报告后退出。探针运行在正常启动的同一页面里，CSP 与跨源隔离响应头不变；探针清单与依赖它的产品功能见 [`engine-check-probes.json`](engine-check-probes.json)。不读取、不记录剪贴板内容。两个自检命令不在随包发布的 capability 里，只在自检模式下由宿主在运行时授权。
 
+`engine-check run` 同时在本机起一个网关（[`engine-check-gateway.mjs`](engine-check-gateway.mjs)），用 `AIAO_DESKTOP_ENGINE_CHECK_GATEWAY` 把它的地址和配对码交给应用，宿主只接受 `127.0.0.1` 上的地址。`network.remoteWindow` 在安装包的页面里走完配对、换票据、收画面和解码（[US-231](../../requirements/stories/application/ADESK-US-231-coherence-mode.md)）；被拦下时，报告写明停在哪一步、被哪条策略拦下。配对、票据和画面通道是产品代码，只有画面是一张固定的图片。没有设置这个变量时，例如在 Windows 测试机上手动运行，这一项记为未运行。
+
 macOS 上对隔离候选运行。工具经 LaunchServices（`open -n -W --env`）启动，窗口与用户打开时一样拿到焦点；原生工作区写进临时 HOME，WebKit 网站数据的位置见下文「权限与本地数据」：
 
 ```bash

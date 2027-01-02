@@ -1,18 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import { desktopOrigin } from './pairing.mjs';
 
 /** 宿主票据的短期有效期；只够工作台在换发后立刻完成一次宿主页接入。 */
 export const HOST_TICKET_TTL_MS = 60_000;
-
-const originOf = value => {
-  if (typeof value !== 'string') return null;
-  try {
-    const url = new URL(value);
-    if (!['https:', 'http:'].includes(url.protocol) || url.origin !== value) return null;
-    return value;
-  } catch {
-    return null;
-  }
-};
 
 /**
  * 一次性宿主票据：桌面经编码窗口换发、宿主页用后即焚，配对租约终止即全部作废。
@@ -27,11 +17,10 @@ export function createHostTickets(now = Date.now) {
   };
   return {
     mint(lease, origin, context) {
-      const allowed = originOf(origin);
-      if (!allowed || lease.aborted) return null;
+      if (!desktopOrigin(origin) || lease.aborted) return null;
       sweep();
       const token = randomBytes(32).toString('base64url');
-      const record = { origin: allowed, expiresAt: now() + HOST_TICKET_TTL_MS, lease, context };
+      const record = { origin, expiresAt: now() + HOST_TICKET_TTL_MS, lease, context };
       tickets.set(token, record);
       return { token, expiresAt: record.expiresAt };
     },

@@ -32,6 +32,7 @@ owner: jimmy
 
 - [ ] 经被控端本人开启后，在桌面查看并操作局域网内另一台 Mac 上的单个应用窗口（[ADESK-US-220](../stories/application/ADESK-US-220-remote-window.md)），画面异常时能查看并复制诊断信息（[ADESK-US-222](../stories/application/ADESK-US-222-remote-window-diagnostics.md)）。
 - [ ] 配对一次以后自动连接，打开「远程窗口」就看到能用的应用；在 Mica 里能添加和拖入应用（[ADESK-US-227](../stories/application/ADESK-US-227-pair-once-app-launcher.md)）。
+- [ ] 在 Mac 安装版里进入融合模式，远程应用的窗口像本机应用一样摆在系统里，随时能切回来（[ADESK-US-231](../stories/application/ADESK-US-231-coherence-mode.md)）。
 
 共同基础：
 
@@ -68,6 +69,7 @@ owner: jimmy
 - [ADESK-US-228 用 WebDAV 挂载共享文件夹](../stories/application/ADESK-US-228-webdav-mount.md) (Medium)
 - [ADESK-US-229 Mica 的远程终端：使用那台 Mac 自己的终端](../stories/application/ADESK-US-229-mica-terminal.md) (High)
 - [ADESK-US-230 从外网连接 Mica：用自己的 Tailscale 或 Cloudflare](../stories/application/ADESK-US-230-mica-external-access.md) (High)
+- [ADESK-US-231 融合模式：远程应用的窗口像本机应用一样摆在系统里](../stories/application/ADESK-US-231-coherence-mode.md) (High)
 - [ADESK-US-014 Mica 安装包的正式签名与发布检查](../stories/platform/ADESK-US-014-mica-signed-release.md) (Low)
 
 ## 非目标

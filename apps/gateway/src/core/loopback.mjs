@@ -43,7 +43,8 @@ export async function startGateway(origin, config, tls) {
   const hostMatches = req => reach(req)?.external === false;
   const allowed = req => {
     const from = reach(req);
-    return from && req.headers.origin === (origin ?? pairing.pairedOrigin()) ? from : null;
+    const source = req.headers.origin;
+    return from && (origin === null ? source === pairing.pairedOrigin() : pairing.allows(source)) ? from : null;
   };
   const lease = (req, token) => {
     const from = reach(req);
