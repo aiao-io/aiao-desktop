@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { createPairing, leaseLoss, randomFixedCode, strongFixedCode } from './pairing.mjs';
+import {
+  createPairing,
+  desktopOrigin,
+  INSTALLED_DESKTOP,
+  leaseLoss,
+  randomFixedCode,
+  strongFixedCode
+} from './pairing.mjs';
 
 const origin = 'http://127.0.0.1:4411';
 
@@ -37,6 +44,28 @@ test('only the configured desktop origin can exchange a fresh pairing code', () 
   assert.equal(gateway.accepts(origin, code), false);
   assert.equal(gateway.accepts(origin, token), true);
   assert.equal(gateway.accepts('null', token), false);
+});
+
+test('Mac 安装版不用另外填来源就能配对，也是一次只接一个桌面；仿冒的来源不行', () => {
+  for (const configured of ['https://desktop.aiao.io', null]) {
+    const gateway = createPairing(configured);
+    const code = gateway.issue();
+    for (const other of ['tauri://remote', 'tauri://localhost/', 'tauri://localhost:4411', 'app://localhost', 'null'])
+      assert.equal(gateway.exchange(other, code), null);
+    const token = gateway.exchange(INSTALLED_DESKTOP, code);
+    assert.ok(token);
+    assert.equal(gateway.pairedOrigin(), 'tauri://localhost');
+    assert.equal(gateway.accepts('https://desktop.aiao.io', token), false);
+    const lease = gateway.lease(INSTALLED_DESKTOP, token);
+    assert.ok(gateway.exchange('https://desktop.aiao.io', gateway.issue()));
+    assert.equal(lease.reason, 'replaced');
+  }
+});
+
+test('桌面来源只有精确的 HTTP(S) 来源和 Mac 安装版', () => {
+  for (const source of [origin, 'https://desktop.aiao.io', 'tauri://localhost']) assert.ok(desktopOrigin(source));
+  for (const source of [undefined, null, '', 'null', 'tauri://remote', 'file://', 'https://desktop.aiao.io/'])
+    assert.equal(desktopOrigin(source), false);
 });
 
 test('expired and replaced codes fail; revocation immediately invalidates all credentials', () => {

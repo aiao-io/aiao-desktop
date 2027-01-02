@@ -20,7 +20,7 @@ test('票据一次一换、用后即焚，租约终止后不可消费', () => {
   assert.equal(second, null);
 });
 
-test('过期票据不可消费，来源必须是精确的 HTTP(S) origin', () => {
+test('过期票据不可消费，来源必须是精确的 HTTP(S) origin 或 Mac 安装版', () => {
   const now = { value: 1_000 };
   const tickets = createHostTickets(() => now.value);
   const lease = new AbortController();
@@ -31,6 +31,9 @@ test('过期票据不可消费，来源必须是精确的 HTTP(S) origin', () =>
   assert.equal(tickets.mint(lease.signal, 'ws://vscode.aiao.io'), null);
   assert.equal(tickets.mint(lease.signal, 'https://user@vscode.aiao.io'), null);
   assert.equal(tickets.mint(lease.signal, 'not a url'), null);
+  assert.equal(tickets.mint(lease.signal, 'tauri://remote'), null);
+  const installed = tickets.mint(lease.signal, 'tauri://localhost');
+  assert.equal(tickets.consume(installed.token).origin, 'tauri://localhost');
 });
 
 test('清空后未消费的票据全部失效', () => {

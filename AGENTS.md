@@ -36,6 +36,7 @@ apps/e2e、scripts/gateway-browser/overlay-host ──（只读 AIAO_VSCODE_DIST
 apps/web ──> 第三方库（@angular/*、rxjs、comlink、@xterm/*、@vivari/core、@mlc-ai/web-llm、@ui-sdk/angular、@ui-sdk/core、marked）
 apps/gateway/native/ui ──（native-ui 本地打包）──> @ui-sdk/web、@ui-sdk/core
 apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
+apps/tauri/engine-check ──（仅自检：起一个本机网关给安装包连）──> apps/gateway/src/core 与它的测试替身
 apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.1.0-rc.1 tag，Cargo git 依赖）
 scripts/dev ──（本机开发导航）──> apps/gateway/src/core、apps/gateway/native/release.mjs（安装包的版本与路径）
 scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的测试工具

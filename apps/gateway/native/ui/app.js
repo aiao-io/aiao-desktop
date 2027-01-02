@@ -10,6 +10,7 @@ import {
   ask,
   change,
   current,
+  desktopName,
   field,
   focusButton,
   invoke,
@@ -86,7 +87,7 @@ watch(({ endpoint, pairedOrigin, pairedExternally, settings, unsaved }) => {
       : '服务已停止'
     )
   );
-  const desktop = pairedOrigin && new URL(pairedOrigin).host;
+  const desktop = pairedOrigin && desktopName(pairedOrigin).replace(/^https?:\/\//u, '');
   setText(
     'connected',
     !online ? ''

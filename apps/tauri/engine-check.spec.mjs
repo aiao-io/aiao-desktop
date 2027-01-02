@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 
+import { startCheckGateway } from './engine-check-gateway.mjs';
 import {
   engineCheckEnvironment,
   launchCommand,
@@ -141,6 +142,9 @@ test('macOS 用独立 HOME 与最小 PATH 启动，Windows 只加自检开关且
     AIAO_DESKTOP_ENGINE_CHECK_REPORT: '/private/tmp/r.json',
     AIAO_DESKTOP_ENGINE_CHECK_ACTIVATION: 'native'
   });
+  const gateway = 'http://127.0.0.1:52345#code';
+  const connected = engineCheckEnvironment('darwin', { home: '/h', report: '/r', activation: 'native', gateway });
+  assert.equal(connected.AIAO_DESKTOP_ENGINE_CHECK_GATEWAY, gateway);
   const windows = engineCheckEnvironment('win32', {
     home: 'C:\\t',
     report: 'C:\\t\\r.json',
@@ -155,6 +159,18 @@ test('macOS 用独立 HOME 与最小 PATH 启动，Windows 只加自检开关且
   );
   assert.throws(() => engineCheckEnvironment('linux', { report: 'r', activation: 'none' }), /macOS or Windows/u);
   assert.throws(() => engineCheckEnvironment('darwin', { report: 'r', activation: 'robot' }), /Unknown activation/u);
+});
+
+test('自检用的网关凭配对码接受 Mac 安装版，不接受别的来源', async t => {
+  const { address, close } = await startCheckGateway();
+  t.after(close);
+  const [url, code] = address.split('#');
+  const pair = origin =>
+    fetch(`${url}/pair`, { method: 'POST', headers: { Origin: origin, Authorization: `Bearer ${code}` } });
+  assert.equal((await pair('tauri://remote')).status, 403);
+  const paired = await pair('tauri://localhost');
+  assert.equal(paired.headers.get('access-control-allow-origin'), 'tauri://localhost');
+  assert.ok((await paired.json()).token);
 });
 
 test('命令行按平台给默认激活方式，拒绝未知选项', () => {

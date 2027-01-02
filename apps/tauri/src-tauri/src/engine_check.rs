@@ -29,6 +29,9 @@ pub const REPORT_ENV: &str = "AIAO_DESKTOP_ENGINE_CHECK_REPORT";
 /// `manual`（等人点击页面上的按钮）或 `none`（跳过这些探针）。
 pub const ACTIVATION_ENV: &str = "AIAO_DESKTOP_ENGINE_CHECK_ACTIVATION";
 
+/// 可选：给 `network.remoteWindow` 用的网关，写成 `http://127.0.0.1:<端口>#<配对码>`；不设就不跑这一项。
+pub const GATEWAY_ENV: &str = "AIAO_DESKTOP_ENGINE_CHECK_GATEWAY";
+
 /// 环境变量配错时的退出码，与报告结论的 0/1/2 不重叠。
 pub const CONFIG_EXIT_CODE: i32 = 3;
 
@@ -81,6 +84,7 @@ impl Activation {
 pub struct EngineCheck {
     report: PathBuf,
     activation: Activation,
+    gateway: Option<String>,
     injected: AtomicBool,
     finished: AtomicBool,
     /// 页面每跑一项前交来的进度与序号；看门狗超时时据此写出已完成的探针和卡住的那一项。
@@ -90,23 +94,46 @@ pub struct EngineCheck {
 /// 从环境变量读出自检计划；没设报告路径时返回 `None`（正常启动）。
 pub fn plan_from_env() -> Result<Option<EngineCheck>, String> {
     let report = std::env::var_os(REPORT_ENV).map(PathBuf::from);
-    let activation = match std::env::var(ACTIVATION_ENV) {
-        Ok(value) => Some(value),
-        Err(std::env::VarError::NotPresent) => None,
-        Err(std::env::VarError::NotUnicode(_)) => {
-            return Err(format!("{ACTIVATION_ENV} is not valid UTF-8"))
-        }
-    };
-    plan(report, activation.as_deref())
+    let activation = setting(ACTIVATION_ENV)?;
+    let gateway = setting(GATEWAY_ENV)?;
+    plan(report, activation.as_deref(), gateway.as_deref())
 }
 
-fn plan(report: Option<PathBuf>, activation: Option<&str>) -> Result<Option<EngineCheck>, String> {
+fn setting(name: &str) -> Result<Option<String>, String> {
+    match std::env::var(name) {
+        Ok(value) => Ok(Some(value)),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(std::env::VarError::NotUnicode(_)) => Err(format!("{name} is not valid UTF-8")),
+    }
+}
+
+/// 只接受本机网关：自检不往别处发配对码。
+fn local_gateway(value: &str) -> bool {
+    value
+        .strip_prefix("http://127.0.0.1:")
+        .and_then(|rest| rest.split_once('#'))
+        .is_some_and(|(port, code)| port.parse::<u16>().is_ok() && !code.is_empty())
+}
+
+fn plan(
+    report: Option<PathBuf>,
+    activation: Option<&str>,
+    gateway: Option<&str>,
+) -> Result<Option<EngineCheck>, String> {
     let Some(report) = report else {
-        return match activation {
-            Some(_) => Err(format!("{ACTIVATION_ENV} is set but {REPORT_ENV} is not")),
+        return match activation
+            .map(|_| ACTIVATION_ENV)
+            .or(gateway.map(|_| GATEWAY_ENV))
+        {
+            Some(stray) => Err(format!("{stray} is set but {REPORT_ENV} is not")),
             None => Ok(None),
         };
     };
+    if gateway.is_some_and(|value| !local_gateway(value)) {
+        return Err(format!(
+            "{GATEWAY_ENV} must look like http://127.0.0.1:<port>#<pairing code>"
+        ));
+    }
     if report.as_os_str().is_empty() || !report.is_absolute() {
         return Err(format!("{REPORT_ENV} must be an absolute path"));
     }
@@ -121,6 +148,7 @@ fn plan(report: Option<PathBuf>, activation: Option<&str>) -> Result<Option<Engi
     Ok(Some(EngineCheck {
         report,
         activation: Activation::parse(activation)?,
+        gateway: gateway.map(str::to_owned),
         injected: AtomicBool::new(false),
         finished: AtomicBool::new(false),
         checkpoint: Mutex::new((0, None)),
@@ -133,7 +161,11 @@ impl EngineCheck {
         if self.injected.swap(true, Ordering::SeqCst) {
             return;
         }
-        if let Err(error) = webview.eval(PROBE_SCRIPT) {
+        let script = format!(
+            "window.__aiaoEngineCheckGateway = {};\n{PROBE_SCRIPT}",
+            json!(self.gateway)
+        );
+        if let Err(error) = webview.eval(script) {
             let report = json!({ "status": "failed", "error": format!("inject probe: {error}") });
             self.finish(webview.app_handle(), report, 1);
         }
@@ -423,25 +455,49 @@ mod tests {
 
     #[test]
     fn stays_off_without_a_report_path_and_rejects_a_stray_activation() {
-        assert!(plan(None, None).unwrap().is_none());
-        assert!(plan(None, Some("manual"))
+        assert!(plan(None, None, None).unwrap().is_none());
+        assert!(plan(None, Some("manual"), None)
             .err()
             .unwrap()
             .contains(REPORT_ENV));
     }
 
     #[test]
+    fn accepts_only_a_gateway_on_this_machine() {
+        let directory = tempfile::tempdir().unwrap();
+        let report = || Some(directory.path().join("report.json"));
+        let gateway = "http://127.0.0.1:52345#code";
+        assert!(plan(None, None, Some(gateway))
+            .err()
+            .unwrap()
+            .contains("GATEWAY"));
+        for other in [
+            "http://192.168.1.2:52345#code",
+            "http://127.0.0.1:52345",
+            "http://127.0.0.1:52345#",
+            "http://127.0.0.1:52345@evil.example:80#code",
+        ] {
+            assert!(!local_gateway(other), "{other}");
+            assert!(plan(report(), None, Some(other)).is_err(), "{other}");
+        }
+        let check = plan(report(), None, Some(gateway)).unwrap().unwrap();
+        assert_eq!(check.gateway.as_deref(), Some(gateway));
+    }
+
+    #[test]
     fn rejects_report_paths_that_cannot_be_written_safely() {
         let directory = tempfile::tempdir().unwrap();
         let relative = PathBuf::from("report.json");
-        assert!(plan(Some(relative), None).is_err());
+        assert!(plan(Some(relative), None, None).is_err());
         let missing = directory.path().join("missing/report.json");
-        assert!(plan(Some(missing), None).is_err());
+        assert!(plan(Some(missing), None, None).is_err());
         let existing = directory.path().join("report.json");
         std::fs::write(&existing, b"{}").unwrap();
-        assert!(plan(Some(existing), None).is_err());
+        assert!(plan(Some(existing), None, None).is_err());
         let fresh = directory.path().join("fresh.json");
-        let check = plan(Some(fresh.clone()), Some("manual")).unwrap().unwrap();
+        let check = plan(Some(fresh.clone()), Some("manual"), None)
+            .unwrap()
+            .unwrap();
         assert_eq!(check.report, fresh);
         assert_eq!(check.activation, Activation::Manual);
     }

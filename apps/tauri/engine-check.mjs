@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { once } from 'node:events';
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { arch, release, tmpdir, version } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 
 import { requireLaunchableExecutable } from './check-offline-kit.mjs';
+import { startCheckGateway } from './engine-check-gateway.mjs';
 import { assertNativeConsoleReady, bundleFingerprint } from './offline-acceptance.mjs';
 
 /** 与 src-tauri/src/engine_check.rs 的 REPORT_SCHEMA 一致。 */
@@ -22,6 +24,7 @@ export const PROBE_STATUSES = Object.freeze([
 export const ACTIVATIONS = Object.freeze(['native', 'manual', 'none']);
 const REPORT_ENV = 'AIAO_DESKTOP_ENGINE_CHECK_REPORT';
 const ACTIVATION_ENV = 'AIAO_DESKTOP_ENGINE_CHECK_ACTIVATION';
+const GATEWAY_ENV = 'AIAO_DESKTOP_ENGINE_CHECK_GATEWAY';
 const RUN_TIMEOUT_MS = 15 * 60 * 1000;
 
 /** ADESK-US-010 AC#8 要求逐项给出的探针清单。 */
@@ -93,9 +96,9 @@ export function defaultActivation(platform) {
 }
 
 /** macOS 用独立 HOME 隔离 WebKit 与应用数据；Windows 沿用当前用户环境，只加自检开关。 */
-export function engineCheckEnvironment(platform, { home, report, activation, inherited = {} }) {
+export function engineCheckEnvironment(platform, { home, report, activation, gateway, inherited = {} }) {
   assert.ok(ACTIVATIONS.includes(activation), `Unknown activation: ${activation}`);
-  const check = { [REPORT_ENV]: report, [ACTIVATION_ENV]: activation };
+  const check = { [REPORT_ENV]: report, [ACTIVATION_ENV]: activation, ...(gateway && { [GATEWAY_ENV]: gateway }) };
   if (platform === 'darwin')
     return { HOME: home, LANG: 'en_US.UTF-8', PATH: '/usr/bin:/bin:/usr/sbin:/sbin', ...check };
   if (platform === 'win32') {
@@ -160,7 +163,14 @@ function candidateOf(platform, path) {
   return { executable: path, bundle: { executableSha256: sha256(path) } };
 }
 
-function run({ candidate, output, activation }, platform = process.platform) {
+/** 网关在本进程里，等安装包退出时不能堵住事件循环。 */
+async function finished({ file, args }, options) {
+  const child = spawn(file, args, { ...options, stdio: 'inherit', timeout: RUN_TIMEOUT_MS });
+  const [status, signal] = await once(child, 'exit');
+  return { status, signal };
+}
+
+async function run({ candidate, output, activation }, platform = process.platform) {
   assert.ok(!existsSync(output), 'The evidence file already exists.');
   const { executable, bundle } = candidateOf(platform, candidate);
   // 与其他 macOS 交接工具一致：锁屏或已有 aiao-desktop 进程时不启动。
@@ -169,11 +179,18 @@ function run({ candidate, output, activation }, platform = process.platform) {
   const home = join(root, 'home');
   mkdirSync(home, { mode: 0o700 });
   const report = join(root, 'report.json');
-  const env = engineCheckEnvironment(platform, { home, report, activation, inherited: process.env });
+  // Windows 安装版的来源要本人在 Mica 里填，Mac 安装版不用（D-43）。
+  const gateway = await startCheckGateway(platform === 'win32' ? 'http://tauri.localhost' : undefined);
+  const env = engineCheckEnvironment(platform, {
+    home,
+    report,
+    activation,
+    gateway: gateway.address,
+    inherited: process.env
+  });
   const launch = launchCommand(platform, { executable, app: candidate, env, log: join(root, 'stderr.log') });
   const started = Date.now();
-  const result = spawnSync(launch.file, launch.args, { env, cwd: home, stdio: 'inherit', timeout: RUN_TIMEOUT_MS });
-  if (result.error) throw result.error;
+  const result = await finished(launch, { env, cwd: home }).finally(gateway.close);
   assert.ok(existsSync(report), `The candidate exited (${result.status ?? result.signal}) without a report.`);
   const parsed = JSON.parse(readFileSync(report, 'utf8'));
   const summary = verifyEngineReport(parsed);
@@ -226,7 +243,7 @@ function verify({ report, output }) {
 if (import.meta.main) {
   try {
     const options = parseArguments(process.argv.slice(2), process.platform);
-    console.log(JSON.stringify(options.command === 'verify' ? verify(options) : run(options), null, 2));
+    console.log(JSON.stringify(options.command === 'verify' ? verify(options) : await run(options), null, 2));
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

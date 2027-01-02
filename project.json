@@ -160,6 +160,21 @@
         "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-window.spec.mjs"
       }
     },
+    "gateway-window-webkit-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        {
+          "projects": ["aiao-desktop-web"],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "cwd": ".",
+        "command": "node --test --test-concurrency=1 scripts/gateway-browser/remote-window.spec.mjs",
+        "env": { "AIAO_ENGINE": "webkit" }
+      }
+    },
     "gateway-window-verify": {
       "executor": "nx:run-commands",
       "cache": false,

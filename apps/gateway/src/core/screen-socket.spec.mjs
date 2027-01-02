@@ -38,24 +38,28 @@ async function until(ready) {
   assert.ok(ready());
 }
 
-async function pair(gateway) {
+async function pair(gateway, from = origin) {
   const response = await fetch(gateway.url + '/pair', {
     method: 'POST',
-    headers: { origin, Authorization: `Bearer ${gateway.issue()}` }
+    headers: { origin: from, Authorization: `Bearer ${gateway.issue()}` }
   });
   return (await response.json()).token;
 }
 
-async function fixture(t, { enabled = true, control = false, config = { cwd: '.', env: {} } } = {}) {
+async function fixture(
+  t,
+  { enabled = true, control = false, config = { cwd: '.', env: {} }, from = origin, allowed = origin } = {}
+) {
   const host = fakeScreenHost();
   const share = createScreenShare(host);
-  const gateway = await startLoopback(origin, { ...config, screen: share });
+  const gateway = await startLoopback(allowed, { ...config, screen: share });
   let closing;
   const stop = () => (closing ??= gateway.close());
   t.after(stop);
   if (enabled) await share.enable({ apps: ['com.apple.TextEdit'], control });
-  const chat = await open(t, gateway, '/chat');
-  chat.send({ kind: 'auth', token: await pair(gateway) });
+  const token = await pair(gateway, from);
+  const chat = await open(t, gateway, '/chat', from);
+  chat.send({ kind: 'auth', token });
   const ready = await chat.read();
   let request = 0;
   const ask = async frame => {
@@ -67,7 +71,7 @@ async function fixture(t, { enabled = true, control = false, config = { cwd: '.'
   /** 换票据并接入画面通道，返回画面连接与替身采集。 */
   const view = async (window = 11, shapes = undefined) => {
     const { token } = await ask({ kind: 'screen_open', window });
-    const screen = await open(t, gateway, '/screen');
+    const screen = await open(t, gateway, '/screen', from);
     screen.send({ kind: 'auth_screen', token, shapes });
     assert.deepEqual(await screen.read(), { kind: 'screen_started', mode: control ? 'control' : 'view' });
     return { screen, token, capture: host.captures.at(-1) };
@@ -92,6 +96,18 @@ test('支持远程窗口的网关只声明能力；没开启时说明原因，�
   assert.equal(state.kind, 'screen_state');
   assert.equal(state.enabled, true);
   assert.equal(state.mode, 'view');
+});
+
+test('Mac 安装版能配对、换票据并收到画面，不用改「允许配对的桌面」（ADESK-US-231）', async t => {
+  for (const allowed of ['https://desktop.aiao.io', null]) {
+    const from = 'tauri://localhost';
+    const { gateway, share, view } = await fixture(t, { from, allowed });
+    const { screen, capture } = await view();
+    assert.deepEqual(share.viewer(), { origin: from, app: 'TextEdit' });
+    capture.frame(Buffer.from([7]));
+    assert.equal((await screen.read()).subarray(20)[0], 7);
+    await assert.rejects(open(t, gateway, '/screen', 'tauri://remote'));
+  }
 });
 
 test('没有采集端的网关不声明能力，也不接受画面连接', async t => {

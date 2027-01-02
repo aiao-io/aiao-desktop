@@ -1,8 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
-import { chromium, expect } from 'playwright/test';
+import { chromium, expect, webkit } from 'playwright/test';
 import { startDesktopServer } from '../../apps/e2e/src/desktop-server.mjs';
 import { createHelpers } from '../../apps/e2e/src/harness/helpers.mjs';
 import { startLoopback } from '../../apps/gateway/src/core/loopback.mjs';
@@ -60,12 +63,51 @@ const LABELS = {
 };
 
 /**
+ * 默认用 Chromium。`AIAO_ENGINE=webkit` 换成 Mac 安装版同类的引擎（ADESK-US-231）：
+ * 仿真像素密度和输入法要用 CDP，只有 Chromium 有，在 WebKit 上跳过这两步。
+ */
+const WEBKIT = process.env.AIAO_ENGINE === 'webkit';
+const launchChromium = () => chromium.launch({ args: ['--disable-gpu'] });
+
+async function openContext(t, options) {
+  if (!WEBKIT) {
+    const browser = await launchChromium();
+    t.after(() => browser.close());
+    return browser.newContext(options);
+  }
+  // WebKit 的临时会话没有 OPFS，桌面打不开本地库。
+  const profile = await mkdtemp(join(tmpdir(), 'aiao-webkit-'));
+  const context = await webkit.launchPersistentContext(profile, options);
+  t.after(async () => {
+    await context.close();
+    await rm(profile, { recursive: true, force: true });
+  });
+  return context;
+}
+
+/** 被控端的画面总是由系统编码器做的，与看它的浏览器无关；WebKit 自己编的帧格式不同，所以也交给 Chromium 编。 */
+let painter;
+after(async () => (await painter)?.context().browser().close());
+async function openPainter() {
+  const browser = await launchChromium();
+  const page = await browser.newPage();
+  await page.route('https://encode.test/', route =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' })
+  );
+  await page.goto('https://encode.test/');
+  return page;
+}
+const encoderPage = page => (WEBKIT ? (painter ??= openPainter()) : page);
+
+/**
  * 用浏览器自带的编码器做真实的 H.264 关键帧：左右两种颜色，尺寸补齐到偶数，多出的一列是红色，
  * 页面必须按窗口的实际尺寸把它裁掉。
  */
 const encodeKeyFrame = async (page, width, height, left, right) =>
   Buffer.from(
-    await page.evaluate(
+    await (
+      await encoderPage(page)
+    ).evaluate(
       async ({ width, height, left, right }) => {
         const even = value => value + (value % 2);
         const canvas = new OffscreenCanvas(even(width), even(height));
@@ -117,9 +159,11 @@ async function desktopFixture(
   let closing;
   const stop = () => (closing ??= gateway.close());
   t.after(stop);
-  const browser = await chromium.launch({ args: ['--disable-gpu'] });
-  t.after(() => browser.close());
-  const context = await browser.newContext({ locale, serviceWorkers: 'block', viewport: { width: 1320, height: 900 } });
+  const context = await openContext(t, {
+    locale,
+    serviceWorkers: 'block',
+    viewport: { width: 1320, height: 900 }
+  });
   const page = await context.newPage();
   const errors = [];
   const logs = [];
@@ -298,20 +342,22 @@ test('网关按钮在工具栏；没开启时说明到被控端开启，开启�
    * 移到两倍像素密度的显示器：窗口没变大小，画面仍是一个像素对一个像素。
    * 浏览器仿真只改密度读数、不派发变化事件，由这里补上；第二次变化说明换了密度后仍在听。
    */
-  const cdp = await page.context().newCDPSession(page);
-  const density = async deviceScaleFactor => {
-    await cdp.send('Emulation.setDeviceMetricsOverride', {
-      width: 1320,
-      height: 900,
-      deviceScaleFactor,
-      mobile: false
-    });
-    await page.evaluate(() => window.densityQuery.dispatchEvent(new Event('change')));
-  };
-  await density(2);
-  await expect.poll(shown).toEqual([240, 166.5]);
-  await density(1);
-  await expect.poll(shown).toEqual([480, 333]);
+  if (!WEBKIT) {
+    const cdp = await page.context().newCDPSession(page);
+    const density = async deviceScaleFactor => {
+      await cdp.send('Emulation.setDeviceMetricsOverride', {
+        width: 1320,
+        height: 900,
+        deviceScaleFactor,
+        mobile: false
+      });
+      await page.evaluate(() => window.densityQuery.dispatchEvent(new Event('change')));
+    };
+    await density(2);
+    await expect.poll(shown).toEqual([240, 166.5]);
+    await density(1);
+    await expect.poll(shown).toEqual([480, 333]);
+  }
 
   /* 只看：点击、拖动、滚动和按键都不产生任何发往被控端的消息；发了别的消息，画面连接会被断开。 */
   await picture.click();
@@ -859,21 +905,23 @@ test('输入法跟着远程的输入光标；菜单可以伸到窗口外面，�
   assert.equal(await keyboard.evaluate(field => getComputedStyle(field).opacity), '0');
 
   /* 组字时就地显示拼音，底色照着画面；上屏后整段送出，拼音不留下。 */
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Input.imeSetComposition', { text: 'nihao', selectionStart: 5, selectionEnd: 5 });
-  await expect(keyboard).toHaveValue('nihao');
-  assert.deepEqual(
-    await keyboard.evaluate(field => {
-      const style = getComputedStyle(field);
-      return [style.opacity, style.color, field.getBoundingClientRect().width > 20];
-    }),
-    ['1', 'rgb(17, 17, 17)', true]
-  );
-  capture.inputs.length = 0;
-  await cdp.send('Input.insertText', { text: '你好' });
-  await expect.poll(() => capture.inputs.map(({ text }) => text)).toEqual(['你好']);
-  await expect(keyboard).toHaveValue('');
-  assert.equal(await keyboard.evaluate(field => getComputedStyle(field).opacity), '0');
+  if (!WEBKIT) {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.imeSetComposition', { text: 'nihao', selectionStart: 5, selectionEnd: 5 });
+    await expect(keyboard).toHaveValue('nihao');
+    assert.deepEqual(
+      await keyboard.evaluate(field => {
+        const style = getComputedStyle(field);
+        return [style.opacity, style.color, field.getBoundingClientRect().width > 20];
+      }),
+      ['1', 'rgb(17, 17, 17)', true]
+    );
+    capture.inputs.length = 0;
+    await cdp.send('Input.insertText', { text: '你好' });
+    await expect.poll(() => capture.inputs.map(({ text }) => text)).toEqual(['你好']);
+    await expect(keyboard).toHaveValue('');
+    assert.equal(await keyboard.evaluate(field => getComputedStyle(field).opacity), '0');
+  }
 
   /* 右键菜单伸出窗口右边和下边：完整显示在最上层，窗口和画面都不动。 */
   const popup = page.locator('[data-remote-window-popup]');

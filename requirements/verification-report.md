@@ -9,6 +9,16 @@
 - **Cloudflare 的统计脚本**：Cloudflare 会往首页里加统计脚本，被内容安全策略拦下并报控制台错误。首页加了 `no-transform`，不再插入。
 - **没有验**：Firefox 和 Safari、真实手机；按页面上的步骤重新安装 Mica。
 
+## 2027-01-02 安装版连接 Mica
+
+在 `4cb4923` 之上未提交的工作区，Apple M1 Max，macOS 27.3.1，Node 26.13.1。
+
+- **结果**（[US-231](stories/application/ADESK-US-231-coherence-mode.md) 阶段 0）：打包的 Mac 安装版能和网关服务配对、换票据，并显示一帧远程画面。改之前被它自己的内容安全策略拦下。没有批准的网站仍被拒绝。
+- **WebKit**：远程窗口的跨应用用例 14 条在 WebKit 上通过，两步依赖 Chrome 调试接口的跳过；Chromium 上全部通过。
+- **没有验**：安装好的 Mica、真实的远程微信和输入法、两台 Mac 之间的延迟。没有发布。
+
+[台账](plans/ADESK-US-231-evidence.md)
+
 ## 2027-01-02 Mica 界面与交互整理
 
 在 `01a799f` 之上未提交的工作区，Intel Mac，macOS 15.7.9，Node 26.13.0。

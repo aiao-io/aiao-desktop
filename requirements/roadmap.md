@@ -65,6 +65,7 @@
 - [ADESK-US-015 打 tag 自动发布网页版](stories/platform/ADESK-US-015-tag-release.md)（2026-12-31 负责人要求）不占上面的顺序：已用 `v0.0.1` 到 `v0.0.5` 真实发布，还差在 GitHub 上实测几种拒绝的情况。
 - [ADESK-US-016 桌面之前的介绍页](stories/platform/ADESK-US-016-intro-site.md)（2027-01-02 负责人要求）不占上面的顺序：已上线 https://desktop-site.aiao.io ，差按页面上的步骤重新安装一遍 Mica。
 - 测试阶段的 Mica 用临时签名发布，不等第 7 项；第 7 项在正式产品 1.0 之前再议（2026-12-29 改定，[D-36](decisions.md#d-36远程窗口的范围与授权边界)）。
+- [ADESK-US-231 融合模式](stories/application/ADESK-US-231-coherence-mode.md)（2027-01-02 负责人要求）不占上面的顺序：阶段 0 让安装版连上 Mica，代码已完成，等真实的远程微信试用和第 5 项的延迟数据；延迟不超过 200 ms 才开始阶段 1。自建 P2P 只是[候选](future-requirements.md#候选方向)，不挡它。
 - 从外网连接 2027-01-02 已立项，由 [ADESK-US-230](stories/application/ADESK-US-230-mica-external-access.md) 承接，排在上一张表第 11 项，不在这个顺序里。
 
 ## 自动完成增量（2026-11-17）

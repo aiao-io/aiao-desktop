@@ -63,7 +63,7 @@ fn terminal_notice(status: &Value, english: bool) -> Option<(&'static str, Strin
     if terminal["active"] != true {
         return None;
     }
-    let origin = status["pairedOrigin"].as_str().unwrap_or_default();
+    let origin = desktop_name(status["pairedOrigin"].as_str().unwrap_or_default(), english);
     Some(match (terminal["scope"] == "mac", english) {
         (true, false) => (
             "终端正在使用",
@@ -84,6 +84,15 @@ fn terminal_notice(status: &Value, english: bool) -> Option<(&'static str, Strin
     })
 }
 
+/// 连着的是哪个桌面：网页版显示它的来源，Mac 安装版没有网址，显示名字。与界面的 `desktopName` 一致。
+fn desktop_name(origin: &str, english: bool) -> &str {
+    match (origin, english) {
+        ("tauri://localhost", false) => "Aiao Desktop 安装版",
+        ("tauri://localhost", true) => "Aiao Desktop app",
+        _ => origin,
+    }
+}
+
 /// 菜单栏提示：远程窗口开启期间一直显示，写明正在被谁查看；没有开启时不显示。
 fn screen_notice(status: &Value, english: bool) -> Option<(&'static str, String)> {
     let screen = status.get("screen")?;
@@ -92,7 +101,10 @@ fn screen_notice(status: &Value, english: bool) -> Option<(&'static str, String)
     }
     let control = screen["mode"] == "control";
     let viewer = &screen["viewer"];
-    let watched = viewer["origin"].as_str().zip(viewer["app"].as_str());
+    let origin = viewer["origin"]
+        .as_str()
+        .map(|origin| desktop_name(origin, english));
+    let watched = origin.zip(viewer["app"].as_str());
     Some(match (watched, control, english) {
         (Some((origin, app)), true, false) => (
             "正在被操作",
@@ -623,6 +635,28 @@ mod tests {
             ),
         ] {
             assert_eq!(screen_notice(status, english), Some((title, detail.into())));
+        }
+    }
+
+    #[test]
+    fn menu_bar_names_the_installed_desktop_instead_of_its_origin() {
+        let status = json!({
+            "pairedOrigin": "tauri://localhost",
+            "screen": {"enabled": true, "mode": "view", "viewer": {"origin": "tauri://localhost", "app": "TextEdit"}},
+            "terminal": {"enabled": true, "scope": "mac", "active": true}
+        });
+        for (english, name) in [(false, "Aiao Desktop 安装版"), (true, "Aiao Desktop app")] {
+            for (_, detail) in [
+                screen_notice(&status, english),
+                terminal_notice(&status, english),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                assert!(detail.starts_with(&format!("{name} ")), "{detail}");
+            }
+            assert!(screen_notice(&status, english).is_some());
+            assert!(terminal_notice(&status, english).is_some());
         }
     }
 

@@ -250,6 +250,7 @@ pnpm nx run aiao-desktop:gateway-mac-terminal-verify         # 正式桌面 + �
 
 ```bash
 pnpm nx run aiao-desktop:gateway-window-browser-test  # 正式桌面构建 + 替身采集端，gateway-browser-test 已包含
+pnpm nx run aiao-desktop:gateway-window-webkit-test   # 同一份用例换成 WebKit（Mac 安装版同类的引擎），不进 CI
 pnpm nx run aiao-desktop:gateway-window-verify        # 真机验收：真实采集、测试窗口与本机 Chrome，不进 CI
 pnpm nx run aiao-desktop:gateway-window-control-verify # 真机验收：真实鼠标、键盘、菜单与断开，不进 CI
 pnpm nx run aiao-desktop:gateway-window-faults-verify # 真机验收：编码器丢帧或出错、反复翻页再停下，不进 CI
