@@ -8,6 +8,33 @@
 - **命令**：`aiao-desktop-gateway:browser-test` 的全部用例（按用例分开同时跑）、`text.spec.mjs`、`aiao-desktop-gateway:lint`。
 - **没有验**：安装好的 Mica 和真实 VoiceOver。没有打包。
 
+## 2027-01-02 网页版发布 `v0.0.5`
+
+推送 tag `v0.0.5`（`a4c81d4`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后北京时间 15:39 上线。数据版本不变。部署 `9b60c8cb-290d-4abe-9829-ab1f13bfa3f0`，完整产物摘要 `7214d6ed…`，入口摘要 `d7786899…`。回滚点 `fabc6009`（`123093e`）。
+
+- **用户能看到的变化**：顶栏「网关」里下载的 Mica 换成 0.9.0，可以在桌面里使用那台 Mac 自己的终端（[US-229](stories/application/ADESK-US-229-mica-terminal.md)）。另外把 `@aiao/*` 升级到 0.1.0-rc.1。
+- **线上对账**：部署地址 675 个文件一致，两个生产域名的入口和 PWA 文件一致，没有下载超时。两个域名给的下载地址都是 0.9.0。
+- **线上验收**：[巡检](https://github.com/aiao-io/aiao-desktop/actions/runs/53267468273)在 GitHub 的 Linux runner 上运行，命中的正是这一版。双域名数据隔离通过；`desktop.aiao.io` 里的 Aiao Code 通过，没有控制台错误。
+- **本地数据升级**：发布前在 Chromium 里用 `v0.0.4` 存好数据，再换成升级依赖的构建（`ca7225e`，不是上线的这份产物）：没有少数据，能继续使用，退回 `v0.0.4` 也读得到。
+- **没有验**：Firefox 和 Safari、两个版本同时打开、很大的数据、安装版的本地数据升级；在线上桌面里连真实的 Mica，冷启动耗时，线上 PWA 断网重开，`aiao-desktop.pages.dev` 里的 Aiao Code。
+
+[证据](evidence/2027-01-02/web-release-a4c81d4.json)
+
+## 2027-01-02 Mica 0.9.0 发布
+
+从 `df7a0b3` 打包，`native-publish` 已把两个安装包和 [SHA256SUMS](https://pub-f153483b54324e1690d86beab82831e2.r2.dev/v0.9.0/SHA256SUMS) 发布到 `aiao-gateway-downloads/v0.9.0/`，从公开地址回读一致，保留 0.8.0。网页桌面 `v0.0.4` 先于它发布，认识新的远程终端。只有 ad-hoc 签名，未经 Apple 公证。负责人决定先发布再试用。
+
+| macOS 安装包 |  字节数 | SHA-256                                                            |
+| ------------ | ------: | ------------------------------------------------------------------ |
+| Apple 芯片   | 9776846 | `a26ddc67e6f64e29eb9269c676e6ba5fb37e339f6bd5c26fedbd46ce4ded73c0` |
+| Intel        | 8429184 | `2baa60044778ad36c9b44049156e9fd06591f20e8f6dfac2597353406e343067` |
+
+- **用户能看到的变化**：可以在桌面里使用这台 Mac 自己的终端，由本人选范围，默认关闭（[US-229](stories/application/ADESK-US-229-mica-terminal.md)）；共享文件夹的安全检查更严，里层文件夹按它自己的权限（[US-223](stories/application/ADESK-US-223-remote-folder-sharing-and-sync.md)）；更新 Mica 后能重新拿到屏幕录制授权（[US-220](stories/application/ADESK-US-220-remote-window.md)）。
+- **通过**：`native-test`。Apple 芯片的 Mac 上 `MICA_CHECK_DOWNLOADS=1` 的 `native-smoke` 从空缓存实测各下载源。用线上的 0.8.0 建好设置再换成 0.9.0，配对码、语言、共享的文件夹和权限不变，退回 0.8.0 也能打开。用包里的程序打开受限的终端，该能用的和该拦住的都对。
+- **没有验**：Intel 包没有运行，只静态核对了签名、架构和包内文件。安装好的 Mica 的界面、更新后重新授权、两台 Mac 之间、真实的外接磁盘和网络磁盘，等负责人试用。
+
+[证据](evidence/2027-01-02/mica-0.9.0.json)
+
 ## 2027-01-02 网页版发布 `v0.0.4`
 
 推送 tag `v0.0.4`（`123093e`），由 [release.yml](../.github/workflows/release.yml) 在 GitHub 上发布，批准后北京时间 00:15 上线。数据版本不变。部署 `fabc6009-ba62-4d14-88d6-8da2c9fcb458`，完整产物摘要 `6395e2e7…`，入口摘要 `d0c781c8…`。回滚点 `6bd22ee1`（`15d7228`）。
