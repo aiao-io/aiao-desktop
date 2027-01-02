@@ -4,6 +4,7 @@ import { isAbsolute, join } from 'node:path';
 import { randomFixedCode, strongFixedCode } from './core/pairing.mjs';
 import type { ScreenApp } from './core/screen-share.mjs';
 import type { ShellScope } from './core/shell-share.mjs';
+import { readExternal, type External } from './external.mjs';
 import { folderName, MAX_FOLDERS, type SharedFolder } from './folders.mjs';
 import type { Lan } from './lan.mjs';
 
@@ -16,6 +17,8 @@ export interface Settings {
   port: number;
   /** 局域网服务（ADESK-US-210）：地址、证书和私钥的位置。关掉以后还记着，不用重填。 */
   lan: Lan;
+  /** 外网访问（ADESK-US-230）：开没开，以及本人填的地址。关掉以后还记着。 */
+  external: External;
   projectsRoot: string;
   /** 上次选的 Claude 编码认证方式；`off` 是没有启用编码。 */
   auth: 'off' | 'api' | 'local';
@@ -92,6 +95,7 @@ export function parseSettings(value: unknown): Settings {
     origin: text(origin, 2048) ? origin : 'https://desktop.aiao.io',
     port: port(stored.port, 4414),
     lan: readLan(stored.lan),
+    external: readExternal(stored.external),
     projectsRoot: path(projectsRoot),
     auth: auth === 'api' || auth === 'local' ? auth : 'off',
     baseUrl: text(baseUrl, 2048) ? baseUrl : '',

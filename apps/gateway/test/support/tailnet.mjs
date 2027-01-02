@@ -1,0 +1,83 @@
+import { once } from 'node:events';
+import { chmod, writeFile } from 'node:fs/promises';
+import { request } from 'node:http';
+import { createServer } from 'node:https';
+import { join } from 'node:path';
+import { loopbackCertificate } from './loopback-certificate.mjs';
+
+export const MAC = 'mac.example.ts.net';
+
+/**
+ * Tailscale 的替身：像 Serve 那样用正式域名收 HTTPS，原样转发主机名，自己加上 `X-Forwarded-*`；命令行只会报告状态。
+ * 每次请求都先看 `state`，测试改它来制造故障。
+ */
+export async function tailnet(t, directory) {
+  const { tls, server: pem } = await loopbackCertificate(t, `DNS:${MAC}`);
+  const state = { port: 0, headers: {}, reply: undefined, upgrade: true };
+  const upstream = req => ({
+    host: '127.0.0.1',
+    port: state.port,
+    method: req.method,
+    path: req.url,
+    agent: false,
+    headers: {
+      ...req.headers,
+      'x-forwarded-for': '100.64.0.2',
+      'x-forwarded-host': req.headers.host,
+      'x-forwarded-proto': 'https',
+      ...state.headers
+    }
+  });
+  const server = createServer(pem, (req, res) => {
+    if (state.reply) return void state.reply(req, res);
+    const sent = request(upstream(req), answer => {
+      res.writeHead(answer.statusCode, answer.headers);
+      answer.pipe(res);
+    });
+    sent.on('error', () => res.writeHead(502).end());
+    req.pipe(sent);
+  });
+  server.on('upgrade', (req, socket) => {
+    socket.on('error', () => undefined);
+    if (!state.upgrade) return void socket.end('HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n');
+    const sent = request(upstream(req));
+    sent.on('upgrade', (answer, inner) => {
+      const head = Object.entries(answer.headers).map(([name, value]) => `${name}: ${value}\r\n`);
+      socket.write(`HTTP/1.1 101 Switching Protocols\r\n${head.join('')}\r\n`);
+      inner.on('error', () => socket.destroy());
+      inner.pipe(socket).pipe(inner);
+      socket.on('close', () => inner.destroy());
+    });
+    sent.on('response', answer => socket.end(`HTTP/1.1 ${answer.statusCode} Refused\r\nContent-Length: 0\r\n\r\n`));
+    sent.on('error', () => socket.destroy());
+    sent.end();
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => server.close());
+  const { port } = server.address();
+
+  const cli = join(directory, 'tailscale');
+  const [status, serve] = ['status', 'serve'].map(name => join(directory, `tailscale-${name}.json`));
+  await writeFile(
+    cli,
+    `#!/bin/sh\ncase "$1" in status) exec /bin/cat '${status}';; *) exec /bin/cat '${serve}';; esac\n`
+  );
+  await chmod(cli, 0o755);
+  const report = (file, value) => writeFile(file, JSON.stringify(value));
+  await report(status, { BackendState: 'Running', Self: { DNSName: `${MAC}.` } });
+  await report(serve, {});
+  return {
+    state,
+    address: `https://${MAC}:${port}`,
+    ca: pem.cert,
+    setStatus: value => report(status, value),
+    setServe: value => report(serve, value),
+    /** 让服务进程认得这些名字、信任这份证书，并用替身命令。 */
+    env: {
+      NODE_EXTRA_CA_CERTS: tls.cert,
+      NODE_OPTIONS: `--import=${new URL('./tailnet-names.mjs', import.meta.url)}`,
+      MICA_TAILSCALE_PATH: cli
+    }
+  };
+}

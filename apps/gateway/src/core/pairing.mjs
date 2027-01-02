@@ -44,6 +44,10 @@ function webOrigin(value) {
   return !!url && (url.protocol === 'http:' || url.protocol === 'https:') && url.origin === value;
 }
 
+/** 一分钟里最多分开记这么多个访问者；再多就先忘掉最早的，不让外面的人占满内存。 */
+const MAX_COUNTED = 1024;
+const LOCAL = { external: false };
+
 const REASONS = ['replaced', 'revoked', 'expired'];
 
 /** 租约为什么结束，只有这三种：另一次配对顶替、操作者撤销或换码、到期。 */
@@ -93,20 +97,32 @@ export function createPairing(origin, now = Date.now, fixedCode) {
 
   const allows = source => (origin === null ? webOrigin(source) : source === origin);
   const pairedOrigin = () => (session && now() < session.expires ? session.source : null);
-  const accepts = (source, token) => source === session?.source && matches(session, token, now());
+  /** 本机和外网的会话不通用：关闭外网访问时，才知道该断开哪一个。 */
+  const accepts = (source, token, external = false) =>
+    source === session?.source && external === session.external && matches(session, token, now());
 
-  /** 每个来源各算各的次数：不限来源时，别的网页乱试不能占掉真正桌面的次数。 */
-  function throttled(source, time) {
+  /**
+   * 每个来源各算各的次数：不限来源时，别的网页乱试不能占掉真正桌面的次数。
+   * 外网的来源可以随便写，所以按访问者算，也不占本机的次数。
+   */
+  const counted = (source, { external, visitor }) => (external ? `external ${visitor}` : `local ${source}`);
+  function throttled(key, time) {
     if (time >= windowEnd) {
       windowEnd = time + 60_000;
       attempts = new Map();
     }
-    return (attempts.get(source) ?? 0) >= 8;
+    return (attempts.get(key) ?? 0) >= 8;
+  }
+  function missed(key) {
+    if (!attempts.has(key) && attempts.size >= MAX_COUNTED) attempts.delete(attempts.keys().next().value);
+    attempts.set(key, (attempts.get(key) ?? 0) + 1);
   }
 
   return {
     allows,
     pairedOrigin,
+    /** 现在的桌面是不是从外网连着。 */
+    pairedExternally: () => pairedOrigin() !== null && session.external,
     accepts,
     /** 现在的码能不能重复使用；桌面据此决定要不要记住它。 */
     reusable: () => fixed !== null,
@@ -133,36 +149,41 @@ export function createPairing(origin, now = Date.now, fixedCode) {
       end('revoked');
       return this.issue();
     },
-    exchange(source, candidate) {
+    exchange(source, candidate, from = LOCAL) {
       if (!allows(source) || !pending) return null;
       const time = now();
-      if (fixed && throttled(source, time)) return null;
+      const key = counted(source, from);
+      if (fixed && throttled(key, time)) return null;
       if (!matches(pending, candidate, time)) {
-        if (fixed) attempts.set(source, (attempts.get(source) ?? 0) + 1);
+        if (fixed) missed(key);
         return null;
       }
       if (!fixed) pending = null;
       const token = credential(time, SESSION_MS);
       end('replaced');
-      session = { ...token.record, source, lifetime: new AbortController() };
+      session = { ...token.record, source, external: from.external, lifetime: new AbortController() };
       watch(session);
       return token.value;
     },
     /** 桌面探测会话：固定码配对的顺带续一小时，桌面开着就不会到期。 */
-    renew(source, token) {
-      if (!accepts(source, token)) return false;
+    renew(source, token, external) {
+      if (!accepts(source, token, external)) return false;
       if (fixed) session.expires = now() + SESSION_MS;
       return true;
     },
     /** 电脑睡眠时计时器会停；每次交出租约都按现在的时刻重新计时。 */
-    lease(source, token) {
-      if (!accepts(source, token)) return null;
+    lease(source, token, external) {
+      if (!accepts(source, token, external)) return null;
       watch(session);
       return session.lifetime.signal;
     },
     revoke() {
       pending = null;
       end('revoked');
+    },
+    /** 关闭或更换外网地址：只断开从外网连着的桌面，配对码照旧。 */
+    endExternal() {
+      if (session?.external) end('revoked');
     }
   };
 }

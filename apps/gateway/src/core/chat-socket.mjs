@@ -227,7 +227,7 @@ function connect(socket, source, authorize, config, writer, terminal) {
       channel.command(frame);
       return;
     }
-    lease = frame.kind === 'auth' && authorize(source, frame.token);
+    lease = frame.kind === 'auth' && authorize(frame.token);
     if (!lease) return stop();
     if (writer.socket) {
       socket.send(JSON.stringify({ kind: 'error', reason: 'writer_busy' }));
@@ -281,7 +281,7 @@ export function attachChat(server, allowed, authorize, config) {
       return;
     }
     sockets.handleUpgrade(req, socket, head, client => {
-      const closed = connect(client, req.headers.origin, authorize, config, writer, shell);
+      const closed = connect(client, req.headers.origin, token => authorize(req, token), config, writer, shell);
       clients.add(closed);
       void closed.finally(() => clients.delete(closed));
     });

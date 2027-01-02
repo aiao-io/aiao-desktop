@@ -7,6 +7,12 @@ export interface Gateway {
   url: string;
   transcriptDirectory?: string;
   pairedOrigin(): string | null;
+  /** 现在的桌面是不是从外网连着。 */
+  pairedExternally(): boolean;
+  /** 多接受一个 `https://` 外网地址，或用 `null` 关闭。 */
+  setExternal(address: string | null): void;
+  /** 登记一次检查：从外网地址取 `path`，回来的 `answer` 要对得上。 */
+  probe(): { path: string; answer: string };
   pairingStatus(): { paired: boolean; expiresAt: number | null };
   issue(): string;
   replaceCode(code: string): string;
