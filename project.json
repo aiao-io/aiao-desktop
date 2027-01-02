@@ -1,6 +1,12 @@
 {
   "$schema": "./node_modules/nx/schemas/project-schema.json",
-  "implicitDependencies": ["aiao-desktop-web", "aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway"],
+  "implicitDependencies": [
+    "aiao-desktop-web",
+    "aiao-desktop-e2e",
+    "aiao-desktop-tauri",
+    "aiao-desktop-gateway",
+    "aiao-desktop-site"
+  ],
   "name": "aiao-desktop",
   "projectType": "application",
   "sourceRoot": ".",
@@ -215,7 +221,7 @@
         "deploy-test",
         "runtime-test",
         {
-          "projects": ["aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway"],
+          "projects": ["aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway", "aiao-desktop-site"],
           "target": "test"
         }
       ]
@@ -233,11 +239,21 @@
         "runtime-test",
         "audit-secrets",
         {
-          "projects": ["aiao-desktop-web", "aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway"],
+          "projects": [
+            "aiao-desktop-web",
+            "aiao-desktop-e2e",
+            "aiao-desktop-tauri",
+            "aiao-desktop-gateway",
+            "aiao-desktop-site"
+          ],
           "target": "lint"
         },
         {
-          "projects": ["aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway"],
+          "projects": ["aiao-desktop-site"],
+          "target": "browser-test"
+        },
+        {
+          "projects": ["aiao-desktop-e2e", "aiao-desktop-tauri", "aiao-desktop-gateway", "aiao-desktop-site"],
           "target": "test"
         },
         {

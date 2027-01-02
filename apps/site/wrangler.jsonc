@@ -1,0 +1,15 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  // 介绍页单独部署成一个 Worker，与桌面的 Pages 项目 aiao-desktop 互不影响（D-42）。
+  "name": "aiao-desktop-site",
+  "compatibility_date": "2026-12-30",
+  // 自定义域名按整组同步：这里删掉一个，下次部署就会把线上那个连同 DNS 记录一起删掉。
+  // 不能填 desktop.aiao.io：那是桌面的地址，用户的文件按这个地址保存在浏览器里。
+  "routes": [{ "pattern": "desktop-site.aiao.io", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  }
+}

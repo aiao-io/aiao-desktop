@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta content="width=device-width, initial-scale=1" name="viewport" />
+    <meta content="#cddfed" name="theme-color" />
+    <title>Aiao Desktop — 打开浏览器，就能用的桌面</title>
+    <meta
+      content="Aiao Desktop 是运行在网页里的 macOS 风格桌面。访达、终端和代码编辑器都在里面，还能使用你 Mac 里的文件夹和应用。不用注册，文件留在你的浏览器里。"
+      name="description"
+    />
+    <meta content="Aiao Desktop — 打开浏览器，就能用的桌面" property="og:title" />
+    <meta content="运行在网页里的 macOS 风格桌面。不用注册，文件留在你的浏览器里。" property="og:description" />
+    <meta content="website" property="og:type" />
+    <meta content="https://desktop-site.aiao.io/" property="og:url" />
+    <meta content="https://desktop-site.aiao.io/images/hero.webp" property="og:image" />
+    <link href="https://desktop-site.aiao.io/" rel="canonical" />
+    <link href="/icon.svg" rel="icon" type="image/svg+xml" />
+    <link href="/style.css" rel="stylesheet" />
+  </head>
+  <body>
+    <a class="skip" href="#main">跳到正文</a>
+    <div class="hero" id="top">
+      <header class="wrap">
+        <a class="brand" href="#top">
+          <img alt="" height="36" src="/icon.svg" width="36" />
+          Aiao Desktop
+        </a>
+        <nav aria-label="页内导航">
+          <a href="#start">第一次打开</a>
+          <a href="#tour">能做什么</a>
+          <a href="#mac">连接 Mac</a>
+          <a href="#data">文件在哪里</a>
+          <a href="#faq">常见问题</a>
+        </nav>
+        <a class="button small" href="https://desktop.aiao.io/">进入桌面</a>
+      </header>
+      <div class="intro wrap">
+        <div>
+          <h1>
+            打开浏览器，
+            <br />
+            就能用的桌面
+          </h1>
+          <p class="lead">
+            Aiao Desktop 是运行在网页里的 macOS 风格桌面。访达、终端和代码编辑器都在里面，还能使用你 Mac
+            里的文件夹和应用。
+          </p>
+          <div class="actions">
+            <a class="button" href="https://desktop.aiao.io/">进入桌面</a>
+            <a class="text-link" href="#start">先看怎么用</a>
+          </div>
+          <p class="note">请用电脑上的 Chrome 打开。不用注册，也没有密码。</p>
+        </div>
+        <div class="browser">
+          <p aria-hidden="true">desktop.aiao.io</p>
+          <img
+            alt="网页里的桌面：访达窗口打开着「文稿」文件夹，前面的终端正在运行 Node 和 Python，底部是程序坞"
+            height="1200"
+            src="/images/hero.webp"
+            width="1920"
+          />
+        </div>
+      </div>
+    </div>
+
+    <main id="main">
+      <section class="start" id="start" aria-labelledby="start-title">
+        <div class="wrap">
+          <h2 id="start-title">第一次打开，三步就能用</h2>
+          <ol class="steps">
+            <li>
+              <h3>用电脑上的 Chrome</h3>
+              <p>我们只在桌面版 Chrome 上完整测试过。Safari 和 Firefox 可能有功能用不了，手机屏幕也太小。</p>
+            </li>
+            <li>
+              <h3>点一下就能登录</h3>
+              <p>登录画面虽然写着「输入密码」，其实没有密码。点一下画面，或按回车，就进去了。</p>
+            </li>
+            <li>
+              <h3>从屏幕底部打开应用</h3>
+              <p>底部是程序坞，第二个图标「启动台」里有全部应用。右上角的放大镜可以搜索应用和文件。</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section wrap" id="tour" aria-labelledby="tour-title">
+        <h2 id="tour-title">进去以后可以做什么</h2>
+        <fieldset class="tour">
+          <legend class="sr">选择要看的功能</legend>
+          <input class="sr" id="tour-files" checked name="tour" type="radio" />
+          <input class="sr" id="tour-terminal" name="tour" type="radio" />
+          <input class="sr" id="tour-code" name="tour" type="radio" />
+          <input class="sr" id="tour-apps" name="tour" type="radio" />
+          <div class="tour-list">
+            <label for="tour-files">
+              <b>整理文件</b>
+              <span>把电脑里的文件拖进桌面或访达，就会复制一份进来。移动、改名、分栏查看和废纸篓都和 Mac 上一样。</span>
+            </label>
+            <label for="tour-terminal">
+              <b>运行代码</b>
+              <span>终端里有 Node、npm、Bun、Python 和 Git，不用安装。第一次用到时会下载，要等一会儿。</span>
+            </label>
+            <label for="tour-code">
+              <b>写项目</b>
+              <span>
+                在终端进入项目文件夹，输入
+                <code>code .</code>
+                ，就会用 Aiao Code 打开。保存会直接写回原文件。
+              </span>
+            </label>
+            <label for="tour-apps">
+              <b>使用其他应用</b>
+              <span>备忘录、日历、提醒事项、无边记和地图等都在启动台里，还有一款 3D 游戏。</span>
+            </label>
+          </div>
+          <div class="screens">
+            <img
+              class="files"
+              alt="访达窗口，左侧是个人收藏和位置，右侧是桌面文件夹里的文件"
+              height="1000"
+              loading="lazy"
+              src="/images/files.webp"
+              width="1600"
+            />
+            <img
+              class="terminal"
+              alt="终端窗口，新建 index.js 后用 Node 运行，又用 Python 算出 5050"
+              height="1000"
+              loading="lazy"
+              src="/images/terminal.webp"
+              width="1600"
+            />
+            <img
+              class="code"
+              alt="Aiao Code 窗口，打开了 hello 文件夹，正在编辑 index.js"
+              height="1000"
+              loading="lazy"
+              src="/images/code.webp"
+              width="1600"
+            />
+            <img
+              class="apps"
+              alt="启动台，排列着访达、备忘录、终端、Aiao Code 等应用图标"
+              height="1000"
+              loading="lazy"
+              src="/images/apps.webp"
+              width="1600"
+            />
+          </div>
+        </fieldset>
+      </section>
+
+      <section class="mist" id="mac" aria-labelledby="mac-title">
+        <div class="section wrap split">
+          <div class="split-head">
+            <h2 id="mac-title">使用你 Mac 里的文件夹和应用</h2>
+            <p>
+              在 Mac 上装一个叫 Mica 的小程序，选好要开放的内容，就能在网页桌面里使用。没有选的，桌面看不到。不连接 Mac
+              也能用桌面的其他功能。
+            </p>
+            <img
+              class="panel"
+              alt="桌面右上角的「网关」菜单，里面有下载 Mica 的两个按钮：Apple 芯片和 Intel"
+              height="560"
+              loading="lazy"
+              src="/images/gateway.webp"
+              width="1120"
+            />
+          </div>
+          <div>
+            <ol class="steps stacked">
+              <li>
+                <h3>下载 Mica</h3>
+                <p>在桌面右上角点「网关」，按这台 Mac 的芯片选一个下载。需要 macOS 13.5 或更高版本。</p>
+              </li>
+              <li>
+                <h3>打开 Mica</h3>
+                <p>
+                  把它拖进「应用程序」再打开。Mica 还是测试版，没有经过 Apple 公证。系统拦下时，到 Mac 的「系统设置 →
+                  隐私与安全性」点「仍要打开」。
+                </p>
+              </li>
+              <li>
+                <h3>选择要开放的内容</h3>
+                <p>在 Mica 里添加文件夹和应用，需要时再开启远程终端。新添加的文件夹是只读的，可以改成可读写。</p>
+              </li>
+              <li>
+                <h3>登记这台 Mac，再配对</h3>
+                <p>
+                  在网页桌面的「系统设置 → 远程目标」点「添加目标」，填 Mica
+                  显示的连接地址，勾选要用的功能。然后点「网关」，输入 Mica 里的配对码。
+                </p>
+              </li>
+            </ol>
+            <p class="where">连上以后，文件夹在访达的「网络」里，应用在「远程窗口」里，终端从「远程 Shell…」打开。</p>
+            <p class="where">
+              默认只能在装了 Mica 的这台 Mac
+              上连接。从同一网络的另一台电脑连接，要先准备证书，我们也还没有在两台电脑之间测试过。做法见
+              <a href="https://github.com/aiao-io/aiao-desktop/blob/main/apps/gateway/README.md#如何从另一台电脑连接">
+                Mica 说明书
+              </a>
+              。
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section wrap split" id="data" aria-labelledby="data-title">
+        <div class="split-head">
+          <h2 id="data-title">文件都留在你的浏览器里</h2>
+          <p>桌面没有账号，也不会把你的文件传到我们的服务器。保管它们的是你正在用的这个浏览器，所以有几件事要知道。</p>
+        </div>
+        <dl class="facts">
+          <div>
+            <dt>换浏览器或换电脑，要先备份</dt>
+            <dd>
+              文件不会自动同步。在「磁盘工具」里导出备份，再到新的浏览器里打开桌面，用磁盘工具导入。清除浏览器的网站数据，也会删掉桌面里的文件。
+            </dd>
+          </div>
+          <div>
+            <dt>「退出登录」会清空桌面</dt>
+            <dd>
+              它会删除全部文件、设置和应用记录，没有导出过备份就找不回来。只是暂时离开的话，直接关掉标签页，下次打开还在。
+            </dd>
+          </div>
+          <div>
+            <dt>有些应用要联网</dt>
+            <dd>
+              地图、天气等会访问外部网站。在桌面顶部打开「帮助 → 桌面帮助 →
+              外部内容」，可以看到访问了哪些网站、发送了什么。
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="section wrap split faq" id="faq" aria-labelledby="faq-title">
+        <div class="split-head">
+          <h2 id="faq-title">常见问题</h2>
+        </div>
+        <div>
+          <details>
+            <summary>有的快捷键为什么没反应？</summary>
+            <p>⌘W、⌘N、⌘Q 这类快捷键会被浏览器先用掉。关窗口请点左上角的红色按钮，新建和退出在屏幕顶部的菜单里。</p>
+          </details>
+          <details>
+            <summary>能像普通应用一样单独打开吗？</summary>
+            <p>
+              可以。进入桌面后，点 Chrome
+              地址栏右侧的安装按钮，它就有自己的窗口和图标。装好后等它在后台下载完，断网时也能打开桌面和本地文件。
+            </p>
+          </details>
+          <details>
+            <summary>邮件和信息能发给别人吗？</summary>
+            <p>不能。邮件只保存草稿，信息只留在本机，FaceTime 是模拟通话，股市里是演示数据。</p>
+          </details>
+          <details>
+            <summary>终端里能装 npm 和 pip 的包吗？</summary>
+            <p>可以，用 npm install 和 pip install。需要编译原生扩展的包多半用不了，其他的包也不保证都能装上。</p>
+          </details>
+          <details>
+            <summary>文件弄乱了，怎么恢复原样？</summary>
+            <p>
+              打开「磁盘工具」，选「抹掉」，文件会换回最初的样子，备忘录等应用里的内容和设置会保留。抹掉之前先导出备份。
+            </p>
+          </details>
+          <details>
+            <summary>界面能换成英文吗？</summary>
+            <p>可以，在「系统设置 → 语言与地区」里切换，马上生效。默认跟随浏览器的语言。</p>
+          </details>
+        </div>
+      </section>
+    </main>
+
+    <div class="closing">
+      <div class="wrap">
+        <h2>进去看看吧</h2>
+        <a class="button" href="https://desktop.aiao.io/">进入桌面</a>
+      </div>
+    </div>
+    <footer>
+      <div class="wrap">
+        <p>© 2026 上海艾奥网络科技有限公司</p>
+        <p>Aiao Desktop 与 Apple 公司无关。Mac、macOS 是 Apple 公司的商标。</p>
+        <p class="links">
+          <a href="https://github.com/aiao-io/aiao-desktop">源代码</a>
+          <a href="https://aiao.io/">aiao.io</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

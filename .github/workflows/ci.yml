@@ -5,7 +5,7 @@ name: CI
 # 覆盖面（ubuntu runner 上能自动化的都在这里跑）：
 #   main          格式、需求门禁、lint / typecheck / test / build、正式网页的密钥审计、PWA 图标与 desktop.svg 一致
 #   e2e           桌面冒烟（默认检查组）、带编码的构建上的 e2e-coding、fixtures 组、初始工作区校验、
-#                 双来源数据隔离（verify-domains --local）
+#                 双来源数据隔离（verify-domains --local）、介绍页的浏览器检查
 #   gateway       scripts/gateway-browser 下的浏览器用例、带编码的构建上的 cladue 用例与 overlay 检查、Docker 隔离终端实测、
 #                 网关安装包冒烟与 npm pack
 #   aiao-code     需要 aiao-vscode 正式构建的：e2e-aiao-code-files、overlay-host 用例、verify-aiao-code 本地模式
@@ -31,12 +31,13 @@ name: CI
 #     verify-offline-evidence（核对的是实机安装、迁移与断网验收留下的工作区和回执）。
 #   要凭据：
 #     aiao-desktop:deploy / preflight-production / verify-upload / inspect-live（Cloudflare Pages 账号；deploy 由 release.yml 跑）、
+#     aiao-desktop-site:deploy（Cloudflare Workers 账号）、
 #     aiao-desktop-tauri:tauri-package / release-manifest / verify-live-release（发行签名证书与已签名的安装包）。
 #   按产品决策不作门禁：
 #     aiao-desktop-e2e:e2e-firefox / e2e-webkit：D-19（requirements/decisions.md）决定只验收桌面 Chrome，
 #     这两个是可选诊断，已知限制登记在 apps/e2e/src/baseline/limitations-*.json；runner 只装 chromium。
 #   不是检查，或已被别的目标覆盖：
-#     dev / dev-dashboard / dev-ports、aiao-desktop-web:serve / serve-static（开发与预览服务器）；
+#     dev / dev-dashboard / dev-ports、aiao-desktop-web:serve / serve-static、aiao-desktop-site:serve（开发与预览服务器）；
 #     aiao-desktop-web:pwa-icons、generate-initial-workspace、stage-native-browser-backup、prepare-migration-fixtures、
 #     capture-cross-schema-source（生成器或取证脚本，产物由 pwa-icons-check、verify-initial-workspace 等校验）；
 #     compare-initial、benchmark-smoke（对比人指定的两份构建或检出的基准工具）；
@@ -117,6 +118,8 @@ jobs:
           free-disk: 'true'
       - uses: ./.github/actions/nx-cache-restore
       - uses: ./.github/actions/playwright-chromium
+      - name: Intro site (browser)
+        run: pnpm nx run aiao-desktop-site:browser-test --output-style=static
       - name: Build the production web app
         id: build
         run: pnpm nx run aiao-desktop-web:build --output-style=static

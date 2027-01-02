@@ -1,6 +1,6 @@
 # Aiao Desktop 产品需求
 
-当前交付：[59/79 已交付](status-overview.md)。15 条进行中，3 条待开发，2 条暂停，无待评审。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
+当前交付：[59/80 已交付](status-overview.md)。16 条进行中，3 条待开发，2 条暂停，无待评审。状态真相源为 `stories/<domain>/ADESK-US-*.md` 的 YAML `status`，其余视图由故事派生。
 
 ## 产品定位
 
@@ -53,6 +53,7 @@ Aiao Desktop 当前是在浏览器里运行的 macOS 风格桌面，把本地文
 - **界面语言**：界面跟随系统语言（中文系统显示中文，其余回退英文），「系统设置 → 语言与地区」即时切换并持久保存、跨标签页跟随；日期与数字按当前语言格式显示（[ADESK-US-132](stories/desktop/ADESK-US-132-desktop-i18n.md)、[D-29](decisions.md#d-29界面多语言中英双语与切换方式)）。
 - **文件简介与打开方式**：右键与 ⌘I 的「显示简介」面板，按扩展名设置默认打开应用（Change All 与 Always Open With）；html 默认交给内置 Safari 在沙盒框里渲染，Preview 按页渲染 PDF（[ADESK-US-212](stories/desktop/ADESK-US-212-file-info-and-open-with.md)、[D-28](decisions.md#d-28文件类型关联与打开方式)）。
 - **发布**：Cloudflare Pages 上的静态站点，一键发布并线上对账（[ADESK-US-003](stories/platform/ADESK-US-003-cloudflare-pages-deploy.md)、[D-16](decisions.md#d-16发布到-cloudflare-pages一键发布命令)）；也可以打 `v*` tag 由 CI 发布（[ADESK-US-015](stories/platform/ADESK-US-015-tag-release.md)）。
+- **介绍页**：独立的静态页面，说明桌面怎么用，点「进入桌面」打开 `desktop.aiao.io`。线上地址是 https://desktop-site.aiao.io （[ADESK-US-016](stories/platform/ADESK-US-016-intro-site.md)、[D-42](decisions.md#d-42介绍页与桌面分开部署桌面留在原地址)）。
 
 ### 本轮收尾与验收保留
 

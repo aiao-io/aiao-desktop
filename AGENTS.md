@@ -13,6 +13,7 @@
 | `apps/e2e`     | `aiao-desktop-e2e`     | `scope:aiao-desktop` `type:e2e`                          | 对 web 正式构建跑的 Chromium 冒烟                                    |
 | `apps/gateway` | `aiao-desktop-gateway` | `scope:aiao-desktop` `type:app` `layer:server`           | Node 网关运行时、CLI、回环管理页与 Tauri 网关安装包                  |
 | `apps/tauri`   | `aiao-desktop-tauri`   | `scope:aiao-desktop` `type:app` `layer:ui`               | [Tauri 候选宿主与打包](apps/tauri/README.md)                         |
+| `apps/site`    | `aiao-desktop-site`    | `scope:aiao-desktop` `type:app` `layer:ui`               | 桌面之前的介绍页，纯静态，单独部署                                   |
 
 `apps/gateway` 是远程文件夹、远程窗口和远程终端用的 Node 网关。安装版 CLI 和[本机试用入口](apps/gateway/DEVELOPMENT.md#本机试用)共用 `src/core/`，后者直接从交互终端运行，不进安装包。仓库根 `package.json` 里固定版本的 `@anthropic-ai/claude-agent-sdk` 与 `ws` 只为网关而装；web、e2e 和浏览器构建不得导入网关模块或打入 SDK 可执行文件。
 
@@ -38,7 +39,8 @@ apps/tauri ──（打包时嵌入正式网页产物）──> apps/web
 apps/tauri ──（原生 SQLite 与文件体）──> aiao-rx-tauri crate（aiao-io/aiao 的 v0.1.0-rc.1 tag，Cargo git 依赖）
 scripts/dev ──（本机开发导航）──> apps/gateway/src/core、apps/gateway/native/release.mjs（安装包的版本与路径）
 scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的测试工具
-产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway
+apps/site ──（只有「进入桌面」的链接）──> 线上桌面 https://desktop.aiao.io
+产品根 ──（implicitDependencies）──> apps/web、apps/e2e、apps/tauri、apps/gateway、apps/site
 ```
 
 - e2e 不 import web 的源码，只对 web 的正式构建跑冒烟：`e2e` 目标依赖 `aiao-desktop-web:build`。改 web 时 `nx affected` 会带上 e2e 与产品根（需求文档链接到 web 的源码，产品根的需求门禁也要跑）。
@@ -50,6 +52,7 @@ scripts/gateway-browser ──（仅测试）──> apps/gateway、apps/e2e 的
 - 本地开发的端口固定，统一登记在 [scripts/dev/services.mjs](scripts/dev/services.mjs)（[D-06](requirements/decisions.md#d-06本地开发用固定端口与开发导航)）。改端口时同步改 web 的 `serve`、`serve-static` 与产品根的 `dev`、`dev-dashboard`，`dev-test` 会校验它们一致。web 的 `serve` 先跑产品根的 `dev-ports`，这是唯一一条从子项目指向产品根的任务依赖，只用于开发时的端口检查。
 - 开发导航（`scripts/dev/dashboard.mjs`）只在本地开发时运行、只监听 `127.0.0.1`，不进入 web 的构建产物，页面里不放任何密钥。
 - 发布（[D-16](requirements/decisions.md#d-16发布到-cloudflare-pages一键发布命令)）：`scripts/deploy/` 只读 web 的构建产物，经 wrangler 发布到 Cloudflare Pages 项目 `aiao-desktop`；推送 `v*` tag 时由 [release.yml](.github/workflows/release.yml) 运行同一条命令，只发网页版。凭据只在发布者本机（wrangler 登录）和 GitHub 的 `production` 环境，不进仓库与产物，也不放仓库级 secrets。托管配置 `_headers`、`_redirects` 放在 `apps/web/public/` 随构建发布，响应头要与 `scripts/deploy/config.mjs` 的 `requiredHeaders` 一致（`deploy-test` 校验）：`_headers` 的 `/*`、`serve-static` 与冒烟的桌面静态服务器（`desktopHeaders`）三处同步改，web 的 `serve` 开发配置只带跨源隔离那两项（IDE 内置预览用 iframe 打开它）。全站规则里不放别的规则也会写的响应头（如 `Content-Security-Policy`）：Pages 会把同名响应头拼起来。发布脚本里的域名、时限与别名传播等待都登记在 `config.mjs`。新增要被 iframe 直接加载的 `.html` 时，在 `_redirects` 补一条 200 改写，否则 Pages 会把它 308 到无扩展名地址。
+- 介绍页（[D-42](requirements/decisions.md#d-42介绍页与桌面分开部署桌面留在原地址)）：`apps/site/public` 不经构建直接部署，不写脚本、内联样式和外部资源（`_headers` 的内容安全策略会拦下）。它不能占用桌面的域名，那样用户会看不到自己的文件。改了登录、备份、退出登录或连接 Mac 的做法，同步改介绍页，只写已经发布的功能。
 
 ## 前端约定（可访问性）
 
@@ -86,5 +89,6 @@ pnpm nx run aiao-desktop-e2e:verify-keyboard   # 本机真实键盘实测（要�
 pnpm nx run aiao-desktop-e2e:verify-voiceover  # 真实 VoiceOver 走查：会接管前台并要求自动化授权，只在 aiao-desktop-voiceover 工作流的 runner 上跑，不在自己的机器上跑
 pnpm nx run aiao-desktop-e2e:verify-aiao-code  # 线上验收（要外网，--desktop-url 验已发布的桌面），不进 CI；应用有控制台错误即判失败
 pnpm nx run aiao-desktop:deploy             # 一键发布到 Cloudflare Pages（--dry-run 只检查，--preview 发到 Preview 分支）
+pnpm nx serve aiao-desktop-site             # 介绍页 http://127.0.0.1:4415；检查用 test 与 browser-test，部署用 deploy
 pnpm nx run aiao-desktop-tauri:tauri-candidate # 本机原生候选包，安装与真实设备验收另跑
 ```

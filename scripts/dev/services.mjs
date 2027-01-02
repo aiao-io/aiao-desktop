@@ -6,7 +6,9 @@ export const services = {
   web: { name: 'Web 开发服务器', host: 'localhost', port: 4410 },
   preview: { name: '正式构建预览', host: '127.0.0.1', port: 4411 },
   dashboard: { name: '开发导航', host: '127.0.0.1', port: 4412 },
-  gateway: { name: '开发网关', host: '127.0.0.1', port: 4413 }
+  gateway: { name: '开发网关', host: '127.0.0.1', port: 4413 },
+  // 4414 是 Mica 的默认端口，这里跳过。
+  site: { name: '介绍页', host: '127.0.0.1', port: 4415 }
 };
 
 /** Angular 开发服务器：改代码自动刷新，带跨源隔离响应头。 */
@@ -14,6 +16,9 @@ export const webUrl = `http://${services.web.host}:${services.web.port}`;
 
 /** 正式构建的本地静态服务器（`aiao-desktop-web:serve-static`），按需启动。 */
 export const previewUrl = `http://${services.preview.host}:${services.preview.port}`;
+
+/** 介绍页（`aiao-desktop-site:serve`），按需启动。 */
+export const siteUrl = `http://${services.site.host}:${services.site.port}`;
 
 /** 开发导航：只监听本机回环地址，不进入 web 的构建产物。 */
 export const dashboardUrl = `http://${services.dashboard.host}:${services.dashboard.port}/`;

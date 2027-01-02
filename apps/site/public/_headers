@@ -1,0 +1,10 @@
+# 介绍页是纯静态页面：没有脚本、表单和外部资源，其他来源一律不放行。
+/*
+  Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Content-Type-Options: nosniff
+
+# 首页按上传的内容原样返回：不加 no-transform，Cloudflare 会自动插入统计脚本，再被上面的策略拦下，控制台报错。
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
