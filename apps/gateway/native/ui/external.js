@@ -142,3 +142,4 @@ onAction('external-copy', () => copy('external-address', t('已复制外网地�
 for (const id of ['serve', 'unserve', 'install', 'uninstall'])
   onAction(`external-copy-${id}`, () => copy(`external-${id}`, t('已复制命令。'), t('已选中命令，请按 ⌘C 复制。')));
 onAction('external-copy-target', () => copy('external-target', t('已复制地址。'), t('已选中地址，请按 ⌘C 复制。')));
+onAction('bypass-copy', () => copy('bypass', t('已复制地址。'), t('已选中地址，请按 ⌘C 复制。')));

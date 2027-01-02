@@ -600,7 +600,8 @@ ui-collapsible-panel p {
 #external-steps .bad {
   color: var(--bad);
 }
-#external-form code {
+#external-form code,
+#bypass {
   font-family: ui-monospace, monospace;
   overflow-wrap: anywhere;
 }
@@ -608,7 +609,8 @@ ui-collapsible-panel p {
 #webdav-password,
 #lan-address,
 #external-address,
-#external-form code {
+#external-form code,
+#bypass {
   -webkit-user-select: all;
   user-select: all;
 }

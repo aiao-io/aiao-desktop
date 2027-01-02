@@ -774,6 +774,34 @@
             </ui-collapsible>
             <ui-collapsible>
               <ui-collapsible-trigger>
+                <button aria-expanded="false" tabindex="0" type="button">开着 Clash Verge 时连不上怎么办？</button>
+              </ui-collapsible-trigger>
+              <ui-collapsible-panel hidden keep-mounted>
+                <p>
+                  用 Tailscale
+                  的地址连接时，浏览器会把请求交给代理，所以打不开。两台电脑只要开着代理软件，都要让这个地址不走代理。局域网和
+                  Cloudflare 的地址一般不用改。
+                </p>
+                <ol>
+                  <li>在 Clash Verge 的「设置」里，点「系统代理」旁边的齿轮。</li>
+                  <li>关掉「始终使用默认绕过」。下面会出现「代理绕过设置」，原来的内容已经填好。</li>
+                  <li>
+                    加上
+                    <code id="bypass" dir="ltr">*.ts.net</code>
+                    <ui-button id="bypass-copy">
+                      <button class="link" aria-label="复制要绕过的地址" tabindex="0" type="button">复制</button>
+                    </ui-button>
+                  </li>
+                  <li>保存，再刷新桌面的网页。</li>
+                </ol>
+                <p>
+                  用浏览器直接打开外网地址，显示 403 就说明通了。这里的名称以 Clash Verge 2.6.0
+                  为准，其他代理软件也要加上同一项。
+                </p>
+              </ui-collapsible-panel>
+            </ui-collapsible>
+            <ui-collapsible>
+              <ui-collapsible-trigger>
                 <button aria-expanded="false" tabindex="0" type="button">怎样准备局域网的证书？</button>
               </ui-collapsible-trigger>
               <ui-collapsible-panel hidden keep-mounted>

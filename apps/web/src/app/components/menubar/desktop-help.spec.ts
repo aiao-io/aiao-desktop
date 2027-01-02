@@ -27,6 +27,7 @@ describe('桌面帮助按宿主说明', () => {
       'shell.help.local.nativeText',
       'shell.help.erase.nativeText',
       'shell.help.remote.text',
+      'shell.help.proxy.text',
       'shell.help.permissions.nativeText',
       'shell.help.shortcuts.nativeText'
     ]);

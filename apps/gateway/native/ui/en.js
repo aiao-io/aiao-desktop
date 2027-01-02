@@ -522,6 +522,18 @@ export const en = {
     'If the port is in use, choose another one in Settings and enter the same port on the desktop.',
   '从另一台电脑连接时，两台电脑要在同一网络，那台电脑要信任你选的证书。这台 Mac 开着防火墙时，要允许传入连接。':
     'To connect from another computer, both must be on the same network, and the other computer must trust the certificate you chose. If the firewall on this Mac is on, allow incoming connections.',
+  '开着 Clash Verge 时连不上怎么办？': 'What if I can’t connect while Clash Verge is on?',
+  '用 Tailscale 的地址连接时，浏览器会把请求交给代理，所以打不开。两台电脑只要开着代理软件，都要让这个地址不走代理。局域网和 Cloudflare 的地址一般不用改。':
+    'With a Tailscale address, the browser hands the request to the proxy, so it doesn’t open. On each computer that runs a proxy app, let this address bypass the proxy. LAN and Cloudflare addresses usually need no change.',
+  '在 Clash Verge 的「设置」里，点「系统代理」旁边的齿轮。':
+    'In Clash Verge’s Settings, click the gear next to System Proxy.',
+  '关掉「始终使用默认绕过」。下面会出现「代理绕过设置」，原来的内容已经填好。':
+    'Turn off Always use Default Bypass. Proxy Bypass Settings appears below, already filled in with the defaults.',
+  加上: 'Add',
+  复制要绕过的地址: 'Copy the address to bypass',
+  '保存，再刷新桌面的网页。': 'Save, then reload the desktop’s web page.',
+  '用浏览器直接打开外网地址，显示 403 就说明通了。这里的名称以 Clash Verge 2.6.0 为准，其他代理软件也要加上同一项。':
+    'Open the outside address directly in the browser. If it shows 403, it’s working. The names here are from Clash Verge 2.6.0. In other proxy apps, add the same entry.',
   '怎样准备局域网的证书？': 'How do I get a certificate for LAN access?',
   '可以用 mkcert 这个工具。在这台 Mac 的终端里运行 mkcert 加这台 Mac 的地址，例如 mkcert 192.168.1.20，会得到证书和私钥两个文件。':
     'You can use a tool called mkcert. In Terminal on this Mac, run mkcert followed by this Mac’s address, for example mkcert 192.168.1.20. You get two files: the certificate and the private key.',

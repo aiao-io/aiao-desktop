@@ -27,11 +27,15 @@ export const desktopHelp = {
     await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Permissions']);
     await filter.fill('no-such-topic');
     await expect(panel.getByRole('status')).toHaveText('No matching topics. Try a different word.');
+    await filter.fill('clash');
+    await expect(panel.getByRole('heading', { level: 3 })).toHaveText(['Clash Verge and other proxy apps']);
+    await expect(panel).toContainText('add *.ts.net to Proxy Bypass Settings');
     await filter.fill('');
     await expect(panel.getByRole('heading', { level: 3 })).toHaveText([
       'Local files and backups',
       'Erase or reset',
       'Remote data',
+      'Clash Verge and other proxy apps',
       'Permissions',
       'Keyboard and menu alternatives'
     ]);

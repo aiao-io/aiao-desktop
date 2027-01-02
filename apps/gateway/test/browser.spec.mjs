@@ -133,6 +133,11 @@ test('设置：改允许配对的桌面要重启服务；停止后可以再启�
   await button('启动服务').press('Enter');
   await page.getByText('服务运行中', { exact: true }).waitFor();
   await tab('帮助').click();
+  const proxy = button('开着 Clash Verge 时连不上怎么办？');
+  await proxy.press('Enter');
+  await page.getByText(/关掉「始终使用默认绕过」/u).waitFor();
+  await button('复制要绕过的地址').press('Enter');
+  await page.getByText(/^已(?:复制|选中)地址/u).waitFor();
   const help = button('连接不上怎么办？');
   await help.press('Space');
   assert.equal(await help.getAttribute('aria-expanded'), 'true');

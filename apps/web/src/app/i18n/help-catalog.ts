@@ -20,6 +20,9 @@ export const HELP_EN = {
     'Weather and Maps contact external services. Open External Content in Desktop Help for the hosts and data sent. Aiao Code loads from its publisher. Folders and apps on a paired computer stay on that computer. You can use only what its owner shares in Mica, and changes you make are saved there.',
   'shell.help.remote.coding':
     'When you submit a cladue request, the paired gateway sends prompts, answers and any task files the model reads to the configured model. Usage may incur charges.',
+  'shell.help.proxy.title': 'Clash Verge and other proxy apps',
+  'shell.help.proxy.text':
+    'If a remote computer’s address ends in .ts.net, a proxy app can keep this desktop from connecting. In Clash Verge 2.6.0, open Settings and click the gear next to System Proxy. Turn off Always use Default Bypass, add *.ts.net to Proxy Bypass Settings and save. The defaults are already filled in. Then reload this page. In other proxy apps, let *.ts.net bypass the proxy. To check, open the address directly: 403 means it works.',
   'shell.help.permissions.title': 'Permissions',
   'shell.help.permissions.text':
     'If the browser denies clipboard access, select the text and use the browser or system Copy command. Review permissions in the browser’s site settings before retrying. Importing a file copies the file you choose into Finder; it does not grant access to your entire disk. If persistent storage is denied, keep a downloaded backup.',
@@ -51,6 +54,9 @@ export const HELP_ZH = {
     '天气和地图会访问外部服务。要查看主机与发送的数据，请打开桌面帮助中的「外部内容」。Aiao Code 从发布方加载。已配对电脑上的文件夹和应用仍在那台电脑上：你只能使用对方在 Mica 里共享的内容，所做的修改也保存在那台电脑上。',
   'shell.help.remote.coding':
     '提交 cladue 请求后，已配对的网关会向配置的模型发送提示词、回答和任务中读取的文件内容，可能产生费用。',
+  'shell.help.proxy.title': 'Clash Verge 等代理软件',
+  'shell.help.proxy.text':
+    '远程电脑的地址以 .ts.net 结尾时，开着代理软件可能连不上。在 Clash Verge 2.6.0 的「设置」里，点「系统代理」旁边的齿轮，关掉「始终使用默认绕过」，在「代理绕过设置」里加上 *.ts.net 并保存，原来的内容会自动填好。再刷新这个网页。其他代理软件也要让 *.ts.net 不走代理。直接打开那个地址，显示 403 就说明通了。',
   'shell.help.permissions.title': '权限',
   'shell.help.permissions.text':
     '如果浏览器拒绝访问剪贴板，请选中文本，用浏览器或系统的拷贝命令；重试前可在浏览器站点设置中检查权限。导入只把你选定的文件复制到访达，不会授权访问整块硬盘。如果持久存储请求被拒，请保留一份下载的备份。',
